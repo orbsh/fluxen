@@ -122,6 +122,14 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             }
         };
 
+        // ADR 0049: Escape closes the fold — the scrim is pointer-only, so the keyboard needs its own leg.
+        let esc =
+            leptos::leptos_dom::helpers::window_event_listener(leptos::ev::keydown, move |ev| {
+                if ev.key() == "Escape" && open.get_untracked() {
+                    open.set(false);
+                }
+            });
+        on_cleanup(move || esc.remove());
         div()
             .style("position: relative;")
             .child(
