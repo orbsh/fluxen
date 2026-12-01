@@ -581,7 +581,9 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                     );
                     continue;
                 }
-                ctx.slot_for_data(&x.slot).set(Some(Arc::new(d)));
+                // Through `Ctx::set`, the one write that also feeds the host's slots seam
+                // (ADR 0047 §4): a direct slot write here left `pending` empty and the seam dead.
+                ctx.set(&x.slot, d);
             }
             Content::Append(x) => {
                 let mut d = x.data.clone();
@@ -720,7 +722,8 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                         Some(mut d) => {
                             let r = apply_patch(&mut d, x);
                             if r.is_ok() {
-                                slot.set(Some(Arc::new(d)));
+                                // Same seam as `set`: the patched value reaches the host's observer.
+                                ctx.set(&x.slot, d);
                             }
                             r
                         }
@@ -1046,5 +1049,145 @@ mod config_tests {
         assert_eq!(scalar_text(&json!(3)), Some("3".to_string()));
         assert_eq!(scalar_text(&json!({"a": 1})), None);
         assert_eq!(scalar_text(&Value::Null), None);
+    }
+}
+
+#[cfg(test)]
+mod slots_seam_tests {
+    use super::{Ctx, Hooks, LeptosTransport, SlotObserver, dispatch_msg};
+    use accrete::Accrete;
+    use content::codec::ActiveCodec;
+    use content::{Content, Influx, PatchKind, PatchOp};
+    use leptos::prelude::*;
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+    use transport::Transport;
+
+    struct StubTransport;
+    impl Transport for StubTransport {
+        fn emit(
+            &self,
+            _: transport::Event,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()>>> {
+            Box::pin(async {})
+        }
+        fn on(&self) -> futures::stream::LocalBoxStream<'static, Vec<u8>> {
+            Box::pin(futures::stream::empty())
+        }
+    }
+
+    fn text_node() -> Accrete {
+        serde_json::from_value(serde_json::json!({"type":"text","source":{"default":"hi"}}))
+            .unwrap()
+    }
+
+    /// A remote `set` lands in a data slot; the host's slots observer must hear it after the drain
+    /// (ADR 0047 §4). The dispatch write used to bypass `Ctx::set`, the only pending writer, so the
+    /// seam was dead for every remote write.
+    #[test]
+    fn a_remote_set_reaches_the_slots_seam() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let seen: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+            let sink = seen.clone();
+            let observer: SlotObserver = Arc::new(move |name, _val| {
+                sink.lock().unwrap().push(name.to_string());
+            });
+            let ctx = Ctx {
+                transport: LeptosTransport {
+                    inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(StubTransport)),
+                    frame: RwSignal::new(Vec::new()),
+                },
+                codec: ActiveCodec::Json,
+                layout: RwSignal::new(Accrete::text(Default::default())),
+                data: RwSignal::new(HashMap::new()),
+                list: RwSignal::new(HashMap::new()),
+                vals: RwSignal::new(HashMap::new()),
+                config: RwSignal::new(None),
+                drag: RwSignal::new(None),
+                owner: Owner::current().unwrap(),
+                loom: None,
+                hooks: Hooks {
+                    slots: vec![("chat".to_string(), observer)],
+                    ..Default::default()
+                },
+                pending: RwSignal::new(HashMap::new()),
+            };
+            dispatch_msg(
+                &[Content::Set(Influx {
+                    slot: "chat".to_string(),
+                    data: text_node(),
+                })],
+                &ctx,
+            );
+            ctx.drain_slots();
+            let names = seen.lock().unwrap();
+            assert_eq!(
+                names.as_slice(),
+                ["chat"],
+                "a remote set must reach the host's slots seam"
+            );
+        });
+    }
+
+    /// A remote `patch` of a data slot is the same class of write: it must reach the seam too.
+    #[test]
+    fn a_remote_patch_reaches_the_slots_seam() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let seen: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+            let sink = seen.clone();
+            let observer: SlotObserver = Arc::new(move |name, _val| {
+                sink.lock().unwrap().push(name.to_string());
+            });
+            let ctx = Ctx {
+                transport: LeptosTransport {
+                    inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(StubTransport)),
+                    frame: RwSignal::new(Vec::new()),
+                },
+                codec: ActiveCodec::Json,
+                layout: RwSignal::new(Accrete::text(Default::default())),
+                data: RwSignal::new(HashMap::new()),
+                list: RwSignal::new(HashMap::new()),
+                vals: RwSignal::new(HashMap::new()),
+                config: RwSignal::new(None),
+                drag: RwSignal::new(None),
+                owner: Owner::current().unwrap(),
+                loom: None,
+                hooks: Hooks {
+                    slots: vec![("chat".to_string(), observer)],
+                    ..Default::default()
+                },
+                pending: RwSignal::new(HashMap::new()),
+            };
+            // Land a node, then isolate the patch's own notification.
+            dispatch_msg(
+                &[Content::Set(Influx {
+                    slot: "chat".to_string(),
+                    data: text_node(),
+                })],
+                &ctx,
+            );
+            ctx.drain_slots();
+            seen.lock().unwrap().clear();
+
+            dispatch_msg(
+                &[Content::Patch(PatchOp {
+                    slot: "chat".to_string(),
+                    id: None,
+                    path: "/source/default".to_string(),
+                    op: PatchKind::Replace,
+                    value: serde_json::json!("yo"),
+                })],
+                &ctx,
+            );
+            ctx.drain_slots();
+            let names = seen.lock().unwrap();
+            assert_eq!(
+                names.as_slice(),
+                ["chat"],
+                "a remote patch must reach the host's slots seam"
+            );
+        });
     }
 }
