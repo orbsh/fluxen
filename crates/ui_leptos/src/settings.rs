@@ -89,9 +89,53 @@ impl Boot {
     }
 }
 
+/// Join the socket address (ADR 0046): the scheme follows the page protocol, the parts are the
+/// host's and arrive already escaped. Pure assembly — no DOM — so the scheme rule is testable on
+/// the host. An https page must get `wss`, or the browser blocks the mixed-content socket.
+pub fn ws_url(
+    host: &str,
+    path: &str,
+    codec: &str,
+    query: &[(String, String)],
+    secure: bool,
+) -> String {
+    let scheme = if secure { "wss" } else { "ws" };
+    let mut url = format!("{}://{}{}?codec={}", scheme, host, path, codec);
+    for (key, value) in query {
+        url.push_str(&format!("&{}={}", key, value));
+    }
+    url
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_scheme_follows_the_page_protocol() {
+        let q: Vec<(String, String)> = vec![];
+        assert_eq!(
+            ws_url("h", "/channel", "cbor", &q, true),
+            "wss://h/channel?codec=cbor",
+            "an https page gets wss, not a blocked ws://"
+        );
+        assert_eq!(
+            ws_url("h", "/channel", "cbor", &q, false),
+            "ws://h/channel?codec=cbor"
+        );
+    }
+
+    #[test]
+    fn query_pairs_are_joined_in_order_already_escaped() {
+        let q = vec![
+            ("token".to_owned(), "abc".to_owned()),
+            ("ui%3Ax".to_owned(), "1".to_owned()),
+        ];
+        assert_eq!(
+            ws_url("h", "/channel", "json", &q, false),
+            "ws://h/channel?codec=json&token=abc&ui%3Ax=1"
+        );
+    }
 
     fn opts(json: &str) -> Opts {
         serde_json::from_str(json).expect("opts")

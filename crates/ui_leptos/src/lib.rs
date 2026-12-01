@@ -376,10 +376,18 @@ fn boot(
     // parts. All we do here is join them, escaped, in a fixed order.
     // A token is nothing special here: it is one more query parameter, put there by whoever knows the
     // session (ADR-0046). The boot has no field for it, and no branch for it.
-    let mut url = format!("ws://{}{}?codec={}", host, boot.path, codec_str);
-    for (key, value) in &boot.query {
-        url.push_str(&format!("&{}={}", encode(key), encode(value)));
-    }
+    // The scheme follows the page protocol: an https page gets wss, or the browser blocks the
+    // mixed-content socket and the page never connects. The parts are the host's, escaped here.
+    let secure = loc
+        .protocol()
+        .map_err(|_| "document.location has no protocol")?
+        == "https:";
+    let query: Vec<(String, String)> = boot
+        .query
+        .iter()
+        .map(|(k, v)| (encode(k), encode(v)))
+        .collect();
+    let url = settings::ws_url(&host, &boot.path, codec_str, &query, secure);
     let codec = ActiveCodec::new(boot.codec);
 
     // Three modes, decided here and never later (ADR 0040 §3, ADR 0044 §3, ADR 0045 §2):
