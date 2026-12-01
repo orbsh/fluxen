@@ -38,14 +38,9 @@ each other. **So there is one door.**
       });
     </script>
 
-Two sources remain, and the order between them is not a rule but a fact: **the call over the address**. A
-producer that hands out a URL can put `?token=` and `?codec=` on it (it may not be able to run this script);
-the page that calls `mount` is more specific about its own boot, so its fields win — quietly, because an
-override is not a disagreement. A field the call omits keeps the address's word.
+The boot now has exactly two ways in, and the address is not one of them (ADR 0046): the `#fluxen` default boot, and a `mount` call. A page that configures anything calls `mount`; its fields are the whole configuration.
 
-What is gone: `data-host`, `data-path`, `data-codec`, `data-token`, `data-config`, `data-transport`, and with
-them the whole notion of "these two must be reconciled". The resolver is 40 lines of arithmetic over plain
-data with no DOM in it (`settings::Boot::resolve`), and its tests need no browser.
+What is gone: `data-host`, `data-path`, `data-token`, `data-config`, `data-transport`, and with them the whole notion of "these two must be reconciled". The resolver is arithmetic over plain data with no DOM in it (`settings::Boot::resolve`), and its tests need no browser. One survivor: `data-codec` on `#fluxen`, written by the page's own snippet — the boot does not read the URL, so the default boot (which has no `mount` call) needs this one page-written handoff for the codec; the `mount` path reads no attribute at all.
 
 The hook moves with the options. `transport` is read off the same object before the rest is deserialized,
 wrapped by the same `hook::wrap` that serves `window.fluxenTransport`, and refused the same way when it is the
@@ -64,8 +59,7 @@ that is **ours** — `#fluxen` means "mount me with whatever the defaults are" �
   a page with `#fluxen` gets the default boot, a page with any other id that calls `mount` gets exactly what
   it asked for. Nothing to arbitrate, nothing to warn about.
 
-A page with `#fluxen` can still pass the two address parameters (`?codec=`, `?token=`); anything else is said
-in a `mount` call.
+A page with `#fluxen` gets the defaults, and the one thing it can still state in HTML is `data-codec` — the shipped page's snippet sets it from `?codec=`. A token is no longer an address parameter (ADR 0046): a page that needs one calls `mount` with a `query` entry.
 
 ## 4. Why this is not "requiring JavaScript"
 

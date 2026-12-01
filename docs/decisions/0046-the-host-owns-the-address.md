@@ -1,6 +1,6 @@
 # 0046 — 地址的意见归宿主：boot 不读页面 URL
 
-状态：Accepted（`lib.rs` 已按此走：boot 只拼装宿主交进来的地址参数，不再读 `document.location` 的查询串。`settings.rs` 的模块注释与测试仍停在旧形状——`cargo check -p ui_leptos --tests` 报 21 个错，待补）
+状态：Accepted（`lib.rs` 按此走：boot 只拼装宿主交进来的地址参数，不再读 `document.location` 的查询串；`host` 与 `protocol` 仍是地址拼装的默认值来源——`settings::ws_url` 的 `secure` 由 `protocol` 推出 wss——这不是配置来源。`settings.rs` 的单门测试已重写并通过，`cargo test -p ui_leptos` 绿。自动路径的 `data-codec` 仍由页面自己的 snippet 写（ADR 0045 §2）。)
 
 ## 问题
 
@@ -19,7 +19,7 @@ boot 只认 `mount(el, opts)`：
 - `codec`、`token` 由宿主显式传入，缺省仍是 `cbor` / 无 token；
 - 新增 `query: Record<string, string>`：宿主把要带在 WS 地址上的参数交进来（`path` 之外的那些），
   boot 只做拼接与转义，不解释键名；
-- `query_of` / 对 `location` 的读取整体移除。页面地址从此是**宿主的**事实。
+- 查询串的读取整体移除（`query_of` 删除）；`host` 与 `protocol` 仍取 location 作地址拼装的默认值（拼装本身是纯函数 `settings::ws_url`）。页面地址的查询串从此是宿主的事实。
 
 ## 代价
 
