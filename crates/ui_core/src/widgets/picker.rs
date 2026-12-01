@@ -1,6 +1,8 @@
 use crate::Ctx;
 use crate::ctx::render_accrete;
-use crate::hooks::{field_changed, locked, use_common_css, use_source_list, use_source_untracked};
+use crate::hooks::{
+    field_changed, locked, use_common_css, use_source_list, use_source_untracked, value_of,
+};
 use crate::rough;
 use accrete::{AccreteOps, Dir, Picker, classify::Classify};
 use leptos::ev;
@@ -45,6 +47,15 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     // The shown choice follows the loom's copy, so a reset shows up here too.
     if let Some(sig) = field {
         Effect::new(move |_| chosen.set(keys_of(&sig.get())));
+    } else if tag.is_none() {
+        // Untagged = no uplink, so the display can follow the source slot without echoing (ADR 0032 §2).
+        let src = accrete.get_source().cloned();
+        let ctx2 = ctx.clone();
+        Effect::new(move |_| {
+            if let Some(v) = value_of(&ctx2, src.as_ref(), true) {
+                chosen.set(keys_of(&v));
+            }
+        });
     }
     let open = RwSignal::new(false);
 

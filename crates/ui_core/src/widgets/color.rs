@@ -12,7 +12,7 @@
 //! inside the panel is the same swatch and literal, so it reads as the field lifting off the page.
 
 use crate::Ctx;
-use crate::hooks::{field_changed, locked, node_id, use_common_css};
+use crate::hooks::{field_changed, locked, node_id, use_common_css, value_of};
 use crate::rough;
 use accrete::Color;
 use leptos::ev;
@@ -286,6 +286,26 @@ pub fn color_(accrete: Color, ctx: &Ctx) -> AnyView {
                 }
                 None if text.is_empty() => has_value.set(false),
                 None => {}
+            }
+        });
+    } else if tag.is_none() {
+        // Untagged = no uplink, so the display can follow the source slot without echoing (ADR 0032 §2).
+        let src = accrete.source.clone();
+        let ctx2 = ctx.clone();
+        Effect::new(move |_| {
+            if let Some(v) = value_of(&ctx2, src.as_ref(), true) {
+                let text = v.as_str().unwrap_or("");
+                match terms_of(text) {
+                    Some((l, c, h)) => {
+                        terms.set((l, c, h));
+                        texts[0].set(num(0, l));
+                        texts[1].set(num(1, c));
+                        texts[2].set(num(2, h));
+                        has_value.set(true);
+                    }
+                    None if text.is_empty() => has_value.set(false),
+                    None => {}
+                }
             }
         });
     }

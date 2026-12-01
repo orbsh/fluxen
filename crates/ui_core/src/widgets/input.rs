@@ -189,6 +189,16 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
                 slot.set(Value::Bool(v.as_bool().unwrap_or(false)));
             }
         });
+    } else if accrete.tag.is_none() {
+        // Untagged = no uplink (ADR 0032 §2), so following the source slot cannot echo its own send; it is
+        // a display, and it must show what the slot streams, not its literal forever.
+        let src = accrete.get_source().cloned();
+        let ctx2 = ctx.clone();
+        Effect::new(move |_| {
+            if let Some(v) = value_of(&ctx2, src.as_ref(), true) {
+                slot.set(v);
+            }
+        });
     }
 
     // A loom that has used up its `sends` disables every field under it (ADR 0032 §5): the count says
