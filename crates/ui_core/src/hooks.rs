@@ -319,11 +319,14 @@ pub fn empty_like(like: &Value) -> Value {
     }
 }
 
-/// The loom that owns the send count for this ctx: the nearest one that declares `sends`.
+/// The loom that owns the send count for this ctx: the nearest one that declares `sends` **or** its
+/// own `sink`. A loom that sends itself (it has a sink) is its own owner — an ancestor's spent grant
+/// does not silence it, and its own `sends` (or none = unlimited) is the only count that applies
+/// (ADR 0032 §7). A nested loom with no sink packs into its parent and never sends, so it inherits.
 pub fn lock_owner(b: Option<&std::sync::Arc<LoomState>>) -> Option<std::sync::Arc<LoomState>> {
     let mut cur = b.cloned();
     while let Some(b) = cur {
-        if b.sends.is_some() {
+        if b.sends.is_some() || b.sink.is_some() {
             return Some(b);
         }
         cur = b.parent.clone();
@@ -538,5 +541,43 @@ mod tests {
             panic!("expected loom")
         };
         assert_eq!(loom_key(&b.tag), None);
+    }
+
+    /// M14: a loom that sends its own (it declares a sink) is its own lock owner. An ancestor's spent
+    /// grant must not silence it, and its own `sends` is the only count that applies (ADR 0032 §7).
+    #[test]
+    fn an_inner_loom_with_its_own_sink_is_its_own_lock_owner() {
+        use super::{LoomState, locked};
+        use leptos::prelude::{Owner, RwSignal, Set, StoredValue};
+        use std::sync::Arc;
+
+        let owner = Owner::new();
+        owner.with(|| {
+            let loom = |sends: Option<i64>, dest: Option<&str>, parent: Option<Arc<LoomState>>| {
+                Arc::new(LoomState {
+                    fields: Vec::new(),
+                    modes: Default::default(),
+                    reset: Default::default(),
+                    sends,
+                    remaining: RwSignal::new(sends.unwrap_or(-1)),
+                    children: StoredValue::new(Vec::new()),
+                    sink: dest.map(|d| accrete::Sink {
+                        dest: Some(d.into()),
+                        ..Default::default()
+                    }),
+                    id: None,
+                    parent,
+                    mirror: None,
+                })
+            };
+            let outer = loom(Some(1), Some("out"), None);
+            outer.remaining.set(0); // the outer grant is spent
+            let inner = loom(None, Some("in"), Some(Arc::clone(&outer)));
+            assert!(
+                !locked(Some(&inner)),
+                "an inner loom with its own sink is governed by its own grant, not the outer's spent one"
+            );
+            assert!(locked(Some(&outer)), "the outer is still spent");
+        });
     }
 }

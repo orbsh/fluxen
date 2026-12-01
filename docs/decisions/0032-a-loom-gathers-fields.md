@@ -142,6 +142,8 @@ spent looks spent instead of silently doing nothing. Absent is unlimited, and `-
 out loud; `0` means locked from the start, which is how a "you already sent this" echo is drawn without a
 second node type.
 
+A nested loom that has its own `sink` is its own owner: its own `sends` (or none = unlimited) is the only count that governs it, and an ancestor's spent grant does not silence it — it sends its own, so the outer count never applied to it. A nested loom with no `sink` packs into its parent and never sends, so it has no grant of its own: the nearest ancestor that has a `sink` (or declares `sends`) owns the count.
+
 This count is **local state of the page**, not a permission. It stops the same reader pressing twice; the
 authority on whether a thing may still change is the far side, and it still says no. Nothing about it is
 persisted: a reload starts the count again.
