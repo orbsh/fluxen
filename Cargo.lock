@@ -3086,6 +3086,7 @@ dependencies = [
  "ui_leptos_macro",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "wasm-bindgen-test",
  "web-sys",
 ]
 
