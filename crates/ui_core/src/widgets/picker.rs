@@ -162,7 +162,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         div()
             .class(css.clone())
             .style(direction.to_string())
-            .attr("disabled", is_locked.clone())
+            .attr("aria-disabled", is_locked.clone())
             .child(body)
             .child(layer)
             .into_any()
@@ -175,7 +175,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         div()
             .class(css.clone())
             .style(direction.to_string())
-            .attr("disabled", is_locked.clone())
+            .attr("aria-disabled", is_locked.clone())
             .child(move || {
                 row_views(
                     &ctx, &accrete, &tag, chosen, field, folded, multiple, open, false,
@@ -226,6 +226,10 @@ fn row_views(
             div()
                 .on(ev::click, move |ev| {
                     ev.stop_propagation();
+                    // A spent loom (ADR 0032 §7) refuses the send; the row must not look like it landed.
+                    if locked(ctx_row.loom.as_ref()) {
+                        return;
+                    }
                     let next = clicked(&chosen.get_untracked(), &key, multiple);
                     chosen.set(next.clone());
                     // A select with no tag keeps the choice to itself: a field has no exit (ADR 0032 §2), so a

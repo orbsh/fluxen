@@ -139,6 +139,10 @@ fn row_view(
         let tag = tag.clone();
         let window = accrete.emission();
         move |l: f64, c: f64, h: f64| {
+            // A spent loom (ADR 0032 §7) has no member left to write; dragging must not move the field.
+            if locked(ctx.loom.as_ref()) {
+                return;
+            }
             if let Some(sig) = field {
                 sig.set(Value::String(triple(l, c, h)));
                 // A field has no exit of its own (ADR 0032 §2): it writes its loom's copy, and the loom sends.
@@ -414,7 +418,7 @@ pub fn color_(accrete: Color, ctx: &Ctx) -> AnyView {
     let face_layer = rough::drawn_border(&ctx, None);
     div()
         .class(css)
-        .attr("disabled", is_locked)
+        .attr("aria-disabled", is_locked)
         .attr("id", node_id)
         .node_ref(root)
         .style("position: relative; align-items: center; gap: 6px; cursor: pointer;")
