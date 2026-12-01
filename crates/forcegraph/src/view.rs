@@ -1109,7 +1109,7 @@ impl View {
                 event.client_y() as f32 - rect.top() as f32,
             );
             let viewport = (rect.width().max(1.0) as f32, rect.height().max(1.0) as f32);
-            
+
             let mut guard = state.borrow_mut();
             let st: &mut State = &mut guard;
             let max_weight = st.scene.max_weight();
@@ -1141,16 +1141,17 @@ impl View {
                                 // Move the node on the plane through it, parallel
                                 // to the screen: screen delta / px_per_unit.
                                 if let Some(body) = st.scene.bodies.get(index).copied()
-                                    && let Some(screen) = st.camera.project(viewport, body.pos) {
-                                        let basis = st.camera.basis();
-                                        let per_px = 1.0 / screen.px_per_unit.max(1e-6);
-                                        let world =
-                                            basis.right * (dx * per_px) - basis.up * (dy * per_px);
-                                        if let Some(body) = st.scene.bodies.get_mut(index) {
-                                            body.pos += world;
-                                            body.vel = Vec3::ZERO;
-                                        }
+                                    && let Some(screen) = st.camera.project(viewport, body.pos)
+                                {
+                                    let basis = st.camera.basis();
+                                    let per_px = 1.0 / screen.px_per_unit.max(1e-6);
+                                    let world =
+                                        basis.right * (dx * per_px) - basis.up * (dy * per_px);
+                                    if let Some(body) = st.scene.bodies.get_mut(index) {
+                                        body.pos += world;
+                                        body.vel = Vec3::ZERO;
                                     }
+                                }
                                 st.alpha = force::ALPHA_REHEAT.max(0.35);
                             }
                             DragMode::Orbit => {
@@ -1230,12 +1231,13 @@ impl View {
                 // never pinned and reheating a layout that nobody moved made the
                 // graph jog ~11px on every click.
                 if drag.moved
-                    && let DragMode::Node(index) = drag.mode {
-                        if let Some(body) = st.scene.bodies.get_mut(index) {
-                            body.pinned = false;
-                        }
-                        st.alpha = force::ALPHA_REHEAT;
+                    && let DragMode::Node(index) = drag.mode
+                {
+                    if let Some(body) = st.scene.bodies.get_mut(index) {
+                        body.pinned = false;
                     }
+                    st.alpha = force::ALPHA_REHEAT;
+                }
                 if drag.moved {
                     None
                 } else {

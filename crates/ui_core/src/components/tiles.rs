@@ -559,10 +559,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             if ks.len() < before {
                 // A removal addresses items by key (ADR 0031 §4): everything behind the one that
                 // left keeps its key and its turn. Only a stage whose item is gone goes blank.
-                if on
-                    .get_untracked()
-                    .is_some_and(|k| !ks.contains(&k))
-                {
+                if on.get_untracked().is_some_and(|k| !ks.contains(&k)) {
                     on.set(None);
                 }
                 let seen = shown.get_untracked().min(ks.len());
@@ -892,7 +889,10 @@ mod tests {
         );
 
         // Removing the head renames nothing behind it.
-        assert_eq!(tile_keys(std::slice::from_ref(&b), &mut born), vec!["56459"]);
+        assert_eq!(
+            tile_keys(std::slice::from_ref(&b), &mut born),
+            vec!["56459"]
+        );
 
         // An entry that names nothing borrows its arrival position, once.
         let x = anon();

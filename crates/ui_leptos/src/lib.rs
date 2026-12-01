@@ -152,11 +152,12 @@ fn lifecycle(open: Option<u32>, close: Option<u32>) -> std::rc::Rc<dyn Fn(bool)>
             if let Some(id) = open {
                 OPEN_HOOKS.with(|table| {
                     if let Some(callback) = table.borrow().get(&id)
-                        && let Err(e) = callback.call1(&JsValue::NULL, &uplink_handle()) {
-                            web_sys::console::warn_1(&JsValue::from_str(&format!(
-                                "fluxen: hooks.open threw: {e:?}"
-                            )));
-                        }
+                        && let Err(e) = callback.call1(&JsValue::NULL, &uplink_handle())
+                    {
+                        web_sys::console::warn_1(&JsValue::from_str(&format!(
+                            "fluxen: hooks.open threw: {e:?}"
+                        )));
+                    }
                 });
             }
         } else if let Some(id) = close {
@@ -177,11 +178,12 @@ fn create_observer(id: u32) -> std::sync::Arc<dyn Fn(&accrete::Accrete) + Send +
         };
         CREATE_HOOKS.with(|table| {
             if let Some(callback) = table.borrow().get(&id)
-                && let Err(e) = callback.call1(&JsValue::NULL, &js) {
-                    web_sys::console::warn_1(&JsValue::from_str(&format!(
-                        "fluxen: hooks.create threw: {e:?}"
-                    )));
-                }
+                && let Err(e) = callback.call1(&JsValue::NULL, &js)
+            {
+                web_sys::console::warn_1(&JsValue::from_str(&format!(
+                    "fluxen: hooks.create threw: {e:?}"
+                )));
+            }
         });
     })
 }
@@ -268,7 +270,13 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<(), JsValue>
 }
 
 /// The ids a mount's hooks resolved to: slots, dests, then `create`/`open`/`close`.
-type HookIds = (Vec<(String, u32)>, Vec<(String, u32)>, Option<u32>, Option<u32>, Option<u32>);
+type HookIds = (
+    Vec<(String, u32)>,
+    Vec<(String, u32)>,
+    Option<u32>,
+    Option<u32>,
+    Option<u32>,
+);
 
 /// Read `hooks.slots` / `hooks.dests` off the mount options: keep the functions here, hand the context
 /// their ids. A key that is present but not a function is a refusal, not a silent skip — the same rule

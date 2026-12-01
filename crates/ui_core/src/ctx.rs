@@ -751,10 +751,7 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                     r
                 } else {
                     let slot = ctx.slot_for_data(&x.slot);
-                    match slot
-                        .get_untracked()
-                        .map(std::sync::Arc::unwrap_or_clone)
-                    {
+                    match slot.get_untracked().map(std::sync::Arc::unwrap_or_clone) {
                         Some(mut d) => {
                             let r = apply_patch(&mut d, x);
                             if r.is_err() {
@@ -807,10 +804,14 @@ fn typing() -> Option<Typing> {
             i.selection_start().ok().flatten(),
             i.selection_end().ok().flatten(),
         ))
-    } else { el.dyn_ref::<web_sys::HtmlTextAreaElement>().map(|t| (
-            t.selection_start().ok().flatten(),
-            t.selection_end().ok().flatten(),
-        )) };
+    } else {
+        el.dyn_ref::<web_sys::HtmlTextAreaElement>().map(|t| {
+            (
+                t.selection_start().ok().flatten(),
+                t.selection_end().ok().flatten(),
+            )
+        })
+    };
     Some(Typing { el, caret })
 }
 

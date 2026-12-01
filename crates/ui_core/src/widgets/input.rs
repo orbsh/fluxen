@@ -232,9 +232,10 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
                 }
             }
             if let Some(el) = node_area.get_untracked()
-                && el.value() != want {
-                    el.set_value(&want);
-                }
+                && el.value() != want
+            {
+                el.set_value(&want);
+            }
         });
     }
 
