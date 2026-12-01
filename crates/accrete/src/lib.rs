@@ -1544,7 +1544,9 @@ impl Accrete {
                     s.push_str(&t);
                     Some(Value::String(std::mem::take(s)))
                 }
-                other => Some(Value::String(other.to_string())),
+                // A non-string token into a string target is a producer error: refuse it
+                // (None -> "unsupported append") rather than replace the accumulated stream.
+                _ => None,
             },
             Value::Array(mut a) => {
                 a.push(value);

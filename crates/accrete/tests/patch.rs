@@ -66,6 +66,20 @@ fn append_string_value() {
 }
 
 #[test]
+fn append_non_string_to_string_is_refused() {
+    // A token stream accumulates strings; a non-string token is a producer error.
+    // It must not silently replace what was accumulated (ADR 0005's Concat lineage):
+    // appending 42 to "hello" used to yield "42", losing the stream.
+    let mut b = row();
+    assert!(b.append_at("/source/default", json!(42)).is_err());
+    assert_eq!(
+        default_of(&b),
+        json!("hello"),
+        "the accumulated string survives a refused token"
+    );
+}
+
+#[test]
 fn append_array_value() {
     // A literal list channel: no slot, `default` is the array itself.
     let mut b = accrete(json!({
