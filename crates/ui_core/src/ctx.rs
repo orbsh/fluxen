@@ -894,6 +894,7 @@ mod slots {
             let refs = &*refs;
             REFS.with(|r| {
                 let mut graph = r.borrow_mut();
+                let previous = graph.get(slot).cloned();
                 if replacing {
                     graph.insert(slot.to_string(), refs.clone());
                 } else {
@@ -905,6 +906,16 @@ mod slots {
                 let mut path = vec![slot.to_string()];
                 let mut seen = HashSet::from([slot.to_string()]);
                 if walk(&graph, slot, slot, &mut path, &mut seen) {
+                    // Roll the edit back: a refused write must not leave an edge behind, or a later
+                    // valid write is refused as a cycle the data does not contain (M13).
+                    match previous {
+                        Some(previous) => {
+                            graph.insert(slot.to_string(), previous);
+                        }
+                        None => {
+                            graph.remove(slot);
+                        }
+                    }
                     Some(path)
                 } else {
                     None
@@ -1253,6 +1264,26 @@ mod slots_seam_tests {
         assert!(
             apply_dests(&[("foo".to_string(), refuse)], "foo", Value::Null).is_none(),
             "a Drop rewriter refuses the frame"
+        );
+    }
+
+    /// M13: a refused write must not leave its edge behind. With the edge left in, a later valid
+    /// write is refused as a cycle the data does not contain.
+    #[test]
+    fn a_rejected_cycle_leaves_no_stale_edge() {
+        let reads = |slot: &str| -> Accrete {
+            serde_json::from_value(serde_json::json!({"type": "text", "source": {"slot": slot}}))
+                .unwrap()
+        };
+        // Real edges: m13_b -> m13_a, m13_c -> m13_a.
+        assert!(super::slots::note("m13_b", &reads("m13_a"), true).is_none());
+        assert!(super::slots::note("m13_c", &reads("m13_a"), true).is_none());
+        // m13_a -> m13_b would close m13_b -> m13_a: refused.
+        assert!(super::slots::note("m13_a", &reads("m13_b"), true).is_some());
+        // m13_b -> m13_c is valid: it only loops if the refused m13_a -> m13_b edge stayed.
+        assert!(
+            super::slots::note("m13_b", &reads("m13_c"), true).is_none(),
+            "a valid write refused by a stale edge from the rejected cycle"
         );
     }
 }
