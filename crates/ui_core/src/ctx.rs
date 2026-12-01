@@ -109,6 +109,22 @@ pub struct LeptosTransport {
     pub frame: RwSignal<Vec<Vec<u8>>>,
 }
 
+/// Apply the host's uplink rewriters (ADR 0047 §5): a matcher for `name` runs before `"*"`,
+/// and `None` leaves the payload as it is.
+fn apply_dests(dests: &[(String, DestRewriter)], name: &str, mut content: Value) -> Value {
+    // Named matchers first, then `"*"` (ADR 0047 §5). Within each group, registration order.
+    for (_, rewrite) in dests
+        .iter()
+        .filter(|(w, _)| w == name)
+        .chain(dests.iter().filter(|(w, _)| w == "*"))
+    {
+        if let Some(replaced) = rewrite(name, content.clone()) {
+            content = replaced;
+        }
+    }
+    content
+}
+
 impl Ctx {
     /// Assembly: pass in an already connected transport (lib.rs picks the implementation per feature).
     /// Framework bridge: `spawn_local` reads the stream and writes the `frame` signal, and an Effect consumes, decodes and dispatches.
@@ -187,14 +203,7 @@ impl Ctx {
         // after any name that matches. `None` means "leave it alone", which is why a rewriter that only
         // wants to look costs nothing. Synchronous by necessity — the frame cannot leave without an
         // answer — but it blocks this frame only, never a render.
-        let mut content = content;
-        for (watched, rewrite) in &self.hooks.dests {
-            if watched == "*" || watched == name {
-                if let Some(replaced) = rewrite(name, content.clone()) {
-                    content = replaced;
-                }
-            }
-        }
+        let content = apply_dests(&self.hooks.dests, name, content);
         self.transport
             .inner
             .emit(transport::Event {
@@ -1054,11 +1063,14 @@ mod config_tests {
 
 #[cfg(test)]
 mod slots_seam_tests {
-    use super::{Ctx, Hooks, LeptosTransport, SlotObserver, dispatch_msg};
+    use super::{
+        Ctx, DestRewriter, Hooks, LeptosTransport, SlotObserver, apply_dests, dispatch_msg,
+    };
     use accrete::Accrete;
     use content::codec::ActiveCodec;
     use content::{Content, Influx, PatchKind, PatchOp};
     use leptos::prelude::*;
+    use serde_json::Value;
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
     use transport::Transport;
@@ -1189,5 +1201,30 @@ mod slots_seam_tests {
                 "a remote patch must reach the host's slots seam"
             );
         });
+    }
+
+    /// ADR 0047 §5: a rewriter registered for the exact name runs before the `"*"` one,
+    /// whatever order they were registered in. Registration order let a wildcard that was
+    /// added first rewrite before the named one.
+    #[test]
+    fn named_dests_run_before_the_wildcard() {
+        let log: Arc<Mutex<Vec<&'static str>>> = Arc::default();
+        let mk = |tag: &'static str| {
+            let l = Arc::clone(&log);
+            Arc::new(move |_: &str, _: Value| {
+                l.lock().unwrap().push(tag);
+                None
+            }) as DestRewriter
+        };
+        let dests = vec![
+            ("*".to_string(), mk("star")),
+            ("foo".to_string(), mk("foo")),
+        ];
+        let _ = apply_dests(&dests, "foo", Value::Null);
+        assert_eq!(
+            log.lock().unwrap().as_slice(),
+            ["foo", "star"],
+            "a named rewriter runs before the wildcard"
+        );
     }
 }
