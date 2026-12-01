@@ -8,13 +8,6 @@
     clippy::unwrap_in_result,
     clippy::panic_in_result_fn
 )]
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unwrap_in_result,
-    clippy::panic_in_result_fn
-)]
 
 use content::codec::{ActiveCodec, CodecType};
 use content::{AppendOp, Content, Influx, MoveOp, PatchKind, PatchOp, RemoveOp};
@@ -205,11 +198,11 @@ fn decode_auto_accepts_json_and_cbor_regardless_of_self() {
         let b: Frame<Payload> = c.decode_auto(&cbor_bytes).expect("cbor auto");
         assert_eq!(
             serde_json::to_value(&a).unwrap(),
-            serde_json::to_value(&sample()).unwrap()
+            serde_json::to_value(sample()).unwrap()
         );
         assert_eq!(
             serde_json::to_value(&b).unwrap(),
-            serde_json::to_value(&sample()).unwrap()
+            serde_json::to_value(sample()).unwrap()
         );
     }
 }
@@ -233,7 +226,7 @@ fn decode_auto_skips_leading_whitespace_on_json() {
     let decoded: Frame<Payload> = c.decode_auto(&padded).expect("leading whitespace");
     assert_eq!(
         serde_json::to_value(&decoded).unwrap(),
-        serde_json::to_value(&sample()).unwrap()
+        serde_json::to_value(sample()).unwrap()
     );
 }
 

@@ -8,13 +8,6 @@
     clippy::unwrap_in_result,
     clippy::panic_in_result_fn
 )]
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unwrap_in_result,
-    clippy::panic_in_result_fn
-)]
 
 use accrete::{Accrete, AccreteOps};
 use serde_json::json;
