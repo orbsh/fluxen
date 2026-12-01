@@ -719,6 +719,8 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                     let r = apply_patch(&mut d, x);
                     // Write back to the layout signal, otherwise the reactive root (lib.rs tracked get) never rebuilds
                     if r.is_ok() {
+                        // A patch can plant a stamp; expand before write-back (M12).
+                        expand_warn(&mut d);
                         ctx.layout.set(d);
                     }
                     r
@@ -731,7 +733,14 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                         .find(|i| i.get_id().as_deref() == Some(id.as_str()))
                     {
                         // Rows are shared: change in place when exclusive, clone just this row when someone else still holds it.
-                        Some(row) => apply_patch(std::sync::Arc::make_mut(row), x),
+                        Some(row) => {
+                            let row = std::sync::Arc::make_mut(row);
+                            let r = apply_patch(row, x);
+                            if r.is_ok() {
+                                expand_warn(row);
+                            }
+                            r
+                        }
                         None => Err(format!("no row {id:?} in {:?}", x.slot)),
                     };
                     if r.is_ok() {
@@ -748,15 +757,20 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                             let r = apply_patch(&mut d, x);
                             if r.is_err() {
                                 r
-                            } else if let Some(path) = slots::note(&x.slot, &d, true) {
-                                // A patch changes the slot's references too: run the same write-time
-                                // cycle check a `set` runs (M13b). Otherwise a patch installing a
-                                // self-referencing source is only caught at render depth 64.
-                                Err(format!("would close a cycle: {}", path.join(" -> ")))
                             } else {
-                                // Same seam as `set`: the patched value reaches the host's observer.
-                                ctx.set(&x.slot, d);
-                                Ok(())
+                                // A patch can plant a stamp: expand it before the cycle check and the
+                                // write, or it renders as an empty div (M12).
+                                expand_warn(&mut d);
+                                if let Some(path) = slots::note(&x.slot, &d, true) {
+                                    // A patch changes the slot's references too: run the same write-time
+                                    // cycle check a `set` runs (M13b). Otherwise a patch installing a
+                                    // self-referencing source is only caught at render depth 64.
+                                    Err(format!("would close a cycle: {}", path.join(" -> ")))
+                                } else {
+                                    // Same seam as `set`: the patched value reaches the host's observer.
+                                    ctx.set(&x.slot, d);
+                                    Ok(())
+                                }
                             }
                         }
                         None => Err(format!("no data slot {:?}", x.slot)),
@@ -841,6 +855,17 @@ fn apply_patch(target: &mut Accrete, p: &content::PatchOp) -> Result<(), String>
     match p.op {
         PatchKind::Replace => target.replace_at(&p.path, p.value.clone()),
         PatchKind::Append => target.append_at(&p.path, p.value.clone()),
+    }
+}
+
+/// Expand any `$stamp` nodes a patch planted, before the value is written or rendered (ADR 0037).
+/// An unexpanded stamp renders as an empty div with no warn.
+fn expand_warn(d: &mut Accrete) {
+    let env = TMPL
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    for w in d.expand(&env) {
+        tracing::warn!("{w}");
     }
 }
 
@@ -1346,6 +1371,69 @@ mod slots_seam_tests {
                 kept.get_source().and_then(|b| b.slot.clone()).as_deref(),
                 Some("m13b_q"),
                 "the refused patch must not have installed the self-reference"
+            );
+        });
+    }
+
+    /// M12: a patch is a first-class write path and can plant a `$stamp`. The patched value must be
+    /// expanded before it renders, or the stamp is a silent empty div (ADR 0037).
+    #[test]
+    fn a_patch_that_plants_a_stamp_expands_it() {
+        let owner = Owner::new();
+        owner.with(|| {
+            super::TMPL
+                .write()
+                .unwrap()
+                .register(
+                    "m12_stamp",
+                    &[],
+                    &serde_json::json!({"type": "text", "source": {"default": "hi"}}),
+                )
+                .unwrap();
+            let ctx = Ctx {
+                transport: LeptosTransport {
+                    inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(StubTransport)),
+                    frame: RwSignal::new(Vec::new()),
+                },
+                codec: ActiveCodec::Json,
+                layout: RwSignal::new(Accrete::text(Default::default())),
+                data: RwSignal::new(HashMap::new()),
+                list: RwSignal::new(HashMap::new()),
+                vals: RwSignal::new(HashMap::new()),
+                config: RwSignal::new(None),
+                drag: RwSignal::new(None),
+                owner: Owner::current().unwrap(),
+                loom: None,
+                hooks: Hooks::default(),
+                pending: RwSignal::new(HashMap::new()),
+            };
+            dispatch_msg(
+                &[Content::Set(Influx {
+                    slot: "m12".into(),
+                    data: serde_json::from_value(
+                        serde_json::json!({"type": "tiles", "children": []}),
+                    )
+                    .unwrap(),
+                })],
+                &ctx,
+            );
+            // Append a stamp node to the tiles' children; it must be expanded, not left as a stamp.
+            dispatch_msg(
+                &[Content::Patch(PatchOp {
+                    slot: "m12".into(),
+                    id: None,
+                    path: "/children".into(),
+                    op: PatchKind::Append,
+                    value: serde_json::json!({"type": "stamp", "name": "m12_stamp", "data": {}}),
+                })],
+                &ctx,
+            );
+            let kept = ctx.slot_for_data("m12").get_untracked().unwrap();
+            let child = kept.borrow_children().and_then(|c| c.first());
+            assert!(child.is_some(), "the appended child exists");
+            assert!(
+                !matches!(child.unwrap(), Accrete::stamp(_)),
+                "a patched stamp must be expanded before it renders"
             );
         });
     }
