@@ -195,8 +195,8 @@ impl Backoff {
     /// (wasm has no entropy source here worth trusting; the caller passes what it has).
     ///
     /// `attempt = 1` → `base`, 2 → `2·base`, … capped at `max`; then jitter subtracts up to
-    /// `jitter_percent` of that. The result is never below `base / 2`, so a jittered schedule cannot
-    /// collapse into a busy loop.
+    /// `jitter_percent` of that. The result is never below `base / 2`, and never below one tick —
+    /// a jittered schedule cannot collapse into a busy loop even when `base` is one.
     pub fn wait_ms(&self, attempt: u32, roll: u32) -> u64 {
         let base = self.base_ms.max(1);
         let max = self.max_ms.max(base);
@@ -207,7 +207,7 @@ impl Backoff {
             .saturating_mul(pct)
             .saturating_mul(u64::from(roll.min(100)))
             / 10_000;
-        raw.saturating_sub(cut).max(base / 2)
+        raw.saturating_sub(cut).max((base / 2).max(1))
     }
 }
 
@@ -250,6 +250,21 @@ mod tests {
             jitter_percent: 0,
         };
         assert_eq!(b.wait_ms(1, 0), 1);
+    }
+
+    #[test]
+    fn a_one_tick_base_with_full_jitter_still_waits_one_tick() {
+        // base=1 → base/2 = 0; a full jitter cut would floor at 0, a busy loop. The floor
+        // is at least one tick even when the base is one.
+        let b = Backoff {
+            base_ms: 1,
+            max_ms: 4,
+            jitter_percent: 100,
+        };
+        for attempt in 1..=2 {
+            let waited = b.wait_ms(attempt, 100);
+            assert!(waited >= 1, "attempt {attempt} waited {waited} ms");
+        }
     }
 
     #[test]
