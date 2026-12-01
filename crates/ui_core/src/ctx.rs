@@ -746,11 +746,18 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                     {
                         Some(mut d) => {
                             let r = apply_patch(&mut d, x);
-                            if r.is_ok() {
+                            if r.is_err() {
+                                r
+                            } else if let Some(path) = slots::note(&x.slot, &d, true) {
+                                // A patch changes the slot's references too: run the same write-time
+                                // cycle check a `set` runs (M13b). Otherwise a patch installing a
+                                // self-referencing source is only caught at render depth 64.
+                                Err(format!("would close a cycle: {}", path.join(" -> ")))
+                            } else {
                                 // Same seam as `set`: the patched value reaches the host's observer.
                                 ctx.set(&x.slot, d);
+                                Ok(())
                             }
-                            r
                         }
                         None => Err(format!("no data slot {:?}", x.slot)),
                     }
@@ -1094,7 +1101,7 @@ mod slots_seam_tests {
         Ctx, DestRewrite, DestRewriter, Hooks, LeptosTransport, SlotObserver, apply_dests,
         dispatch_msg,
     };
-    use accrete::Accrete;
+    use accrete::{Accrete, AccreteOps};
     use content::codec::ActiveCodec;
     use content::{Content, Influx, PatchKind, PatchOp};
     use leptos::prelude::*;
@@ -1285,5 +1292,61 @@ mod slots_seam_tests {
             super::slots::note("m13_b", &reads("m13_c"), true).is_none(),
             "a valid write refused by a stale edge from the rejected cycle"
         );
+    }
+
+    /// M13b: a patch changes a slot's references too. A patch that installs a self-referencing
+    /// source must be refused at the write, not caught later at render depth 64.
+    #[test]
+    fn a_patch_that_would_close_a_cycle_is_refused() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = Ctx {
+                transport: LeptosTransport {
+                    inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(StubTransport)),
+                    frame: RwSignal::new(Vec::new()),
+                },
+                codec: ActiveCodec::Json,
+                layout: RwSignal::new(Accrete::text(Default::default())),
+                data: RwSignal::new(HashMap::new()),
+                list: RwSignal::new(HashMap::new()),
+                vals: RwSignal::new(HashMap::new()),
+                config: RwSignal::new(None),
+                drag: RwSignal::new(None),
+                owner: Owner::current().unwrap(),
+                loom: None,
+                hooks: Hooks::default(),
+                pending: RwSignal::new(HashMap::new()),
+            };
+            let node = |slot: &str| -> Accrete {
+                serde_json::from_value(
+                    serde_json::json!({"type": "text", "source": {"slot": slot}}),
+                )
+                .unwrap()
+            };
+            dispatch_msg(
+                &[Content::Set(Influx {
+                    slot: "m13b_p".into(),
+                    data: node("m13b_q"),
+                })],
+                &ctx,
+            );
+            // Patch m13b_p's source slot to itself: p -> p is a cycle; the write must be refused.
+            dispatch_msg(
+                &[Content::Patch(PatchOp {
+                    slot: "m13b_p".into(),
+                    id: None,
+                    path: "/source/slot".into(),
+                    op: PatchKind::Replace,
+                    value: serde_json::json!("m13b_p"),
+                })],
+                &ctx,
+            );
+            let kept = ctx.slot_for_data("m13b_p").get_untracked().unwrap();
+            assert_eq!(
+                kept.get_source().and_then(|b| b.slot.clone()).as_deref(),
+                Some("m13b_q"),
+                "the refused patch must not have installed the self-reference"
+            );
+        });
     }
 }
