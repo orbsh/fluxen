@@ -857,7 +857,7 @@ fn size_at_least_one<'de, D: serde::Deserializer<'de>>(d: D) -> Result<usize, D:
 /// an item gets there: a clock this node owns, or a slot the world writes. Omitted = no stepping.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(untagged)]
+#[serde(untagged, deny_unknown_fields)]
 pub enum Step {
     /// `{timer: 4000}` — ms between turns. One clock per node, stopped when the node goes away:
     /// rotation, dwell and "newest on top" are all this.
