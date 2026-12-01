@@ -463,6 +463,7 @@ pub struct ForceGraphStyle {
     /// Repulsion; a negative value = pushing each other apart.
     pub charge: f32,
     pub link_distance: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub link_strength: Option<f32>,
     pub velocity_decay: f32,
     /// An always-on name label layer.
@@ -1053,6 +1054,7 @@ pub struct ButtonAttr {
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
 pub struct Button {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<ButtonAttr>,
@@ -1101,6 +1103,7 @@ pub struct Image {
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
 #[serde(deny_unknown_fields)]
 pub struct Input {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     /// The field's name inside an enclosing loom: the loom packs this tag
     /// as the key, so the sink's address no longer names the field.
