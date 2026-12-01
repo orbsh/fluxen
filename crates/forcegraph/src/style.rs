@@ -243,8 +243,10 @@ mod tests {
     /// lighter one, or the switch does nothing but rename a colour.
     #[test]
     fn both_palettes_are_muted_and_the_dark_one_is_lighter() {
-        let mut style = Style::default();
-        style.theme = Theme::Light;
+        let mut style = Style {
+            theme: Theme::Light,
+            ..Default::default()
+        };
         let lum = |c: [f32; 3]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
         let chroma = |c: [f32; 3]| {
             let hi = c.iter().copied().fold(0.0_f32, f32::max);

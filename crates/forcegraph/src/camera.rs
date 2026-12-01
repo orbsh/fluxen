@@ -268,19 +268,23 @@ mod tests {
 
     #[test]
     fn points_behind_the_camera_are_not_projected() {
-        let mut cam = Camera::default();
-        cam.forward = Vec3::new(0.0, 0.0, -1.0);
-        cam.up = Vec3::UP;
+        let cam = Camera {
+            forward: Vec3::new(0.0, 0.0, -1.0),
+            up: Vec3::UP,
+            ..Default::default()
+        };
         let behind = cam.eye() + Vec3::new(0.0, 0.0, 10.0);
         assert!(cam.project((800.0, 600.0), behind).is_none());
     }
 
     #[test]
     fn right_of_target_lands_right_of_centre() {
-        let mut cam = Camera::default();
-        cam.forward = Vec3::new(0.0, 0.0, -1.0);
-        cam.up = Vec3::UP;
-        cam.distance = 100.0;
+        let cam = Camera {
+            forward: Vec3::new(0.0, 0.0, -1.0),
+            up: Vec3::UP,
+            distance: 100.0,
+            ..Default::default()
+        };
         let right = cam.target + Vec3::new(10.0, 0.0, 0.0);
         let screen = cam.project((800.0, 600.0), right).unwrap();
         assert!(screen.x > 400.0, "{screen:?}");

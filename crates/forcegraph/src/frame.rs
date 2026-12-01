@@ -614,8 +614,10 @@ mod tests {
     #[test]
     fn a_frame_has_one_instance_per_node_and_per_link() {
         let scene = scene_of(3, &[("n0", "n1"), ("n1", "n2")]);
-        let mut style = Style::default();
-        style.link_shape = LinkShape::Straight;
+        let mut style = Style {
+            link_shape: LinkShape::Straight,
+            ..Default::default()
+        };
         let frame = build(&Camera::default(), (800.0, 600.0), 1.0, &scene, &style);
         assert_eq!(frame.nodes.len(), 3);
         assert_eq!(frame.links.len(), 2);
@@ -776,13 +778,17 @@ mod tests {
         scene.bodies[1].pos = Vec3::new(120.0, 0.0, 0.0);
         let camera = Camera::default();
 
-        let mut straight = Style::default();
-        straight.link_shape = LinkShape::Straight;
+        let straight = Style {
+            link_shape: LinkShape::Straight,
+            ..Default::default()
+        };
         let straight_links = build(&camera, (800.0, 600.0), 1.0, &scene, &straight).links;
         assert_eq!(straight_links.len(), 1, "a straight link is one quad");
 
-        let mut routed = Style::default();
-        routed.link_shape = LinkShape::Axes;
+        let mut routed = Style {
+            link_shape: LinkShape::Axes,
+            ..Default::default()
+        };
         let links = build(&camera, (800.0, 600.0), 1.0, &scene, &routed).links;
         assert_eq!(links.len(), CURVE_SEGMENTS, "a curve is sampled");
 
@@ -867,8 +873,10 @@ mod tests {
         let scene = scene_of(2, &[]);
         let camera = Camera::default();
 
-        let mut light = Style::default();
-        light.theme = crate::style::Theme::Light;
+        let light = Style {
+            theme: crate::style::Theme::Light,
+            ..Default::default()
+        };
         assert!(
             build(&camera, (800.0, 600.0), 1.0, &scene, &light)
                 .cores
@@ -958,8 +966,10 @@ mod tests {
             ids: vec!["n0".to_string()],
             ..Default::default()
         });
-        let mut style = Style::default();
-        style.highlight_reach = false;
+        let mut style = Style {
+            highlight_reach: false,
+            ..Default::default()
+        };
         let dim_off = build(&camera, (800.0, 600.0), 1.0, &scene, &style);
         // Node 0 is the highlighted one and legitimately brighter; the rest must
         // be untouched.

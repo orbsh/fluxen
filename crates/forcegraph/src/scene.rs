@@ -493,6 +493,7 @@ mod tests {
     }
 
     /// The clock keeps one phase per highlighted node, wraps instead of growing
+    #[test]
     fn the_breath_clock_wraps_and_never_resets() {
         let mut scene = Scene::default();
         scene.advance_glow(0.85);

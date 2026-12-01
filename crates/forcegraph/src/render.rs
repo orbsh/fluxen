@@ -450,10 +450,10 @@ fn core_texture(context: &Context) -> Texture2DRef {
     )
 }
 
-/// A ring: transparent in the middle, brightest at 0.62 of the radius, empty at
-/// the rim. The quad can then be scaled freely — the ring's width in *world*
-/// terms grows with it, which is what makes it read as spreading rather than as
-/// a picture being zoomed.
+// A ring: transparent in the middle, brightest at 0.62 of the radius, empty at
+// the rim. The quad can then be scaled freely — the ring's width in *world*
+// terms grows with it, which is what makes it read as spreading rather than as
+// a picture being zoomed.
 
 /// A halo does not write depth and is not culled from the transparent pass; the
 /// blend is chosen per frame, because light and tint are not interchangeable.
@@ -492,11 +492,11 @@ fn tint_blend() -> Blend {
     }
 }
 
-/// An annulus in the XY plane, outer radius 1. A ripple is a *ring*, so it is
-/// built as geometry: a ring drawn by sampling a radial texture depends on the
-/// sampler, on mip selection and on the texels surviving magnification, and a
-/// texture that samples as nothing looks exactly like a mesh that was never
-/// drawn.
+// An annulus in the XY plane, outer radius 1. A ripple is a *ring*, so it is
+// built as geometry: a ring drawn by sampling a radial texture depends on the
+// sampler, on mip selection and on the texels surviving magnification, and a
+// texture that samples as nothing looks exactly like a mesh that was never
+// drawn.
 
 /// Centred unit square with uv across it — the halo's geometry.
 fn centered_quad() -> CpuMesh {

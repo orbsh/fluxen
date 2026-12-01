@@ -80,12 +80,12 @@ pub fn start() {
     }
 }
 
-/// Mount explicitly: `await mount(document.querySelector('#app'), { host, path, codec, query, config,
-/// policy, transport })`.
-///
-/// Nothing is read from `document.location` (ADR-0046): the host knows its own address, its own session
-/// and its own storage, so it passes `codec` and puts anything else the socket needs — a token included,
-/// because a token is just one more query parameter — into `query`. The boot joins and escapes them.
+// Mount explicitly: `await mount(document.querySelector('#app'), { host, path, codec, query, config,
+// policy, transport })`.
+//
+// Nothing is read from `document.location` (ADR-0046): the host knows its own address, its own session
+// and its own storage, so it passes `codec` and puts anything else the socket needs — a token included,
+// because a token is just one more query parameter — into `query`. The boot joins and escapes them.
 // --- the host's hooks: JS functions live here, the context holds only ids ------------------------
 //
 // `Ctx` is captured by view closures, so it must be `Send + Sync`, and a `js_sys::Function` is
@@ -354,6 +354,8 @@ fn collect_hooks(
 }
 
 /// One boot for both entrances: resolve, open the socket, mount the root, publish the uplink handle.
+// The eight pieces are the host's four seams plus the address; a struct would only move them.
+#[allow(clippy::too_many_arguments)]
 fn boot(
     el: web_sys::HtmlElement,
     opts: Option<Opts>,
