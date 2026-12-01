@@ -68,6 +68,30 @@
 - [ ] 图里的 canvas 不跟随暗色：坐标轴、图例标签的颜色来自 G2 的默认主题（浅色），页面切到暗色时轴上的字几乎看不见（2026-11-26 实测）。模块外的界面已经全部走 token（ADR 0055），画布里的这一层还没接——它要么读同一个 `--fg`，要么由帧指定主题，二选一，未定
 - [ ] 模块实例在宿主重建或换布局后不进 `unmount` — 2026-10-23 实测，未修；2026-11-25 复核：`on_cleanup` 已按实例登记 `unmount(cid)`（`components/canvas.rs`），宿主重建时是否真的触发仍未测
 
+## 审计（2026-12-01）
+
+全仓审计（门禁 + 缺陷扫描，四个只读审查员）后落地的东西，和它没有做完的部分。逐条证据在 `~/.hermes/cache/scratch/fluxen-audit-20261201/`（`parent-findings.md`、`r1-protocol.md`、`r2-ui-core.md`）。
+
+### 已落地
+
+- 门禁：`cargo fmt --all`（51 文件）、12 处测试的 lint 逃逸头、`schema.rs` 两处窄 allow；`.github/workflows/check.yml` 三门（fmt / clippy / test，**不含** `-D warnings`）
+- HIGH 6：H-1 `append_at` 非字符串臂返回 `None`；H-4 `tile_keys` 滤空 id；H-6 `build_ws_url` 抽纯函数（secure → wss）；H-3 `Content::Set`/data-slot Patch 走 `ctx.set`；H-5 forcegraph 空批守卫（连同 wasm 测试架）；H-2 死链结束 attempt（`Shared.done` + generation 守卫）
+- 权威冲突终态化：A-5 ADR 0017 §4 指向原生后继；A-1 地址不是来源（ADR 0045 §2/§3、0046）；A-3a 具名 dest 先于 `*`；A-3b dest rewriter 抛错＝丢弃该帧（ADR 0047 §5，`DestRewrite::Keep/Replace/Drop`）；A-4 README 属性措辞、默认 codec `cbor`、去掉 replay 承诺
+- F 系：F5 重连补发按 codec 选帧型且全量计丢；F6 发送端 `RefCell` → `futures::lock::Mutex`；F10 `None` 的 id/strength 不上线；F12 `Step`/`PickerStated` `deny_unknown_fields`；F13 退避地板至少 1 tick；F21 `decode_auto` 接受前导空白的 JSON
+- M 系：M1 `value_of` 死 `Err` 臂；M7 `field_default` 读 `PickerKind`；M12 Patch 植入的 stamp 在写回前展开；M13 `slots::note` 事务化（拒环回滚）；M14 自带 sink 的 loom 自成语义；M4 canvas/panel 绑定带 `path` 并 `extract`；M5 frame 按 `scope` 读值面/数据面；M6 untagged 字段（input/picker/color）加 tracked 跟进；M8 锁定 loom 的 picker 行/color 滑块按锁阻断（div 的 `disabled` → `aria-disabled`）；M9 picker Escape 关闭；M10 color 面 `tabindex` + focus 打开；M11 drawer 竖向不再被 `align-items: stretch` 覆盖
+- 零警告：`cargo clippy --workspace --all-targets` 0 warning / 0 error；清掉未用依赖（workspace 的 gloo-net / indexmap / indoc / regex / chrono，content 的 serde_with / chrono，accrete 的 itertools 与 classify 门控的 regex），`[workspace.package]` 只剩无人继承的 rust-version，整段删；gloo-net 留在 transport-ws（`gloo_net` 真用）
+- ui_core 的 wasm 组件测试架：`crates/ui_core/tests/wasm_harness.rs`（`wasm-bindgen-test` + `run_in_browser`），一条探针 + 一条 mount 后读回 DOM
+- 状态：274 测试、0 警告、fmt clean、`ui-core` 与 `transport-ws` 的 wasm32 编译通过
+
+### 未完成
+
+- [ ] **A-2 协议改动**：`Transport` trait 改字节级（ADR 0040 §1/§3 + 0039 §3）。当前 trait 用 typed `Event{name,id,data}`、boot 只编码一次、3 处翻译；跨 crate，动之前先落 ADR
+- [ ] **第 5 步 ◇ 待复核 MED**：`r1-protocol.md` / `r2-ui-core.md` 里标 ◇ 的 MED 逐条复核，先剔除误报（已知 R4-H1、R4-M4、`0021 §2` 三条经源码核对不成立，R4-H2 与「最深 path」张冠李戴），再修真的
+- [ ] **LOW 清单**：`r1-protocol.md` 的 12 条低危项
+- [ ] **X1 跨仓（reflux）**：`www/static/vendor/fluxen/versions.json` 记 `rev "e9515ea-dirty"`（不可达）；vendored wasm 12,720,265 B 等同 fluxen `dist/` 的 **dev** 产物，release cdylib 是 6,796,632 B / gz 1,581,130 B；`scripts/ui_dist.py` 只 `trunk build --release`
+- [ ] **M6 / M8 无运行时测试**：两者是 Leptos Effect 与事件路径，native 跑不到；组件现在能 mount（harness 已就位），但测试里构造 `Ctx`（`Ctx::new` 会 `spawn_local`，`Ctx` 的字段是 crate 内可见）尚未接线
+- [ ] **M8 的「已用尽」外观**：`pointer-events: none` / 降透明度留给 CSS（`aria-disabled` 与行为阻断已落，视觉未落）
+
 ## 约定（非代码）
 
 - 流式行要带 `id`。
