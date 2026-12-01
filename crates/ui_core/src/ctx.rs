@@ -47,8 +47,16 @@ pub const DEFAULT_CONFIG_SLOT: &str = "__CONFIG__";
 /// copied, so the host registers one closure and every clone sees it.
 /// One slot observer: `(name, value)` after the write (ADR 0047 §4).
 pub type SlotObserver = std::sync::Arc<dyn Fn(&str, Option<&Accrete>) + Send + Sync>;
-/// One uplink rewriter: given `(dest, data)`, return a replacement payload or `None` to leave it.
-pub type DestRewriter = std::sync::Arc<dyn Fn(&str, Value) -> Option<Value> + Send + Sync>;
+/// What a dest rewriter decides (ADR 0047 §5): leave the payload, replace it, or drop the
+/// whole frame. `Drop` is the fail-closed answer when the rewriter threw — an un-rewritten
+/// payload is not a safe fallback for a rewriter that does redaction or auth.
+pub enum DestRewrite {
+    Keep,
+    Replace(Value),
+    Drop,
+}
+/// One uplink rewriter: given `(dest, data)`, decide the payload.
+pub type DestRewriter = std::sync::Arc<dyn Fn(&str, Value) -> DestRewrite + Send + Sync>;
 
 #[derive(Clone, Default)]
 pub struct Hooks {
@@ -111,18 +119,21 @@ pub struct LeptosTransport {
 
 /// Apply the host's uplink rewriters (ADR 0047 §5): a matcher for `name` runs before `"*"`,
 /// and `None` leaves the payload as it is.
-fn apply_dests(dests: &[(String, DestRewriter)], name: &str, mut content: Value) -> Value {
+fn apply_dests(dests: &[(String, DestRewriter)], name: &str, mut content: Value) -> Option<Value> {
     // Named matchers first, then `"*"` (ADR 0047 §5). Within each group, registration order.
+    // `Drop` ends the walk and refuses the frame — the fail-closed answer.
     for (_, rewrite) in dests
         .iter()
         .filter(|(w, _)| w == name)
         .chain(dests.iter().filter(|(w, _)| w == "*"))
     {
-        if let Some(replaced) = rewrite(name, content.clone()) {
-            content = replaced;
+        match rewrite(name, content.clone()) {
+            DestRewrite::Keep => {}
+            DestRewrite::Replace(replaced) => content = replaced,
+            DestRewrite::Drop => return None,
         }
     }
-    content
+    Some(content)
 }
 
 impl Ctx {
@@ -203,7 +214,12 @@ impl Ctx {
         // after any name that matches. `None` means "leave it alone", which is why a rewriter that only
         // wants to look costs nothing. Synchronous by necessity — the frame cannot leave without an
         // answer — but it blocks this frame only, never a render.
-        let content = apply_dests(&self.hooks.dests, name, content);
+        let Some(content) = apply_dests(&self.hooks.dests, name, content) else {
+            tracing::warn!(
+                "uplink {name:?} dropped: a dest rewriter refused the frame (ADR 0047 §5)"
+            );
+            return;
+        };
         self.transport
             .inner
             .emit(transport::Event {
@@ -1064,7 +1080,8 @@ mod config_tests {
 #[cfg(test)]
 mod slots_seam_tests {
     use super::{
-        Ctx, DestRewriter, Hooks, LeptosTransport, SlotObserver, apply_dests, dispatch_msg,
+        Ctx, DestRewrite, DestRewriter, Hooks, LeptosTransport, SlotObserver, apply_dests,
+        dispatch_msg,
     };
     use accrete::Accrete;
     use content::codec::ActiveCodec;
@@ -1213,7 +1230,7 @@ mod slots_seam_tests {
             let l = Arc::clone(&log);
             Arc::new(move |_: &str, _: Value| {
                 l.lock().unwrap().push(tag);
-                None
+                DestRewrite::Keep
             }) as DestRewriter
         };
         let dests = vec![
@@ -1225,6 +1242,17 @@ mod slots_seam_tests {
             log.lock().unwrap().as_slice(),
             ["foo", "star"],
             "a named rewriter runs before the wildcard"
+        );
+    }
+
+    /// ADR 0047 §5: a rewriter that refuses the frame (it threw) drops it. An un-rewritten
+    /// payload is not a safe fallback when the rewriter does redaction or auth.
+    #[test]
+    fn a_refusing_dest_rewriter_drops_the_frame() {
+        let refuse: DestRewriter = Arc::new(|_: &str, _: Value| DestRewrite::Drop);
+        assert!(
+            apply_dests(&[("foo".to_string(), refuse)], "foo", Value::Null).is_none(),
+            "a Drop rewriter refuses the frame"
         );
     }
 }

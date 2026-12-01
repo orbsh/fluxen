@@ -190,25 +190,36 @@ fn create_observer(id: u32) -> std::sync::Arc<dyn Fn(&accrete::Accrete) + Send +
 
 /// One uplink rewriter: `None` leaves the payload, a value replaces it (ADR 0047 §5).
 fn dest_rewriter(id: u32) -> ui_core::ctx::DestRewriter {
+    use ui_core::ctx::DestRewrite;
     std::sync::Arc::new(move |dest: &str, data: serde_json::Value| {
-        let ok = serde_wasm_bindgen::to_value(&data).ok()?;
-        let answered = DEST_HOOKS.with(|table| {
+        // Nothing to hand the host (unserializable, or no callback for this id): keep.
+        let Ok(ok) = serde_wasm_bindgen::to_value(&data) else {
+            return DestRewrite::Keep;
+        };
+        let Some(answered) = DEST_HOOKS.with(|table| {
             table
                 .borrow()
                 .get(&id)
                 .map(|callback| callback.call2(&JsValue::NULL, &JsValue::from_str(dest), &ok))
-        })?;
+        }) else {
+            return DestRewrite::Keep;
+        };
         match answered {
+            // `undefined`/`null` mean "leave it"; a value replaces the payload.
             Ok(value) if !value.is_undefined() && !value.is_null() => {
-                serde_wasm_bindgen::from_value(value).ok()
+                serde_wasm_bindgen::from_value(value)
+                    .map(DestRewrite::Replace)
+                    .unwrap_or(DestRewrite::Keep)
             }
+            // It threw: refuse the frame (ADR 0047 §5). An un-rewritten payload is not a safe
+            // fallback for a rewriter that redacts or authorizes — drop it, and say so.
             Err(e) => {
                 web_sys::console::warn_1(&JsValue::from_str(&format!(
-                    "fluxen: hooks.dests[{dest}] threw, the frame keeps its payload: {e:?}"
+                    "fluxen: hooks.dests[{dest}] threw — the frame is dropped: {e:?}"
                 )));
-                None
+                DestRewrite::Drop
             }
-            _ => None,
+            _ => DestRewrite::Keep,
         }
     })
 }
