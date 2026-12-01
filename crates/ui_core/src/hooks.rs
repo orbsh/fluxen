@@ -122,14 +122,17 @@ pub fn value_of(ctx: &Ctx, bind: Option<&Source>, tracked: bool) -> Option<Value
                 // The node's wire shape is one place a path can land; its PAYLOAD (`source.default`) is the
                 // other, and it is where a slot's value actually lives (ADR 0012). Options are read this way:
                 // the far side sends one node whose payload is the option object, and a page reads `/sketch`.
-                Err(_) => node
+                Err(e) => node
                     .get_source()
                     .and_then(|s| s.default.clone())
-                    .and_then(|d| extract(d, Some(&p.to_string()))),
-                Err(e) => {
-                    tracing::warn!("source {slot:?} path {p:?}: {e}");
-                    None
-                }
+                    .and_then(|d| extract(d, Some(&p.to_string())))
+                    .or_else(|| {
+                        // Both the wire shape and the payload missed: the path is wrong for this node.
+                        // Say so with the original miss — the earlier `Err(e)` arm was unreachable and
+                        // swallowed this text.
+                        tracing::warn!("source {slot:?} path {p:?}: {e}");
+                        None
+                    }),
             },
             // Same-slot pass-through: the row's own value, else our default.
             None => node
