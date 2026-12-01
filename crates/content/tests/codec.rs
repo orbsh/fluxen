@@ -222,6 +222,22 @@ fn decode_auto_rejects_garbage() {
 }
 
 #[test]
+fn decode_auto_skips_leading_whitespace_on_json() {
+    // A JSON frame may arrive with leading whitespace (a hand-written or pretty-printed
+    // sender). serde_json accepts it, so auto-detect must not refuse it as "not json/cbor".
+    let json_bytes = codec(CodecType::Json).encode(&sample()).unwrap();
+    let mut padded = Vec::new();
+    padded.extend_from_slice(b"\n\t ");
+    padded.extend_from_slice(&json_bytes);
+    let c = codec(CodecType::Cbor);
+    let decoded: Frame<Payload> = c.decode_auto(&padded).expect("leading whitespace");
+    assert_eq!(
+        serde_json::to_value(&decoded).unwrap(),
+        serde_json::to_value(&sample()).unwrap()
+    );
+}
+
+#[test]
 fn codec_type_from_str_accepts_both_names() {
     assert_eq!("json".parse::<CodecType>().unwrap(), CodecType::Json);
     assert_eq!("cbor".parse::<CodecType>().unwrap(), CodecType::Cbor);

@@ -93,15 +93,25 @@ impl ActiveCodec {
     /// with '{' and whose CBOR form is a map — is refused here with a message
     /// that names the reason instead of surfacing as a serde error.
     pub fn decode_auto<T: DeserializeOwned>(&self, bytes: &[u8]) -> Result<T, CodecError> {
-        match bytes.first() {
+        // A JSON frame may carry leading whitespace (a hand-written sender); serde_json
+        // accepts it, so decide on the first significant byte. CBOR arrays (0x80-0x9F) never
+        // start with an ASCII whitespace byte, so this only widens the JSON path.
+        let first = bytes.iter().copied().find(|b| !b.is_ascii_whitespace());
+        match first {
             Some(b'[') => Self::decode_json(bytes),
-            Some(b) if (0x80..=0x9F).contains(b) => Self::decode_cbor(bytes),
-            Some(b'{') | Some(0xA0..=0xBF) => Err(CodecError::Decode(
-                "frame is an envelope (map), not an action list — the envelope belongs to the host"
-                    .into(),
-            )),
+            Some(b) if (0x80..=0x9F).contains(&b) => Self::decode_cbor(bytes),
+            Some(b'{') => Err(Self::envelope()),
+            Some(b) if (0xA0..=0xBF).contains(&b) => Err(Self::envelope()),
             _ => Err(CodecError::Decode("frame not json/cbor".into())),
         }
+    }
+
+    /// The refusal for a `Message` envelope (map), which is the host's shape, not a frame.
+    fn envelope() -> CodecError {
+        CodecError::Decode(
+            "frame is an envelope (map), not an action list — the envelope belongs to the host"
+                .into(),
+        )
     }
 
     fn decode_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, CodecError> {
