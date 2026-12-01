@@ -28,9 +28,10 @@ use transport::{Event, Transport};
 
 type SharedRx = Rc<RefCell<futures::channel::mpsc::UnboundedReceiver<Vec<u8>>>>;
 
-/// WebSocket transport. wasm is single-threaded; `Rc<RefCell<...>>` holds both the send and receive ends.
+/// WebSocket transport. wasm is single-threaded; the send end is an async mutex (a `RefCell`
+/// held across `send().await` would panic if a second emit polled mid-send), the receive end an `Rc<RefCell<...>>`.
 pub struct WsTransport {
-    write: Rc<RefCell<SplitSink<WebSocket, Message>>>,
+    write: Rc<futures::lock::Mutex<SplitSink<WebSocket, Message>>>,
     rx: SharedRx,
     codec: ActiveCodec,
 }
@@ -56,7 +57,7 @@ impl WsTransport {
         });
 
         Ok(Self {
-            write: Rc::new(RefCell::new(write)),
+            write: Rc::new(futures::lock::Mutex::new(write)),
             rx: Rc::new(RefCell::new(rx)),
             codec,
         })
@@ -88,7 +89,8 @@ impl Transport for WsTransport {
             };
             let write = Rc::clone(&self.write);
             Box::pin(async move {
-                let _ = write.borrow_mut().send(msg).await;
+                let mut sink = write.lock().await;
+                let _ = sink.send(msg).await;
             })
         } else {
             Box::pin(async {})
