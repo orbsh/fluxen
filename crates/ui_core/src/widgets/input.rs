@@ -283,10 +283,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     let placeholder = value_of(&ctx, accrete.placeholder.as_ref(), false)
         .and_then(|d| d.as_str().map(String::from));
 
-    let ty = kind
-        .as_ref()
-        .map(|k| k.input_type())
-        .unwrap_or("text");
+    let ty = kind.as_ref().map(|k| k.input_type()).unwrap_or("text");
 
     if accrete.multiline {
         // A textarea shows its value as content; the display is a snapshot of the signal, which now
@@ -301,7 +298,10 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
             .attr("disabled", is_locked)
             .node_ref(node_area)
             .child(text)
-            .on(ev::input, on_input(kind.clone(), slot, field, tag.clone(), emit, ctx.clone()))
+            .on(
+                ev::input,
+                on_input(kind.clone(), slot, field, tag.clone(), emit, ctx.clone()),
+            )
             .on(ev::keydown, on_key(true, field, ctx.clone()));
         let el = match placeholder {
             Some(ph) => base.placeholder(ph).into_any(),
@@ -320,7 +320,10 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
         .r#type(ty)
         .attr("disabled", is_locked)
         .node_ref(node_el)
-        .on(ev::input, on_input(kind.clone(), slot, field, tag.clone(), emit, ctx.clone()))
+        .on(
+            ev::input,
+            on_input(kind.clone(), slot, field, tag.clone(), emit, ctx.clone()),
+        )
         .on(ev::keydown, on_key(false, field, ctx.clone()));
     let bool_kind = kind.as_ref().is_some_and(|k| k.is_bool());
     let el = match (bool_kind, placeholder) {

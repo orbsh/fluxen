@@ -25,17 +25,17 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::*;
 use web_sys::{HtmlCanvasElement, HtmlElement, PointerEvent, WheelEvent};
 
 use crate::camera::Camera;
 use crate::force;
+use crate::frame::{Frame, LinkShape};
 use crate::math::Vec3;
 use crate::pick;
 use crate::render::Renderer;
 use crate::scene::{Scene, Snapshot};
-use crate::frame::{Frame, LinkShape};
 use crate::style::{Style, Theme};
 
 /// Pointer travel (CSS px) below which press-and-release counts as a click.
@@ -209,10 +209,7 @@ impl State {
             .collect();
         let biggest = radii.iter().copied().fold(1.0_f32, f32::max);
         for (index, body) in self.scene.bodies.iter_mut().enumerate() {
-            let px = radii
-                .get(index)
-                .copied()
-                .unwrap_or(self.style.node_size_px);
+            let px = radii.get(index).copied().unwrap_or(self.style.node_size_px);
             // Heavier nodes are drawn bigger, so they get proportionally more
             // room — but never so little that they sit on top of a neighbour.
             body.collide = base * (px / biggest).max(0.6);
@@ -239,11 +236,7 @@ fn apply_theme(
         };
     }
     let (foreground, scrim) = style.label_colors();
-    overlay
-        .layer
-        .style()
-        .set_property("color", foreground)
-        .ok();
+    overlay.layer.style().set_property("color", foreground).ok();
     for label in &overlay.labels {
         let css = label.style();
         css.set_property("color", foreground).ok();
@@ -260,11 +253,7 @@ fn apply_theme(
 
 /// The label switch's caption: whether the names are being drawn.
 fn label_caption(labels: bool) -> &'static str {
-    if labels {
-        "字"
-    } else {
-        "无字"
-    }
+    if labels { "字" } else { "无字" }
 }
 
 /// The link-shape switch's caption: one character per shape, because the panel is
@@ -339,7 +328,11 @@ impl View {
         css.set_property("height", "100%").ok()?;
         host.append_child(&canvas).ok()?;
 
-        let layer = document.create_element("div").ok()?.dyn_into::<HtmlElement>().ok()?;
+        let layer = document
+            .create_element("div")
+            .ok()?
+            .dyn_into::<HtmlElement>()
+            .ok()?;
         layer.set_class_name("fg-labels");
         let css = layer.style();
         css.set_property("position", "absolute").ok()?;
@@ -349,7 +342,11 @@ impl View {
         css.set_property("z-index", "1").ok()?;
         host.append_child(&layer).ok()?;
 
-        let card = document.create_element("div").ok()?.dyn_into::<HtmlElement>().ok()?;
+        let card = document
+            .create_element("div")
+            .ok()?
+            .dyn_into::<HtmlElement>()
+            .ok()?;
         card.set_class_name("fg-card");
         let card_css = card.style();
         card_css.set_property("position", "absolute").ok()?;
@@ -363,7 +360,9 @@ impl View {
         card_css.set_property("z-index", "2").ok()?;
         card_css.set_property("background", "#0f172a").ok()?;
         card_css.set_property("color", "#f8fafc").ok()?;
-        card_css.set_property("font", "12px/1.45 system-ui, sans-serif").ok()?;
+        card_css
+            .set_property("font", "12px/1.45 system-ui, sans-serif")
+            .ok()?;
         card_css.set_property("padding", "6px 8px").ok()?;
         card_css.set_property("border-radius", "6px").ok()?;
         card_css.set_property("white-space", "nowrap").ok()?;
@@ -413,17 +412,17 @@ impl View {
             css.set_property("top", "6px").ok();
             css.set_property("right", "8px").ok();
             css.set_property("z-index", "3").ok();
-            css.set_property("font", "11px/1.6 system-ui, sans-serif").ok();
+            css.set_property("font", "11px/1.6 system-ui, sans-serif")
+                .ok();
             css.set_property("padding", "0 6px").ok();
             css.set_property("border", "0").ok();
             css.set_property("border-radius", "4px").ok();
             css.set_property("cursor", "pointer").ok();
-            css.set_property("background", "rgba(127,127,127,0.18)").ok();
+            css.set_property("background", "rgba(127,127,127,0.18)")
+                .ok();
             css.set_property("color", "inherit").ok();
         }
-        button
-            .set_attribute("data-fg-theme", "switch")
-            .ok();
+        button.set_attribute("data-fg-theme", "switch").ok();
         host.append_child(&button).ok();
 
         // Second switch: which way the links leave their nodes.
@@ -439,12 +438,14 @@ impl View {
             css.set_property("top", "6px").ok();
             css.set_property("right", "52px").ok();
             css.set_property("z-index", "3").ok();
-            css.set_property("font", "11px/1.6 system-ui, sans-serif").ok();
+            css.set_property("font", "11px/1.6 system-ui, sans-serif")
+                .ok();
             css.set_property("padding", "0 6px").ok();
             css.set_property("border", "0").ok();
             css.set_property("border-radius", "4px").ok();
             css.set_property("cursor", "pointer").ok();
-            css.set_property("background", "rgba(127,127,127,0.18)").ok();
+            css.set_property("background", "rgba(127,127,127,0.18)")
+                .ok();
             css.set_property("color", "inherit").ok();
         }
         // Third switch: the labels. `style.labels` is read every frame by the
@@ -462,17 +463,17 @@ impl View {
             css.set_property("top", "6px").ok();
             css.set_property("right", "96px").ok();
             css.set_property("z-index", "3").ok();
-            css.set_property("font", "11px/1.6 system-ui, sans-serif").ok();
+            css.set_property("font", "11px/1.6 system-ui, sans-serif")
+                .ok();
             css.set_property("padding", "0 6px").ok();
             css.set_property("border", "0").ok();
             css.set_property("border-radius", "4px").ok();
             css.set_property("cursor", "pointer").ok();
-            css.set_property("background", "rgba(127,127,127,0.18)").ok();
+            css.set_property("background", "rgba(127,127,127,0.18)")
+                .ok();
             css.set_property("color", "inherit").ok();
         }
-        labels_button
-            .set_attribute("data-fg-labels", "switch")
-            .ok();
+        labels_button.set_attribute("data-fg-labels", "switch").ok();
         labels_button.set_text_content(Some(label_caption(state.borrow().style.labels)));
         host.append_child(&labels_button).ok();
         {
@@ -521,7 +522,13 @@ impl View {
                 .ok();
             cb.forget();
         }
-        apply_theme(&state.borrow().style, &host, &canvas, &overlay.borrow(), &button);
+        apply_theme(
+            &state.borrow().style,
+            &host,
+            &canvas,
+            &overlay.borrow(),
+            &button,
+        );
         {
             let state_btn = Rc::clone(&state);
             let overlay_btn = Rc::clone(&overlay);
@@ -530,7 +537,13 @@ impl View {
             let cb = Closure::<dyn FnMut()>::new(move || {
                 state_btn.borrow_mut().style.toggle_theme();
                 let style = state_btn.borrow().style.clone();
-                apply_theme(&style, &host_btn, &canvas_btn, &overlay_btn.borrow(), &button_btn);
+                apply_theme(
+                    &style,
+                    &host_btn,
+                    &canvas_btn,
+                    &overlay_btn.borrow(),
+                    &button_btn,
+                );
                 // The palette is read by `frame::build`: the spheres have to be
                 // redrawn, and nothing else would ask for that frame.
                 ticker_btn.wake();
@@ -572,7 +585,13 @@ impl View {
             state.style.theme = theme;
         }
         let style = self.state.borrow().style.clone();
-        apply_theme(&style, &self.host, &self.canvas, &self.overlay.borrow(), &self.button);
+        apply_theme(
+            &style,
+            &self.host,
+            &self.canvas,
+            &self.overlay.borrow(),
+            &self.button,
+        );
         // Presentation only, but the palette is the frame's input: redraw once.
         self.ticker.wake();
     }
@@ -642,7 +661,8 @@ impl View {
                     .filter_map(|index| state.scene.bodies.get(*index).map(|body| body.pos))
                     .collect();
                 if !points.is_empty() {
-                    points.sort_by(|a, b| a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal));
+                    points
+                        .sort_by(|a, b| a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal));
                     focused = points;
                 }
             }
@@ -805,8 +825,7 @@ impl View {
 
                 if st.settle_fit_pending {
                     if !st.camera_touched && st.style.auto_fit && st.alpha <= IDLE_ALPHA {
-                        let points: Vec<Vec3> =
-                            st.scene.bodies.iter().map(|b| b.pos).collect();
+                        let points: Vec<Vec3> = st.scene.bodies.iter().map(|b| b.pos).collect();
                         if points.len() > 1 {
                             let mut camera = st.camera;
                             camera.fit(&points, st.style.fit_padding_px, viewport);
@@ -825,8 +844,7 @@ impl View {
 
                 // Decide, then draw: everything about *what* is shown lives in
                 // `frame::build` (pure, host-tested); the backend only uploads.
-                let frame =
-                    crate::frame::build(&st.camera, viewport, dpr, &st.scene, &st.style);
+                let frame = crate::frame::build(&st.camera, viewport, dpr, &st.scene, &st.style);
                 renderer.borrow_mut().draw(&frame);
                 update_overlay(&mut overlay.borrow_mut(), st, viewport);
 
@@ -850,8 +868,11 @@ impl View {
             }
             let scheduled = web_sys::window().and_then(|window| {
                 let slot = ticker.tick.borrow();
-                slot.as_ref()
-                    .and_then(|cb| window.request_animation_frame(cb.as_ref().unchecked_ref()).ok())
+                slot.as_ref().and_then(|cb| {
+                    window
+                        .request_animation_frame(cb.as_ref().unchecked_ref())
+                        .ok()
+                })
             });
             match scheduled {
                 Some(id) => ticker.raf.set(id),
@@ -875,20 +896,21 @@ impl View {
             return;
         };
         let ticker = self.ticker.clone();
-        let on_visibility = Closure::<dyn FnMut(web_sys::Event)>::new(move |_event: web_sys::Event| {
-            let hidden = web_sys::window()
-                .and_then(|w| w.document())
-                .map(|d| d.hidden())
-                .unwrap_or(false);
-            ticker.hidden.set(hidden);
-            if hidden {
-                ticker.halt();
-            } else {
-                // No state is touched while hidden, so one frame redraws the
-                // page exactly as it was left.
-                ticker.wake();
-            }
-        });
+        let on_visibility =
+            Closure::<dyn FnMut(web_sys::Event)>::new(move |_event: web_sys::Event| {
+                let hidden = web_sys::window()
+                    .and_then(|w| w.document())
+                    .map(|d| d.hidden())
+                    .unwrap_or(false);
+                ticker.hidden.set(hidden);
+                if hidden {
+                    ticker.halt();
+                } else {
+                    // No state is touched while hidden, so one frame redraws the
+                    // page exactly as it was left.
+                    ticker.wake();
+                }
+            });
         let function = on_visibility
             .as_ref()
             .unchecked_ref::<js_sys::Function>()
@@ -901,10 +923,14 @@ impl View {
 
         if let Some(window) = web_sys::window() {
             let ticker = self.ticker.clone();
-            let on_resize = Closure::<dyn FnMut(web_sys::Event)>::new(move |_event: web_sys::Event| {
-                ticker.wake();
-            });
-            let function = on_resize.as_ref().unchecked_ref::<js_sys::Function>().clone();
+            let on_resize =
+                Closure::<dyn FnMut(web_sys::Event)>::new(move |_event: web_sys::Event| {
+                    ticker.wake();
+                });
+            let function = on_resize
+                .as_ref()
+                .unchecked_ref::<js_sys::Function>()
+                .clone();
             on_resize.forget();
             window
                 .add_event_listener_with_callback("resize", &function)
@@ -913,12 +939,11 @@ impl View {
         }
 
         let ticker = self.ticker.clone();
-        let on_canvas_resize =
-            Closure::<dyn FnMut(js_sys::Array, web_sys::ResizeObserver)>::new(
-                move |_entries: js_sys::Array, _observer: web_sys::ResizeObserver| {
-                    ticker.wake();
-                },
-            );
+        let on_canvas_resize = Closure::<dyn FnMut(js_sys::Array, web_sys::ResizeObserver)>::new(
+            move |_entries: js_sys::Array, _observer: web_sys::ResizeObserver| {
+                ticker.wake();
+            },
+        );
         if let Ok(observer) =
             web_sys::ResizeObserver::new(on_canvas_resize.as_ref().unchecked_ref())
         {
@@ -1023,10 +1048,7 @@ impl View {
                 event.client_x() as f32 - rect.left() as f32,
                 event.client_y() as f32 - rect.top() as f32,
             );
-            let viewport = (
-                rect.width().max(1.0) as f32,
-                rect.height().max(1.0) as f32,
-            );
+            let viewport = (rect.width().max(1.0) as f32, rect.height().max(1.0) as f32);
             let mut guard = state.borrow_mut();
             let st: &mut State = &mut guard;
             let max_weight = st.scene.max_weight();
@@ -1082,10 +1104,7 @@ impl View {
                 event.client_x() as f32 - rect.left() as f32,
                 event.client_y() as f32 - rect.top() as f32,
             );
-            let viewport = (
-                rect.width().max(1.0) as f32,
-                rect.height().max(1.0) as f32,
-            );
+            let viewport = (rect.width().max(1.0) as f32, rect.height().max(1.0) as f32);
             let max_weight;
             let mut guard = state.borrow_mut();
             let st: &mut State = &mut guard;
@@ -1121,8 +1140,8 @@ impl View {
                                     if let Some(screen) = st.camera.project(viewport, body.pos) {
                                         let basis = st.camera.basis();
                                         let per_px = 1.0 / screen.px_per_unit.max(1e-6);
-                                        let world = basis.right * (dx * per_px)
-                                            - basis.up * (dy * per_px);
+                                        let world =
+                                            basis.right * (dx * per_px) - basis.up * (dy * per_px);
                                         if let Some(body) = st.scene.bodies.get_mut(index) {
                                             body.pos += world;
                                             body.vel = Vec3::ZERO;
@@ -1138,10 +1157,8 @@ impl View {
                                 // travels with it; dragging down tips the view
                                 // down onto the graph. Both axes are the
                                 // screen's own, and neither is bounded.
-                                st.camera.orbit(
-                                    -dx * ORBIT_RADIANS_PER_PX,
-                                    -dy * ORBIT_RADIANS_PER_PX,
-                                );
+                                st.camera
+                                    .orbit(-dx * ORBIT_RADIANS_PER_PX, -dy * ORBIT_RADIANS_PER_PX);
                                 st.flight = None;
                             }
                             DragMode::Pan => {
@@ -1185,7 +1202,10 @@ impl View {
                 state.borrow_mut().pointer_inside = true;
                 ticker.wake();
             });
-            let function = on_enter.as_ref().unchecked_ref::<js_sys::Function>().clone();
+            let function = on_enter
+                .as_ref()
+                .unchecked_ref::<js_sys::Function>()
+                .clone();
             on_enter.forget();
             self.listen("pointerenter", function);
         }
@@ -1270,7 +1290,10 @@ impl View {
             drop(guard);
             ticker.wake();
         });
-        let function = on_leave.as_ref().unchecked_ref::<js_sys::Function>().clone();
+        let function = on_leave
+            .as_ref()
+            .unchecked_ref::<js_sys::Function>()
+            .clone();
         on_leave.forget();
         self.listen("pointerleave", function);
 
@@ -1294,7 +1317,10 @@ impl View {
             drop(guard);
             ticker.wake();
         });
-        let function = on_wheel.as_ref().unchecked_ref::<js_sys::Function>().clone();
+        let function = on_wheel
+            .as_ref()
+            .unchecked_ref::<js_sys::Function>()
+            .clone();
         on_wheel.forget();
         self.listen("wheel", function);
     }
@@ -1354,13 +1380,18 @@ fn update_overlay(overlay: &mut Overlay, st: &State, viewport: (f32, f32)) {
             return;
         };
         for _ in nodes {
-            match document.create_element("div").ok().and_then(|e| e.dyn_into::<HtmlElement>().ok()) {
+            match document
+                .create_element("div")
+                .ok()
+                .and_then(|e| e.dyn_into::<HtmlElement>().ok())
+            {
                 Some(el) => {
                     let css = el.style();
                     css.set_property("position", "absolute").ok();
                     css.set_property("left", "0").ok();
                     css.set_property("top", "0").ok();
-                    css.set_property("transform", "translate(-2000px, -2000px)").ok();
+                    css.set_property("transform", "translate(-2000px, -2000px)")
+                        .ok();
                     css.set_property("white-space", "nowrap").ok();
                     css.set_property(
                         "font",
@@ -1472,7 +1503,10 @@ fn update_overlay(overlay: &mut Overlay, st: &State, viewport: (f32, f32)) {
                 screen.y + CARD_GAP_PX
             };
             let _ = css
-                .set_property("transform", &format!("translate({}px, {}px)", x.round(), y.round()))
+                .set_property(
+                    "transform",
+                    &format!("translate({}px, {}px)", x.round(), y.round()),
+                )
                 .ok();
         }
         None => {

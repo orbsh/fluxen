@@ -9,8 +9,8 @@
 //! syntax; the whole value is the variable), and `$$name` escapes "truly starting with `$`". So `"共 $q 件"` is a literal and never a variable.
 
 use super::{Accrete, AccreteOps};
-use std::collections::HashMap;
 use serde_json::{Map, Value};
+use std::collections::HashMap;
 
 /// A stamp definition: the parsed, validated tree + the names it takes.
 #[derive(Debug, Clone, PartialEq)]
@@ -66,7 +66,9 @@ impl Template {
         }
         // ① After the holes are removed, is this tree still the tree of the frame language.
         let Some(skeleton) = skeleton(body) else {
-            return Err("body is one hole — a definition is a node tree it can be spliced into".into());
+            return Err(
+                "body is one hole — a definition is a node tree it can be spliced into".into(),
+            );
         };
         serde_json::from_value::<Accrete>(skeleton)
             .map_err(|e| format!("body is not a node tree: {e}"))?;

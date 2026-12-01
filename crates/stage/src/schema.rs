@@ -14,9 +14,11 @@
 //! (schemars' `Schema` is a `Value` too), and the snapshot's consumers read it as a document, not as a
 //! stream — so a re-homed arm costs its neighbours nothing.
 
-use serde_json::{Map, Value, json};
+use serde_json::{json, Map, Value};
 
 /// The exported schema: `schemars`'s view of [`accrete::Accrete`], arms re-homed.
+// The schema of a typed enum is JSON by construction; serializing it cannot fail.
+#[allow(clippy::expect_used)]
 #[must_use]
 pub fn exported() -> Value {
     let mut doc = serde_json::to_value(schemars::schema_for!(accrete::Accrete))
@@ -26,6 +28,9 @@ pub fn exported() -> Value {
 }
 
 /// Move every `$ref`-less arm's body into `$defs`, named after its tag.
+// Accrete is an enum, so its schema always carries `oneOf` arms and a `$defs` home —
+// structural guarantees of schemars' output, not fallible inputs.
+#[allow(clippy::expect_used)]
 fn normalise(doc: &mut Value) {
     let arms = doc
         .get_mut("oneOf")
@@ -97,17 +102,26 @@ mod tests {
     fn every_arm_names_a_type_and_a_refusal_keeps_its_fence() {
         let doc = exported();
         let arms = doc["oneOf"].as_array().expect("arms");
-        assert!(arms.iter().all(|a| a.get("$ref").is_some()), "an arm must name its type");
+        assert!(
+            arms.iter().all(|a| a.get("$ref").is_some()),
+            "an arm must name its type"
+        );
         let defs = doc["$defs"].as_object().expect("defs");
         for arm in arms {
             let r = arm["$ref"].as_str().expect("$ref");
             let name = r.rsplit('/').next().expect("a path segment");
-            assert!(defs.contains_key(name), "{name} is referenced but not defined");
+            assert!(
+                defs.contains_key(name),
+                "{name} is referenced but not defined"
+            );
         }
         // `input` is the type that made this necessary: it refuses unknown keys, so schemars inlined it.
         let input = &defs["Input"];
         assert_eq!(input["additionalProperties"], serde_json::json!(false));
-        assert!(input["properties"].get("type").is_none(), "the tag belongs to the arm, not the body");
+        assert!(
+            input["properties"].get("type").is_none(),
+            "the tag belongs to the arm, not the body"
+        );
         assert_ne!(input["required"], serde_json::json!(["type"]));
     }
 }

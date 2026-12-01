@@ -191,7 +191,8 @@ pub fn step(bodies: &mut [Body], links: &[Link], params: &Params, alpha: f32) {
         // forceLink: k = (dist - distance) / dist * alpha * strength, split by the
         // degree bias d3 uses so a hub does not get yanked by every leaf.
         for link in links {
-            let Some((left, right)) = pair_mut(bodies, link.a.min(link.b), link.a.max(link.b)) else {
+            let Some((left, right)) = pair_mut(bodies, link.a.min(link.b), link.a.max(link.b))
+            else {
                 continue;
             };
             let delta = right.pos - left.pos;
@@ -231,7 +232,6 @@ pub fn step(bodies: &mut [Body], links: &[Link], params: &Params, alpha: f32) {
             }
             body.pos += body.vel;
         }
-
     }
 
     // Collision: a hard positional correction, not a force. Overlapping spheres
@@ -244,41 +244,41 @@ pub fn step(bodies: &mut [Body], links: &[Link], params: &Params, alpha: f32) {
     // cooled. d3's forceCollide has the same knob; the difference is that here
     // the layout also gets a final relaxation once it stops moving.
     for _ in 0..COLLISION_PASSES {
-    for i in 0..bodies.len() {
-        for j in (i + 1)..bodies.len() {
-            let (Some(ri), Some(rj)) = (
-                bodies.get(i).map(|b| b.collide),
-                bodies.get(j).map(|b| b.collide),
-            ) else {
-                continue;
-            };
-            let min = ri + rj;
-            if min <= 0.0 {
-                continue;
-            }
-            let Some((left, right)) = pair_mut(bodies, i, j) else {
-                continue;
-            };
-            let delta = right.pos - left.pos;
-            let dist = delta.len();
-            if dist >= min {
-                continue;
-            }
-            // Coincident bodies have no direction of their own; a fixed axis
-            // would turn every coincidence into the same line.
-            let dir = delta.unit().unwrap_or_else(|| spiral_dir(j));
-            let push = min - dist;
-            match (left.pinned, right.pinned) {
-                (false, false) => {
-                    left.pos -= dir * (push * 0.5);
-                    right.pos += dir * (push * 0.5);
+        for i in 0..bodies.len() {
+            for j in (i + 1)..bodies.len() {
+                let (Some(ri), Some(rj)) = (
+                    bodies.get(i).map(|b| b.collide),
+                    bodies.get(j).map(|b| b.collide),
+                ) else {
+                    continue;
+                };
+                let min = ri + rj;
+                if min <= 0.0 {
+                    continue;
                 }
-                (true, false) => right.pos += dir * push,
-                (false, true) => left.pos -= dir * push,
-                (true, true) => {}
+                let Some((left, right)) = pair_mut(bodies, i, j) else {
+                    continue;
+                };
+                let delta = right.pos - left.pos;
+                let dist = delta.len();
+                if dist >= min {
+                    continue;
+                }
+                // Coincident bodies have no direction of their own; a fixed axis
+                // would turn every coincidence into the same line.
+                let dir = delta.unit().unwrap_or_else(|| spiral_dir(j));
+                let push = min - dist;
+                match (left.pinned, right.pinned) {
+                    (false, false) => {
+                        left.pos -= dir * (push * 0.5);
+                        right.pos += dir * (push * 0.5);
+                    }
+                    (true, false) => right.pos += dir * push,
+                    (false, true) => left.pos -= dir * push,
+                    (true, true) => {}
+                }
             }
         }
-    }
     }
 
     // forceCenter: a translation of the centroid to the origin, never a spring
@@ -414,14 +414,46 @@ mod tests {
             })
             .collect::<Vec<_>>();
         let links = [
-            Link { a: 0, b: 1, strength: 1.0 },
-            Link { a: 1, b: 2, strength: 1.0 },
-            Link { a: 2, b: 3, strength: 1.0 },
-            Link { a: 3, b: 0, strength: 1.0 },
-            Link { a: 4, b: 5, strength: 1.0 },
-            Link { a: 5, b: 6, strength: 1.0 },
-            Link { a: 6, b: 7, strength: 1.0 },
-            Link { a: 7, b: 4, strength: 1.0 },
+            Link {
+                a: 0,
+                b: 1,
+                strength: 1.0,
+            },
+            Link {
+                a: 1,
+                b: 2,
+                strength: 1.0,
+            },
+            Link {
+                a: 2,
+                b: 3,
+                strength: 1.0,
+            },
+            Link {
+                a: 3,
+                b: 0,
+                strength: 1.0,
+            },
+            Link {
+                a: 4,
+                b: 5,
+                strength: 1.0,
+            },
+            Link {
+                a: 5,
+                b: 6,
+                strength: 1.0,
+            },
+            Link {
+                a: 6,
+                b: 7,
+                strength: 1.0,
+            },
+            Link {
+                a: 7,
+                b: 4,
+                strength: 1.0,
+            },
             // No bridge: two components. With a bridge between them the
             // necklace is *supposed* to touch, so it proves nothing about
             // whether separate clusters read as separate.
@@ -439,7 +471,11 @@ mod tests {
         for i in 0..bodies.len() {
             for j in (i + 1)..bodies.len() {
                 let min = bodies[i].collide + bodies[j].collide;
-                assert!(dist(i, j) > min * 0.92, "nodes {i},{j} overlap: {}", dist(i, j));
+                assert!(
+                    dist(i, j) > min * 0.92,
+                    "nodes {i},{j} overlap: {}",
+                    dist(i, j)
+                );
             }
         }
 
@@ -473,8 +509,16 @@ mod tests {
 
         // 4. No interleaving: every node is closer to its own cluster.
         for node in 0..bodies.len() {
-            let own: Vec<usize> = if node < 4 { vec![0, 1, 2, 3] } else { vec![4, 5, 6, 7] };
-            let other: Vec<usize> = if node < 4 { vec![4, 5, 6, 7] } else { vec![0, 1, 2, 3] };
+            let own: Vec<usize> = if node < 4 {
+                vec![0, 1, 2, 3]
+            } else {
+                vec![4, 5, 6, 7]
+            };
+            let other: Vec<usize> = if node < 4 {
+                vec![4, 5, 6, 7]
+            } else {
+                vec![0, 1, 2, 3]
+            };
             let near = |set: &[usize]| {
                 set.iter()
                     .filter(|&&peer| peer != node)
@@ -508,10 +552,26 @@ mod tests {
             })
             .collect();
         let links = [
-            Link { a: 0, b: 1, strength: 1.0 },
-            Link { a: 1, b: 2, strength: 1.0 },
-            Link { a: 2, b: 0, strength: 1.0 },
-            Link { a: 3, b: 4, strength: 1.0 },
+            Link {
+                a: 0,
+                b: 1,
+                strength: 1.0,
+            },
+            Link {
+                a: 1,
+                b: 2,
+                strength: 1.0,
+            },
+            Link {
+                a: 2,
+                b: 0,
+                strength: 1.0,
+            },
+            Link {
+                a: 3,
+                b: 4,
+                strength: 1.0,
+            },
         ];
         let params = Params::default();
         let mut alpha = ALPHA_START;
@@ -525,11 +585,7 @@ mod tests {
             let max = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
             max - min
         };
-        let (dx, dy, dz) = (
-            extent(|p| p.x),
-            extent(|p| p.y),
-            extent(|p| p.z),
-        );
+        let (dx, dy, dz) = (extent(|p| p.x), extent(|p| p.y), extent(|p| p.z));
         let widest = dx.max(dy).max(dz);
         assert!(
             dx > widest * 0.2 && dy > widest * 0.2 && dz > widest * 0.2,

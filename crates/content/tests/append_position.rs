@@ -4,7 +4,13 @@
 //! The direction is deliberate: the index counts inward from **this operation's own anchor end** — append is anchored at the tail, so positive numbers walk toward the head;
 //! "an insert anchored at the head" has the opposite sign (consistent with it, direction opposite). Out of domain is **refused**, not clamped: clamping would put the row
 //! where the caller did not ask for, which is exactly a silent downgrade.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unwrap_in_result, clippy::panic_in_result_fn)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
 use content::{AppendOp, Content, append_index};
 use serde_json::{Value, json};
@@ -40,9 +46,12 @@ fn the_tail_stays_off_the_wire() {
 fn a_position_that_carries_information_is_written_and_decodes() {
     assert_eq!(frame(3)[0]["position"], 3);
     assert_eq!(decoded_position(frame(3)), 3);
-    assert_eq!(decoded_position(json!([
-        {"action": "append", "slot": "rows", "position": -1, "data": {"id": "r2"}}
-    ])), -1);
+    assert_eq!(
+        decoded_position(json!([
+            {"action": "append", "slot": "rows", "position": -1, "data": {"id": "r2"}}
+        ])),
+        -1
+    );
 }
 
 #[test]

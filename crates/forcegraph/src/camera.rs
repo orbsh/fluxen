@@ -100,12 +100,20 @@ impl Camera {
         }
         if pitch != 0.0 {
             let right = self.forward.cross(self.up);
-            self.forward = self.forward.rotate(right, pitch).unit().unwrap_or(self.forward);
+            self.forward = self
+                .forward
+                .rotate(right, pitch)
+                .unit()
+                .unwrap_or(self.forward);
             self.up = self.up.rotate(right, pitch).unit().unwrap_or(self.up);
         }
         // Re-derive up from the new forward and the old right, which is cheaper
         // and steadier than trusting two rotated vectors to stay perpendicular.
-        let right = self.forward.cross(self.up).unit().unwrap_or(Vec3::new(1.0, 0.0, 0.0));
+        let right = self
+            .forward
+            .cross(self.up)
+            .unit()
+            .unwrap_or(Vec3::new(1.0, 0.0, 0.0));
         self.up = right.cross(self.forward).unit().unwrap_or(Vec3::UP);
     }
 
@@ -283,7 +291,11 @@ mod tests {
         let points: Vec<Vec3> = (0..24)
             .map(|i| {
                 let a = i as f32 * 0.6;
-                Vec3::new(a.cos() * 100.0, (i as f32 * 0.3).sin() * 60.0, a.sin() * 100.0)
+                Vec3::new(
+                    a.cos() * 100.0,
+                    (i as f32 * 0.3).sin() * 60.0,
+                    a.sin() * 100.0,
+                )
             })
             .collect();
         let mut cam = Camera::default();
@@ -361,8 +373,16 @@ mod tests {
             ];
             let x = (clip[0] / clip[3] * 0.5 + 0.5) * viewport.0;
             let y = (0.5 - clip[1] / clip[3] * 0.5) * viewport.1;
-            assert!((x - screen.x).abs() < 0.5, "{point:?}: gpu {x} vs cpu {}", screen.x);
-            assert!((y - screen.y).abs() < 0.5, "{point:?}: gpu {y} vs cpu {}", screen.y);
+            assert!(
+                (x - screen.x).abs() < 0.5,
+                "{point:?}: gpu {x} vs cpu {}",
+                screen.x
+            );
+            assert!(
+                (y - screen.y).abs() < 0.5,
+                "{point:?}: gpu {y} vs cpu {}",
+                screen.y
+            );
         }
     }
 

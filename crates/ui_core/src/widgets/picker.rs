@@ -29,13 +29,17 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let css = css.join(" ");
 
     let tag = accrete.tag.clone().filter(|t| !t.is_empty());
-    let field = tag.as_ref().and_then(|t| ctx.loom.as_ref().and_then(|b| b.field(t)));
+    let field = tag
+        .as_ref()
+        .and_then(|t| ctx.loom.as_ref().and_then(|b| b.field(t)));
 
     // Initial value read untracked (same reason as `input_`: a component that emits must not subscribe to the
     // slot its own send writes).
     let initial = match field {
         Some(sig) => sig.get_untracked(),
-        None => use_source_untracked(&ctx, &accrete).unwrap_or_else(|| Value::String(String::new())),
+        None => {
+            use_source_untracked(&ctx, &accrete).unwrap_or_else(|| Value::String(String::new()))
+        }
     };
     let chosen = RwSignal::new(keys_of(&initial));
     // The shown choice follows the loom's copy, so a reset shows up here too.
@@ -68,7 +72,11 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             let ctx = ctx.clone();
             let accrete = accrete.clone();
             let tag = tag.clone();
-            move || row_views(&ctx, &accrete, &tag, chosen, field, folded, multiple, open, true)
+            move || {
+                row_views(
+                    &ctx, &accrete, &tag, chosen, field, folded, multiple, open, true,
+                )
+            }
         };
         let menu = {
             let ctx = ctx.clone();
@@ -93,7 +101,8 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
                                 .class("picker-menu is-border is-shadow")
                                 .style(box_style.clone())
                                 .child(row_views(
-                                    &ctx, &accrete, &tag, chosen, field, folded, multiple, open, false,
+                                    &ctx, &accrete, &tag, chosen, field, folded, multiple, open,
+                                    false,
                                 ))
                                 .child(rough::drawn_border(&ctx_box, None)),
                         )
@@ -112,17 +121,15 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
                     .child(summary)
                     .child(span().class("muted").child("▾")),
             )
-            .child(
-                move || {
-                    open.get().then(|| {
-                        div()
-                            .class("picker-scrim")
-                            .style("position: fixed; inset: 0; z-index: 20;")
-                            .on(ev::click, close)
-                            .into_any()
-                    })
-                },
-            )
+            .child(move || {
+                open.get().then(|| {
+                    div()
+                        .class("picker-scrim")
+                        .style("position: fixed; inset: 0; z-index: 20;")
+                        .on(ev::click, close)
+                        .into_any()
+                })
+            })
             .child(menu)
             .into_any()
     } else {
@@ -132,7 +139,11 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         let accrete = accrete.clone();
         let tag = tag.clone();
         div()
-            .child(move || row_views(&ctx, &accrete, &tag, chosen, field, folded, multiple, open, false))
+            .child(move || {
+                row_views(
+                    &ctx, &accrete, &tag, chosen, field, folded, multiple, open, false,
+                )
+            })
             .into_any()
     };
 
@@ -154,7 +165,11 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             .class(css.clone())
             .style(direction.to_string())
             .attr("disabled", is_locked.clone())
-            .child(move || row_views(&ctx, &accrete, &tag, chosen, field, folded, multiple, open, false))
+            .child(move || {
+                row_views(
+                    &ctx, &accrete, &tag, chosen, field, folded, multiple, open, false,
+                )
+            })
             .child(layer)
             .into_any()
     }
@@ -273,8 +288,14 @@ mod picker_tests {
     #[test]
     fn a_click_replaces_or_toggles() {
         assert_eq!(clicked(&["a".into()], "b", false), vec!["b".to_string()]);
-        assert_eq!(clicked(&["a".into()], "b", true), vec!["a".to_string(), "b".to_string()]);
-        assert_eq!(clicked(&["a".into(), "b".into()], "a", true), vec!["b".to_string()]);
+        assert_eq!(
+            clicked(&["a".into()], "b", true),
+            vec!["a".to_string(), "b".to_string()]
+        );
+        assert_eq!(
+            clicked(&["a".into(), "b".into()], "a", true),
+            vec!["b".to_string()]
+        );
     }
 
     #[test]

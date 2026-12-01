@@ -11,6 +11,13 @@
     clippy::unwrap_in_result,
     clippy::panic_in_result_fn
 )]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
 use accrete::{Accrete, AccreteOps, Step, Window};
 
@@ -237,7 +244,9 @@ fn a_header_has_one_or_two_layers() {
     )
     .expect("decode");
     assert!(
-        !serde_json::to_string(&n).expect("encode").contains("layers"),
+        !serde_json::to_string(&n)
+            .expect("encode")
+            .contains("layers"),
         "the default must not appear on the wire"
     );
 

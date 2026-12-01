@@ -231,9 +231,7 @@ impl Renderer {
                 .set_instances(&instances(&frame.haloes));
         }
         if !frame.cores.is_empty() {
-            self.cores
-                .geometry
-                .set_instances(&instances(&frame.cores));
+            self.cores.geometry.set_instances(&instances(&frame.cores));
         }
         if !frame.domes.is_empty() {
             self.domes.geometry.set_instances(&instances(&frame.domes));
@@ -464,7 +462,6 @@ fn core_texture(context: &Context) -> Texture2DRef {
 /// terms grows with it, which is what makes it read as spreading rather than as
 /// a picture being zoomed.
 
-
 /// A halo does not write depth and is not culled from the transparent pass; the
 /// blend is chosen per frame, because light and tint are not interchangeable.
 fn halo_states() -> RenderStates {
@@ -507,7 +504,6 @@ fn tint_blend() -> Blend {
 /// sampler, on mip selection and on the texels surviving magnification, and a
 /// texture that samples as nothing looks exactly like a mesh that was never
 /// drawn.
-
 
 /// Centred unit square with uv across it — the halo's geometry.
 fn centered_quad() -> CpuMesh {

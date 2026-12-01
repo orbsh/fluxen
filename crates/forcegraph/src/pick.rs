@@ -83,7 +83,13 @@ mod tests {
         let cam = flat_camera();
         let bodies = bodies_at(&[-10.0, 0.0, 10.0]);
         let target = cam.project((800.0, 600.0), bodies[2].pos).unwrap();
-        let hit = pick(&cam, (800.0, 600.0), &bodies, &[6.0, 6.0, 6.0], (target.x, target.y));
+        let hit = pick(
+            &cam,
+            (800.0, 600.0),
+            &bodies,
+            &[6.0, 6.0, 6.0],
+            (target.x, target.y),
+        );
         assert_eq!(hit, Some(2));
     }
 
@@ -103,11 +109,23 @@ mod tests {
         let bodies = bodies_at(&[0.0]);
         let target = cam.project((800.0, 600.0), bodies[0].pos).unwrap();
         assert_eq!(
-            pick(&cam, (800.0, 600.0), &bodies, &[3.0], (target.x + 8.0, target.y)),
+            pick(
+                &cam,
+                (800.0, 600.0),
+                &bodies,
+                &[3.0],
+                (target.x + 8.0, target.y)
+            ),
             Some(0)
         );
         assert_eq!(
-            pick(&cam, (800.0, 600.0), &bodies, &[3.0], (target.x + 20.0, target.y)),
+            pick(
+                &cam,
+                (800.0, 600.0),
+                &bodies,
+                &[3.0],
+                (target.x + 20.0, target.y)
+            ),
             None
         );
     }

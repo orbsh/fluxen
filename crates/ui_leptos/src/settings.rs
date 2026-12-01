@@ -116,7 +116,10 @@ mod tests {
             .expect("resolve");
         assert_eq!(
             b.query,
-            vec![("token".to_owned(), "abc".to_owned()), ("ui:x".to_owned(), "1".to_owned())],
+            vec![
+                ("token".to_owned(), "abc".to_owned()),
+                ("ui:x".to_owned(), "1".to_owned())
+            ],
             "in key order; escaping happens where the URL is built"
         );
     }
@@ -131,8 +134,10 @@ mod tests {
         assert!(Boot::resolve(Some(&opts(r#"{"codec": "protobuf"}"#))).is_err());
         assert!(Boot::resolve(Some(&opts(r#"{"path": "channel"}"#))).is_err());
         // A policy that contradicts itself is refused where it is read...
-        let err =
-            Boot::resolve(Some(&opts(r#"{"policy": {"heartbeat": 5000, "dead": 1000}}"#))).unwrap_err();
+        let err = Boot::resolve(Some(&opts(
+            r#"{"policy": {"heartbeat": 5000, "dead": 1000}}"#,
+        )))
+        .unwrap_err();
         assert!(err.contains("dead"), "{err}");
         // ...and a misspelled knob is refused before that, by the options' own shape.
         assert!(serde_json::from_str::<Opts>(r#"{"policy": {"hearbeats": 1}}"#).is_err());

@@ -29,7 +29,11 @@ pub fn is_transport_frame(bytes: &[u8]) -> bool {
     }
     [codec::ActiveCodec::Json, codec::ActiveCodec::Cbor]
         .into_iter()
-        .any(|c| c.decode::<Outflow>(bytes).map(|o| is_reserved(&o.dest)).unwrap_or(false))
+        .any(|c| {
+            c.decode::<Outflow>(bytes)
+                .map(|o| is_reserved(&o.dest))
+                .unwrap_or(false)
+        })
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

@@ -8,6 +8,13 @@
     clippy::unwrap_in_result,
     clippy::panic_in_result_fn
 )]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
 use content::codec::{ActiveCodec, CodecType};
 use content::{AppendOp, Content, Influx, MoveOp, PatchKind, PatchOp, RemoveOp};

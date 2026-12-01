@@ -8,6 +8,13 @@
 //!
 //! The module that draws its own chrome (the chart's legend and panels) writes styles from JS and is covered
 //! too: it may read `var(--ring)` / `var(--wash)` / `var(--surface)` and may not spell a colour out.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
 // The sheets live in the repo's own `assets/`, which is where everything the renderer serves is sourced from;
 // the tests stay in the crate that emits the class names they check.

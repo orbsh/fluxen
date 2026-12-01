@@ -65,7 +65,10 @@ async fn main() -> anyhow::Result<()> {
             Ok(())
         }
         Cmd::Schema => {
-            println!("{}", serde_json::to_string_pretty(&stage::schema::exported())?);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&stage::schema::exported())?
+            );
             Ok(())
         }
     }

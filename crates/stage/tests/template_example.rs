@@ -5,10 +5,16 @@
 //! No wasm here — this is the contract the renderer runs: the carrier parses the
 //! definition once, the registry checks it, and the instance is the tree with the
 //! values spliced in whole.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unwrap_in_result, clippy::panic_in_result_fn)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
-use accrete::AccreteOps;
 use accrete::template::Templates;
+use accrete::AccreteOps;
 use content::Content;
 
 fn example(name: &str) -> String {

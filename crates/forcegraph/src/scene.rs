@@ -496,9 +496,16 @@ mod tests {
     fn the_breath_clock_wraps_and_never_resets() {
         let mut scene = Scene::default();
         scene.advance_glow(0.85);
-        assert!((scene.glow_phase() - 0.25).abs() < 1e-6, "{}", scene.glow_phase());
+        assert!(
+            (scene.glow_phase() - 0.25).abs() < 1e-6,
+            "{}",
+            scene.glow_phase()
+        );
         scene.advance_glow(BREATH_PERIOD);
-        assert!((scene.glow_phase() - 0.25).abs() < 1e-6, "a full breath is a no-op");
+        assert!(
+            (scene.glow_phase() - 0.25).abs() < 1e-6,
+            "a full breath is a no-op"
+        );
         scene.advance_glow(BREATH_PERIOD * 10.0);
         assert!((0.0..1.0).contains(&scene.glow_phase()));
     }

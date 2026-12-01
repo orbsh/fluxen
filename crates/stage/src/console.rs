@@ -89,8 +89,7 @@ pub async fn run(port: u16) -> anyhow::Result<()> {
                 .and_then(|frame| {
                     // What goes on the wire is the action list itself (ADR 0021 decision 6)
                     serde_json::to_string(&frame).map_err(|e| e.to_string())
-                })
-            {
+                }) {
                 Ok(text) => text,
                 Err(e) => {
                     println!("! {e}");

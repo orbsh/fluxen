@@ -102,14 +102,17 @@ fn gen_dispatch_inner(cfg: &Attrs) -> syn::Result<proc_macro2::TokenStream> {
     let missing = |what: &str| syn::Error::new(span, format!("gen_dispatch requires `{what}`"));
     let file = cfg.get("file").ok_or_else(|| missing("file"))?.to_owned();
     let entry = cfg.get("entry").ok_or_else(|| missing("entry"))?.to_owned();
-    let object = cfg.get("object").ok_or_else(|| missing("object"))?.to_owned();
+    let object = cfg
+        .get("object")
+        .ok_or_else(|| missing("object"))?
+        .to_owned();
 
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(&file);
     let path_str = path.to_string_lossy().into_owned();
     let txt = read_to_string(&path)
         .map_err(|e| syn::Error::new(span, format!("read {file} failed: {e}")))?;
-    let ast = parse_file(&txt)
-        .map_err(|e| syn::Error::new(span, format!("parse {file} failed: {e}")))?;
+    let ast =
+        parse_file(&txt).map_err(|e| syn::Error::new(span, format!("parse {file} failed: {e}")))?;
     let info = walk(&ast);
 
     let entry = Ident::new(&entry, span);

@@ -5,8 +5,8 @@ use leptos::html::*;
 use leptos::prelude::*;
 use serde_json::Value;
 use std::rc::Rc;
-use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::*;
 
 /// In-place mounting of an external render module (ADR 0007). This is the **only** visualization host:
 ///
@@ -42,8 +42,6 @@ pub fn canvas_(accrete: Canvas, ctx: &Ctx, id: String) -> AnyView {
         ctx,
     )
 }
-
-
 
 /// `source` → (scope, slot name, inline default). A literal keeps its default; a
 /// slot keeps its address, and the scope says which plane it is read from.
@@ -236,23 +234,21 @@ fn mount_module(
                 // The closure holds Rc<Ctx> + id, and hands the event name plus the decoded JSON to
                 // ctx.send (the same uplink as a form submit).
                 let host = js_sys::Object::new();
-                let cb = Closure::<dyn FnMut(String, js_sys::Uint8Array)>::new(
-                    {
-                        let ctx = ctx2.clone();
+                let cb = Closure::<dyn FnMut(String, js_sys::Uint8Array)>::new({
+                    let ctx = ctx2.clone();
+                    let id = id.clone();
+                    move |ev: String, bytes: js_sys::Uint8Array| {
+                        let buf = bytes.to_vec();
+                        let decoded: Value = content::codec::ActiveCodec::Cbor
+                            .decode(&buf)
+                            .unwrap_or(Value::Null);
+                        let ctx = ctx.clone();
                         let id = id.clone();
-                        move |ev: String, bytes: js_sys::Uint8Array| {
-                            let buf = bytes.to_vec();
-                            let decoded: Value = content::codec::ActiveCodec::Cbor
-                                .decode(&buf)
-                                .unwrap_or(Value::Null);
-                            let ctx = ctx.clone();
-                            let id = id.clone();
-                            leptos::task::spawn_local(async move {
-                                ctx.send(ev, Some(id), decoded).await;
-                            });
-                        }
-                    },
-                );
+                        leptos::task::spawn_local(async move {
+                            ctx.send(ev, Some(id), decoded).await;
+                        });
+                    }
+                });
                 let _ = js_sys::Reflect::set(&host, &JsValue::from_str("send"), cb.as_ref());
                 // cb is not dropped (once the closure becomes a JS function the module holds it, so the leak is the module's lifetime to manage)
                 cb.into_js_value(); // hand ownership to JS, the host no longer retains it
@@ -356,7 +352,8 @@ fn mount_module(
                             let a = js_sys::Array::new();
                             a.push(&cid);
                             a.push(&d.into());
-                            if let Err(e) = js_sys::Reflect::apply(&update, &JsValue::UNDEFINED, &a) {
+                            if let Err(e) = js_sys::Reflect::apply(&update, &JsValue::UNDEFINED, &a)
+                            {
                                 tracing::warn!("module host {id}: update threw: {e:?}");
                             }
                         }
@@ -367,35 +364,33 @@ fn mount_module(
                 // dpr conversion and setting canvas.width belong to the module (see each index.js).
                 {
                     let cid_ro = cid.clone();
-                    let cb = Closure::<dyn FnMut(js_sys::Array, JsValue)>::new(
-                        {
-                            let resize = resize.clone();
-                            let id = id.clone();
-                            move |entries: js_sys::Array, _obs: JsValue| {
-                                let e = js_sys::Reflect::get(&entries, &JsValue::from(0))
+                    let cb = Closure::<dyn FnMut(js_sys::Array, JsValue)>::new({
+                        let resize = resize.clone();
+                        let id = id.clone();
+                        move |entries: js_sys::Array, _obs: JsValue| {
+                            let e = js_sys::Reflect::get(&entries, &JsValue::from(0))
+                                .ok()
+                                .unwrap_or(JsValue::UNDEFINED);
+                            let rect = js_sys::Reflect::get(&e, &JsValue::from_str("contentRect"))
+                                .ok()
+                                .unwrap_or(JsValue::UNDEFINED);
+                            let num = |k: &str| {
+                                js_sys::Reflect::get(&rect, &JsValue::from_str(k))
                                     .ok()
-                                    .unwrap_or(JsValue::UNDEFINED);
-                                let rect = js_sys::Reflect::get(&e, &JsValue::from_str("contentRect"))
-                                    .ok()
-                                    .unwrap_or(JsValue::UNDEFINED);
-                                let num = |k: &str| {
-                                    js_sys::Reflect::get(&rect, &JsValue::from_str(k))
-                                        .ok()
-                                        .and_then(|v| v.as_f64())
-                                        .unwrap_or(0.0)
-                                };
-                                let a = js_sys::Array::new();
-                                a.push(&cid_ro);
-                                a.push(&JsValue::from(num("width")));
-                                a.push(&JsValue::from(num("height")));
-                                if let Err(err) =
-                                    js_sys::Reflect::apply(&resize, &JsValue::UNDEFINED, &a)
-                                {
-                                    tracing::warn!("module host {id}: resize threw: {err:?}");
-                                }
+                                    .and_then(|v| v.as_f64())
+                                    .unwrap_or(0.0)
+                            };
+                            let a = js_sys::Array::new();
+                            a.push(&cid_ro);
+                            a.push(&JsValue::from(num("width")));
+                            a.push(&JsValue::from(num("height")));
+                            if let Err(err) =
+                                js_sys::Reflect::apply(&resize, &JsValue::UNDEFINED, &a)
+                            {
+                                tracing::warn!("module host {id}: resize threw: {err:?}");
                             }
-                        },
-                    );
+                        }
+                    });
                     let ro = web_sys::ResizeObserver::new(cb.as_ref().unchecked_ref());
                     // if ro is unavailable (old browser) sizes are simply not forwarded, which does not affect mounting
                     if let Ok(ro) = ro {

@@ -208,7 +208,11 @@ pub fn build(
         // instead just makes a second ball.
         if style.theme == crate::style::Theme::Dark {
             let core_alpha = (style.glow_alpha * CORE_GAIN * pulse).min(1.0);
-            let core_scale = if selected { CORE_SCALE * 1.15 } else { CORE_SCALE };
+            let core_scale = if selected {
+                CORE_SCALE * 1.15
+            } else {
+                CORE_SCALE
+            };
             cores.push(Instance {
                 transform: billboard(body.pos, &basis, 2.0 * radius * core_scale),
                 color: [
@@ -275,7 +279,13 @@ fn billboard(center: Vec3, basis: &Basis, size: f32) -> [f32; 16] {
 /// focused), out to `hops` edges. Highlighting a node's reach is how the panel says
 /// "this is connected to that" without dimming everything else — the paths light
 /// up, the rest of the graph simply stays itself.
-pub(crate) fn reachable(scene: &Scene, hops: u32) -> (std::collections::HashSet<usize>, std::collections::HashSet<usize>) {
+pub(crate) fn reachable(
+    scene: &Scene,
+    hops: u32,
+) -> (
+    std::collections::HashSet<usize>,
+    std::collections::HashSet<usize>,
+) {
     use std::collections::{HashSet, VecDeque};
     let mut nodes: HashSet<usize> = HashSet::new();
     let mut links: HashSet<usize> = HashSet::new();
@@ -324,19 +334,59 @@ pub enum LinkShape {
 }
 
 const AXIS_PORTS: [Vec3; 6] = [
-    Vec3 { x: 1.0, y: 0.0, z: 0.0 },
-    Vec3 { x: -1.0, y: 0.0, z: 0.0 },
-    Vec3 { x: 0.0, y: 1.0, z: 0.0 },
-    Vec3 { x: 0.0, y: -1.0, z: 0.0 },
-    Vec3 { x: 0.0, y: 0.0, z: 1.0 },
-    Vec3 { x: 0.0, y: 0.0, z: -1.0 },
+    Vec3 {
+        x: 1.0,
+        y: 0.0,
+        z: 0.0,
+    },
+    Vec3 {
+        x: -1.0,
+        y: 0.0,
+        z: 0.0,
+    },
+    Vec3 {
+        x: 0.0,
+        y: 1.0,
+        z: 0.0,
+    },
+    Vec3 {
+        x: 0.0,
+        y: -1.0,
+        z: 0.0,
+    },
+    Vec3 {
+        x: 0.0,
+        y: 0.0,
+        z: 1.0,
+    },
+    Vec3 {
+        x: 0.0,
+        y: 0.0,
+        z: -1.0,
+    },
 ];
 
 const TETRA_PORTS: [Vec3; 4] = [
-    Vec3 { x: 0.577, y: 0.577, z: 0.577 },
-    Vec3 { x: 0.577, y: -0.577, z: -0.577 },
-    Vec3 { x: -0.577, y: 0.577, z: -0.577 },
-    Vec3 { x: -0.577, y: -0.577, z: 0.577 },
+    Vec3 {
+        x: 0.577,
+        y: 0.577,
+        z: 0.577,
+    },
+    Vec3 {
+        x: 0.577,
+        y: -0.577,
+        z: -0.577,
+    },
+    Vec3 {
+        x: -0.577,
+        y: 0.577,
+        z: -0.577,
+    },
+    Vec3 {
+        x: -0.577,
+        y: -0.577,
+        z: 0.577,
+    },
 ];
 
 /// Segments per curved link. Enough that the bend reads as a curve at graph
@@ -445,10 +495,9 @@ fn build_links(
             let Some(direction) = along.unit() else {
                 continue;
             };
-            let (Some(sa), Some(sb)) = (
-                camera.project(viewport, from),
-                camera.project(viewport, to),
-            ) else {
+            let (Some(sa), Some(sb)) =
+                (camera.project(viewport, from), camera.project(viewport, to))
+            else {
                 continue;
             };
             let (dx, dy) = (sb.x - sa.x, sb.y - sa.y);
@@ -465,7 +514,11 @@ fn build_links(
             // symmetric, which is exactly why a bent link keeps one width at every
             // angle. A flat quad does not — the same quad seen along its edge is a
             // line and seen face-on is a band.
-            let right = basis.right.unit().unwrap_or(Vec3 { x: 1.0, y: 0.0, z: 0.0 });
+            let right = basis.right.unit().unwrap_or(Vec3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            });
             let up = direction.cross(right).unit().unwrap_or(basis.up);
             let right = up.cross(direction).unit().unwrap_or(right);
             // `CpuMesh::cylinder` runs along x over [0,1] with radius 1, so the
@@ -616,10 +669,7 @@ mod tests {
 
         let (a, b) = (scene.bodies[0].pos, scene.bodies[1].pos);
         let mid = (a + b) * 0.5;
-        let depth = camera
-            .project((800.0, 600.0), mid)
-            .expect("visible")
-            .depth;
+        let depth = camera.project((800.0, 600.0), mid).expect("visible").depth;
         let diameter_px = 2.0 * camera.px_for((800.0, 600.0), across.len(), depth);
         assert!(
             (diameter_px - style.link_width_px).abs() < 0.2,
@@ -637,7 +687,10 @@ mod tests {
         let style = Style::default();
         let frame = build(&camera, (800.0, 600.0), 1.0, &scene, &style);
         assert_eq!(frame.haloes.len(), scene.bodies.len(), "one halo per node");
-        let before = (frame.haloes[1].color[3], scale_of(&frame.haloes[1].transform));
+        let before = (
+            frame.haloes[1].color[3],
+            scale_of(&frame.haloes[1].transform),
+        );
 
         // The halo is a billboard: its x axis is the camera's right.
         let x = Vec3::new(
@@ -656,7 +709,10 @@ mod tests {
         let frame = build(&camera, (800.0, 600.0), 1.0, &scene, &style);
         let lit = frame.haloes[1];
         // Same node, same clock: the light must be byte-identical.
-        assert_eq!(lit.color[3], before.0, "the selection changed the halo's light");
+        assert_eq!(
+            lit.color[3], before.0,
+            "the selection changed the halo's light"
+        );
         assert_eq!(
             scale_of(&lit.transform),
             before.1,
@@ -669,8 +725,14 @@ mod tests {
         // The ring frames the light: at the halo's edge, never wider than it and
         // never smaller than the ball.
         let halo = scale_of(&lit.transform);
-        assert!(glass < halo, "the ring sits outside the halo: {glass} vs {halo}");
-        assert!(glass > halo * 0.8, "the ring is not at the edge of the light");
+        assert!(
+            glass < halo,
+            "the ring sits outside the halo: {glass} vs {halo}"
+        );
+        assert!(
+            glass > halo * 0.8,
+            "the ring is not at the edge of the light"
+        );
         let ball = scale_of(&frame.nodes[1].transform);
         assert!(ball * 2.0 < glass, "the ball is bigger than the ring");
         assert_eq!(
@@ -698,7 +760,10 @@ mod tests {
             }
         }
         // And the offsets do not drift: the same clock, the same answer.
-        assert_eq!(phases, (0..4).map(|i| scene.breath_phase(i)).collect::<Vec<_>>());
+        assert_eq!(
+            phases,
+            (0..4).map(|i| scene.breath_phase(i)).collect::<Vec<_>>()
+        );
     }
 
     /// A link between two nodes on the x axis, in a shape with ports, leaves
@@ -727,7 +792,10 @@ mod tests {
         assert!(first[12] > 0.0, "the link starts behind the node");
         assert!(first[13].abs() < 1.0 && first[14].abs() < 1.0);
         // It heads towards the other node, not away from it.
-        assert!(first[0] > 0.0, "the first segment does not point at the far node");
+        assert!(
+            first[0] > 0.0,
+            "the first segment does not point at the far node"
+        );
 
         // The tetrahedron shape has no axis ports, so the same pair leaves on a
         // diagonal: all three components are non-zero.
@@ -749,16 +817,28 @@ mod tests {
         let mut scene = scene_of(2, &[]);
         scene.bodies[0].weight = 1.0;
         scene.bodies[1].weight = 9.0;
-        let frame = build(&Camera::default(), (800.0, 600.0), 1.0, &scene, &Style::default());
+        let frame = build(
+            &Camera::default(),
+            (800.0, 600.0),
+            1.0,
+            &scene,
+            &Style::default(),
+        );
         let mut ratios = Vec::new();
         for index in 0..2 {
             let ball = scale_of(&frame.nodes[index].transform);
             let halo = scale_of(&frame.haloes[index].transform);
             let core = scale_of(&frame.cores[index].transform);
-            assert!(halo > ball * 2.0, "the ball outgrew its light: {ball} vs {halo}");
+            assert!(
+                halo > ball * 2.0,
+                "the ball outgrew its light: {ball} vs {halo}"
+            );
             // The core is the bright thing: bigger than the ball, much smaller
             // than the halo it sits inside.
-            assert!(core > ball && core < halo * 0.5, "core {core} vs ball {ball}");
+            assert!(
+                core > ball && core < halo * 0.5,
+                "core {core} vs ball {ball}"
+            );
             ratios.push(halo / ball);
         }
         // The halo also breathes, and each node breathes on its own phase, so the
@@ -777,9 +857,7 @@ mod tests {
             "the two haloes are not the same multiple: {ratios:?}"
         );
         // And the two balls really are different sizes, or the test proves nothing.
-        assert!(
-            scale_of(&frame.nodes[1].transform) > scale_of(&frame.nodes[0].transform) * 1.1
-        );
+        assert!(scale_of(&frame.nodes[1].transform) > scale_of(&frame.nodes[0].transform) * 1.1);
     }
 
     /// The hot centre is a dark-theme thing, and the single `glow_alpha` knob is
@@ -805,7 +883,10 @@ mod tests {
         };
         let lit = build(&camera, (800.0, 600.0), 1.0, &scene, &bright).cores[0].color[3];
         let dull = build(&camera, (800.0, 600.0), 1.0, &scene, &dim).cores[0].color[3];
-        assert!(lit > dull * 1.5, "the knob does not reach the core: {lit} vs {dull}");
+        assert!(
+            lit > dull * 1.5,
+            "the knob does not reach the core: {lit} vs {dull}"
+        );
         assert!(lit > 0.6, "the core is not the brightest thing: {lit}");
     }
 
@@ -850,11 +931,16 @@ mod tests {
             ids: vec!["n2".to_string()],
             ..Default::default()
         });
-        let frame = build(&Camera::default(), (800.0, 600.0), 1.0, &scene, &Style::default());
+        let frame = build(
+            &Camera::default(),
+            (800.0, 600.0),
+            1.0,
+            &scene,
+            &Style::default(),
+        );
         assert_eq!(frame.domes.len(), 1);
         assert_eq!(
-            frame.domes[0].transform[12],
-            scene.bodies[2].pos.x,
+            frame.domes[0].transform[12], scene.bodies[2].pos.x,
             "the shield sits on the focused node"
         );
     }
@@ -903,13 +989,17 @@ mod tests {
 
         // The path's own link is drawn heavier; the link beyond it is not.
         let radius = |transform: &[f32; 16]| {
-            (transform[4] * transform[4] + transform[5] * transform[5]
+            (transform[4] * transform[4]
+                + transform[5] * transform[5]
                 + transform[6] * transform[6])
                 .sqrt()
         };
         let on = radius(&reach.links[0].transform);
         let off = radius(&dim_off.links[0].transform);
-        assert!(on > off * 1.2, "the path link is not heavier: {on} vs {off}");
+        assert!(
+            on > off * 1.2,
+            "the path link is not heavier: {on} vs {off}"
+        );
         let beyond_on = radius(&reach.links[reach.links.len() - 1].transform);
         let beyond_off = radius(&dim_off.links[dim_off.links.len() - 1].transform);
         assert!((beyond_on - beyond_off).abs() < 1e-3);
@@ -920,7 +1010,13 @@ mod tests {
     #[test]
     fn the_viewport_carries_both_css_and_device_pixels() {
         let scene = scene_of(1, &[]);
-        let frame = build(&Camera::default(), (800.0, 600.0), 2.0, &scene, &Style::default());
+        let frame = build(
+            &Camera::default(),
+            (800.0, 600.0),
+            2.0,
+            &scene,
+            &Style::default(),
+        );
         assert_eq!(frame.view.viewport_px, (1600, 1200));
         assert_eq!(frame.viewport, (800.0, 600.0));
     }

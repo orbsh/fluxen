@@ -89,7 +89,8 @@ fn reply_typed(
     body: impl Into<Body>,
 ) -> Response<Body> {
     let mut out = reply(status, body);
-    out.headers_mut().insert(axum::http::header::CONTENT_TYPE, ct);
+    out.headers_mut()
+        .insert(axum::http::header::CONTENT_TYPE, ct);
     out
 }
 

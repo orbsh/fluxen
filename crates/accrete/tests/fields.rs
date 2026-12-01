@@ -11,6 +11,13 @@
     clippy::unwrap_in_result,
     clippy::panic_in_result_fn
 )]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
 use accrete::Accrete;
 use serde_json::json;
@@ -110,11 +117,13 @@ fn a_grid_round_trips_with_its_header_and_rows() {
         p.kind.as_ref().and_then(|k| k.numbers()),
         Some((0.0, 64.0, Some(1.0)))
     );
-    assert!(serde_json::from_value::<Accrete>(json!({
-        "type": "picker",
-        "kind": {"type": "number"}
-    }))
-    .is_err());
+    assert!(
+        serde_json::from_value::<Accrete>(json!({
+            "type": "picker",
+            "kind": {"type": "number"}
+        }))
+        .is_err()
+    );
     // A switch states nothing, so it is a bare word; the menu keeps the slot's rows.
     let sw = roundtrip(json!({"type": "picker", "kind": "bool"}));
     let Accrete::picker(p) = &sw else {

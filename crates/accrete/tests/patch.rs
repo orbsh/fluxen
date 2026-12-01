@@ -4,7 +4,13 @@
 //! external producers see), `replace_at` swaps the pointed value, `append_at`
 //! extends strings / pushes into arrays, and any write that violates the
 //! Accrete wire type is rejected atomically (node unchanged).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unwrap_in_result, clippy::panic_in_result_fn)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
 use accrete::{Accrete, AccreteOps};
 use serde_json::{Value, json};
@@ -27,7 +33,8 @@ fn default_of(b: &Accrete) -> Value {
 #[test]
 fn replace_deep_value() {
     let mut b = row();
-    b.replace_at("/source/default", json!("bye")).expect("patch");
+    b.replace_at("/source/default", json!("bye"))
+        .expect("patch");
     assert_eq!(default_of(&b), json!("bye"));
 }
 
@@ -67,10 +74,7 @@ fn append_array_value() {
     }));
     b.append_at("/options/default", json!("b"))
         .expect("append into array");
-    assert_eq!(
-        b.get_at("/options/default").unwrap(),
-        json!(["a", "b"])
-    );
+    assert_eq!(b.get_at("/options/default").unwrap(), json!(["a", "b"]));
 }
 
 #[test]
@@ -90,10 +94,7 @@ fn type_violation_rolls_back() {
         "type": "frame",
         "attrs": { "class": ["keep"] },
     }));
-    assert!(
-        b.replace_at("/attrs/class", json!("not-an-array"))
-            .is_err()
-    );
+    assert!(b.replace_at("/attrs/class", json!("not-an-array")).is_err());
     let v = serde_json::to_value(&b).unwrap();
     assert_eq!(v["attrs"]["class"], json!(["keep"]));
 }

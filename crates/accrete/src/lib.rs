@@ -175,7 +175,10 @@ impl PickerKind {
     }
 
     pub fn is_menu(&self) -> bool {
-        matches!(self, Self::Bare(PickerBare::Text) | Self::Stated(PickerStated::Text { .. }))
+        matches!(
+            self,
+            Self::Bare(PickerBare::Text) | Self::Stated(PickerStated::Text { .. })
+        )
     }
 
     pub fn is_number(&self) -> bool {

@@ -22,6 +22,16 @@
 //!   draws (instances, link quads, matrix). It is pure and host-testable, so
 //!   "what the viewer is shown" is reviewable without a GPU, and a backend swap
 //!   cannot change the picture.
+#![cfg_attr(
+    test,
+    allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unwrap_in_result,
+        clippy::panic_in_result_fn
+    )
+)]
 
 pub mod camera;
 pub mod force;
@@ -38,5 +48,5 @@ pub use view::View;
 
 pub use camera::{Camera, Screen};
 pub use math::Vec3;
-pub use style::Style;
 pub use scene::{Diff, Focus, GraphLink, Node, Scene, Snapshot};
+pub use style::Style;

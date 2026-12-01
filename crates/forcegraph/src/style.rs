@@ -302,9 +302,11 @@ mod tests {
         }
         for color in &dark {
             let r = ratio(rel(*color), panel);
-            assert!(r >= 4.0, "dark theme node {color:?} is {r:.2}:1 on the panel");
+            assert!(
+                r >= 4.0,
+                "dark theme node {color:?} is {r:.2}:1 on the panel"
+            );
         }
-
     }
 
     #[test]

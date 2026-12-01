@@ -2,10 +2,16 @@
 //!
 //! Three invariants: a round trip loses no module-private vocabulary, the key is absent from the wire when unused, and patch can
 //! address deep keys inside the bag by the wire shape (the same pointer vocabulary as ADR 0005).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unwrap_in_result, clippy::panic_in_result_fn)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
 use accrete::{Accrete, AccreteOps};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 fn accrete(js: Value) -> Accrete {
     serde_json::from_value(js).expect("valid accrete json")

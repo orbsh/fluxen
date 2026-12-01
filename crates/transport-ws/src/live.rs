@@ -365,7 +365,10 @@ fn connect(
                     };
                     if dropped > 0 {
                         web_sys::console::warn_1(
-                            &format!("fluxen: {dropped} unsent frame(s) dropped with the connection").into(),
+                            &format!(
+                                "fluxen: {dropped} unsent frame(s) dropped with the connection"
+                            )
+                            .into(),
                         );
                     }
                     let told = shared.lifecycle.borrow().clone();
@@ -465,7 +468,11 @@ fn sleep_ms(ms: u64) -> impl std::future::Future<Output = ()> {
                 ms.min(i32::MAX as u64) as i32,
             )
             .unwrap_or(0);
-        Timer { window, id, _cb: cb }
+        Timer {
+            window,
+            id,
+            _cb: cb,
+        }
     });
     async move {
         let _ = rx.await;

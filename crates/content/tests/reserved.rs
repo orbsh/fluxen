@@ -1,4 +1,11 @@
 //! `is_transport_frame`: the pong is swallowed in either encoding, and nothing else is.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
 use content::codec::ActiveCodec;
 use content::{Outflow, PING_DEST, PONG_DEST, is_transport_frame};

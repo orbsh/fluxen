@@ -2,7 +2,13 @@
 //! registration; a value that is exactly `"$name"` is a variable and is replaced
 //! whole. Nothing is interpolated into a JSON string, so a value with a quote in it
 //! is just a value.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unwrap_in_result, clippy::panic_in_result_fn)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
 use accrete::Accrete;
 use accrete::AccreteOps;
@@ -24,10 +30,14 @@ fn stamp(name: &str, data: Value) -> Accrete {
 #[test]
 fn whole_value_becomes_the_supplied_value() {
     let mut env = Templates::new();
-    env.register("label", &["q"], &json!({
-        "type": "text",
-        "source": { "default": "$q" }
-    }))
+    env.register(
+        "label",
+        &["q"],
+        &json!({
+            "type": "text",
+            "source": { "default": "$q" }
+        }),
+    )
     .expect("registers");
 
     let mut b = stamp("label", json!({ "q": "42" }));
@@ -41,10 +51,14 @@ fn whole_value_becomes_the_supplied_value() {
 fn a_value_with_a_quote_in_it_is_just_a_value() {
     // The old text form spliced this into `"..."` and broke the JSON.
     let mut env = Templates::new();
-    env.register("label", &["q"], &json!({
-        "type": "text",
-        "source": { "default": "$q" }
-    }))
+    env.register(
+        "label",
+        &["q"],
+        &json!({
+            "type": "text",
+            "source": { "default": "$q" }
+        }),
+    )
     .expect("registers");
 
     let mut b = stamp("label", json!({ "q": "she said \"hi\"" }));
@@ -56,27 +70,39 @@ fn a_value_with_a_quote_in_it_is_just_a_value() {
 fn a_variable_inside_a_sentence_is_a_literal() {
     // A variable is the WHOLE value: text around it means the string is literal.
     let mut env = Templates::new();
-    env.register("count", &[], &json!({
-        "type": "text",
-        "source": { "default": "共 $q 件" }
-    }))
+    env.register(
+        "count",
+        &[],
+        &json!({
+            "type": "text",
+            "source": { "default": "共 $q 件" }
+        }),
+    )
     .expect("`$q` inside a sentence is not a hole, so nothing is declared");
 
     // …and declaring it would be a lie: nothing in the tree uses it.
-    env.register("count2", &["q"], &json!({
-        "type": "text",
-        "source": { "default": "共 $q 件" }
-    }))
+    env.register(
+        "count2",
+        &["q"],
+        &json!({
+            "type": "text",
+            "source": { "default": "共 $q 件" }
+        }),
+    )
     .expect_err("declaring `q` when nothing uses it is refused");
 }
 
 #[test]
 fn doubled_dollar_escapes_a_literal_that_starts_with_dollar() {
     let mut env = Templates::new();
-    env.register("money", &[], &json!({
-        "type": "text",
-        "source": { "default": "$$amount" }
-    }))
+    env.register(
+        "money",
+        &[],
+        &json!({
+            "type": "text",
+            "source": { "default": "$$amount" }
+        }),
+    )
     .expect("`$$amount` is a literal, not a variable");
 
     let mut b = stamp("money", json!({}));
@@ -87,10 +113,14 @@ fn doubled_dollar_escapes_a_literal_that_starts_with_dollar() {
 #[test]
 fn a_variable_where_children_go_takes_a_list_of_nodes() {
     let mut env = Templates::new();
-    env.register("box", &["kids"], &json!({
-        "type": "frame",
-        "children": "$kids"
-    }))
+    env.register(
+        "box",
+        &["kids"],
+        &json!({
+            "type": "frame",
+            "children": "$kids"
+        }),
+    )
     .expect("registers");
 
     let mut b = stamp(
@@ -106,18 +136,19 @@ fn a_variable_where_children_go_takes_a_list_of_nodes() {
 fn a_node_valued_field_takes_a_node() {
     // `source.default` is a bare JSON value, so the hole may be a whole node.
     let mut env = Templates::new();
-    env.register("row", &["cell"], &json!({
-        "type": "frame",
-        "source": { "default": "$cell" }
-    }))
+    env.register(
+        "row",
+        &["cell"],
+        &json!({
+            "type": "frame",
+            "source": { "default": "$cell" }
+        }),
+    )
     .expect("registers");
 
     let mut b = stamp("row", json!({ "cell": { "type": "text", "id": "c1" } }));
     assert!(b.expand(&env).is_empty());
-    assert_eq!(
-        default_of(&b),
-        Some(json!({ "type": "text", "id": "c1" }))
-    );
+    assert_eq!(default_of(&b), Some(json!({ "type": "text", "id": "c1" })));
 }
 
 #[test]
@@ -133,11 +164,15 @@ fn unregistered_name_warns_and_keeps_node() {
 #[test]
 fn a_missing_name_is_the_loud_error_and_it_names_the_key() {
     let mut env = Templates::new();
-    env.register("two", &["a", "b"], &json!({
-        "type": "text",
-        "id": "$a",
-        "source": { "default": "$b" }
-    }))
+    env.register(
+        "two",
+        &["a", "b"],
+        &json!({
+            "type": "text",
+            "id": "$a",
+            "source": { "default": "$b" }
+        }),
+    )
     .expect("registers");
 
     let mut b = stamp("two", json!({ "a": "x" }));
@@ -151,7 +186,11 @@ fn a_missing_name_is_the_loud_error_and_it_names_the_key() {
 fn registration_refuses_the_old_text_form() {
     let mut env = Templates::new();
     let err = env
-        .register("old", &["q"], &json!("{\"type\": \"text\", \"id\": \"{{q}}\"}"))
+        .register(
+            "old",
+            &["q"],
+            &json!("{\"type\": \"text\", \"id\": \"{{q}}\"}"),
+        )
         .expect_err("a `{{key}}` string is not a definition");
     assert!(err.contains("node tree"), "{err}");
     assert!(err.contains("$name"), "the message says what to do: {err}");
@@ -162,9 +201,13 @@ fn registration_refuses_the_old_text_form() {
 fn registration_refuses_an_undeclared_variable() {
     let mut env = Templates::new();
     let err = env
-        .register("typo", &["qq"], &json!({
-            "type": "text", "source": { "default": "$q" }
-        }))
+        .register(
+            "typo",
+            &["qq"],
+            &json!({
+                "type": "text", "source": { "default": "$q" }
+            }),
+        )
         .expect_err("`$q` is not declared");
     assert!(err.contains("`$q`"), "{err}");
     assert!(err.contains("not declared"), "{err}");
@@ -191,10 +234,14 @@ fn registration_refuses_a_body_that_is_not_a_node() {
 #[test]
 fn expand_recurses_into_children() {
     let mut env = Templates::new();
-    env.register("lbl", &["t"], &json!({
-        "type": "text",
-        "source": { "default": "$t" }
-    }))
+    env.register(
+        "lbl",
+        &["t"],
+        &json!({
+            "type": "text",
+            "source": { "default": "$t" }
+        }),
+    )
     .unwrap();
 
     let mut b = accrete(json!({
@@ -214,16 +261,24 @@ fn expand_recurses_into_children() {
 #[test]
 fn a_stamp_inside_a_definition_expands_too() {
     let mut env = Templates::new();
-    env.register("outer", &["n"], &json!({
-        "type": "frame",
-        "children": [
-            { "type": "stamp", "name": "inner", "data": { "n": "$n" } }
-        ]
-    }))
+    env.register(
+        "outer",
+        &["n"],
+        &json!({
+            "type": "frame",
+            "children": [
+                { "type": "stamp", "name": "inner", "data": { "n": "$n" } }
+            ]
+        }),
+    )
     .unwrap();
-    env.register("inner", &["n"], &json!({
-        "type": "text", "source": { "default": "$n" }
-    }))
+    env.register(
+        "inner",
+        &["n"],
+        &json!({
+            "type": "text", "source": { "default": "$n" }
+        }),
+    )
     .unwrap();
 
     let mut b = stamp("outer", json!({ "n": "deep" }));

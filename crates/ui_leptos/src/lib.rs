@@ -126,9 +126,9 @@ fn slot_observer(id: u32) -> ui_core::ctx::SlotObserver {
                 // A host callback that throws is the host's bug, not a reason to lose the render: the
                 // answer is dropped and said once in the console (ADR 0047 §4).
                 if let Err(e) = callback.call2(&JsValue::NULL, &JsValue::from_str(name), &js) {
-                    web_sys::console::warn_1(
-                        &JsValue::from_str(&format!("fluxen: hooks.slots[{name}] threw: {e:?}")),
-                    );
+                    web_sys::console::warn_1(&JsValue::from_str(&format!(
+                        "fluxen: hooks.slots[{name}] threw: {e:?}"
+                    )));
                 }
             }
         });
@@ -278,20 +278,21 @@ fn collect_hooks(
     // `create` stands alone: the root replaced is not a slot, so it gets no name to match on.
     let mut create: Option<u32> = None;
     // `create`, `open` and `close` stand alone: none of them is a slot, so none carries a name.
-    let mut named = |key: &str, table: &dyn Fn(u32, js_sys::Function)| -> Result<Option<u32>, JsValue> {
-        let Ok(found) = js_sys::Reflect::get(hooks, &JsValue::from_str(key)) else {
-            return Ok(None);
+    let mut named =
+        |key: &str, table: &dyn Fn(u32, js_sys::Function)| -> Result<Option<u32>, JsValue> {
+            let Ok(found) = js_sys::Reflect::get(hooks, &JsValue::from_str(key)) else {
+                return Ok(None);
+            };
+            if found.is_undefined() || found.is_null() {
+                return Ok(None);
+            }
+            let callback = found.dyn_into::<js_sys::Function>().map_err(|_| {
+                JsValue::from_str(&format!("fluxen: hooks.{key} is not a function"))
+            })?;
+            let id = next_hook_id();
+            table(id, callback);
+            Ok(Some(id))
         };
-        if found.is_undefined() || found.is_null() {
-            return Ok(None);
-        }
-        let callback = found
-            .dyn_into::<js_sys::Function>()
-            .map_err(|_| JsValue::from_str(&format!("fluxen: hooks.{key} is not a function")))?;
-        let id = next_hook_id();
-        table(id, callback);
-        Ok(Some(id))
-    };
     if let Some(id) = named("create", &|id, f| {
         CREATE_HOOKS.with(|t| {
             t.borrow_mut().insert(id, f);
@@ -321,16 +322,12 @@ fn collect_hooks(
             .map_err(|_| JsValue::from_str(&format!("fluxen: hooks.{key} must be an object")))?;
         for entry in js_sys::Object::entries(&map).iter() {
             let pair: js_sys::Array = entry.into();
-            let name = pair
-                .get(0)
-                .as_string()
-                .ok_or_else(|| JsValue::from_str(&format!("fluxen: hooks.{key} needs string keys")))?;
-            let callback = pair
-                .get(1)
-                .dyn_into::<js_sys::Function>()
-                .map_err(|_| {
-                    JsValue::from_str(&format!("fluxen: hooks.{key}[{name}] is not a function"))
-                })?;
+            let name = pair.get(0).as_string().ok_or_else(|| {
+                JsValue::from_str(&format!("fluxen: hooks.{key} needs string keys"))
+            })?;
+            let callback = pair.get(1).dyn_into::<js_sys::Function>().map_err(|_| {
+                JsValue::from_str(&format!("fluxen: hooks.{key}[{name}] is not a function"))
+            })?;
             let id = next_hook_id();
             if key == "slots" {
                 SLOT_HOOKS.with(|table| {
@@ -452,7 +449,9 @@ fn boot(
 
 /// One address component, escaped the way a query string wants it.
 fn encode(text: &str) -> String {
-    js_sys::encode_uri_component(text).as_string().unwrap_or_else(|| text.to_owned())
+    js_sys::encode_uri_component(text)
+        .as_string()
+        .unwrap_or_else(|| text.to_owned())
 }
 
 /// A mount failure is a state the page must surface: the log *and* the element we were going to mount into.

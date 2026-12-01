@@ -2,6 +2,16 @@
 //!
 //! Decoding (`content::codec`) and dispatch (the UI store logic) live on the consumer side;
 //! an implementer only has to send out the `Outflow` from before the uplink event is encoded, and yield the raw downlink frames as a stream.
+#![cfg_attr(
+    test,
+    allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unwrap_in_result,
+        clippy::panic_in_result_fn
+    )
+)]
 
 pub mod reconnect;
 

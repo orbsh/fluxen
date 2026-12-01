@@ -442,7 +442,9 @@ fn throttled(ctx: &Ctx, b: &std::sync::Arc<LoomState>, name: &str, ms: u32) {
         f.last_fire.set(now);
         settle_change(ctx, b);
     } else {
-        let wait = (window - (now - f.last_fire.get_untracked())).ceil().max(1.0) as u32;
+        let wait = (window - (now - f.last_fire.get_untracked()))
+            .ceil()
+            .max(1.0) as u32;
         after_quiet(ctx, b, name, wait, true);
     }
 }

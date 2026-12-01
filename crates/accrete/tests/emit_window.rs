@@ -1,6 +1,13 @@
 //! A field's timing (ADR 0032 §6): the wire says `debounce` or `throttle`, one at a time, and saying
 //! nothing means a 250 ms debounce. These are the shapes a producer writes, so they are worth pinning
 //! here rather than discovering in a browser.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
 use accrete::{Accrete, Emit, Input};
 

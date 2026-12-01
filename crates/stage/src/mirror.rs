@@ -77,10 +77,7 @@ async fn ws_cli(ws: WebSocketUpgrade, State(ctx): State<Ctx>) -> impl IntoRespon
 /// POST /send: body is YAML (Content item or array), converted to a
 /// Message<Accrete> frame and broadcast. Returns the wire JSON so `curl -fsS`
 /// output is inspectable.
-async fn http_send(
-    State(ctx): State<Ctx>,
-    body: String,
-) -> impl IntoResponse {
+async fn http_send(State(ctx): State<Ctx>, body: String) -> impl IntoResponse {
     let frame = crate::proto::parse_yaml_to_frame(&body);
     match frame {
         Ok(frame) => {

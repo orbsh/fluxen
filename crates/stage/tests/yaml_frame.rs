@@ -1,7 +1,13 @@
 //! YAML carrier tests: /send shape contract (Content item or array, action
 //! preserved end-to-end). What stage produces *is* the wire: the action list,
 //! no envelope (ADR 0021 decision 6).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unwrap_in_result, clippy::panic_in_result_fn)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
 use serde_json::Value;
 

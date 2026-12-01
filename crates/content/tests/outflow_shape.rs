@@ -1,6 +1,12 @@
 //! ADR 0010/0023: the wrapped uplink payload shape shared by a `dest` send and
 //! the `local` slot write (`Ctx::emit` builds exactly this object).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unwrap_in_result, clippy::panic_in_result_fn)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
 use content::Outflow;
 use serde_json::json;

@@ -1,6 +1,6 @@
 use crate::Ctx;
 use crate::ctx::render_children;
-use crate::hooks::{LoomState, Field, loom_key, node_id, refresh, use_common_css};
+use crate::hooks::{Field, LoomState, loom_key, node_id, refresh, use_common_css};
 use crate::rough;
 use accrete::{Accrete, AccreteOps, Loom};
 use leptos::html::*;
@@ -66,7 +66,11 @@ fn collect(node: &Accrete, out: &mut Vec<Field>) {
                 && !out.iter().any(|f| &f.name == tag)
             {
                 let initial = field_default(node);
-                out.push(Field::new(tag.clone(), RwSignal::new(initial.clone()), initial));
+                out.push(Field::new(
+                    tag.clone(),
+                    RwSignal::new(initial.clone()),
+                    initial,
+                ));
             }
         }
         Accrete::picker(s) => {
@@ -74,7 +78,11 @@ fn collect(node: &Accrete, out: &mut Vec<Field>) {
                 && !out.iter().any(|f| &f.name == tag)
             {
                 let initial = field_default(node);
-                out.push(Field::new(tag.clone(), RwSignal::new(initial.clone()), initial));
+                out.push(Field::new(
+                    tag.clone(),
+                    RwSignal::new(initial.clone()),
+                    initial,
+                ));
             }
         }
         Accrete::color(c) => {
@@ -83,7 +91,11 @@ fn collect(node: &Accrete, out: &mut Vec<Field>) {
             {
                 // A colour field packs a triple (text), never a pair of numbers: its value is the colour.
                 let initial = field_default(node);
-                out.push(Field::new(tag.clone(), RwSignal::new(initial.clone()), initial));
+                out.push(Field::new(
+                    tag.clone(),
+                    RwSignal::new(initial.clone()),
+                    initial,
+                ));
             }
         }
         _ => {
@@ -119,8 +131,7 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
 
     // A nested loom's packed object lands in the parent's slot for its key.
     let parent = ctx.loom.clone();
-    let mirror =
-        loom_key(&accrete.tag).and_then(|key| parent.as_ref().and_then(|p| p.field(&key)));
+    let mirror = loom_key(&accrete.tag).and_then(|key| parent.as_ref().and_then(|p| p.field(&key)));
 
     let attrs = accrete.attrs.clone().unwrap_or_default();
     let sends = attrs.sends;

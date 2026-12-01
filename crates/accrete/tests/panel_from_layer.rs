@@ -5,7 +5,13 @@
 //! Note: accrere's decode does not set `deny_unknown_fields`, so the extra
 //! `overlay`/`dismiss` keys in old frames are silently ignored — not an error, just a degraded plain float. So
 //! "swept clean" is guarded by **the encoded result having neither key**, not by a decode failure.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unwrap_in_result, clippy::panic_in_result_fn)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
 
 use accrete::Accrete;
 
@@ -28,7 +34,9 @@ fn viewport_bound_roundtrip() {
     // No attrs / no bind / no children: all three are optional, omitted means empty
     roundtrip(r#"{"type":"panel","id":"bare","attrs":{"place":"viewport","state":"bound"}}"#);
     // Binding a data slot is legal too (both render-side arms read it)
-    roundtrip(r#"{"type":"panel","id":"l2","attrs":{"place":"viewport","state":"bound"},"source":{"slot":"modal"}}"#);
+    roundtrip(
+        r#"{"type":"panel","id":"l2","attrs":{"place":"viewport","state":"bound"},"source":{"slot":"modal"}}"#,
+    );
 }
 
 #[test]
@@ -44,5 +52,8 @@ fn float_is_not_a_word_any_more() {
             "source":{"slot":"notice"},"children":[]}"#,
     );
     let back = serde_json::to_value(&p).expect("to_value").to_string();
-    assert!(back.contains("\"right\"") && back.contains("\"top\""), "{back}");
+    assert!(
+        back.contains("\"right\"") && back.contains("\"top\""),
+        "{back}"
+    );
 }
