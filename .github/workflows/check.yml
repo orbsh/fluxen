@@ -1,0 +1,37 @@
+name: check
+
+# The standing quality gate, enforced on every push to main and every PR.
+# Before this existed the workspace's deny lints (unwrap/expect/panic) ran nowhere
+# automatically, so test targets missing their allow header and production expects
+# could land green-on-tests while red-on-clippy. This job is that missing door.
+#
+# It runs the gate the workspace actually declares: the five restriction lints are
+# `deny` in [workspace.lints.clippy], so `cargo clippy` fails on them without `-D warnings`.
+# Warn-by-default lints (type_complexity, dead deps, ...) are a separate cleanup theme and
+# are NOT promoted here — adding `-D warnings` would redden the job on pre-existing stock.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy (workspace deny lints, all targets)
+        run: cargo clippy --workspace --all-targets
+
+      - name: Test
+        run: cargo test --workspace
