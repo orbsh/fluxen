@@ -306,6 +306,7 @@ fn connect(
     {
         let shared = Rc::clone(shared);
         let ws_open = Rc::clone(&ws);
+        let codec = ActiveCodec::clone(codec);
         let onopen = Closure::<dyn FnMut()>::new(move || {
             shared.attempts.set(0);
             shared.state.set(ConnState::Open);
@@ -313,12 +314,27 @@ fn connect(
             publish(&shared);
             // Flush what waited: this is what keeps an emit made during a reconnect from vanishing.
             let pending: Vec<Vec<u8>> = shared.outbox.borrow_mut().drain(..).collect();
-            for bytes in pending {
-                if ws_open.send_with_u8_array(&bytes).is_err() {
-                    shared.dropped.set(shared.dropped.get() + 1);
+            let mut lost = 0u64;
+            for (i, bytes) in pending.iter().enumerate() {
+                // The flush honours the codec like `send_bytes`: a JSON frame goes as text, a CBOR
+                // frame as bytes. Sending both as binary broke a JSON host on reconnect.
+                let sent = match &codec {
+                    ActiveCodec::Json => std::str::from_utf8(bytes)
+                        .map(|text| ws_open.send_with_str(text).is_ok())
+                        .unwrap_or(false),
+                    ActiveCodec::Cbor => ws_open.send_with_u8_array(bytes).is_ok(),
+                };
+                if sent {
+                    shared.frames_out.set(shared.frames_out.get() + 1);
+                } else {
+                    // A failing socket loses this frame and every one behind it; count them all
+                    // (the old code counted one and dropped the rest without a trace).
+                    lost = pending.len() as u64 - i as u64;
                     break;
                 }
-                shared.frames_out.set(shared.frames_out.get() + 1);
+            }
+            if lost > 0 {
+                shared.dropped.set(shared.dropped.get() + lost);
             }
             // The host's `open` seam runs HERE, after the flush: it is the first word of this
             // connection, and it cannot land in a queue that is about to disappear (ADR 0047 §1).
