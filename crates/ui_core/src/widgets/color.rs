@@ -415,16 +415,46 @@ pub fn color_(accrete: Color, ctx: &Ctx) -> AnyView {
         }
     };
 
+    // ADR 0052 §6 / ADR 0026: hover is pointer-only, so focusing the face opens the panel too. Focus-in opens
+    // (without pinning); focus-out that leaves the root closes it. Click still pins.
+    let focus_in = {
+        let ctx = ctx.clone();
+        move |_| {
+            if !locked(ctx.loom.as_ref()) {
+                open.set(true);
+            }
+        }
+    };
+    let focus_out = move |ev: web_sys::FocusEvent| {
+        if pinned.get_untracked() {
+            return;
+        }
+        let inside = root
+            .get_untracked()
+            .zip(
+                ev.related_target()
+                    .and_then(|t| t.dyn_into::<web_sys::Node>().ok()),
+            )
+            .map(|(el, target)| el.contains(Some(&target)))
+            .unwrap_or(false);
+        if !inside {
+            open.set(false);
+        }
+    };
+
     let face_layer = rough::drawn_border(&ctx, None);
     div()
         .class(css)
         .attr("aria-disabled", is_locked)
         .attr("id", node_id)
+        .attr("tabindex", "0")
         .node_ref(root)
         .style("position: relative; align-items: center; gap: 6px; cursor: pointer;")
         .on(ev::mouseenter, hover_in)
         .on(ev::mouseleave, hover_out)
         .on(ev::click, toggle_pin)
+        .on(ev::focus, focus_in)
+        .on(ev::blur, focus_out)
         .child(
             div()
                 .class("color-face")
