@@ -61,40 +61,11 @@ options 与 url 一样是**挂载期**配置：改它们不热生效，要重新
 这不是新增限制，而是照抄 url 的既有规则——ADR 0007 写的就是"url 变更 = 重新挂载
 （不做热替换）"。把配置做进 update 腿会引出"模块如何热重配"这套新机制，收益不抵。
 
-### 4. 示例模块：forcegraph（3d-force-graph v1.80.1）
+### 4. 三维关系图：从示例模块到独立组件
 
-`assets/modules/forcegraph/index.js`，纯 JS、零构建，考据自 k10r 的实测实现：
+本节原先用一个 canvas 模块（`assets/modules/forcegraph/`，3d-force-graph）演示 `options` 袋。那张图后来被 ADR 0018（场景层）与 ADR 0029（图留在 wasm）提升为原生组件 `crates/forcegraph` 加 `forcegraph` 变体，不再走 `url + options`；JS 模块、`3d-force-graph` 依赖与示例帧 `19.canvas.forcegraph.yaml` 都已删除。
 
-- 库是 UMD（自带 three.js，暴露全局 `ForceGraph3D`），只能 `<script>` 注入——与
-  g2chart 同一条先例。**库在 `mount()` 里才注入**（ADR 0015），模块求值期零下载。
-  同源 `./3d-force-graph.min.js` 优先（Dockerfile 钉版本 + sha256），同源缺件才回落
-  钉版本的 unpkg；`options.libUrl` 可显式覆盖。
-- 载荷 `{nodes:[{id,name,kind,weight,color}], links:[{source,target,kind,strength,color}]}`，
-  按节点 id 做增量（整份快照重复送达幂等）。三条硬约束照抄 k10r：`d3AlphaMin(0)`
-  （物理不许自动停）、端点先解析成节点对象再交引擎（否则物理 tick 抛 `TypeError`、
-  画布冻死）、一次 update 一次 `graphData()` + reheat。
-- 尺寸按**屏幕像素**配置（`nodeSizePx / nodeSizeStepPx / nodeTiers / linkWidthPx /
-  linkWidthStepPx / linkStrongAt`），模块按**本 canvas 自己的高度** + 相机距离 + fov
-  折成世界单位（用视口高度折算会把 2px 变成 4px——canvas 只是页面里的一块）。
-- 取景：`autoFit`（默认 true）在每次新增节点后 `zoomToFit` 到整张图，并用**拟合后**
-  的相机距离重算像素基准（重造节点球），所以 px 尺寸承诺在拟合后的画面上仍然成立；
-  `fitPaddingPx` / `fitDebounceMs` 调留白与节流。`autoFit: false` 退回 k10r 的固定
-  机位（`cameraDistance` + `cameraDirection`）。
-- 其余可配置项：`linkOpacity`、`arrowPx`、`particles`、`charge`、`linkDistance`、
-  `background`、`palette`、`libUrl`。
-- 文字两层，分工写明：**常显标签**（`labels`，默认开）节点显示 `name`（缺省 id）、
-  边显示 `kind`，画在 canvas 之上的 HTML 覆盖层里（`pointer-events:none`，每帧把世界
-  坐标投影成屏幕坐标），字号/颜色/抬升距离可配（`nodeLabelPx`、`linkLabelPx`、
-  `labelColor`、`linkLabelColor`、`labelOffsetPx`）；同屏重叠时后来的标签先藏、位置
-  一变自己回来（`labelDedupe`），节点数超 `labelMaxNodes`（默认 150）整体只画不标。
-  **悬停卡片**给详情（类型/权重/强度），单层、无边框、无阴影、**底不透明**——库自带的
-  `.float-tooltip-kap` 外壳（内边距+圆角+底色）被模块注入的样式抹平，避免"套娃"观感。
-  卡片底必须实色：页面底是浅色、标签是深色字，90% 透明会让它们透上来（实测整张卡被染成
-  `rgb(39,46,63)` 而不是 `#0f172a`），读数字的地方不能有第二层字。层级上卡片压在常显
-  标签层之上（`z-index` 2 / 1）：两层都是宿主里的绝对定位兄弟，标签层后插入，不给卡片
-  更高的层级它就会被标签盖住（实测同一位置 98 px 标签字盖在卡上）。
-- 示例帧 `examples/yaml/19.canvas.forcegraph.yaml`：canvas 绑槽 → 三帧整份快照
-  逐步长出 crate / component / module 三层。
+`options` 作为"渲染器自己的配置不进 DSL"的机制仍然成立；只是最早给出这个例子的模块已退役。现行三维图形态见 ADR 0029。
 
 ## 后果
 
