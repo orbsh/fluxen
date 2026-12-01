@@ -27,15 +27,39 @@ use crate::Ctx;
 use crate::ctx::{render_accrete, render_children};
 use crate::hooks::use_common_css;
 use crate::rough;
-use accrete::{Accept, Accrete, AccreteOps, Frame, Sink};
+use accrete::{Accept, Accrete, AccreteOps, Frame, Scope, Sink};
 use leptos::attr::any_attribute::AnyAttribute;
 use leptos::html::*;
 use leptos::prelude::*;
 use serde_json::{Map, Value};
 
-/// The slot name (`bind.value.slot`), `None` when there is no binding.
-fn source_of(accrete: &Frame) -> Option<String> {
-    accrete.get_source().and_then(|b| b.slot.clone())
+/// The slot name and its scope (`bind.value.slot`/`bind.value.scope`), `None` when there is no binding.
+fn source_of(accrete: &Frame) -> Option<(Scope, String)> {
+    accrete
+        .get_source()
+        .and_then(|b| b.slot.clone().map(|s| (b.scope, s)))
+}
+
+/// The tree a bound frame mirrors (ADR 0031 §1): `local`/`both` read the page's value plane and
+/// deserialize it; `remote`/`both`-fallback read the data plane's node. A local value that is not a
+/// tree warns and falls through to the far side (for `both`) or to the children.
+fn resolve_frame_source(
+    scope: Scope,
+    local: Option<Value>,
+    data: Option<std::sync::Arc<Accrete>>,
+) -> Option<Accrete> {
+    if scope.local()
+        && let Some(v) = local
+    {
+        match serde_json::from_value::<Accrete>(v) {
+            Ok(tree) => return Some(tree),
+            Err(e) => tracing::warn!("frame source: the local value is not a tree: {e}"),
+        }
+    }
+    if scope.remote() {
+        return data.map(|a| (*a).clone());
+    }
+    None
 }
 
 /// The cargo's label: the `draggable.tag` the source frame declares itself. What the session holds is that frame node, so the label
@@ -249,7 +273,7 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
         let id = accrete.id.clone();
         move |c: &Ctx| rough::border_layer(c, class.as_ref(), id.as_deref())
     };
-    let Some(source) = source_of(&accrete) else {
+    let Some((scope, source)) = source_of(&accrete) else {
         let view = div()
             .attr("class", class)
             .attr("draggable", drag_flag)
@@ -267,7 +291,18 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     // animation in core.css — the element is rebuilt with the slot value, the animation replays itself, and no JS adds or removes classes.
     let inner_ctx = ctx.clone();
     (move || -> AnyView {
-        match inner_ctx.slot_for_data(&source).get() {
+        // ADR 0031 §1: `local`/`both` read the page's value plane (a tree, deserialized); `remote`/`both`-fallback read the data plane's node.
+        let local = if scope.local() {
+            inner_ctx.slot_for_value(&source).get()
+        } else {
+            None
+        };
+        let data = if scope.remote() {
+            inner_ctx.slot_for_data(&source).get()
+        } else {
+            None
+        };
+        match resolve_frame_source(scope, local, data) {
             Some(data) => {
                 let view = div()
                     .attr("class", format!("{} is-fade-in-and-out", base))
@@ -297,4 +332,70 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
         }
     })
     .into_any()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_frame_source;
+    use accrete::{Accrete, Scope};
+    use serde_json::json;
+
+    fn tree(who: &str) -> serde_json::Value {
+        json!({"type": "text", "source": {"default": who}})
+    }
+
+    #[test]
+    fn a_local_frame_reads_the_value_plane() {
+        let t = resolve_frame_source(Scope::Local, Some(tree("draft")), None).unwrap();
+        assert!(
+            matches!(t, Accrete::text(_)),
+            "the local value became a tree"
+        );
+    }
+
+    #[test]
+    fn a_local_frame_without_a_value_has_no_tree() {
+        assert!(resolve_frame_source(Scope::Local, None, None).is_none());
+    }
+
+    #[test]
+    fn a_remote_frame_ignores_the_value_plane() {
+        // The value plane is present but `remote` must not read it.
+        let got = resolve_frame_source(Scope::Remote, Some(tree("draft")), None);
+        assert!(got.is_none(), "remote reads only the data plane");
+    }
+
+    #[test]
+    fn a_remote_frame_reads_the_data_plane() {
+        let data: Accrete = serde_json::from_value(tree("far")).unwrap();
+        let got =
+            resolve_frame_source(Scope::Remote, None, Some(std::sync::Arc::new(data))).unwrap();
+        assert!(matches!(got, Accrete::text(_)));
+    }
+
+    #[test]
+    fn both_prefers_the_local_tree() {
+        let data: Accrete = serde_json::from_value(tree("far")).unwrap();
+        let got = resolve_frame_source(
+            Scope::Both,
+            Some(tree("draft")),
+            Some(std::sync::Arc::new(data)),
+        )
+        .unwrap();
+        assert!(matches!(got, Accrete::text(_)));
+    }
+
+    #[test]
+    fn a_local_value_that_is_not_a_tree_falls_back_to_the_far_side() {
+        let data: Accrete = serde_json::from_value(tree("far")).unwrap();
+        let got = resolve_frame_source(
+            Scope::Both,
+            Some(json!({"no_such_type": true})),
+            Some(std::sync::Arc::new(data)),
+        );
+        assert!(
+            got.is_some(),
+            "the malformed local value did not hide the data plane"
+        );
+    }
 }
