@@ -81,6 +81,7 @@ fn tile_keys(rows: &[Arc<Accrete>], born: &mut HashMap<usize, String>) -> Vec<St
             live.insert(at);
             row.get_id()
                 .clone()
+                .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| born.entry(at).or_insert_with(|| format!("#{idx}")).clone())
         })
         .collect();
@@ -795,6 +796,20 @@ mod tests {
 
     fn node(v: Value) -> Accrete {
         serde_json::from_value(v).unwrap()
+    }
+
+    #[test]
+    fn empty_string_ids_are_positional_not_a_shared_key() {
+        // The append boundary treats id:"" as no identity (positional, repeatable);
+        // the render key must agree, or two such rows collide on "" and keyed() drops one.
+        let rows = vec![row(Some("")), row(Some(""))];
+        let mut born = HashMap::new();
+        let keys = tile_keys(&rows, &mut born);
+        assert_ne!(keys[0], keys[1], "two anonymous rows must not share a key");
+        assert!(
+            keys.iter().all(|k| !k.is_empty()),
+            "no render key is the empty string"
+        );
     }
 
     /// An entry is a list of named fields: the name is the child's `selector`, so a field projects
