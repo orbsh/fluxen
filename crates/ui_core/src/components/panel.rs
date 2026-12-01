@@ -383,9 +383,7 @@ fn drawer_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
 
     let trigger_ctx = ctx.clone();
     let body_ctx = ctx.clone();
-    let viewport_style = format!(
-        "position: fixed; inset: 0; height: 100vh; z-index: 100; display: flex; {align} align-items: stretch;"
-    );
+    let viewport_style = drawer_viewport_style(vertical, align);
     let panel_style = format!(
         "position: relative; {body_style} background: var(--bg, Canvas); box-shadow: 0 0 2rem rgba(0,0,0,.25); overflow: auto;"
     );
@@ -505,5 +503,53 @@ mod tests {
         .unwrap();
         let (_local, _source, _inline, path) = bind_slot(Some(&b));
         assert_eq!(path.as_deref(), Some("/spec"), "the path is not dropped");
+    }
+}
+
+/// The drawer viewport's flex style. A vertical edge positions the body on the cross axis (`align-items`), and a
+/// trailing `stretch` would override it — with a definite cross size stretch behaves as `flex-start`, which put a
+/// bottom drawer at the top. A horizontal edge positions on the main axis (`justify-content`) and keeps the
+/// stretch, so the drawer fills the height.
+fn drawer_viewport_style(vertical: bool, align: &str) -> String {
+    if vertical {
+        format!("position: fixed; inset: 0; height: 100vh; z-index: 100; display: flex; {align}")
+    } else {
+        format!(
+            "position: fixed; inset: 0; height: 100vh; z-index: 100; display: flex; {align} align-items: stretch;"
+        )
+    }
+}
+
+#[cfg(test)]
+mod drawer_style_tests {
+    use super::drawer_viewport_style;
+
+    #[test]
+    fn a_bottom_drawer_is_not_overridden_by_stretch() {
+        let s = drawer_viewport_style(true, "align-items: flex-end;");
+        assert!(
+            !s.contains("stretch"),
+            "a vertical edge keeps its align, no trailing stretch: {s}"
+        );
+        assert!(
+            s.trim_end().ends_with("align-items: flex-end;"),
+            "the last declaration is the edge: {s}"
+        );
+    }
+
+    #[test]
+    fn a_top_drawer_keeps_flex_start() {
+        let s = drawer_viewport_style(true, "align-items: flex-start;");
+        assert!(!s.contains("stretch"), "{s}");
+        assert!(s.trim_end().ends_with("align-items: flex-start;"), "{s}");
+    }
+
+    #[test]
+    fn a_left_drawer_stretches_vertically() {
+        let s = drawer_viewport_style(false, "justify-content: flex-start;");
+        assert!(
+            s.contains("align-items: stretch;"),
+            "a horizontal edge fills the height: {s}"
+        );
     }
 }
