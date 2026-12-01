@@ -219,28 +219,21 @@ impl Renderer {
         let target = RenderTarget::screen(&self.context, width.max(1), height.max(1));
         target.clear(ClearState::color_and_depth(0.0, 0.0, 0.0, 0.0, 1.0));
 
-        if !frame.nodes.is_empty() {
-            self.nodes.geometry.set_instances(&instances(&frame.nodes));
-        }
-        if !frame.links.is_empty() {
-            self.links.geometry.set_instances(&instances(&frame.links));
-        }
-        if !frame.haloes.is_empty() {
-            self.haloes
-                .geometry
-                .set_instances(&instances(&frame.haloes));
-        }
-        if !frame.cores.is_empty() {
-            self.cores.geometry.set_instances(&instances(&frame.cores));
-        }
-        if !frame.domes.is_empty() {
-            self.domes.geometry.set_instances(&instances(&frame.domes));
-        }
-        if !frame.dome_rims.is_empty() {
-            self.dome_rims
-                .geometry
-                .set_instances(&instances(&frame.dome_rims));
-        }
+        // Upload every layer unconditionally: an empty batch is a valid upload that
+        // clears the layer (three-d's set_instances accepts an empty set — validate()
+        // passes at 0, and the buffer fill is skipped). Skipping it instead left the
+        // previous instances drawn — stale geometry after a deselect, a light-theme
+        // switch that drops the cores, or a removed link.
+        self.nodes.geometry.set_instances(&instances(&frame.nodes));
+        self.links.geometry.set_instances(&instances(&frame.links));
+        self.haloes
+            .geometry
+            .set_instances(&instances(&frame.haloes));
+        self.cores.geometry.set_instances(&instances(&frame.cores));
+        self.domes.geometry.set_instances(&instances(&frame.domes));
+        self.dome_rims
+            .geometry
+            .set_instances(&instances(&frame.dome_rims));
         // Light on a dark panel, tint on a light one: adding to white leaves
         // white, so the same blend cannot serve both.
         let blend = if frame.glow_additive {
@@ -580,6 +573,53 @@ fn unit_quad() -> CpuMesh {
 }
 #[cfg(test)]
 mod tests {
+    #[cfg(target_arch = "wasm32")]
+    #[wasm_bindgen_test::wasm_bindgen_test]
+    fn an_emptied_layer_uploads_empty_and_clears() {
+        // The reported defect: a layer that becomes empty (deselect the dome,
+        // light theme drops the cores, links removed) kept its last upload and
+        // kept drawing it. Removing the !is_empty() guards is only correct if an
+        // empty upload clears, so this drives the real draw() against WebGL2.
+        use crate::frame::{Frame, Instance};
+        use wasm_bindgen::JsCast;
+        let document = web_sys::window().unwrap().document().unwrap();
+        let canvas = document
+            .create_element("canvas")
+            .unwrap()
+            .dyn_into::<web_sys::HtmlCanvasElement>()
+            .unwrap();
+        canvas.set_width(64);
+        canvas.set_height(64);
+        document.body().unwrap().append_child(&canvas).unwrap();
+        let mut renderer =
+            super::Renderer::new(&canvas).expect("a WebGL2 context in headless chrome");
+        let unit = Instance {
+            transform: [
+                1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
+            ],
+            color: [1., 1., 1., 1.],
+        };
+        let mut frame = Frame::default();
+        frame.view.viewport_px = (64, 64);
+        frame.view.view = unit.transform;
+        frame.view.projection = unit.transform;
+        frame.nodes = vec![unit];
+        frame.haloes = vec![unit, unit];
+        renderer.draw(&frame);
+        assert_eq!(
+            renderer.haloes.geometry.instance_count(),
+            2,
+            "haloes upload while they exist"
+        );
+        frame.haloes.clear();
+        renderer.draw(&frame);
+        assert_eq!(
+            renderer.haloes.geometry.instance_count(),
+            0,
+            "an emptied layer uploads empty instead of leaving stale geometry"
+        );
+    }
+
     /// The glass rim is a dashed circle: the dashes have to exist (fewer segments
     /// than a solid ring), stay on the circle, and close the pattern exactly once
     /// around.
