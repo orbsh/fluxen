@@ -70,7 +70,7 @@ fn test_struct_hello() {
     let _ = std::fs::write("../../data/out.ast", format!("{:#?}", ast));
     let _ = std::fs::write("../../data/out.rs", format!("{:#}", output.to_string()));
 
-    assert!(true);
+    assert!(!output.to_string().is_empty(), "the macro produced tokens");
 }
 
 #[test]

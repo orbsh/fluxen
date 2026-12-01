@@ -5,7 +5,7 @@ pub fn struct_has_field(ast: &DeriveInput, field: &str) -> bool {
     if let Data::Struct(d) = &ast.data {
         for i in &d.fields {
             if let Some(id) = &i.ident
-                && id.to_string() == field
+                && id == field
             {
                 has_field = true;
                 break;

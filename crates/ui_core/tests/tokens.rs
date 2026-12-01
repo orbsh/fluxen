@@ -112,8 +112,8 @@ fn literals_in(text: &str) -> Vec<String> {
                 continue;
             }
         }
-        if rest.starts_with('#') {
-            let run: String = rest[1..]
+        if let Some(rest) = rest.strip_prefix('#') {
+            let run: String = rest
                 .chars()
                 .take_while(|c| c.is_ascii_alphanumeric())
                 .collect();

@@ -561,7 +561,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                 // left keeps its key and its turn. Only a stage whose item is gone goes blank.
                 if on
                     .get_untracked()
-                    .is_some_and(|k| !ks.iter().any(|x| *x == k))
+                    .is_some_and(|k| !ks.contains(&k))
                 {
                     on.set(None);
                 }
@@ -583,7 +583,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     // CSS decides whether it scrolls); following is what "no window" means when it does.
     let follows = window.is_none();
 
-    move || -> AnyView {
+    (move || -> AnyView {
         // Subscribing to this one slot: writes to other keys do not re-run the container.
         let _rows = slot.get();
         let ks = keys.get();
@@ -617,7 +617,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                     });
                     let rctx = lcx.clone();
                     let name = key;
-                    move || -> AnyView {
+                    (move || -> AnyView {
                         let Some(child) = memo.get() else {
                             return div().into_any();
                         };
@@ -653,7 +653,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                             }
                         };
                         div().class(cls).child(inner).into_any()
-                    }
+                    })
                     .into_any()
                 });
                 (
@@ -774,7 +774,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             .child(head)
             .child(children)
             .into_any()
-    }
+    })
     .into_any()
 }
 
@@ -892,11 +892,11 @@ mod tests {
         );
 
         // Removing the head renames nothing behind it.
-        assert_eq!(tile_keys(&[b.clone()], &mut born), vec!["56459"]);
+        assert_eq!(tile_keys(std::slice::from_ref(&b), &mut born), vec!["56459"]);
 
         // An entry that names nothing borrows its arrival position, once.
         let x = anon();
-        assert_eq!(tile_keys(&[x.clone()], &mut born), vec!["#0"]);
+        assert_eq!(tile_keys(std::slice::from_ref(&x), &mut born), vec!["#0"]);
         assert_eq!(tile_keys(&[b], &mut born), vec!["56459"]);
     }
 
@@ -988,7 +988,7 @@ mod tests {
 
         // `a` is removed: `b` is now first in the list, but it is still the item that arrived
         // second, and it keeps the key it was given.
-        assert_eq!(tile_keys(&[b.clone()], &mut born), vec!["#1"]);
+        assert_eq!(tile_keys(std::slice::from_ref(&b), &mut born), vec!["#1"]);
 
         // A new item entering at the front is read at the front, once.
         assert_eq!(
@@ -996,7 +996,7 @@ mod tests {
             vec!["#0", "#1"],
             "the newcomer arrived at 0; `b` keeps its own key"
         );
-        assert_eq!(tile_keys(&[b.clone()], &mut born), vec!["#1"]);
+        assert_eq!(tile_keys(std::slice::from_ref(&b), &mut born), vec!["#1"]);
     }
 
     /// A key must not outlive its item: a later item that happens to land in the same allocation
@@ -1005,7 +1005,7 @@ mod tests {
     fn a_departed_item_is_forgotten() {
         let a = row(None);
         let mut born = HashMap::new();
-        assert_eq!(tile_keys(&[a.clone()], &mut born), vec!["#0"]);
+        assert_eq!(tile_keys(std::slice::from_ref(&a), &mut born), vec!["#0"]);
         drop(a);
         assert!(tile_keys(&[], &mut born).is_empty());
         assert!(born.is_empty(), "the map holds no dead arrivals");

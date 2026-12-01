@@ -82,7 +82,7 @@ fn inline_(accrete: Panel, ctx: &Ctx, id: String, _attrs: PanelAttr) -> AnyView 
     );
     let children = accrete.children.clone().unwrap_or_default();
 
-    move || -> AnyView {
+    (move || -> AnyView {
         let s = show.get();
         let onclick = move |_: web_sys::MouseEvent| {
             show.set(!show.get());
@@ -109,7 +109,7 @@ fn inline_(accrete: Panel, ctx: &Ctx, id: String, _attrs: PanelAttr) -> AnyView 
             .child(div())
             .child(b)
             .into_any()
-    }
+    })
     .into_any()
 }
 

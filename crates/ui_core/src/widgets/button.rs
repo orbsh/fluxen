@@ -1,7 +1,7 @@
 use crate::Ctx;
 use crate::hooks::{nearest, submit, use_common_css, use_default};
 use crate::rough;
-use accrete::{AccreteOps, Button, SubmitMode};
+use accrete::{Button, SubmitMode};
 use leptos::ev::click;
 use leptos::html::*;
 use leptos::prelude::*;
@@ -37,7 +37,7 @@ pub fn button_(accrete: Button, ctx: &Ctx) -> AnyView {
     let id = accrete.id.clone();
 
     let ctx = ctx.clone();
-    move || -> AnyView {
+    (move || -> AnyView {
         let ctx = ctx.clone();
         let loom = loom.clone();
         button()
@@ -46,6 +46,6 @@ pub fn button_(accrete: Button, ctx: &Ctx) -> AnyView {
             .child(rough::drawn_border(&ctx, id.as_deref()))
             .on(click, move |_| submit(&ctx, &loom))
             .into_any()
-    }
+    })
     .into_any()
 }

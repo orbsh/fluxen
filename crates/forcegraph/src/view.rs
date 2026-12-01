@@ -524,7 +524,7 @@ impl View {
         }
         apply_theme(
             &state.borrow().style,
-            &host,
+            host,
             &canvas,
             &overlay.borrow(),
             &button,
@@ -1105,10 +1105,10 @@ impl View {
                 event.client_y() as f32 - rect.top() as f32,
             );
             let viewport = (rect.width().max(1.0) as f32, rect.height().max(1.0) as f32);
-            let max_weight;
+            
             let mut guard = state.borrow_mut();
             let st: &mut State = &mut guard;
-            max_weight = st.scene.max_weight();
+            let max_weight = st.scene.max_weight();
             let radii: Vec<f32> = st
                 .scene
                 .bodies
@@ -1136,8 +1136,8 @@ impl View {
                             DragMode::Node(index) => {
                                 // Move the node on the plane through it, parallel
                                 // to the screen: screen delta / px_per_unit.
-                                if let Some(body) = st.scene.bodies.get(index).copied() {
-                                    if let Some(screen) = st.camera.project(viewport, body.pos) {
+                                if let Some(body) = st.scene.bodies.get(index).copied()
+                                    && let Some(screen) = st.camera.project(viewport, body.pos) {
                                         let basis = st.camera.basis();
                                         let per_px = 1.0 / screen.px_per_unit.max(1e-6);
                                         let world =
@@ -1147,7 +1147,6 @@ impl View {
                                             body.vel = Vec3::ZERO;
                                         }
                                     }
-                                }
                                 st.alpha = force::ALPHA_REHEAT.max(0.35);
                             }
                             DragMode::Orbit => {
@@ -1226,14 +1225,13 @@ impl View {
                 // Only a real drag changed anything: unpinning a node that was
                 // never pinned and reheating a layout that nobody moved made the
                 // graph jog ~11px on every click.
-                if drag.moved {
-                    if let DragMode::Node(index) = drag.mode {
+                if drag.moved
+                    && let DragMode::Node(index) = drag.mode {
                         if let Some(body) = st.scene.bodies.get_mut(index) {
                             body.pinned = false;
                         }
                         st.alpha = force::ALPHA_REHEAT;
                     }
-                }
                 if drag.moved {
                     None
                 } else {
@@ -1243,30 +1241,27 @@ impl View {
                     }
                 }
             };
-            match click {
-                Some(index) => {
-                    // Clicking a node picks it: the halo is the view's own
-                    // answer to "which one am I looking at", so it does not
-                    // wait for the producer to send anything back.
-                    {
-                        let mut st = state.borrow_mut();
-                        let already = st.scene.selected == Some(index);
-                        st.scene.select(if already { None } else { Some(index) });
-                    }
-                    let st = state.borrow();
-                    let node = st.scene.nodes.get(index);
-                    emit(
-                        "node-click",
-                        serde_json::json!({
-                            "at": "node",
-                            "id": node.map(|n| n.id.clone()).unwrap_or_default(),
-                            "name": node.and_then(|n| n.name.clone()),
-                            "kind": node.and_then(|n| n.kind.clone()),
-                            "weight": node.and_then(|n| n.weight),
-                        }),
-                    );
+            if let Some(index) = click {
+                // Clicking a node picks it: the halo is the view's own
+                // answer to "which one am I looking at", so it does not
+                // wait for the producer to send anything back.
+                {
+                    let mut st = state.borrow_mut();
+                    let already = st.scene.selected == Some(index);
+                    st.scene.select(if already { None } else { Some(index) });
                 }
-                None => {}
+                let st = state.borrow();
+                let node = st.scene.nodes.get(index);
+                emit(
+                    "node-click",
+                    serde_json::json!({
+                        "at": "node",
+                        "id": node.map(|n| n.id.clone()).unwrap_or_default(),
+                        "name": node.and_then(|n| n.name.clone()),
+                        "kind": node.and_then(|n| n.kind.clone()),
+                        "weight": node.and_then(|n| n.weight),
+                    }),
+                );
             }
             // The release unpins, re-cools and may have selected: one frame.
             ticker.wake();

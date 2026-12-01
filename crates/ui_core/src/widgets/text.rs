@@ -32,7 +32,7 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
     }
     let base_css = css.join(" ");
 
-    move || -> AnyView {
+    (move || -> AnyView {
         let text_content = match use_source(&ctx, &accrete) {
             Some(j) => match j.as_str() {
                 Some(s) => s.to_owned(),
@@ -57,6 +57,6 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
                 .child(text_content)
                 .into_any()
         }
-    }
+    })
     .into_any()
 }

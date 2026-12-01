@@ -40,46 +40,6 @@ fn target_value(kind: &Option<InputKind>, target: Option<web_sys::EventTarget>) 
     String::new()
 }
 
-#[cfg(test)]
-mod parse_tests {
-    use super::{display_of, parse};
-    use accrete::InputKind;
-    use serde_json::json;
-
-    fn number() -> Option<InputKind> {
-        Some(InputKind::number)
-    }
-
-    /// The declared type decides the JSON the loom packs — a field that says `number` sends a number,
-    /// and one that says nothing sends what was typed (a "42" in a text field stays text).
-    #[test]
-    fn the_declared_type_is_what_lands_in_the_object() {
-        assert_eq!(parse(&number(), "42"), json!(42.0));
-        assert_eq!(parse(&number(), "4.5"), json!(4.5));
-        // Nothing written is nothing set — not a zero the page would then send as a choice.
-        assert_eq!(parse(&number(), ""), json!(null));
-        assert_eq!(parse(&number(), "  "), json!(null));
-        assert_eq!(parse(&number(), "abc"), json!(null));
-        let flag = Some(InputKind::bool);
-        assert_eq!(parse(&flag, "true"), json!(true));
-        assert_eq!(parse(&flag, "false"), json!(false));
-        assert_eq!(parse(&None, "42"), json!("42"));
-        assert_eq!(parse(&Some(InputKind::text), "42"), json!("42"));
-    }
-
-    /// The box says `18`, not the JSON spelling of the parse (`18.0`). A display re-read from the parse after
-    /// every keystroke moves the caret: type `1`, the box becomes `1.0`, the `8` lands at the end, and the
-    /// field holds `1.08`.
-    #[test]
-    fn an_integral_number_prints_without_its_point() {
-        assert_eq!(display_of(&json!(18.0)), "18");
-        assert_eq!(display_of(&json!(1.08)), "1.08");
-        assert_eq!(display_of(&json!(null)), "");
-        assert_eq!(display_of(&json!(true)), "true");
-        assert_eq!(display_of(&json!("4.5")), "4.5");
-    }
-}
-
 /// The name the hand draws by: the field's `tag` (what its form calls it), else its `id` (its identity when it
 /// stands alone). Either way it is stable across re-renders, so the same field keeps the same hand.
 fn seed_of(accrete: &accrete::Input) -> Option<&str> {
@@ -249,7 +209,6 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     let node_el = NodeRef::<leptos::html::Input>::new();
     let node_area = NodeRef::<leptos::html::Textarea>::new();
     {
-        let slot = slot;
         let switch = is_switch;
         let kind = kind.clone();
         Effect::new(move |_| {
@@ -272,11 +231,10 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
                     el.set_value(&want);
                 }
             }
-            if let Some(el) = node_area.get_untracked() {
-                if el.value() != want {
+            if let Some(el) = node_area.get_untracked()
+                && el.value() != want {
                     el.set_value(&want);
                 }
-            }
         });
     }
 
@@ -333,4 +291,44 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
         (false, None) => base.value(value).into_any(),
     };
     rough::field_host(&ctx, seed_of(&accrete), is_switch, el)
+}
+
+#[cfg(test)]
+mod parse_tests {
+    use super::{display_of, parse};
+    use accrete::InputKind;
+    use serde_json::json;
+
+    fn number() -> Option<InputKind> {
+        Some(InputKind::number)
+    }
+
+    /// The declared type decides the JSON the loom packs — a field that says `number` sends a number,
+    /// and one that says nothing sends what was typed (a "42" in a text field stays text).
+    #[test]
+    fn the_declared_type_is_what_lands_in_the_object() {
+        assert_eq!(parse(&number(), "42"), json!(42.0));
+        assert_eq!(parse(&number(), "4.5"), json!(4.5));
+        // Nothing written is nothing set — not a zero the page would then send as a choice.
+        assert_eq!(parse(&number(), ""), json!(null));
+        assert_eq!(parse(&number(), "  "), json!(null));
+        assert_eq!(parse(&number(), "abc"), json!(null));
+        let flag = Some(InputKind::bool);
+        assert_eq!(parse(&flag, "true"), json!(true));
+        assert_eq!(parse(&flag, "false"), json!(false));
+        assert_eq!(parse(&None, "42"), json!("42"));
+        assert_eq!(parse(&Some(InputKind::text), "42"), json!("42"));
+    }
+
+    /// The box says `18`, not the JSON spelling of the parse (`18.0`). A display re-read from the parse after
+    /// every keystroke moves the caret: type `1`, the box becomes `1.0`, the `8` lands at the end, and the
+    /// field holds `1.08`.
+    #[test]
+    fn an_integral_number_prints_without_its_point() {
+        assert_eq!(display_of(&json!(18.0)), "18");
+        assert_eq!(display_of(&json!(1.08)), "1.08");
+        assert_eq!(display_of(&json!(null)), "");
+        assert_eq!(display_of(&json!(true)), "true");
+        assert_eq!(display_of(&json!("4.5")), "4.5");
+    }
 }

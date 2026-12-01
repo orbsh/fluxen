@@ -210,7 +210,7 @@ fn row_views(
         }
         let ctx_row = ctx.clone();
         let tag_row = tag.clone();
-        let value = to_value(&key).unwrap_or_else(|_| Value::String(String::new()));
+        let _value = to_value(&key).unwrap_or_else(|_| Value::String(String::new()));
         out.push(
             div()
                 .on(ev::click, move |ev| {

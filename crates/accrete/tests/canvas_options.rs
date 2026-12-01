@@ -10,7 +10,7 @@
     clippy::panic_in_result_fn
 )]
 
-use accrete::{Accrete, AccreteOps};
+use accrete::Accrete;
 use serde_json::{Value, json};
 
 fn accrete(js: Value) -> Accrete {

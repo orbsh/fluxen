@@ -155,7 +155,7 @@ pub fn use_source_untracked(ctx: &Ctx, accrete: &impl AccreteOps) -> Option<Valu
 
 /// The write channel (ADR 0031 §2: `sink` is where a value goes). None = the
 /// node does not write anywhere, so the caller keeps its local-only behaviour.
-pub fn use_target<'a>(ctx: Ctx, accrete: &impl AccreteOps) -> Option<impl Fn(Value)> {
+pub fn use_target(ctx: Ctx, accrete: &impl AccreteOps) -> Option<impl Fn(Value)> {
     let sink = accrete.get_sink().cloned()?;
     let id = node_id(accrete);
     Some(move |val| {
@@ -247,7 +247,7 @@ impl LoomState {
 
     /// Sends left; `-1` (or no `sends`) is unlimited.
     pub fn unlimited(&self) -> bool {
-        self.sends.map_or(true, |n| n < 0)
+        self.sends.is_none_or(|n| n < 0)
     }
 
     /// One send happened: take one off, if there is anything to take.

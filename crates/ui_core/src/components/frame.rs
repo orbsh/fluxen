@@ -266,7 +266,7 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     // Data area: the whole container is a mirror of the slot. `is-fade-in-and-out` is a one-shot
     // animation in core.css — the element is rebuilt with the slot value, the animation replays itself, and no JS adds or removes classes.
     let inner_ctx = ctx.clone();
-    move || -> AnyView {
+    (move || -> AnyView {
         match inner_ctx.slot_for_data(&source).get() {
             Some(data) => {
                 let view = div()
@@ -295,6 +295,6 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
                 }
             }
         }
-    }
+    })
     .into_any()
 }

@@ -104,7 +104,7 @@ pub async fn run(port: u16) -> anyhow::Result<()> {
             println!("! unknown command (try /send <file>, /raw <text>, /quit)");
             continue;
         };
-        sink.send(Message::Text(text.into())).await?;
+        sink.send(Message::Text(text)).await?;
     }
     printer.abort();
     Ok(())

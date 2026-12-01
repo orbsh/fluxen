@@ -151,13 +151,12 @@ fn lifecycle(open: Option<u32>, close: Option<u32>) -> std::rc::Rc<dyn Fn(bool)>
         if up {
             if let Some(id) = open {
                 OPEN_HOOKS.with(|table| {
-                    if let Some(callback) = table.borrow().get(&id) {
-                        if let Err(e) = callback.call1(&JsValue::NULL, &uplink_handle()) {
+                    if let Some(callback) = table.borrow().get(&id)
+                        && let Err(e) = callback.call1(&JsValue::NULL, &uplink_handle()) {
                             web_sys::console::warn_1(&JsValue::from_str(&format!(
                                 "fluxen: hooks.open threw: {e:?}"
                             )));
                         }
-                    }
                 });
             }
         } else if let Some(id) = close {
@@ -177,13 +176,12 @@ fn create_observer(id: u32) -> std::sync::Arc<dyn Fn(&accrete::Accrete) + Send +
             return;
         };
         CREATE_HOOKS.with(|table| {
-            if let Some(callback) = table.borrow().get(&id) {
-                if let Err(e) = callback.call1(&JsValue::NULL, &js) {
+            if let Some(callback) = table.borrow().get(&id)
+                && let Err(e) = callback.call1(&JsValue::NULL, &js) {
                     web_sys::console::warn_1(&JsValue::from_str(&format!(
                         "fluxen: hooks.create threw: {e:?}"
                     )));
                 }
-            }
         });
     })
 }
@@ -289,7 +287,7 @@ fn collect_hooks(
     // `create` stands alone: the root replaced is not a slot, so it gets no name to match on.
     let mut create: Option<u32> = None;
     // `create`, `open` and `close` stand alone: none of them is a slot, so none carries a name.
-    let mut named =
+    let named =
         |key: &str, table: &dyn Fn(u32, js_sys::Function)| -> Result<Option<u32>, JsValue> {
             let Ok(found) = js_sys::Reflect::get(hooks, &JsValue::from_str(key)) else {
                 return Ok(None);
