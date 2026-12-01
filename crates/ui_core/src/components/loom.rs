@@ -10,34 +10,44 @@ use std::sync::Arc;
 
 /// A field's initial value: `source.default` (what it shows), in the shape the field's own `kind` names.
 fn field_default(node: &Accrete) -> Value {
-    let kind = match node {
-        Accrete::input(i) => i.kind.clone(),
-        _ => None,
+    // The packing initial follows the node's own kind: an input's `InputKind`, or a picker's
+    // `PickerKind` (ADR 0050 — the same node is the slider and the switch). A slider that
+    // declared a number packs `null` when nothing is written; a switch packs `false`.
+    let (is_number, is_bool) = match node {
+        Accrete::input(i) => (
+            i.kind.as_ref().is_some_and(|k| k.is_number()),
+            i.kind.as_ref().is_some_and(|k| k.is_bool()),
+        ),
+        Accrete::picker(p) => (
+            p.kind.as_ref().is_some_and(|k| k.is_number()),
+            p.kind.as_ref().is_some_and(|k| k.is_bool()),
+        ),
+        _ => (false, false),
     };
     let default = node.get_source().and_then(|b| b.default.clone());
     // serde_json has an infallible constructor for every JSON scalar, so the
     // default never needs a `to_value(..).unwrap()` round trip.
-    match kind {
+    if is_number {
         // A number field with nothing written is *unset*, not zero: packing a zero nobody typed is how a
         // page switches a feature off on its first frame.
-        Some(k) if k.is_number() => default
+        default
             .as_ref()
             .and_then(|x| match x {
                 Value::Number(n) => Some(Value::Number(n.clone())),
                 Value::String(s) => s.trim().parse::<f64>().ok().map(Value::from),
                 _ => None,
             })
-            .unwrap_or(Value::Null),
-        Some(k) if k.is_bool() => {
-            Value::Bool(default.as_ref().and_then(|x| x.as_bool()).unwrap_or(false))
-        }
-        _ => Value::String(
+            .unwrap_or(Value::Null)
+    } else if is_bool {
+        Value::Bool(default.as_ref().and_then(|x| x.as_bool()).unwrap_or(false))
+    } else {
+        Value::String(
             default
                 .as_ref()
                 .and_then(|x| x.as_str())
                 .unwrap_or("")
                 .to_string(),
-        ),
+        )
     }
 }
 
@@ -184,9 +194,9 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
 
 #[cfg(test)]
 mod tests {
-    use super::collect;
-    use accrete::Accrete;
-    use serde_json::json;
+    use super::{collect, field_default};
+    use accrete::{Accrete, Picker, PickerBare, PickerKind, PickerStated};
+    use serde_json::{Value, json};
 
     /// The names an outer loom would pack: `collect` walks the outer's children, exactly as `loom_` does.
     fn names(v: serde_json::Value) -> Vec<String> {
@@ -233,5 +243,35 @@ mod tests {
             }))
             .is_empty()
         );
+    }
+
+    fn picker(kind: Option<PickerKind>) -> Accrete {
+        Accrete::picker(Picker {
+            tag: Some("v".into()),
+            kind,
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn a_number_picker_packs_null_not_empty_string() {
+        let node = picker(Some(PickerKind::Stated(PickerStated::Number {
+            min: 0.0,
+            max: 1.0,
+            step: None,
+        })));
+        assert_eq!(field_default(&node), Value::Null);
+    }
+
+    #[test]
+    fn a_bool_picker_packs_false() {
+        let node = picker(Some(PickerKind::Bare(PickerBare::Bool)));
+        assert_eq!(field_default(&node), Value::Bool(false));
+    }
+
+    #[test]
+    fn a_menu_picker_still_packs_the_default_string() {
+        let node = picker(Some(PickerKind::Bare(PickerBare::Text)));
+        assert_eq!(field_default(&node), Value::String(String::new()));
     }
 }
