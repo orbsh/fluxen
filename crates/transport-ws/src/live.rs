@@ -68,6 +68,14 @@ struct Shared {
     last_inbound: Cell<f64>,
     last_probe: Cell<f64>,
     state: Cell<ConnState>,
+    /// The current attempt's end signal — the supervisor's `closed` future. Shared, not a
+    /// per-connect local, so the heartbeat tick can end the attempt too: a half-open link
+    /// never fires close, and waiting for one is the stall ADR 0044 names.
+    done: RefCell<Option<futures::channel::oneshot::Sender<()>>>,
+    /// Bumped on every connect. A stale socket's late close/error (its handlers are
+    /// forgotten, not detached) compares against this and stands down instead of ending
+    /// the attempt that replaced it — needed now that the end signal is shared.
+    generation: Cell<u32>,
     /// Consecutive failed attempts; reset by a successful open. The backoff counts these.
     attempts: Cell<u32>,
     frames_in: Cell<u64>,
@@ -137,6 +145,8 @@ impl LiveWs {
             last_inbound: Cell::new(now_ms()),
             last_probe: Cell::new(0.0),
             state: Cell::new(ConnState::Connecting),
+            done: RefCell::new(None),
+            generation: Cell::new(0),
             attempts: Cell::new(0),
             frames_in: Cell::new(0),
             frames_out: Cell::new(0),
@@ -277,12 +287,15 @@ fn connect(
     codec: &ActiveCodec,
 ) -> futures::channel::oneshot::Receiver<()> {
     let (done, closed) = futures::channel::oneshot::channel::<()>();
-    let done = Rc::new(RefCell::new(Some(done)));
+    // The sender lives on Shared so the tick can end the attempt (ADR 0044).
+    *shared.done.borrow_mut() = Some(done);
+    let this_gen = shared.generation.get().wrapping_add(1);
+    shared.generation.set(this_gen);
 
     let ws = match web_sys::WebSocket::new(url) {
         Ok(ws) => Rc::new(ws),
         Err(_) => {
-            if let Some(tx) = done.borrow_mut().take() {
+            if let Some(tx) = shared.done.borrow_mut().take() {
                 let _ = tx.send(());
             }
             return closed;
@@ -348,50 +361,65 @@ fn connect(
     {
         // One `end` per handler: the oneshot may be taken by whichever fires first, and both handlers
         // need their own handle to try.
-        let end =
-            |shared: Rc<Shared>,
-             done: Rc<RefCell<Option<futures::channel::oneshot::Sender<()>>>>| {
-                move || {
-                    shared.state.set(ConnState::Reconnecting);
-                    // Frames that never reached the wire belong to the connection that just died, and they
-                    // are not carried into the next one (ADR 0047 §2). A click from the previous session,
-                    // replayed into a new one, is an action nobody claims — worse than losing it, so it is
-                    // dropped here with a count, not silently at the next open.
-                    let dropped = {
-                        let mut out = shared.outbox.borrow_mut();
-                        let n = out.len();
-                        out.clear();
-                        n
-                    };
-                    if dropped > 0 {
-                        web_sys::console::warn_1(
-                            &format!(
-                                "fluxen: {dropped} unsent frame(s) dropped with the connection"
-                            )
-                            .into(),
-                        );
-                    }
-                    let told = shared.lifecycle.borrow().clone();
-                    if let Some(told) = told {
-                        told(false);
-                    }
-                    publish(&shared);
-                    if let Some(tx) = done.borrow_mut().take() {
-                        let _ = tx.send(());
-                    }
+        let end = |shared: Rc<Shared>, this_gen: u32| {
+            move || {
+                if shared.generation.get() != this_gen {
+                    return; // a stale socket: this attempt is already over
                 }
-            };
-        let onerror = Closure::<dyn FnMut()>::new(end(Rc::clone(shared), Rc::clone(&done)));
+                // One helper for both enders (dead tick and socket close/error): the state
+                // becomes Reconnecting and the supervisor's oneshot resolves, so a half-open
+                // link does not stall for a close event that never comes (ADR 0044).
+                declare_attempt_over(&shared.state, &shared.done);
+                // Frames that never reached the wire belong to the connection that just died, and they
+                // are not carried into the next one (ADR 0047 §2). A click from the previous session,
+                // replayed into a new one, is an action nobody claims — worse than losing it, so it is
+                // dropped here with a count, not silently at the next open.
+                let dropped = {
+                    let mut out = shared.outbox.borrow_mut();
+                    let n = out.len();
+                    out.clear();
+                    n
+                };
+                if dropped > 0 {
+                    web_sys::console::warn_1(
+                        &format!("fluxen: {dropped} unsent frame(s) dropped with the connection")
+                            .into(),
+                    );
+                }
+                let told = shared.lifecycle.borrow().clone();
+                if let Some(told) = told {
+                    told(false);
+                }
+                publish(&shared);
+            }
+        };
+        let onerror = Closure::<dyn FnMut()>::new(end(Rc::clone(shared), this_gen));
         ws.set_onerror(Some(onerror.as_ref().unchecked_ref()));
         onerror.forget();
 
-        let onclose = Closure::<dyn FnMut()>::new(end(Rc::clone(shared), Rc::clone(&done)));
+        let onclose = Closure::<dyn FnMut()>::new(end(Rc::clone(shared), this_gen));
         ws.set_onclose(Some(onclose.as_ref().unchecked_ref()));
         onclose.forget();
     }
 
     shared.ws.replace(Some(ws));
     closed
+}
+
+/// End the current attempt: the state becomes `Reconnecting` and the supervisor's
+/// `closed` future is resolved, so the next connection starts without waiting for a
+/// browser close event that a half-open link will not produce (ADR 0044). Called by
+/// the deliberate dead-link close in `tick` and by the socket's own close/error handlers.
+fn declare_attempt_over(
+    state: &std::cell::Cell<ConnState>,
+    done: &std::cell::RefCell<Option<futures::channel::oneshot::Sender<()>>>,
+) {
+    state.set(ConnState::Reconnecting);
+    // End the attempt for the supervisor. Taking the sender means the first caller
+    // wins (dead-tick vs a late close/error) and a second call is a no-op.
+    if let Some(tx) = done.borrow_mut().take() {
+        let _ = tx.send(());
+    }
 }
 
 /// The heartbeat tick: declare the link dead after `dead_ms` of silence, otherwise ask whether it is idle.
@@ -408,7 +436,7 @@ fn tick(shared: &Rc<Shared>, codec: &ActiveCodec, hb: Heartbeat) {
         if let Some(ws) = shared.ws.borrow().as_ref() {
             let _ = ws.close();
         }
-        shared.state.set(ConnState::Reconnecting);
+        declare_attempt_over(&shared.state, &shared.done);
         publish(shared);
         return;
     }
@@ -477,5 +505,26 @@ fn sleep_ms(ms: u64) -> impl std::future::Future<Output = ()> {
     async move {
         let _ = rx.await;
         drop(timer);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The dead-link signal (ADR 0044). The old tick closed the socket and set the
+    /// state, but never resolved the supervisor's oneshot — so the supervisor waited
+    /// for a close event that a half-open link never produces, for minutes.
+    #[test]
+    fn declaring_the_link_dead_ends_the_attempt() {
+        let state = std::cell::Cell::new(ConnState::Open);
+        let (tx, mut rx) = futures::channel::oneshot::channel::<()>();
+        let done = std::cell::RefCell::new(Some(tx));
+        declare_attempt_over(&state, &done);
+        assert_eq!(state.get(), ConnState::Reconnecting);
+        assert!(
+            matches!(rx.try_recv(), Ok(Some(()))),
+            "the supervisor's attempt must end here, not wait for a browser event"
+        );
     }
 }
