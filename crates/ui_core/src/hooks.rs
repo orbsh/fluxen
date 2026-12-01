@@ -62,7 +62,7 @@ pub fn bind_list(
 
 /// One field out of a slot's value (ADR 0008): the JSON Pointer the bind names,
 /// or the value itself when there is none.
-fn extract(v: Value, path: Option<&String>) -> Option<Value> {
+pub(crate) fn extract(v: Value, path: Option<&String>) -> Option<Value> {
     let Some(p) = path else { return Some(v) };
     let mut cur = v;
     for seg in p.split('/').skip(1) {
@@ -579,5 +579,38 @@ mod tests {
             );
             assert!(locked(Some(&outer)), "the outer is still spent");
         });
+    }
+}
+
+#[cfg(test)]
+mod extract_tests {
+    use super::extract;
+    use serde_json::json;
+
+    #[test]
+    fn extract_follows_an_object_path() {
+        let v = json!({"spec": {"a": 1}});
+        assert_eq!(
+            extract(v, Some(&"/spec".to_string())),
+            Some(json!({"a": 1}))
+        );
+    }
+
+    #[test]
+    fn extract_follows_an_array_index() {
+        let v = json!([10, 20, 30]);
+        assert_eq!(extract(v, Some(&"/1".to_string())), Some(json!(20)));
+    }
+
+    #[test]
+    fn extract_with_no_path_is_the_value() {
+        let v = json!({"a": 1});
+        assert_eq!(extract(v, None), Some(json!({"a": 1})));
+    }
+
+    #[test]
+    fn extract_miss_is_none() {
+        let v = json!({"a": 1});
+        assert_eq!(extract(v, Some(&"/nope".to_string())), None);
     }
 }

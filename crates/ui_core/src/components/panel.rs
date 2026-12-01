@@ -30,7 +30,7 @@
 use crate::Ctx;
 use crate::components::canvas::{HIDDEN_STYLE, payload_is_empty};
 use crate::ctx::{render_accrete, render_children};
-use crate::hooks::{use_common_css, use_default};
+use crate::hooks::{extract, use_common_css, use_default};
 use crate::rough;
 use accrete::{AccreteOps, Direction, Panel, PanelAttr, PanelPlace, PanelState, Source};
 use leptos::ev::{click, keydown};
@@ -226,7 +226,7 @@ fn overlay_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView 
     use_common_css(&mut css, &accrete);
     let css = css.join(" ");
 
-    let (local_slot, data_source, inline) = bind_slot(accrete.source.as_ref());
+    let (local_slot, data_source, inline, path) = bind_slot(accrete.source.as_ref());
     // Position: given `right`/`top` or the like it hugs that corner of the page (the former `float` was this), with nothing given it fills
     // the viewport and centers — both are "layers", only the geometry differs.
     let shown_style = attrs
@@ -240,7 +240,13 @@ fn overlay_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView 
         })
         .unwrap_or_else(|| LAYER_STYLE.to_string());
     // The value at construction time (before the first Effect): same as the canvas host, left to the Effect below to sync
-    let style_now = if payload_is_empty(&read_payload(ctx, &local_slot, &data_source, &inline)) {
+    let style_now = if payload_is_empty(&read_payload(
+        ctx,
+        &local_slot,
+        &data_source,
+        &inline,
+        &path,
+    )) {
         HIDDEN_STYLE.to_string()
     } else {
         shown_style.clone()
@@ -249,10 +255,15 @@ fn overlay_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView 
     let nr = NodeRef::<Div>::new();
     {
         let ctx = ctx.clone();
-        let (l, s, i) = (local_slot.clone(), data_source.clone(), inline.clone());
+        let (l, s, i, p) = (
+            local_slot.clone(),
+            data_source.clone(),
+            inline.clone(),
+            path.clone(),
+        );
         let shown = shown_style.clone();
         Effect::new(move |_| {
-            let want = if payload_is_empty(&read_payload(&ctx, &l, &s, &i)) {
+            let want = if payload_is_empty(&read_payload(&ctx, &l, &s, &i, &p)) {
                 HIDDEN_STYLE.to_string()
             } else {
                 shown.clone()
@@ -427,18 +438,26 @@ const LAYER_STYLE: &str = "position: fixed; inset: 0; height: 100vh; z-index: 10
 /// `source` → (local slot name, data slot name, inline default), decided by `scope` (ADR 0031 §1).
 /// `both` gives both addresses: the local assignment wins while it exists, the far side is
 /// the fallback.
-fn bind_slot(bind: Option<&Source>) -> (Option<String>, Option<String>, Option<Value>) {
+fn bind_slot(
+    bind: Option<&Source>,
+) -> (
+    Option<String>,
+    Option<String>,
+    Option<Value>,
+    Option<String>,
+) {
     match bind {
         Some(b) => match &b.slot {
             Some(slot) if b.scope.local() => (
                 Some(slot.clone()),
                 b.scope.remote().then(|| slot.clone()),
                 None,
+                b.path.clone(),
             ),
-            Some(slot) => (None, Some(slot.clone()), None),
-            None => (None, None, b.default.clone()),
+            Some(slot) => (None, Some(slot.clone()), None, b.path.clone()),
+            None => (None, None, b.default.clone(), None),
         },
-        None => (None, None, None),
+        None => (None, None, None, None),
     }
 }
 
@@ -449,22 +468,42 @@ fn read_payload(
     local: &Option<String>,
     source: &Option<String>,
     inline: &Option<Value>,
+    path: &Option<String>,
 ) -> Value {
     // `scope: both`: the local assignment is the draft, the remote slot the fallback — an
     // empty local plane must not hide a value that did arrive.
     if let Some(slot) = local
         && let Some(v) = ctx.slot_for_value(slot).get()
     {
-        return v;
+        return extract(v.clone(), path.as_ref()).unwrap_or(v);
     }
     if let Some(src) = source {
         return match ctx.slot_for_data(src).get().map(|a| (*a).clone()) {
-            Some(node) => node
-                .get_source()
-                .and_then(|v| v.default.clone())
-                .unwrap_or_else(|| serde_json::to_value(&node).unwrap_or(Value::Null)),
+            Some(node) => {
+                let out = node
+                    .get_source()
+                    .and_then(|v| v.default.clone())
+                    .unwrap_or_else(|| serde_json::to_value(&node).unwrap_or(Value::Null));
+                extract(out.clone(), path.as_ref()).unwrap_or(out)
+            }
             None => Value::Null,
         };
     }
     inline.clone().unwrap_or(Value::Null)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bind_slot;
+
+    #[test]
+    fn bind_slot_carries_the_path() {
+        let b: accrete::Source = serde_json::from_value(serde_json::json!({
+            "slot": "s",
+            "path": "/spec"
+        }))
+        .unwrap();
+        let (_local, _source, _inline, path) = bind_slot(Some(&b));
+        assert_eq!(path.as_deref(), Some("/spec"), "the path is not dropped");
+    }
 }

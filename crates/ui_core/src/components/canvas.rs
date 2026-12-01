@@ -1,4 +1,5 @@
 use crate::Ctx;
+use crate::hooks::extract;
 use accrete::classify::Classify;
 use accrete::{AccreteOps, Canvas};
 use leptos::html::*;
@@ -30,13 +31,14 @@ pub fn canvas_(accrete: Canvas, ctx: &Ctx, id: String) -> AnyView {
         .as_ref()
         .and_then(|a| a.get_class().clone().map(|c| c.join(" ")))
         .unwrap_or_default();
-    let (source, inline) = bind_value(&accrete);
+    let (source, path, inline) = bind_value(&accrete);
     mount_module(
         &id,
         &accrete.url,
         style,
         css,
         source,
+        path,
         inline,
         accrete.options.clone(),
         ctx,
@@ -45,13 +47,19 @@ pub fn canvas_(accrete: Canvas, ctx: &Ctx, id: String) -> AnyView {
 
 /// `source` → (scope, slot name, inline default). A literal keeps its default; a
 /// slot keeps its address, and the scope says which plane it is read from.
-fn bind_value(a: &impl AccreteOps) -> (Option<(accrete::Scope, String)>, Option<Value>) {
+fn bind_value(
+    a: &impl AccreteOps,
+) -> (
+    Option<(accrete::Scope, String)>,
+    Option<String>,
+    Option<Value>,
+) {
     match a.get_source() {
         Some(b) => match &b.slot {
-            Some(slot) => (Some((b.scope, slot.clone())), None),
-            None => (None, b.default.clone()),
+            Some(slot) => (Some((b.scope, slot.clone())), b.path.clone(), None),
+            None => (None, None, b.default.clone()),
         },
-        None => (None, None),
+        None => (None, None, None),
     }
 }
 
@@ -83,6 +91,7 @@ fn mount_module(
     style: String,
     css: String,
     source: Option<(accrete::Scope, String)>,
+    path: Option<String>,
     inline_default: Option<Value>,
     options: Option<Value>,
     ctx: &Ctx,
@@ -97,23 +106,29 @@ fn mount_module(
     let inline = inline_default.unwrap_or(Value::Null);
     let payload: Rc<dyn Fn() -> Value> = {
         let source = source.clone();
+        let path = path.clone();
         let ctx = ctx.clone();
         let empty = empty.clone();
         Rc::new(move || {
             if let Some((scope, src)) = &source {
                 // A local assignment (ADR 0031 §1) is the payload as it stands.
-                if scope.local()
+                let out = if scope.local()
                     && let Some(v) = ctx.slot_for_value(src).get_untracked()
                 {
-                    return v;
-                }
-                return match ctx.slot_for_data(src).get_untracked().map(|a| (*a).clone()) {
-                    Some(node) => node
-                        .get_source()
-                        .and_then(|b| b.default.clone())
-                        .unwrap_or_else(|| serde_json::to_value(&node).unwrap_or(empty.clone())),
-                    None => empty.clone(),
+                    v
+                } else {
+                    match ctx.slot_for_data(src).get_untracked().map(|a| (*a).clone()) {
+                        Some(node) => node
+                            .get_source()
+                            .and_then(|b| b.default.clone())
+                            .unwrap_or_else(|| {
+                                serde_json::to_value(&node).unwrap_or(empty.clone())
+                            }),
+                        None => empty.clone(),
+                    }
                 };
+                // `path` selects one member of the value (ADR 0008 §1); the bare value is the fallback.
+                return extract(out.clone(), path.as_ref()).unwrap_or(out);
             }
             if inline.is_null() {
                 empty.clone()
@@ -473,5 +488,24 @@ fn encode(v: &Value) -> js_sys::Uint8Array {
             tracing::warn!("canvas: payload encode failed: {e}");
             js_sys::Uint8Array::new(&JsValue::NULL)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bind_value;
+
+    #[test]
+    fn bind_value_carries_the_path() {
+        let node: accrete::Accrete = serde_json::from_value(serde_json::json!({
+            "type": "canvas",
+            "url": "mod.js",
+            "source": { "slot": "sketch", "path": "/spec" }
+        }))
+        .unwrap();
+        let (source, path, inline) = bind_value(&node);
+        assert!(source.is_some(), "the slot is kept");
+        assert_eq!(path.as_deref(), Some("/spec"), "the path is not dropped");
+        assert!(inline.is_none());
     }
 }
