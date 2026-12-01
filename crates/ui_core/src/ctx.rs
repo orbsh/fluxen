@@ -57,6 +57,8 @@ pub enum DestRewrite {
 }
 /// One uplink rewriter: given `(dest, data)`, decide the payload.
 pub type DestRewriter = std::sync::Arc<dyn Fn(&str, Value) -> DestRewrite + Send + Sync>;
+/// One root observer: the `create` seam, called with the new layout.
+pub type RootObserver = std::sync::Arc<dyn Fn(&Accrete) + Send + Sync>;
 
 #[derive(Clone, Default)]
 pub struct Hooks {
@@ -65,7 +67,7 @@ pub struct Hooks {
     pub slots: Vec<(String, SlotObserver)>,
     /// The root was replaced (`create`): the whole page, not one slot (ADR 0047 §3). Called after the
     /// layout is set, and it does not produce "all slots are now empty" notifications.
-    pub create: Option<std::sync::Arc<dyn Fn(&Accrete) + Send + Sync>>,
+    pub create: Option<RootObserver>,
     /// `(dest, callback)`: the uplink, before it is encoded. `None` leaves the payload as it is; a
     /// value replaces it. Synchronous by necessity — the frame cannot leave without the answer.
     pub dests: Vec<(String, DestRewriter)>,

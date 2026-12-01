@@ -75,6 +75,8 @@ pub(crate) const HIDDEN_STYLE: &str = "display: none;";
 /// All of the mounting logic: resolve the payload closure → import(url) → contract check → mount →
 /// update subscription → ResizeObserver → unmount. Every failure path is warn + empty container
 /// (fail-loud, matching the ADR 0003 convention).
+// The pieces are the contract, the payload, the mount and its subscription; a struct would only move them.
+#[allow(clippy::too_many_arguments)]
 fn mount_module(
     id: &str,
     url: &str,

@@ -60,6 +60,9 @@ impl ConnState {
     }
 }
 
+/// The host's `open`/`close` seam: told `true` on open, `false` when the attempt ends.
+type LifecycleHook = Rc<dyn Fn(bool)>;
+
 /// What the supervisors share. Single-threaded wasm, so `Rc<Cell>` is the whole locking story.
 struct Shared {
     ws: RefCell<Option<Rc<web_sys::WebSocket>>>,
@@ -83,7 +86,7 @@ struct Shared {
     dropped: Cell<u64>,
     /// Told `true` when a socket opens and `false` when it ends (ADR 0047 §1/§2). The host's `open`
     /// seam speaks its first word from here, which is the only moment the queue is known to be drained.
-    lifecycle: RefCell<Option<Rc<dyn Fn(bool)>>>,
+    lifecycle: RefCell<Option<LifecycleHook>>,
 }
 
 fn now_ms() -> f64 {

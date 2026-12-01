@@ -26,6 +26,8 @@ pub fn parse_yaml_to_frame(
     // serde_yaml deserializes straight into the typed Content<Accrete> — the
     // current accrete shape (children + tagged bind), NOT fluxora's retired
     // `sub:` form. One item or an array, mirroring the wire's OneOrMany.
+    // A deserialize shim, never stored: one item or an array of them.
+    #[allow(clippy::large_enum_variant)]
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum ContentItems {

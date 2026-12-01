@@ -98,6 +98,8 @@ struct Flight {
 /// start the loop again — that is the whole contract of an idle loop. Miss a
 /// wake and the canvas freezes on a stale frame; wake too eagerly and the
 /// saving is gone, so the list is exactly "things that can change the picture".
+type TickSlot = Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>;
+
 #[derive(Clone)]
 struct Ticker {
     /// Frame id of the scheduled callback, 0 when none is scheduled.
@@ -105,13 +107,13 @@ struct Ticker {
     /// True while a frame is pending or being executed. `wake` is a no-op then.
     running: Rc<Cell<bool>>,
     /// The rAF callback, kept alive for the lifetime of the view.
-    tick: Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>,
+    tick: TickSlot,
     /// `document.hidden`, mirrored on every `visibilitychange`.
     hidden: Rc<Cell<bool>>,
 }
 
 impl Ticker {
-    fn new(tick: Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>, hidden: bool) -> Self {
+    fn new(tick: TickSlot, hidden: bool) -> Self {
         Self {
             raf: Rc::new(Cell::new(0)),
             running: Rc::new(Cell::new(false)),
@@ -280,6 +282,8 @@ struct Overlay {
     card_text: String,
 }
 
+type EmitFn = Rc<dyn Fn(&str, serde_json::Value)>;
+
 pub struct View {
     canvas: HtmlCanvasElement,
     /// Kept so a theme change from outside (a bind, an event) repaints the same
@@ -289,7 +293,7 @@ pub struct View {
     renderer: Rc<RefCell<Renderer>>,
     state: Rc<RefCell<State>>,
     overlay: Rc<RefCell<Overlay>>,
-    emit: Rc<dyn Fn(&str, serde_json::Value)>,
+    emit: EmitFn,
     /// The frame loop: demand-driven, woken by anything that changes the picture.
     ticker: Ticker,
     listeners: Vec<(&'static str, js_sys::Function)>,

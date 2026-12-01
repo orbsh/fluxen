@@ -267,21 +267,13 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<(), JsValue>
     boot(el, opts, hook, slots, dests, create, open, close).map_err(|e| JsValue::from_str(&e))
 }
 
+/// The ids a mount's hooks resolved to: slots, dests, then `create`/`open`/`close`.
+type HookIds = (Vec<(String, u32)>, Vec<(String, u32)>, Option<u32>, Option<u32>, Option<u32>);
+
 /// Read `hooks.slots` / `hooks.dests` off the mount options: keep the functions here, hand the context
 /// their ids. A key that is present but not a function is a refusal, not a silent skip — the same rule
 /// every other option follows.
-fn collect_hooks(
-    hooks: &JsValue,
-) -> Result<
-    (
-        Vec<(String, u32)>,
-        Vec<(String, u32)>,
-        Option<u32>,
-        Option<u32>,
-        Option<u32>,
-    ),
-    JsValue,
-> {
+fn collect_hooks(hooks: &JsValue) -> Result<HookIds, JsValue> {
     let mut slots: Vec<(String, u32)> = Vec::new();
     let mut dests: Vec<(String, u32)> = Vec::new();
     // `create` stands alone: the root replaced is not a slot, so it gets no name to match on.
