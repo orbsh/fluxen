@@ -1276,6 +1276,33 @@ impl View {
         on_up.forget();
         self.listen("pointerup", function);
 
+        // A cancelled gesture (the OS took the touch, a browser gesture started) ends without `pointerup`; without
+        // this leg the node stayed pinned and the idle loop kept spinning. Same cleanup, no click: a cancel is not a
+        // selection.
+        let state = Rc::clone(&self.state);
+        let ticker = self.ticker.clone();
+        let on_cancel = Closure::<dyn FnMut(PointerEvent)>::new(move |_event: PointerEvent| {
+            let mut guard = state.borrow_mut();
+            let st: &mut State = &mut guard;
+            if let Some(drag) = st.drag.take()
+                && drag.moved
+                && let DragMode::Node(index) = drag.mode
+            {
+                if let Some(body) = st.scene.bodies.get_mut(index) {
+                    body.pinned = false;
+                }
+                st.alpha = force::ALPHA_REHEAT;
+            }
+            drop(guard);
+            ticker.wake();
+        });
+        let function = on_cancel
+            .as_ref()
+            .unchecked_ref::<js_sys::Function>()
+            .clone();
+        on_cancel.forget();
+        self.listen("pointercancel", function);
+
         // Leaving the canvas ends the hover. The card follows the pointer
         // position the view last saw, so without this a card stays standing
         // after the cursor has gone somewhere else.
