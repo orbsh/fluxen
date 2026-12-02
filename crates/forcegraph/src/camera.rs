@@ -154,8 +154,11 @@ impl Camera {
             .map(|p| (*p - center).len())
             .fold(0.0_f32, f32::max);
 
+        // Square pixels: one focal length serves both axes, so the limiting half-extent is the narrower one.
+        // Framing by height alone cropped a tall pane horizontally.
         let half_h = viewport.1 * 0.5;
-        let usable = (half_h - padding_px).max(1.0);
+        let half_w = viewport.0 * 0.5;
+        let usable = (half_h.min(half_w) - padding_px).max(1.0);
         let tan = (self.fov_y * 0.5).tan();
         self.target = center;
         self.distance = (radius * half_h / (tan * usable)).max(1.0);
@@ -396,5 +399,42 @@ mod tests {
         let before = cam;
         cam.fit(&[], 20.0, (800.0, 600.0));
         assert_eq!(cam, before);
+    }
+}
+
+#[cfg(test)]
+mod fit_tests {
+    use super::{Camera, Vec3};
+
+    fn cloud() -> [Vec3; 2] {
+        [Vec3::new(-10.0, -10.0, 0.0), Vec3::new(10.0, 10.0, 0.0)]
+    }
+
+    #[test]
+    fn a_tall_narrow_pane_pulls_back_father_than_a_wide_one() {
+        let mut wide = Camera::default();
+        wide.fit(&cloud(), 0.0, (800.0, 600.0));
+        let mut tall = Camera::default();
+        tall.fit(&cloud(), 0.0, (300.0, 800.0));
+        assert!(
+            tall.distance > wide.distance * 1.5,
+            "a narrow pane must pull back to fit the graph horizontally: tall {} vs wide {}",
+            tall.distance,
+            wide.distance
+        );
+    }
+
+    #[test]
+    fn a_square_pane_is_unchanged_by_the_narrow_axis() {
+        let mut square = Camera::default();
+        square.fit(&cloud(), 0.0, (600.0, 600.0));
+        let mut wide = Camera::default();
+        wide.fit(&cloud(), 0.0, (800.0, 600.0));
+        assert!(
+            (square.distance - wide.distance).abs() < 1e-3,
+            "a narrower width that still exceeds the height does not change the distance: {} vs {}",
+            square.distance,
+            wide.distance
+        );
     }
 }
