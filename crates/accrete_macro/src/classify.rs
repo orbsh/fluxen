@@ -26,8 +26,8 @@ pub fn impl_classify_attrs(ast: &DeriveInput) -> syn::Result<TokenStream2> {
         };
         delete_class = quote! {
             if let Some(cls) = &mut self.class
-                && cls.contains(&class.to_string()) {
-                let ix = cls.iter().position(|x| x == &class.as_ref()).unwrap();
+                && let Some(ix) = cls.iter().position(|x| x == &class.as_ref())
+            {
                 cls.remove(ix);
             };
         };
