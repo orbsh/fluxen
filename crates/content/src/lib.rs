@@ -58,13 +58,13 @@ pub enum Content<T> {
     #[serde(rename = "set")]
     Set(Influx<T>),
 
-    /// Append a row to the list slot `event` (ADR 0005, ex-join minus its
+    /// Append a row to the list slot `slot` (ADR 0005, ex-join minus its
     /// merge role). Row identity lives in the data (`data.id`); the renderer
     /// rejects duplicate row ids.
     #[serde(rename = "append")]
     Append(AppendOp<T>),
 
-    /// Remove the row `id` from the list slot `event`.
+    /// Remove the row `id` from the list slot `slot`.
     #[serde(rename = "remove")]
     Remove(RemoveOp),
 
@@ -91,7 +91,7 @@ pub enum Content<T> {
 pub struct AppendOp<T> {
     /// The list slot this row lands in — named `slot`, not `event`: the wire has
     /// exactly one meaning per word, and an *event* is the uplink's name
-    /// (`Outflow.event`, `bind.*.event`), never an address inside the tree.
+    /// (`Outflow.dest`), never an address inside the tree.
     pub slot: String,
     /// The landing spot (ADR 0005). 0 = the end (the default, i.e. an append); a positive number counts inward from the **tail** (+1 = before the last one,
     /// +len = the head); a negative number counts inward from the **head** (-1 = the head). Out of domain is rejected by the renderer, see `append_index`.

@@ -2,8 +2,8 @@
 //! `portal` is deleted: appearing across places works by "the server writes a slot, whoever binds it displays it", no subtree hauling needed.
 //! After that, every kind of shape must go through the real codec round trip — the wire is the contract, a Rust-side enum construction does not count.
 //!
-//! Note: accrere's decode does not set `deny_unknown_fields`, so the extra
-//! `overlay`/`dismiss` keys in old frames are silently ignored — not an error, just a degraded plain float. So
+//! Note: accrete's decode does not set `deny_unknown_fields`, so an extra
+//! `overlay` key in old frames is silently ignored — not an error, just a degraded plain float. So
 //! "swept clean" is guarded by **the encoded result having neither key**, not by a decode failure.
 #![allow(
     clippy::unwrap_used,
