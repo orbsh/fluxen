@@ -299,6 +299,12 @@ pub struct View {
     listeners: Vec<(&'static str, js_sys::Function)>,
     /// `visibilitychange` on the document and `resize` on the window.
     page_listeners: Vec<(&'static str, js_sys::Function)>,
+    /// The three switches (theme, link shape, labels) appended to the host: removed on dispose so a re-mount
+    /// does not stack buttons in the page.
+    switch_buttons: Vec<HtmlElement>,
+    /// The switches' click closures, kept (not forgotten) so dropping the view frees the Rc<State>/Rc<Overlay>
+    /// they capture instead of leaking them.
+    switch_closures: Vec<Closure<dyn FnMut()>>,
     /// Watches the canvas itself: the panel can change size without the window
     /// doing so (a rack reflow, a sidebar collapsing), and a stale drawing
     /// buffer is a stretched graph.
@@ -480,6 +486,7 @@ impl View {
         labels_button.set_attribute("data-fg-labels", "switch").ok();
         labels_button.set_text_content(Some(label_caption(state.borrow().style.labels)));
         host.append_child(&labels_button).ok();
+        let mut switch_closures: Vec<Closure<dyn FnMut()>> = Vec::new();
         {
             let state_btn = Rc::clone(&state);
             let caption_btn = labels_button.clone();
@@ -498,7 +505,7 @@ impl View {
             labels_button
                 .add_event_listener_with_callback("click", cb.as_ref().unchecked_ref())
                 .ok();
-            cb.forget();
+            switch_closures.push(cb);
         }
 
         shape_button.set_attribute("data-fg-shape", "switch").ok();
@@ -524,7 +531,7 @@ impl View {
             shape_button
                 .add_event_listener_with_callback("click", cb.as_ref().unchecked_ref())
                 .ok();
-            cb.forget();
+            switch_closures.push(cb);
         }
         apply_theme(
             &state.borrow().style,
@@ -555,9 +562,10 @@ impl View {
             button
                 .add_event_listener_with_callback("click", cb.as_ref().unchecked_ref())
                 .ok();
-            cb.forget();
+            switch_closures.push(cb);
         }
 
+        let switch_buttons = vec![button.clone(), shape_button.clone(), labels_button.clone()];
         let mut view = Self {
             canvas,
             host: host.clone(),
@@ -569,6 +577,8 @@ impl View {
             ticker,
             listeners: Vec::new(),
             page_listeners: Vec::new(),
+            switch_buttons,
+            switch_closures,
             observer: None,
         };
         view.install_input();
@@ -1361,6 +1371,13 @@ impl View {
     }
 
     pub fn dispose(&mut self) {
+        // The switches are ours: remove them from the host and drop their closures, so a disposed view leaves
+        // nothing in the page and releases the state they captured.
+        for button in self.switch_buttons.drain(..) {
+            button.remove();
+        }
+        self.switch_closures.clear();
+
         self.ticker.halt();
         self.ticker.tick.borrow_mut().take();
         if let Some(observer) = self.observer.take() {
