@@ -178,7 +178,13 @@ async fn run_peer(socket: WebSocket, ctx: Ctx, is_ui: bool) {
         }
     };
 
-    tokio::join!(out, inp);
+    // Either leg ending means this peer is done: a disconnect closes `stream` (inp), a dead sink ends `out`.
+    // `join!` waited for both, and `out` sat on `rx.recv()` whose sender the peer list still held — so a dead
+    // peer lingered until the next broadcast failed and counted as delivered.
+    tokio::select! {
+        _ = out => {}
+        _ = inp => {}
+    }
 
     ctx.cli
         .lock()
