@@ -77,8 +77,13 @@ impl Boot {
                 .map_err(|e| format!("fluxen: opts.policy: {e}"))?,
         };
 
+        let host = match o.host.as_deref() {
+            None => None,
+            Some(h) => Some(checked_host(h)?),
+        };
+
         Ok(Self {
-            host: o.host.clone(),
+            host,
             path,
             codec,
             query: o.query.clone().unwrap_or_default().into_iter().collect(),
@@ -87,6 +92,24 @@ impl Boot {
             policy_said: o.policy.is_some(),
         })
     }
+}
+
+/// A host option is the address's `host[:port]` — the boot joins it after `ws://` (ADR 0046). An empty value,
+/// surrounding whitespace, or a scheme would build an unusable URL, and `mount` would then reconnect forever
+/// instead of saying so once.
+fn checked_host(host: &str) -> Result<String, String> {
+    if host.trim().is_empty() {
+        return Err("fluxen: host is empty — drop it, or give a bare host[:port]".to_owned());
+    }
+    if host.trim() != host {
+        return Err(format!("fluxen: host {host:?} has surrounding whitespace"));
+    }
+    if host.contains("://") {
+        return Err(format!(
+            "fluxen: host {host:?} carries a scheme — give a bare host[:port]"
+        ));
+    }
+    Ok(host.to_owned())
 }
 
 /// Join the socket address (ADR 0046): the scheme follows the page protocol, the parts are the
@@ -205,5 +228,32 @@ mod tests {
     #[test]
     fn an_unknown_option_key_is_refused() {
         assert!(serde_json::from_str::<Opts>(r#"{"hearbeats": 5000}"#).is_err());
+    }
+}
+
+#[cfg(test)]
+mod host_tests {
+    use super::{Boot, Opts};
+
+    fn opts(json: &str) -> Opts {
+        serde_json::from_str(json).expect("opts")
+    }
+
+    #[test]
+    fn an_unusable_host_is_a_mount_error_not_a_default() {
+        for bad in ["", "   ", "https://x", " x"] {
+            let json = serde_json::json!({ "host": bad });
+            let o = opts(&json.to_string());
+            assert!(
+                Boot::resolve(Some(&o)).is_err(),
+                "a host of {bad:?} must be rejected, not mounted"
+            );
+        }
+    }
+
+    #[test]
+    fn a_bare_host_and_port_is_taken_as_is() {
+        let b = Boot::resolve(Some(&opts(r#"{"host": "box.d:7760"}"#))).expect("resolve");
+        assert_eq!(b.host.as_deref(), Some("box.d:7760"));
     }
 }
