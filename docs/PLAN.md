@@ -84,13 +84,13 @@
 - A-2 `Transport` 字节级：`emit(bytes)` 取代 typed `Event{name,id,data}`，`Ctx::send` 用页面 codec 编码一次 `Outflow`（`dest` 一个词），删掉三个 impl 的 `name→dest` 翻译与 hook 持有的 codec，实现与 ADR 0040 §1「two methods over raw bytes」/§3「the boot encodes uplink」一致；ADR 0040 的「31 lines」随事实更新。测试：捕获的上行字节按页面 codec 解码回 `Outflow{dest,id,data}`。
 - X1（reflux 同批）：`scripts/ui_dist.py --tag v0.3.3` 从 HEAD 出 release 包（wasm 3.25 MB，dev 是 12.7 MB），`tools/vendor.py build --fluxen .. --no-build` 装进 reflux（`versions.json` 的 rev = `c52bfd8`，`git cat-file` 可验证），reflux `tests/test_page.py` 13/13。此前的 `e9515ea-dirty` 是 fluxen 历史里不存在的 rev + dev 产物。
 - M6 / M8 的运行时测试：`crates/ui_core/tests/wasm_behavior.rs` 在无头浏览器里挂真实组件（宿主构建编译掉），钉住「未打 tag 的 input 显示并跟随 `source.slot`」与「`sends: 0` 的 loom 渲染 `aria-disabled` 且行点击不落值」；两条都做过 RED 验证（去掉跟进 Effect / 去掉 `locked` 门即失败）。
+- M8 的「已用尽」外观：`assets/core.css` 加 `[aria-disabled] { pointer-events: none; opacity: 0.5 }`——`<input>` 用真实 `disabled`，div 宿主的 picker/颜色只能靠属性，ADR 0032 §7 的「花完的表单看起来就是花完的」由此可见；`locked()` 仍是权威拒绝。随之重出 release（v0.3.4，`4d72f40`）并重新 vendor reflux。
 - 零警告：`cargo clippy --workspace --all-targets` 0 warning / 0 error；清掉未用依赖（workspace 的 gloo-net / indexmap / indoc / regex / chrono，content 的 serde_with / chrono，accrete 的 itertools 与 classify 门控的 regex），`[workspace.package]` 只剩无人继承的 rust-version，整段删；gloo-net 留在 transport-ws（`gloo_net` 真用）
 - ui_core 的 wasm 组件测试架：`crates/ui_core/tests/wasm_harness.rs`（`wasm-bindgen-test` + `run_in_browser`），一条探针 + 一条 mount 后读回 DOM
 - 状态：274 测试、0 警告、fmt clean、`ui-core` 与 `transport-ws` 的 wasm32 编译通过
 
 ### 未完成
 
-- [ ] **M8 的「已用尽」外观**：`pointer-events: none` / 降透明度留给 CSS（`aria-disabled` 与行为阻断已落，视觉未落）
 
 ## 约定（非代码）
 
