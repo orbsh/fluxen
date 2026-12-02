@@ -47,11 +47,22 @@ impl WsTransport {
         let (tx, rx) = futures::channel::mpsc::unbounded();
 
         wasm_bindgen_futures::spawn_local(async move {
-            while let Some(Ok(m)) = read.next().await {
-                let bytes = match m {
-                    Message::Text(t) => t.into_bytes(),
-                    Message::Bytes(b) => b,
+            while let Some(msg) = read.next().await {
+                let bytes = match msg {
+                    Ok(Message::Text(t)) => t.into_bytes(),
+                    Ok(Message::Bytes(b)) => b,
+                    Err(e) => {
+                        // The error text is the only diagnosis the page gets; dropping it left a bare EOF.
+                        web_sys::console::warn_1(
+                            &format!("fluxen transport read failed: {e:?}").into(),
+                        );
+                        break;
+                    }
                 };
+                // ADR 0044 §2: the transport swallows the pong before any decoder sees it.
+                if content::is_transport_frame(&bytes) {
+                    continue;
+                }
                 let _ = tx.unbounded_send(bytes);
             }
         });
