@@ -25,8 +25,8 @@ use content::{Outflow, PING_DEST};
 use futures::channel::mpsc;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use transport::Transport;
 use transport::reconnect::Heartbeat;
-use transport::{Event, Transport};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
@@ -253,15 +253,8 @@ fn send_bytes(shared: &Shared, codec: &ActiveCodec, bytes: &[u8]) -> bool {
 }
 
 impl Transport for LiveWs {
-    fn emit(&self, event: Event) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()>>> {
-        let out = Outflow {
-            dest: event.name,
-            id: event.id,
-            data: event.data,
-        };
-        if let Ok(bytes) = self.codec.encode(&out) {
-            self.write(bytes);
-        }
+    fn emit(&self, bytes: Vec<u8>) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()>>> {
+        self.write(bytes);
         Box::pin(async {})
     }
 

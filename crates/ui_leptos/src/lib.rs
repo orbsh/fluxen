@@ -407,8 +407,8 @@ fn boot(
     //   * otherwise our own live socket → heartbeat + reconnect with backoff;
     //   * a hook that is present but malformed is an error, not a silent fallback.
     let hooked = match hook_value {
-        Some(v) => Some(hook::wrap(v, codec.clone())?),
-        None => hook::from_window(codec.clone())?,
+        Some(v) => Some(hook::wrap(v)?),
+        None => hook::from_window()?,
     };
     let transport: std::rc::Rc<dyn transport::Transport> = match hooked {
         Some(hooked) => {

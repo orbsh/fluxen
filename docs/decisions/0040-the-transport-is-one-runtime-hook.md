@@ -8,7 +8,7 @@ that §3 hands to whoever owns it — see ADR 0044).
 
 ## 1. The problem: a host that needs a transport we do not ship
 
-`Transport` is two methods (`emit`, `on`) over raw bytes, and the trait is 31 lines. But the only way to use
+`Transport` is two methods (`emit`, `on`) over raw bytes. But the only way to use
 something other than our WebSocket is to write a **Rust** boot: implement the trait and copy `mount()`'s assembly
 (the renderer's boot: reading its settings, the codec, `Ctx::new`, `mount_to`, `window.fluxen.send`) — 169 lines, every host, every time.
 

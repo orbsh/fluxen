@@ -8,11 +8,10 @@
 //! Reconnection is the hook's business in this mode (ADR 0040 §3, ADR 0044 §3): a JS transport owns its
 //! socket, including retry and backoff. `LiveWs` (the default path) is the one that retries for us.
 
-use content::codec::ActiveCodec;
 use futures::channel::mpsc;
 use std::cell::RefCell;
 use std::rc::Rc;
-use transport::{Event, Transport};
+use transport::Transport;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
@@ -22,12 +21,12 @@ const NAMES: &str = "window.fluxenTransport must be { emit(bytes), subscribe(pus
 /// The transport a JS host installed, or `None` when it did not install one.
 ///
 /// `Err` means the hook is there and wrong: the caller must refuse to mount.
-pub fn from_window(codec: ActiveCodec) -> Result<Option<Rc<dyn Transport>>, String> {
+pub fn from_window() -> Result<Option<Rc<dyn Transport>>, String> {
     let Some(win) = web_sys::window() else {
         return Ok(None);
     };
     match js_sys::Reflect::get(&win, &JsValue::from_str("fluxenTransport")) {
-        Ok(v) if !v.is_undefined() && !v.is_null() => wrap(v, codec).map(Some),
+        Ok(v) if !v.is_undefined() && !v.is_null() => wrap(v).map(Some),
         _ => Ok(None),
     }
 }
@@ -37,7 +36,7 @@ pub fn from_window(codec: ActiveCodec) -> Result<Option<Rc<dyn Transport>>, Stri
 /// two doors.
 ///
 /// `Err` means the hook is wrong: the caller must refuse to mount.
-pub fn wrap(hook: JsValue, codec: ActiveCodec) -> Result<Rc<dyn Transport>, String> {
+pub fn wrap(hook: JsValue) -> Result<Rc<dyn Transport>, String> {
     let field = |name: &str| js_sys::Reflect::get(&hook, &JsValue::from_str(name)).ok();
     let emit = field("emit").filter(JsValue::is_function);
     let subscribe = field("subscribe").filter(JsValue::is_function);
@@ -84,7 +83,6 @@ pub fn wrap(hook: JsValue, codec: ActiveCodec) -> Result<Rc<dyn Transport>, Stri
         hook,
         emit,
         rx: Rc::new(RefCell::new(rx)),
-        codec,
     }))
 }
 
@@ -92,26 +90,18 @@ struct HookTransport {
     hook: JsValue,
     emit: JsValue,
     rx: Rc<RefCell<mpsc::UnboundedReceiver<Vec<u8>>>>,
-    codec: ActiveCodec,
 }
 
 impl Transport for HookTransport {
-    fn emit(&self, event: Event) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()>>> {
-        let out = content::Outflow {
-            dest: event.name,
-            id: event.id,
-            data: event.data,
-        };
-        if let Ok(bytes) = self.codec.encode(&out) {
-            let arr = js_sys::Uint8Array::from(bytes.as_slice());
-            if js_sys::Function::from(self.emit.clone())
-                .call1(&self.hook, arr.as_ref())
-                .is_err()
-            {
-                web_sys::console::warn_1(&JsValue::from_str(
-                    "fluxen: fluxenTransport.emit threw; the frame was not sent",
-                ));
-            }
+    fn emit(&self, bytes: Vec<u8>) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()>>> {
+        let arr = js_sys::Uint8Array::from(bytes.as_slice());
+        if js_sys::Function::from(self.emit.clone())
+            .call1(&self.hook, arr.as_ref())
+            .is_err()
+        {
+            web_sys::console::warn_1(&JsValue::from_str(
+                "fluxen: fluxenTransport.emit threw; the frame was not sent",
+            ));
         }
         Box::pin(async {})
     }

@@ -222,14 +222,17 @@ impl Ctx {
             );
             return;
         };
-        self.transport
-            .inner
-            .emit(transport::Event {
-                name: name.to_string(),
-                id,
-                data: content,
-            })
-            .await;
+        // The boot encodes once, with the page's codec; the transport only moves the bytes (ADR 0040 §1). The
+        // uplink word is `dest` (ADR 0023): the transport never renames it, so there is no translation layer left.
+        let outflow = content::Outflow {
+            dest: name.to_owned(),
+            id,
+            data: content,
+        };
+        match self.codec.encode(&outflow) {
+            Ok(bytes) => self.transport.inner.emit(bytes).await,
+            Err(e) => tracing::error!("uplink encode failed: {e}"),
+        }
     }
 
     pub fn set(&self, name: impl AsRef<str>, accrete: Accrete) {
@@ -1136,10 +1139,7 @@ mod slots_seam_tests {
 
     struct StubTransport;
     impl Transport for StubTransport {
-        fn emit(
-            &self,
-            _: transport::Event,
-        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()>>> {
+        fn emit(&self, _: Vec<u8>) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()>>> {
             Box::pin(async {})
         }
         fn on(&self) -> futures::stream::LocalBoxStream<'static, Vec<u8>> {
@@ -1434,6 +1434,69 @@ mod slots_seam_tests {
                 !matches!(child.unwrap(), Accrete::stamp(_)),
                 "a patched stamp must be expanded before it renders"
             );
+        });
+    }
+}
+
+#[cfg(test)]
+mod uplink_bytes_tests {
+    use super::{Ctx, Hooks, LeptosTransport};
+    use accrete::Accrete;
+    use content::Outflow;
+    use content::codec::ActiveCodec;
+    use leptos::prelude::*;
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+    use transport::Transport;
+
+    /// A transport that keeps what it is handed. The trait takes bytes now: the boot encodes.
+    #[derive(Clone, Default)]
+    struct Capture(Arc<Mutex<Vec<Vec<u8>>>>);
+
+    impl Transport for Capture {
+        fn emit(&self, bytes: Vec<u8>) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()>>> {
+            self.0.lock().unwrap().push(bytes);
+            Box::pin(async {})
+        }
+        fn on(&self) -> futures::stream::LocalBoxStream<'static, Vec<u8>> {
+            Box::pin(futures::stream::empty())
+        }
+    }
+
+    #[test]
+    fn the_boot_encodes_the_outflow_once_with_the_page_codec() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let capture = Capture::default();
+            let seen = capture.0.clone();
+            let ctx = Ctx {
+                transport: LeptosTransport {
+                    inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(capture)),
+                    frame: RwSignal::new(Vec::new()),
+                },
+                codec: ActiveCodec::Json,
+                layout: RwSignal::new(Accrete::text(Default::default())),
+                data: RwSignal::new(HashMap::new()),
+                list: RwSignal::new(HashMap::new()),
+                vals: RwSignal::new(HashMap::new()),
+                config: RwSignal::new(None),
+                drag: RwSignal::new(None),
+                owner: Owner::current().unwrap(),
+                loom: None,
+                hooks: Hooks::default(),
+                pending: RwSignal::new(HashMap::new()),
+            };
+            futures::executor::block_on(ctx.send(
+                "chan",
+                Some("row".to_owned()),
+                serde_json::json!({ "t": 1 }),
+            ));
+            let frames = seen.lock().unwrap();
+            assert_eq!(frames.len(), 1, "one emit, encoded once");
+            let out: Outflow = ActiveCodec::Json.decode(&frames[0]).expect("decode");
+            assert_eq!(out.dest, "chan", "the uplink word is dest, not name");
+            assert_eq!(out.id.as_deref(), Some("row"));
+            assert_eq!(out.data, serde_json::json!({ "t": 1 }));
         });
     }
 }

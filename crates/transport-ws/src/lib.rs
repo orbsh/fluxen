@@ -12,7 +12,6 @@ pub use live::{ConnState, LiveConfig, LiveWs};
 // in each UI crate; this crate only provides pure `Transport` implementations: connect, emit encodes upstream,
 // on yields downstream frames.
 
-use content::Outflow;
 use content::codec::ActiveCodec;
 use futures::StreamExt;
 use futures::stream::{LocalBoxStream, SplitSink};
@@ -24,7 +23,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::task::{Context, Poll};
-use transport::{Event, Transport};
+use transport::Transport;
 
 type SharedRx = Rc<RefCell<futures::channel::mpsc::UnboundedReceiver<Vec<u8>>>>;
 
@@ -87,25 +86,17 @@ impl Stream for SharedRxStream {
 }
 
 impl Transport for WsTransport {
-    fn emit(&self, event: Event) -> Pin<Box<dyn Future<Output = ()>>> {
-        let out = Outflow {
-            dest: event.name,
-            id: event.id,
-            data: event.data,
+    fn emit(&self, bytes: Vec<u8>) -> Pin<Box<dyn Future<Output = ()>>> {
+        // The codec only picks the WebSocket frame type; the bytes were encoded once by the boot (ADR 0040 §1).
+        let msg = match &self.codec {
+            ActiveCodec::Json => Message::Text(String::from_utf8(bytes).unwrap_or_default()),
+            ActiveCodec::Cbor => Message::Bytes(bytes),
         };
-        if let Ok(buf) = self.codec.encode(&out) {
-            let msg = match &self.codec {
-                ActiveCodec::Json => Message::Text(String::from_utf8(buf).unwrap_or_default()),
-                ActiveCodec::Cbor => Message::Bytes(buf),
-            };
-            let write = Rc::clone(&self.write);
-            Box::pin(async move {
-                let mut sink = write.lock().await;
-                let _ = sink.send(msg).await;
-            })
-        } else {
-            Box::pin(async {})
-        }
+        let write = Rc::clone(&self.write);
+        Box::pin(async move {
+            let mut sink = write.lock().await;
+            let _ = sink.send(msg).await;
+        })
     }
 
     fn on(&self) -> LocalBoxStream<'static, Vec<u8>> {
