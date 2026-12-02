@@ -63,10 +63,9 @@
 
 - [x] 53 — `mermaid.min.js` 退出仓库：它与 `mermaid@11.6.0/dist/mermaid.min.js` 逐字节相同（2666850 B，sha256 `3a93016a…`），于是照 G2 / Monaco 的做法改由 Dockerfile 钉版本 + sha256 从 unpkg 取，`.dockerignore` 不再收本地副本（本地取法写在 `crates/ui_leptos/assets/.gitignore` 的注释里）。`git rm --cached` 只让工作树不再跟踪它，历史里那份 blob 仍在 — 2026-11-26
 
-## 开着
+- [x] 54 — 画布的主题由帧声明：`theme` 是 chart spec 的顶层键、G2 自己的名字（`classic` / `classicDark`），随 `chart.options()` 热应用，换主题不重挂载；宿主不替模块读 CSS 变量，`canvas.options` 也不加 `theme`（那是挂载期一次性的模块私有配置，ADR 0017）。模块自己的 chrome（图例）仍跟页面 token，所以帧的声明应与页面一致 — ADR 0056 — 2026-12-02；实测：真机探针（系统 chromium + chromedriver，模块与 `g2.min.js` 拷进临时目录）给 `Chart.prototype.options` 装记录器，两次挂载分别记到 `classic` / `classicDark`；同一份数据的像素从 1472 个（均值 60.3，暗 919 / 亮 0）变成 2757 个（均值 226.9，暗 4 / 亮 2197）
 
-- [ ] 图里的 canvas 不跟随暗色：坐标轴、图例标签的颜色来自 G2 的默认主题（浅色），页面切到暗色时轴上的字几乎看不见（2026-11-26 实测）。模块外的界面已经全部走 token（ADR 0055），画布里的这一层还没接——它要么读同一个 `--fg`，要么由帧指定主题，二选一，未定
-- [ ] 模块实例在宿主重建或换布局后不进 `unmount` — 2026-10-23 实测，未修；2026-11-25 复核：`on_cleanup` 已按实例登记 `unmount(cid)`（`components/canvas.rs`），宿主重建时是否真的触发仍未测
+- [x] 55 — 模块实例在宿主重建后不进 `unmount`（2026-10-23 实测，ADR 0007「视图销毁时必调」当时不成立）：根因是登记点——清理写在 `spawn_local` 的异步段里，那时 `on_cleanup` 绑到的 owner 比视图活得久，宿主被换掉时没人调 `unmount`。改为在视图构造处登记（`components/canvas.rs`），异步段只把 `cid` + `unmount` 填进 `SendWrapper<Rc<RefCell<…>>>` 槽，ResizeObserver 的断开并进同一处清理 — 2026-12-02；实测：`tests/wasm_canvas.rs` 用 Blob URL 模块把四个契约调用记在 `window.__fx`，换掉布局后断言 cid 对得上——改前 `mount=1 / unmount=0`，改后 `1 / 1`
 
 ## 审计（2026-12-01）
 

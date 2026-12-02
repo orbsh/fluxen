@@ -157,6 +157,9 @@ function oklchCss(l, c, h) {
 
 // Keys that describe the VIEW move up when a single-mark base is normalised; keys that describe a MARK stay
 // on each child. Nothing else is interpreted — everything else rides along untouched.
+// `theme` is in this list because a frame states its own chart theme (ADR 0056): the value is G2's name
+// (`classic` / `classicDark`), it rides to `chart.options()` with the rest of the view, and the host never
+// reads a CSS variable on the module's behalf.
 const VIEW_KEYS = ["coordinate", "axis", "scale", "interaction", "animate", "padding", "theme", "legend"];
 
 /// What the legend calls a series: its `name`, else the one value its own colour channel carries, else where it
