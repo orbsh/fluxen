@@ -101,11 +101,22 @@ pub struct Diff {
     pub dropped_links: usize,
 }
 
+/// The render-side style of a link, parallel to `Scene::links`. The force model's `Link` carries no colour —
+/// physics has no idea what a picture is — so the declared `color`/`kind` live here, built in the same pass as
+/// the links and never mutated apart from them.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LinkStyle {
+    pub color: Option<[f32; 3]>,
+    pub kind: Option<String>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Scene {
     pub bodies: Vec<Body>,
     pub nodes: Vec<Node>,
     pub links: Vec<Link>,
+    /// Parallel to `links`: the declared colour and kind (ADR 0029 — the producer styles the edge).
+    pub link_style: Vec<LinkStyle>,
     pub focus: Option<Focus>,
     /// Set once the caller has framed the graph; later snapshots must not
     /// re-frame it (that would move the camera under the user's hands).
@@ -260,6 +271,7 @@ impl Scene {
         // next to whatever is already placed. An append thus lands inside the
         // cluster it belongs to instead of at the sphere's edge.
         let mut links = Vec::with_capacity(snapshot.links.len());
+        let mut link_styles = Vec::with_capacity(snapshot.links.len());
         let mut dropped_links = 0;
         let mut neighbours: HashMap<usize, Vec<usize>> = HashMap::new();
         for link in &snapshot.links {
@@ -280,6 +292,10 @@ impl Scene {
                 a: a.min(b),
                 b: a.max(b),
                 strength: link.strength.unwrap_or(1.0).clamp(0.0, 8.0),
+            });
+            link_styles.push(LinkStyle {
+                color: link.color.as_deref().and_then(crate::style::parse_hex),
+                kind: link.kind.clone(),
             });
         }
 
@@ -351,6 +367,7 @@ impl Scene {
         self.bodies = bodies;
         self.nodes = nodes;
         self.links = links;
+        self.link_style = link_styles;
         self.focus = snapshot.focus;
 
         Diff {
@@ -546,5 +563,38 @@ mod tests {
 
         let quiet = scene.apply(snap);
         assert!(!quiet.focus_changed, "an unchanged focus must not refly");
+    }
+}
+
+#[cfg(test)]
+mod link_style_tests {
+    use super::{GraphLink, Node, Scene, Snapshot};
+
+    #[test]
+    fn a_link_carries_its_colour_and_kind() {
+        let mut scene = Scene::default();
+        scene.apply(Snapshot {
+            nodes: ["a", "b"]
+                .iter()
+                .map(|id| Node {
+                    id: (*id).to_string(),
+                    ..Default::default()
+                })
+                .collect(),
+            links: vec![GraphLink {
+                source: "a".into(),
+                target: "b".into(),
+                color: Some("#ff0000".into()),
+                kind: Some("dep".into()),
+                ..Default::default()
+            }],
+            focus: None,
+        });
+        assert_eq!(scene.link_style.len(), 1, "one style per resolved link");
+        assert_eq!(
+            scene.link_style[0].color,
+            crate::style::parse_hex("#ff0000")
+        );
+        assert_eq!(scene.link_style[0].kind.as_deref(), Some("dep"));
     }
 }

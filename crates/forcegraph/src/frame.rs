@@ -481,7 +481,11 @@ fn build_links(
                 .max(1e-6);
         let path = link_path(a.pos, b.pos, a_radius, b_radius, style.link_shape);
 
-        let mut color = node_color(scene, style, link.a);
+        let mut color = link_colour(
+            scene.link_style.get(link_index),
+            style,
+            node_color(scene, style, link.a),
+        );
         if reach.contains(&link_index) {
             for channel in &mut color {
                 *channel = (*channel * REACH_INK).min(1.0);
@@ -557,6 +561,23 @@ fn scale_translate(pos: Vec3, radius: f32) -> [f32; 16] {
         0.0, 0.0, radius, 0.0, //
         pos.x, pos.y, pos.z, 1.0,
     ]
+}
+
+/// The colour of a link (ADR 0029: the producer styles the edge). An explicit colour wins, else the kind's
+/// palette colour, else the source node's colour — the old behaviour, now the fallback.
+fn link_colour(
+    link_style: Option<&crate::scene::LinkStyle>,
+    style: &Style,
+    fallback: [f32; 3],
+) -> [f32; 3] {
+    link_style
+        .and_then(|s| s.color)
+        .or_else(|| {
+            link_style
+                .and_then(|s| s.kind.as_deref())
+                .map(|k| style.color_for(k))
+        })
+        .unwrap_or(fallback)
 }
 
 fn node_color(scene: &Scene, style: &Style, index: usize) -> [f32; 3] {
@@ -1029,5 +1050,45 @@ mod tests {
         );
         assert_eq!(frame.view.viewport_px, (1600, 1200));
         assert_eq!(frame.viewport, (800.0, 600.0));
+    }
+}
+
+#[cfg(test)]
+mod link_colour_tests {
+    use super::link_colour;
+    use crate::scene::LinkStyle;
+    use crate::style::Style;
+
+    #[test]
+    fn an_explicit_colour_wins() {
+        let ls = LinkStyle {
+            color: Some([1.0, 0.0, 0.0]),
+            kind: Some("dep".into()),
+        };
+        assert_eq!(
+            link_colour(Some(&ls), &Style::default(), [0.5, 0.5, 0.5]),
+            [1.0, 0.0, 0.0]
+        );
+    }
+
+    #[test]
+    fn a_kind_selects_a_palette_colour_when_no_explicit_colour() {
+        let ls = LinkStyle {
+            color: None,
+            kind: Some("dep".into()),
+        };
+        assert_ne!(
+            link_colour(Some(&ls), &Style::default(), [0.5, 0.5, 0.5]),
+            [0.5, 0.5, 0.5],
+            "a kind is not the node-colour fallback"
+        );
+    }
+
+    #[test]
+    fn no_declared_style_falls_back_to_the_source_node() {
+        assert_eq!(
+            link_colour(None, &Style::default(), [0.5, 0.5, 0.5]),
+            [0.5, 0.5, 0.5]
+        );
     }
 }
