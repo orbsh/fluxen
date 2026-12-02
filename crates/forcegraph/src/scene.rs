@@ -241,6 +241,13 @@ impl Scene {
     }
 
     pub fn apply(&mut self, snapshot: Snapshot) -> Diff {
+        // `selected` is a view state keyed by index; a snapshot may reorder or remove nodes, so remember the
+        // selected node's id and remap after the rebuild (as an index it went stale the moment the order changed).
+        let selected_id = self
+            .selected
+            .and_then(|i| self.nodes.get(i))
+            .map(|n| n.id.clone());
+
         let carried: HashMap<&str, (Vec3, bool)> = self
             .nodes
             .iter()
@@ -366,6 +373,7 @@ impl Scene {
         let focus_changed = self.focus != snapshot.focus;
         self.bodies = bodies;
         self.nodes = nodes;
+        self.selected = selected_id.and_then(|id| self.nodes.iter().position(|n| n.id == id));
         self.links = links;
         self.link_style = link_styles;
         self.focus = snapshot.focus;
@@ -596,5 +604,39 @@ mod link_style_tests {
             crate::style::parse_hex("#ff0000")
         );
         assert_eq!(scene.link_style[0].kind.as_deref(), Some("dep"));
+    }
+}
+
+#[cfg(test)]
+mod selected_tests {
+    use super::{Node, Scene, Snapshot};
+
+    fn ids(ids: &[&str]) -> Snapshot {
+        Snapshot {
+            nodes: ids
+                .iter()
+                .map(|id| Node {
+                    id: (*id).to_string(),
+                    ..Default::default()
+                })
+                .collect(),
+            links: Vec::new(),
+            focus: None,
+        }
+    }
+
+    #[test]
+    fn a_selected_node_follows_its_id_across_a_reindex() {
+        let mut scene = Scene::default();
+        scene.apply(ids(&["a", "b"]));
+        scene.selected = Some(1); // "b"
+        scene.apply(ids(&["b", "a"]));
+        assert_eq!(
+            scene.selected,
+            Some(0),
+            "selected follows the node, not the index"
+        );
+        scene.apply(ids(&["a"]));
+        assert_eq!(scene.selected, None, "a removed node is no longer selected");
     }
 }
