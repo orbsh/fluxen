@@ -5,6 +5,12 @@ mod ui;
 use clap::{Parser, Subcommand};
 use stage::proto;
 
+/// The serve defaults, declared once: clap's `default_value` and the no-subcommand fallback both read these, so
+/// they cannot drift.
+const DEFAULT_PORT: u16 = 3002;
+const DEFAULT_TRUNK: u16 = 8281;
+const DEFAULT_DIST: &str = "crates/ui_leptos/dist";
+
 #[derive(Parser)]
 #[command(
     name = "stage",
@@ -19,13 +25,13 @@ struct Cli {
 enum Cmd {
     /// Start the mirror and drop into the interactive console
     Serve {
-        #[arg(long, default_value = "3002")]
+        #[arg(long, default_value_t = DEFAULT_PORT)]
         port: u16,
         /// trunk dev-server port; up -> reverse-proxy the UI from it
-        #[arg(long, default_value = "8281")]
+        #[arg(long, default_value_t = DEFAULT_TRUNK)]
         trunk: u16,
         /// dist dir served when trunk is down (relative to cwd)
-        #[arg(long, default_value = "crates/ui_leptos/dist")]
+        #[arg(long, default_value = DEFAULT_DIST)]
         dist: String,
     },
     /// Offline: parse a YAML frame file and print the wire JSON — the action list
@@ -39,9 +45,9 @@ enum Cmd {
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     let default_serve = || Cmd::Serve {
-        port: 3002,
-        trunk: 8281,
-        dist: "crates/ui_leptos/dist".into(),
+        port: DEFAULT_PORT,
+        trunk: DEFAULT_TRUNK,
+        dist: DEFAULT_DIST.into(),
     };
     match cli.cmd.unwrap_or_else(default_serve) {
         Cmd::Serve { port, trunk, dist } => {
