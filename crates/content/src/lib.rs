@@ -215,13 +215,3 @@ pub struct Influx<T> {
     pub slot: String,
     pub data: T,
 }
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Table {
-    pub column: usize,
-    #[serde(default)]
-    pub header: bool,
-}
-
-#[derive(Clone, Serialize, Deserialize)]
-pub struct Empty;

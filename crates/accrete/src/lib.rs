@@ -1560,14 +1560,3 @@ impl Accrete {
         })
     }
 }
-
-/*
-#[allow(non_camel_case_types)]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(tag = "type")]
-pub enum JsonSvgAccrete {
-    group,
-    path,
-}
-*/

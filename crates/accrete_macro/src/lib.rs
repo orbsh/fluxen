@@ -86,13 +86,6 @@ pub fn classify_variant(input: TokenStream) -> TokenStream {
     }
 }
 
-#[proc_macro_attribute]
-pub fn info(_args: TokenStream, input: TokenStream) -> TokenStream {
-    // let item = parse_macro_input!(input as Item);
-    // quote! {#item}.into()
-    input
-}
-
 #[cfg(test)]
 #[path = "test.rs"]
 mod test_macro;
