@@ -70,7 +70,7 @@
 
 ## 审计（2026-12-01）
 
-全仓审计（门禁 + 缺陷扫描，四个只读审查员）后落地的东西，和它没有做完的部分。逐条证据在 `~/.hermes/cache/scratch/fluxen-audit-20261201/`（`parent-findings.md`、`r1-protocol.md`、`r2-ui-core.md`）。
+全仓审计（门禁 + 缺陷扫描，四个只读审查员）后落地的东西，已全部关闭。逐条证据在 `~/.hermes/cache/scratch/fluxen-audit-20261201/`（`parent-findings.md`、`r1-protocol.md`、`r2-ui-core.md`）。
 
 ### 已落地
 
@@ -87,10 +87,7 @@
 - M8 的「已用尽」外观：`assets/core.css` 加 `[aria-disabled] { pointer-events: none; opacity: 0.5 }`——`<input>` 用真实 `disabled`，div 宿主的 picker/颜色只能靠属性，ADR 0032 §7 的「花完的表单看起来就是花完的」由此可见；`locked()` 仍是权威拒绝。随之重出 release（v0.3.4，`4d72f40`）并重新 vendor reflux。
 - 零警告：`cargo clippy --workspace --all-targets` 0 warning / 0 error；清掉未用依赖（workspace 的 gloo-net / indexmap / indoc / regex / chrono，content 的 serde_with / chrono，accrete 的 itertools 与 classify 门控的 regex），`[workspace.package]` 只剩无人继承的 rust-version，整段删；gloo-net 留在 transport-ws（`gloo_net` 真用）
 - ui_core 的 wasm 组件测试架：`crates/ui_core/tests/wasm_harness.rs`（`wasm-bindgen-test` + `run_in_browser`），一条探针 + 一条 mount 后读回 DOM
-- 状态：274 测试、0 警告、fmt clean、`ui-core` 与 `transport-ws` 的 wasm32 编译通过
-
-### 未完成
-
+- 状态：288 测试、0 警告、fmt clean、`ui-core` 与 `transport-ws` 的 wasm32 编译通过；ui_core 另有 4 条 wasm 测试（2 条探针 + 2 条行为）
 
 ## 约定（非代码）
 
