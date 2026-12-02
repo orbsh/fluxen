@@ -1,90 +1,33 @@
 use super::*;
 use quote::quote;
 use syn::DeriveInput;
-use syn::parse2;
 
 #[test]
-fn test_struct_hello() {
+fn a_struct_gets_an_accrete_ops_impl() {
     let input = quote! {
-        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-        #[cfg_attr(feature = "schema", derive(JsonSchema))]
-        pub struct Placeholder {
-            #[serde(skip_serializing_if = "Option::is_none")]
+        pub struct Frame {
             pub id: Option<String>,
-            #[serde(skip_serializing_if = "Option::is_none")]
             pub attrs: Option<ClassAttr>,
-            #[serde(skip_serializing_if = "Option::is_none")]
             pub children: Option<Vec<Accrete>>,
         }
     };
-
-    let _input = quote! {
-        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-        #[cfg_attr(feature = "schema", derive(JsonSchema))]
-        pub struct ClassAttr {
-            #[serde(skip_serializing_if = "Option::is_none")]
-            pub class: Option<Vec<String>>,
-        }
-    };
-
-    let _input = quote! {
-        #[allow(non_camel_case_types)]
-        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-        #[cfg_attr(feature = "schema", derive(JsonSchema))]
-        #[serde(tag = "type")]
-        pub enum Accrete {
-            case(Case),
-            #[ui_acrete(has_id = true)]
-            placeholder(Placeholder),
-        }
-    };
-
-    let _input = quote! {
-        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-        #[cfg_attr(feature = "schema", derive(JsonSchema))]
-        #[serde(untagged)]
-        pub enum BindVariant {
-            Source {
-                source: String,
-            },
-            Target {
-                target: String,
-            },
-            Event {
-                event: String,
-            },
-            Field {
-                field: String,
-                #[serde(skip_serializing_if = "Option::is_none")]
-                payload: Option<Value>,
-            },
-            Submit {},
-            Default {},
-        }
-    };
-
-    //let output = impl_classify_attrs(input.clone()).unwrap();
-    let ast = syn::parse2::<DeriveInput>(input).unwrap();
+    let ast = syn::parse2::<DeriveInput>(input).expect("parse");
     let output = impl_accrete_ops(&ast).expect("Macro expansion failed");
+    let tokens = output.to_string();
+    // `TokenStream::to_string` puts a space between every token; compare without whitespace.
+    let compact: String = tokens.split_whitespace().collect();
 
-    let _ = std::fs::write("../../data/out.ast", format!("{:#?}", ast));
-    let _ = std::fs::write("../../data/out.rs", format!("{:#}", output.to_string()));
-
-    assert!(!output.to_string().is_empty(), "the macro produced tokens");
-}
-
-#[test]
-fn test_attribute_rename() {
-    use syn::ItemFn;
-
-    let input_item = quote! {
-        #[xxx]
-        fn original_function() {
-            println!("{:?}", 123);
-        }
-    };
-
-    let expected_fn: ItemFn = parse2(input_item).expect("Failed to parse expected output");
-
-    let _ = std::fs::write("../data/itemfn.ast", format!("{:#?}", expected_fn));
+    assert!(
+        compact.contains("implAccreteOpsforFrame"),
+        "the derive emits the impl for the named struct: {tokens}"
+    );
+    // The struct carries `attrs` and `children`, so the impl reads them instead of falling back to `None`.
+    assert!(
+        compact.contains("self.attrs"),
+        "a struct with attrs reads its own: {tokens}"
+    );
+    assert!(
+        compact.contains("self.children"),
+        "a struct with children reads its own: {tokens}"
+    );
 }
