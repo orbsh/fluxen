@@ -12,7 +12,21 @@ use tokio_tungstenite::tungstenite::Message;
 
 pub async fn run(port: u16) -> anyhow::Result<()> {
     let url = format!("ws://127.0.0.1:{port}/cli");
-    let (ws, _) = tokio_tungstenite::connect_async(&url).await?;
+    // The mirror is spawned just before the console connects; a fixed sleep is not a promise, and a slow machine
+    // was killing the whole process on the first connection refused. Retry for a short window, then give up.
+    let mut attempt = 0;
+    let ws = loop {
+        match tokio_tungstenite::connect_async(&url).await {
+            Ok((ws, _)) => break ws,
+            Err(e) => {
+                attempt += 1;
+                if attempt >= 100 {
+                    return Err(e.into());
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+        }
+    };
     let (mut sink, mut stream) = ws.split();
 
     // Background task: print everything coming back from the mirror (UI event
