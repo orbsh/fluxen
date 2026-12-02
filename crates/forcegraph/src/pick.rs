@@ -42,8 +42,11 @@ pub fn pick(
         }
         let better = match best {
             None => true,
+            // The frontmost node under the pointer wins: depth is the discriminator, and screen distance
+            // only breaks an equal-depth tie. Comparing distance first let a node behind another win
+            // whenever its centre happened to be a little closer, which the 12 px hit slack makes common.
             Some((_, best_dist, best_depth)) => {
-                dist_sq < best_dist || (dist_sq == best_dist && screen.depth < best_depth)
+                screen.depth < best_depth || (screen.depth == best_depth && dist_sq < best_dist)
             }
         };
         if better {
@@ -155,5 +158,56 @@ mod tests {
             (target.x, target.y),
         );
         assert_eq!(hit, Some(1));
+    }
+}
+
+#[cfg(test)]
+mod depth_tests {
+    use super::{PICK_SLACK_PX, pick};
+    use crate::force::Body;
+    use crate::math::Vec3;
+
+    fn flat_camera() -> super::Camera {
+        super::Camera {
+            distance: 100.0,
+            forward: Vec3::new(0.0, 0.0, -1.0),
+            up: Vec3::UP,
+            ..super::Camera::default()
+        }
+    }
+
+    #[test]
+    fn the_front_node_wins_even_when_the_behind_one_is_closer_to_the_pointer() {
+        let camera = flat_camera();
+        let vp = (800.0, 600.0);
+        // Behind: on the pointer's ray at z=0 (depth 100). Front: one unit off the ray at z=10 (depth 90),
+        // still inside the hit radius.
+        let behind = Vec3::new(0.0, 0.0, 0.0);
+        let front = Vec3::new(0.5, 0.0, 10.0);
+        let p = camera.project(vp, behind).unwrap();
+        let point = (p.x, p.y);
+        let bodies = vec![
+            Body {
+                pos: front,
+                ..Body::default()
+            },
+            Body {
+                pos: behind,
+                ..Body::default()
+            },
+        ];
+        let radius = vec![4.0, 4.0];
+        // Both must be hit: the front is inside the radius, the behind is dead centre.
+        let fp = camera.project(vp, front).unwrap();
+        let d = ((fp.x - point.0).powi(2) + (fp.y - point.1).powi(2)).sqrt();
+        assert!(
+            d <= 4.0 + PICK_SLACK_PX,
+            "the front is within the hit radius: {d}"
+        );
+        assert_eq!(
+            pick(&camera, vp, &bodies, &radius, point),
+            Some(0),
+            "the front node wins over a behind one that sits closer to the pointer"
+        );
     }
 }
