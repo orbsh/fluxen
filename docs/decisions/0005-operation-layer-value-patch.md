@@ -32,19 +32,19 @@ enum Content<T> {
     Create(T),                      // 整体替换 layout 根
     Set(Influx<T>),                 // 整体替换具名槽（清空=替换为空值）
     Append(AppendOp<T>),            // 向列表槽放一行：position 决定落点（省缺 0 = 末尾）
-    Remove { event, id },           // 从列表槽删行
+    Remove { slot, id },            // 从列表槽删行
     Patch(PatchOp),                 // 按路径定点更新
     Empty,
 }
 
 struct AppendOp<T> {
-    event: String,                  // 列表槽名
+    slot: String,                   // 列表槽名
     position: i64,                  // 落点；0 = 末尾，省缺即此值，为 0 时不写进帧
     data: T,                        // 行；身份在 data.id（空串 = 位置行）
 }
 
 struct PatchOp {
-    event: String,                  // 槽名；"" = layout 根
+    slot: String,                   // 槽名；"" = layout 根
     id: Option<String>,             // 列表行的锚点
     path: String,                   // JSON Pointer (RFC 6901)，相对锚点
     op: PatchKind,                  // Replace | Append
@@ -54,7 +54,11 @@ struct PatchOp {
 
 - `PatchKind::Replace` 替换指针命中的值；`Append` 追加（字符串拼接 / 数组
   push）——承接 Concat 的 token 流职能，但作用在显式路径上，不再递归全树。
-- 平面由 `(event, id)` 判定：`id` 存在 → 列表行锚点；`event == ""` → layout
+- 指针语法按 RFC 6901 收紧：数组下标只接受 `0` 或 `[1-9][0-9]*`（`03`、`+3` 是解析
+  错误，不是另一个下标），`~` 后只能跟 `0`/`1`（`~2` 是解析错误）。空指针 `""` 读时
+  指整个节点（`get_at("")` 返回整值），写时拒绝——整节点写是 `set`，不经指针。同一
+  条语法覆盖两个方向（`ui_core::hooks::extract` 读侧也把 `""` 当恒等）。
+- 平面由 `(slot, id)` 判定：`id` 存在 → 列表行锚点；`slot == ""` → layout
   根；其余 → 具名数据槽。
 - `Method` 字段与 `merge.rs` 的位置合并随 join 的合并职能一并删除。
 - 路径未命中：`tracing::warn` 后丢弃该条目（帧可能先于其 create 到达，
@@ -124,7 +128,7 @@ struct PatchOp {
 
 - 生产者对指针有效性负责：布局重构必须同步重构帧生成器；建议优先用
   id 锚点 + 行内短路径，避免长绝对指针。
-- 未命中不静默：warn 日志带 event/id/path，可在 mirror 侧观察。
+- 未命中不静默：warn 日志带 slot/id/path，可在 mirror 侧观察。
 - 迁移是本仓库内闭环（examples + stage + ui），无外部协调成本。
 
 ## 后续

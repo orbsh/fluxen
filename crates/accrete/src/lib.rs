@@ -1444,9 +1444,7 @@ impl Accrete {
                     .cloned()
                     .ok_or_else(|| format!("pointer miss: {path:?} (no key {seg:?})"))?,
                 Value::Array(arr) => {
-                    let idx: usize = seg
-                        .parse()
-                        .map_err(|_| format!("bad array index {seg:?} at {path:?}"))?;
+                    let idx = Self::parse_index(&seg, path)?;
                     arr.into_iter()
                         .nth(idx)
                         .ok_or_else(|| format!("pointer miss: {path:?} (no index {idx})"))?
@@ -1457,15 +1455,50 @@ impl Accrete {
         Ok(cur)
     }
 
-    /// JSON Pointer (RFC 6901) segments, with `~1`/`~0` unescaping.
+    /// JSON Pointer (RFC 6901) segments, with `~1`/`~0` unescaping. The empty pointer is the whole document:
+    /// a read takes it as identity, a write has no segment to land on and is refused by `with_pointer`
+    /// (whole-node write is `set`). A `~` must be followed by `0` or `1`.
     fn pointer_segments(path: &str) -> Result<Vec<String>, String> {
-        if !path.starts_with('/') {
-            return Err(format!("pointer must start with '/': {path:?}"));
+        if path.is_empty() {
+            return Ok(Vec::new());
         }
-        Ok(path[1..]
-            .split('/')
-            .map(|s| s.replace("~1", "/").replace("~0", "~"))
-            .collect())
+        let Some(rest) = path.strip_prefix('/') else {
+            return Err(format!("pointer must start with '/': {path:?}"));
+        };
+        let mut segs = Vec::new();
+        for seg in rest.split('/') {
+            let bytes = seg.as_bytes();
+            for (i, &c) in bytes.iter().enumerate() {
+                if c == b'~' {
+                    match bytes.get(i + 1) {
+                        Some(&b'0') | Some(&b'1') => {}
+                        _ => {
+                            return Err(format!(
+                                "pointer escape `~` must be followed by 0 or 1: {path:?}"
+                            ));
+                        }
+                    }
+                }
+            }
+            segs.push(seg.replace("~1", "/").replace("~0", "~"));
+        }
+        Ok(segs)
+    }
+
+    /// RFC 6901 array index: `0` or `[1-9][0-9]*`. `usize::parse` alone would take `03` and `+3`, turning a
+    /// producer typo into a different target instead of an error.
+    fn parse_index(seg: &str, path: &str) -> Result<usize, String> {
+        let valid = match seg.as_bytes() {
+            [b'0'] => true,
+            [b'0', ..] => false,
+            [b'1'..=b'9', rest @ ..] => rest.iter().all(u8::is_ascii_digit),
+            _ => false,
+        };
+        if !valid {
+            return Err(format!("bad array index {seg:?} at {path:?}"));
+        }
+        seg.parse::<usize>()
+            .map_err(|_| format!("bad array index {seg:?} at {path:?}"))
     }
 
     /// Apply `f` to the value at `path`, then re-validate the whole node.
@@ -1489,9 +1522,7 @@ impl Accrete {
                     .get_mut(seg.as_str())
                     .ok_or_else(|| format!("pointer miss: {path:?} (no key {seg:?})"))?,
                 Value::Array(arr) => {
-                    let idx: usize = seg
-                        .parse()
-                        .map_err(|_| format!("bad array index {seg:?} at {path:?}"))?;
+                    let idx = Self::parse_index(seg, path)?;
                     arr.get_mut(idx)
                         .ok_or_else(|| format!("pointer miss: {path:?} (no index {idx})"))?
                 }
@@ -1513,9 +1544,7 @@ impl Accrete {
                 map.insert(seg.clone(), new);
             }
             Value::Array(arr) => {
-                let idx: usize = seg
-                    .parse()
-                    .map_err(|_| format!("bad array index {seg:?} at {path:?}"))?;
+                let idx = Self::parse_index(seg, path)?;
                 let old = arr
                     .get_mut(idx)
                     .ok_or_else(|| format!("pointer miss: {path:?} (no index {idx})"))?;
