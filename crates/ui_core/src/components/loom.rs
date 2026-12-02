@@ -162,6 +162,13 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
     if let Some(p) = &parent {
         p.children
             .update_value(|kids| kids.push(std::sync::Arc::clone(&state)));
+        // And a loom that unmounts leaves the list: otherwise every branch that rendered once stays behind, and a
+        // reset reaches states that are gone.
+        let kids = p.children;
+        let me = std::sync::Arc::clone(&state);
+        on_cleanup(move || {
+            kids.update_value(|kids| kids.retain(|k| !std::sync::Arc::ptr_eq(k, &me)));
+        });
     }
     // Publish the initial object: an outer loom must be able to pack this one
     // before anything was typed in it.
