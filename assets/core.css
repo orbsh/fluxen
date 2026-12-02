@@ -1020,6 +1020,16 @@
        `.bold` (`.text.bold`), `.col` / `.rev` / `.wrap` / `.inline` (`.flex`'s axes),
        `.selected` / `.active` / `.off` (component-internal states). Written on their own they do nothing, so they
        take no top-level name. */
+    /* A spent loom (ADR 0032 §7): every field under it is disabled. A real `<input>` carries the attribute and
+       the browser dims it; a div-hosted control (picker, colour) cannot take `disabled`, so it says
+       `aria-disabled` and this rule makes the state visible — no pointer, dimmed — instead of a live control
+       that silently goes nowhere. `pointer-events: none` is the visual half; `locked()` in Rust is the
+       authoritative refusal, so nothing depends on this rule for correctness. */
+    [aria-disabled] {
+        pointer-events: none;
+        opacity: 0.5;
+    }
+
     .is-pointer {
         cursor: pointer;
     }
