@@ -4,7 +4,9 @@ use accrete::classify::Classify;
 use accrete::{AccreteOps, Canvas};
 use leptos::html::*;
 use leptos::prelude::*;
+use send_wrapper::SendWrapper;
 use serde_json::Value;
+use std::cell::RefCell;
 use std::rc::Rc;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
@@ -167,6 +169,40 @@ fn mount_module(
         None | Some(Value::Null) => "{}".to_string(),
         Some(v) => v.to_string(),
     };
+    // A module owns its context until `unmount` (ADR 0007), and the only owner that disposes *with the
+    // node* is the one this view is built under — so the cleanup is registered here, while that owner is
+    // current, and the mount fills the slots below. It was registered inside the async mount before, whose
+    // owner outlives the view: a host replaced by a re-render then never called unmount and the module kept
+    // its context (measured 2026-10-23; pinned by `tests/wasm_canvas.rs`).
+    // `SendWrapper` only because `on_cleanup` asks for `Send + Sync`: everything here lives on the wasm
+    // thread, and the wrapper asserts exactly that.
+    let cid_slot: SendWrapper<Rc<RefCell<Option<JsValue>>>> =
+        SendWrapper::new(Rc::new(RefCell::new(None)));
+    let unmount_slot: SendWrapper<Rc<RefCell<Option<js_sys::Function>>>> =
+        SendWrapper::new(Rc::new(RefCell::new(None)));
+    let observer_slot: SendWrapper<Rc<RefCell<Option<web_sys::ResizeObserver>>>> =
+        SendWrapper::new(Rc::new(RefCell::new(None)));
+    {
+        let cid_slot = cid_slot.clone();
+        let unmount_slot = unmount_slot.clone();
+        let observer_slot = observer_slot.clone();
+        on_cleanup(move || {
+            if let Some(ro) = observer_slot.borrow().as_ref() {
+                ro.disconnect();
+            }
+            let (Some(cid), Some(unmount)) =
+                (cid_slot.borrow().clone(), unmount_slot.borrow().clone())
+            else {
+                // Never mounted (the owner went away inside the import window): nothing to release.
+                return;
+            };
+            let a = js_sys::Array::new();
+            a.push(&cid);
+            if let Err(e) = js_sys::Reflect::apply(&unmount, &JsValue::UNDEFINED, &a) {
+                tracing::warn!("module host: unmount threw: {e:?}");
+            }
+        });
+    }
     nr.on_load(move |el| {
         // on_load hands back the very div the host built, so the type narrowing can only succeed.
         #[allow(clippy::expect_used)]
@@ -243,6 +279,10 @@ fn mount_module(
             // spec it mounted with. Symptom: the host is marked mounted and the canvas is there, yet not one asset is requested
             // (the import window of a local wasm module is masked by the writer's interval; a CDN module shows it every time).
             let mounted_payload = p;
+            // Cloned per run: the Effect is `FnMut`, so the future gets its own handles.
+            let cid_slot = cid_slot.clone();
+            let unmount_slot = unmount_slot.clone();
+            let observer_slot = observer_slot.clone();
             leptos::task::spawn_local(async move {
                 // Initial data (CBOR bytes) — the data argument of mount
                 let data0 = encode(&mounted_payload);
@@ -330,6 +370,9 @@ fn mount_module(
                 // Only set "true" once the mount actually succeeds (the guard honours only that); before that it is "pending" —
                 // an in-progress mount is not re-initiated by an on_load triggered by a rebuild.
                 el.set_attribute("data-module-mounted", "true").ok();
+                // From here the cleanup can release this instance; before it there is nothing to release.
+                *cid_slot.borrow_mut() = Some(cid.clone());
+                *unmount_slot.borrow_mut() = Some(unmount.clone());
 
                 // Data area changes → update(cid, cbor): the Effect subscribes to the source slot and compares payloads.
                 {
@@ -413,21 +456,7 @@ fn mount_module(
                     if let Ok(ro) = ro {
                         ro.observe(&el);
                         cb.forget(); // the observer holds the callback long-term
-                        let unmount = unmount.clone();
-                        let ro_disconnect = ro.clone();
-                        on_cleanup(move || {
-                            ro_disconnect.disconnect();
-                            let a = js_sys::Array::new();
-                            a.push(&cid);
-                            let _ = js_sys::Reflect::apply(&unmount, &JsValue::UNDEFINED, &a);
-                        });
-                    } else {
-                        let unmount = unmount.clone();
-                        on_cleanup(move || {
-                            let a = js_sys::Array::new();
-                            a.push(&cid);
-                            let _ = js_sys::Reflect::apply(&unmount, &JsValue::UNDEFINED, &a);
-                        });
+                        *observer_slot.borrow_mut() = Some(ro); // disconnected by the cleanup above
                     }
                 }
             });
