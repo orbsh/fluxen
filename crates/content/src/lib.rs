@@ -82,9 +82,33 @@ pub enum Content<T> {
     #[serde(rename = "patch")]
     Patch(PatchOp),
 
+    /// DROP a slot: the name leaves the renderer's table. A slot's life is the drawing that asked
+    /// for it — the SDK names its slots, so it is the one that can say when one is dead, and the
+    /// renderer needs no inference about which names a tree still means to use.
+    #[serde(rename = "drop")]
+    Drop(DropOp),
+
     #[serde(rename = "empty")]
     #[default]
     Empty,
+}
+
+/// Which table a name lives in. A name can exist in more than one domain at once (`list`, `data`,
+/// `value` are separate maps), so the wire says which one it means instead of guessing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SlotKind {
+    List,
+    Data,
+    Value,
+}
+
+/// One slot leaving the renderer's table. The name is the SDK's own — it created the slot — so no
+/// other party has to be able to derive it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DropOp {
+    pub slot: String,
+    pub kind: SlotKind,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

@@ -2,7 +2,7 @@ use crate::hooks::LoomState;
 use crate::render::dispatch;
 use accrete::{Accrete, AccreteOps};
 use content::codec::ActiveCodec;
-use content::{Content, PatchKind};
+use content::{Content, PatchKind, SlotKind};
 use leptos::prelude::*;
 use serde_json::{Map, Value, to_value};
 use std::collections::HashMap;
@@ -716,6 +716,21 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                 // out and puts it back, and a focused element that leaves the document is blurred.
                 resume(typing);
             }
+            Content::Drop(x) => {
+                // The name leaves the table; a later reader of that name finds none and creates a
+                // fresh signal, which is exactly the empty state a new drawing wants.
+                match x.kind {
+                    SlotKind::List => ctx.list.update(|m| {
+                        m.remove(&x.slot);
+                    }),
+                    SlotKind::Data => ctx.data.update(|m| {
+                        m.remove(&x.slot);
+                    }),
+                    SlotKind::Value => ctx.vals.update(|m| {
+                        m.remove(&x.slot);
+                    }),
+                };
+            }
             Content::Patch(x) => {
                 // Plane routing (ADR 0005): "" = the layout root; an id set = a list row;
                 // anything else = a named data slot.
@@ -1130,7 +1145,7 @@ mod slots_seam_tests {
     };
     use accrete::{Accrete, AccreteOps};
     use content::codec::ActiveCodec;
-    use content::{Content, Influx, PatchKind, PatchOp};
+    use content::{Content, DropOp, Influx, PatchKind, PatchOp, SlotKind};
     use leptos::prelude::*;
     use serde_json::Value;
     use std::collections::HashMap;
@@ -1245,6 +1260,51 @@ mod slots_seam_tests {
             assert_eq!(
                 wire["children"][0]["source"]["default"], "b",
                 "one value changed, the node stayed: {wire}"
+            );
+        });
+    }
+
+    /// A slot's life is the drawing that asked for it: `drop` takes the name out of the table, so a
+    /// redrawn page does not keep one slot per navigation for the life of the session.
+    #[test]
+    fn a_drop_ends_a_slots_life() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = Ctx {
+                transport: LeptosTransport {
+                    inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(StubTransport)),
+                    frame: RwSignal::new(Vec::new()),
+                },
+                codec: ActiveCodec::Json,
+                layout: RwSignal::new(Accrete::text(Default::default())),
+                data: RwSignal::new(HashMap::new()),
+                list: RwSignal::new(HashMap::new()),
+                vals: RwSignal::new(HashMap::new()),
+                config: RwSignal::new(None),
+                drag: RwSignal::new(None),
+                owner: Owner::current().unwrap(),
+                loom: None,
+                hooks: Hooks::default(),
+                pending: RwSignal::new(HashMap::new()),
+            };
+            let slot = ctx.slot_for_list("rows");
+            slot.set(Arc::new(vec![Arc::new(text_node())]));
+            assert_eq!(slot.get_untracked().len(), 1, "the row is there");
+
+            dispatch_msg(
+                &[Content::Drop(DropOp {
+                    slot: "rows".to_string(),
+                    kind: SlotKind::List,
+                })],
+                &ctx,
+            );
+            assert!(
+                !ctx.list.get_untracked().contains_key("rows"),
+                "the name left the table"
+            );
+            assert!(
+                ctx.slot_for_list("rows").get_untracked().is_empty(),
+                "a reader after the drop starts empty"
             );
         });
     }
