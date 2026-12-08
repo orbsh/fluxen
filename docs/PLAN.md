@@ -67,7 +67,7 @@
 
 - [x] 55 — 模块实例在宿主重建后不进 `unmount`（2026-10-23 实测，ADR 0007「视图销毁时必调」当时不成立）：根因是登记点——清理写在 `spawn_local` 的异步段里，那时 `on_cleanup` 绑到的 owner 比视图活得久，宿主被换掉时没人调 `unmount`。改为在视图构造处登记（`components/canvas.rs`），异步段只把 `cid` + `unmount` 填进 `SendWrapper<Rc<RefCell<…>>>` 槽，ResizeObserver 的断开并进同一处清理 — 2026-12-02；实测：`tests/wasm_canvas.rs` 用 Blob URL 模块把四个契约调用记在 `window.__fx`，换掉布局后断言 cid 对得上——改前 `mount=1 / unmount=0`，改后 `1 / 1`
 
-- [ ] 56 — 语义变体由样式表命名：`@layer components` 的 `:where(.text)` 里加 `heading-1`/`heading-2`/`heading-3`/`muted`/`danger` 五个变体（一格一个类，供 MVVM 的 `variant=` 令牌表一对一映射），尺寸读新进 `@layer tokens` 的 `--size-sm/md/lg/xl/xxl`（`text-*` 工具类同读，此前是各自裸值）；`is-` 前缀不改布局的语法因此不适用——标题走 `.bold` 那一路的修饰词。`crates/ui_core/tests/type_variants.rs` 钉住名字与画法 — ADR 0057 — 2026-12-08
+- [x] 56 — 语义变体由样式表命名：`@layer components` 的 `:where(.text)` 里加 `heading-1`/`heading-2`/`heading-3`/`muted`/`danger` 五个变体（一格一个类，供 MVVM 的 `variant=` 令牌表一对一映射），尺寸读新进 `@layer tokens` 的 `--size-sm/md/lg/xl/xxl`（`text-*` 工具类同读，此前是各自裸值）；`is-` 前缀不改布局的语法因此不适用——标题走 `.bold` 那一路的修饰词。`crates/ui_core/tests/type_variants.rs` 钉住名字与画法 — ADR 0057 — 2026-12-08
 
 ## 审计（2026-12-01）
 
