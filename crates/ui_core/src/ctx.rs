@@ -1201,6 +1201,54 @@ mod slots_seam_tests {
         });
     }
 
+    /// The venue's field patch (the frame lowering's first half) addresses a node INSIDE the layout
+    /// tree by JSON Pointer: `slot == ""` is the layout root, and the pointer walks its wire shape.
+    /// The SDK emits exactly this shape when a signal it read changes, so this is the seam that has
+    /// to hold — otherwise a fine-grained update is just a well-formed op nobody can apply.
+    #[test]
+    fn a_field_patch_rewrites_one_value_inside_the_layout() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let layout: Accrete = serde_json::from_value(serde_json::json!({
+                "type": "frame",
+                "children": [{"type": "text", "source": {"default": "a"}}]
+            }))
+            .unwrap();
+            let ctx = Ctx {
+                transport: LeptosTransport {
+                    inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(StubTransport)),
+                    frame: RwSignal::new(Vec::new()),
+                },
+                codec: ActiveCodec::Json,
+                layout: RwSignal::new(layout),
+                data: RwSignal::new(HashMap::new()),
+                list: RwSignal::new(HashMap::new()),
+                vals: RwSignal::new(HashMap::new()),
+                config: RwSignal::new(None),
+                drag: RwSignal::new(None),
+                owner: Owner::current().unwrap(),
+                loom: None,
+                hooks: Hooks::default(),
+                pending: RwSignal::new(HashMap::new()),
+            };
+            dispatch_msg(
+                &[Content::Patch(PatchOp {
+                    slot: String::new(),
+                    id: None,
+                    path: "/children/0/source/default".to_string(),
+                    op: PatchKind::Replace,
+                    value: Value::from("b"),
+                })],
+                &ctx,
+            );
+            let wire = serde_json::to_value(ctx.layout.get_untracked()).unwrap();
+            assert_eq!(
+                wire["children"][0]["source"]["default"], "b",
+                "one value changed, the node stayed: {wire}"
+            );
+        });
+    }
+
     /// A remote `patch` of a data slot is the same class of write: it must reach the seam too.
     #[test]
     fn a_remote_patch_reaches_the_slots_seam() {
