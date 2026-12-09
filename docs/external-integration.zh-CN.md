@@ -209,6 +209,47 @@ window.fluxenTransport = {
 
 五条规矩：**在 mount 之前读一次**（`Ctx::new` 构造时就吃掉 transport，之后不能换）；**只搬字节**——codec 仍归 Rust，仍来自 `mount(el, {codec})` / `?codec=`；**挂了但形状不对 = mount 报错**，绝不静默回退到我们的 WS（那会让页面以为 JS 掌控传输、而 wasm 自己开了一条）；**重连归钩子**，框架从不重试；两种模式下 `mount()` 都返回同一只上行句柄，页面代码不知道用的是哪条传输。代价只有一条：钩子模式下每帧多一次 JS↔wasm 跨界，而默认路径一分钱不付。
 
+### 页面脚本看到什么
+
+一次工厂调用，回来一个对象。`mount(element, options)` 的结果就是这个实例的上行句柄：
+
+```js
+const ui = await mount(document.querySelector('#main'), {
+  codec: 'json',
+  path: '/ws',
+  hooks: { open: (h) => h.send('hello', where()) },   // 每次 socket 打开，重连也算一次
+});
+ui.send('nav', where());                              // 之后任何地方，例如 popstate 的监听里
+```
+
+由此有三条规矩，合起来就是整个页面侧的契约：
+
+- **句柄属于这次挂载，不属于页面。** `window.fluxen` 不存在——v0.3.10 之前它在，而它只有一个页面级的槽位，于是挂两个区域的一页拿到的是最后一次挂载的句柄，`hello` 和 `nav` 跟着走上一条随机的渲染通道。现在挂两个区域就持有两个句柄，各在自己的 socket 上。
+- **`open` 拿到的是同一个对象**，每次 socket 打开调用一次（重连同样），签名是 `open: (ui) => ui.send('hello', where())`——是对象，不是裸函数。活连接上它不可能是 `null`：`Ctx` 一建好句柄就填进去了，那时视图还没挂，socket 更没打开。
+- **自动入口没有句柄。** `<div id="fluxen">` 仍然按全部缺省挂载，但它把句柄交给谁都不交——要发上行的页面必须自己调 `mount`。那条入口留给静态 demo，以及自己写 boot 的宿主。
+
+这些都不变：选项对象（`host` / `path` / `codec` / `query` / `config` / `policy` / `transport` / `hooks`）、传输钩子的 `{ emit(bytes), subscribe(push) }` 形状与"挂载前读一次"、`hooks.slots` / `dests` / `create` / `close` 的实参、以及帧的词汇表本身。
+
+还有一件事页面脚本必须知道，因为它的落点变了：页面选项以 `data-<member>` 属性送到**被挂载的那个元素**上，不是 `<html>`，样式表读的是 `[data-*]`。把属性变成 CSS 变量的页面，要从自己那块区域上读：
+
+```js
+const root = document.getElementById('main');   // 不是 document.documentElement
+root.style.setProperty(`--${member}`, value);
+```
+
+### 两块互不相识的区域
+
+最常见的混合部署：角落一个悬浮聊天窗口连对话后端，导航栏一条状态连监控后端。两块区域不共享任何东西——没有状态、没有回合、没有 socket——而这是一次挂载的参数，不是一道网关：
+
+```js
+mount(document.getElementById('chat'), { host: 'talk.example:443', path: '/ui', codec: 'cbor' });
+mount(document.getElementById('nav'),  { host: 'ops.example:443',  path: '/ui', codec: 'json' });
+```
+
+`host` / `path` / `codec` / `policy` 都是每次挂载的参数，`boot` 每次调用各建一条 socket，所以这就是两条 WebSocket 直连两个生产端，中间不需要任何东西替它们分流。实测：两次 `mount` 指向两个 WS 后端，加载后约 0.4 秒，两块区域各画出自己后端送来的那张画。
+
+另一种形状是一个后端驱动多块区域——那是一个实例、多个槽名，隔离靠地址模型（区域是一个名字，不是一条 socket）：一次排序、一次翻页，那一页上的每块区域都属于同一个生产端的那张画。要哪种形状，由一个问题决定：这几块区域是不是同一个生产端的。
+
 ## 5. 实例一：prism，会场
 
 prism 是 WS 连接面（网关、身份、turn）。它的渲染器腿是 `/channel`，这条腿说**本文件这套**线上格式，

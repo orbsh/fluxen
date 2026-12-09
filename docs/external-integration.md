@@ -249,6 +249,47 @@ uplink handle comes back from `mount()` in both modes, so page code never learns
 cost is
 one extra JS↔wasm crossing per frame in hook mode, and nothing at all on the default path.
 
+### What a page script sees
+
+One factory call, one object back. `mount(element, options)` resolves to this instance's uplink handle:
+
+```js
+const ui = await mount(document.querySelector('#main'), {
+  codec: 'json',
+  path: '/ws',
+  hooks: { open: (h) => h.send('hello', where()) },   // every socket open, reconnects included
+});
+ui.send('nav', where());                              // anywhere later, e.g. a popstate listener
+```
+
+Three rules follow from that, and together they are the whole page-side contract:
+
+- **The handle belongs to the mount, never to the page.** `window.fluxen` does not exist. It did until v0.3.10, and because it was one page-wide slot, a page with two regions had the handle of whichever mount ran last — `hello` and `nav` then rode one arbitrary render channel. Now a page that mounts two regions holds two handles, each on its own socket.
+- **`open` is handed the same object**, once per socket open including every reconnect: `open: (ui) => ui.send('hello', where())` — an object, not a bare function. It can never be `null` on a live connection: the boot fills it the moment `Ctx` exists, which is before the view is mounted and long before a socket can open.
+- **The automatic entrance has no handle.** `<div id="fluxen">` still mounts with all defaults, but it hands its handle to nobody — a page that wants to send must call `mount` itself. That entrance exists for a static demo and for a host whose own boot is the caller.
+
+Stable across all of this: the option object (`host` / `path` / `codec` / `query` / `config` / `policy` / `transport` / `hooks`), the transport hook's `{ emit(bytes), subscribe(push) }` shape and its read-once rule, the arguments of `hooks.slots` / `dests` / `create` / `close`, and the frame vocabulary itself.
+
+One more thing a page script has to know, because it moved: page options arrive as `data-<member>` attributes on **the element that was mounted**, not on `<html>`, and the stylesheet reads `[data-*]`. A page that turns those attributes into CSS variables reads them from its own region:
+
+```js
+const root = document.getElementById('main');   // not document.documentElement
+root.style.setProperty(`--${member}`, value);
+```
+
+### Two regions that do not know each other
+
+The ordinary mixed deployment: a floating chat window in a corner wired to the conversation backend, a status strip in the nav bar wired to the monitoring one. The two regions share nothing — no state, no turn, no socket — and that is a mount option, not a gateway:
+
+```js
+mount(document.getElementById('chat'), { host: 'talk.example:443', path: '/ui', codec: 'cbor' });
+mount(document.getElementById('nav'),  { host: 'ops.example:443',  path: '/ui', codec: 'json' });
+```
+
+`host` / `path` / `codec` / `policy` are per-mount arguments and the boot builds one socket per call, so this is two WebSockets straight to two producers; nothing in the middle has to split them. Measured: two `mount` calls against two WS backends, each region drawing what its own backend sent, about 0.4 s after load.
+
+The other shape is one backend driving several regions — then it is ONE instance with several slot names, and the isolation is the address model (a region is a name, not a socket): one ordering, one page turn, and every region on that page belongs to the same producer's picture. Which shape you want is decided by one question: do these regions belong to the same producer or not.
+
 ## 5. Worked example — prism, the venue
 
 Prism is a WS connection plane (gateway, identity, turns). Its renderer leg is `/channel`, and that leg
