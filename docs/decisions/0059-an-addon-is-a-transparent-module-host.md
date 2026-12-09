@@ -53,7 +53,7 @@ value: { ... }
 
 ### 3. 两个方向都在 Accrete 侧声明
 
-下行：生产者 `set` / `patch` `data` 槽中的 `payload`；宿主订阅该槽，把 `payload.value` 序列化成 CBOR，调用模块的 `mount` / `update`。
+下行：生产者 `set` 一次完整的 `data` 初始化；后续走普通 list 槽 `updates`，每次 `append` 一行 delta，宿主按游标只把新行交给模块的 `apply`（ADR 0060）。`data` 槽不再在挂载后被全量重推。
 
 上行：模块调用 `host.send(event, bytes)`；宿主解码 CBOR，通过 `Addon.sink` 调用 `ctx.emit(sink, id, payload)`。模块不命名 slot，也不命名 dest；`sink.scope` 决定 local / remote / both。
 
@@ -68,5 +68,5 @@ value: { ... }
 ## 后果
 
 - `type: canvas` 的帧需要改为 `type: addon`；`source` 改为 `data`；旧 `attrs.width/height` 改成 `attrs.style`（因为属性现在原样落到 DOM）。
-- 模块契约不变：`mount(el, data, host, options)`，`update` / `resize` / `unmount`。
+- 模块契约：`mount(el, data, host, options)`、`apply(cid, delta)`（有 `updates` 时必须实现）、`resize`、`unmount`；`update` 仅为旧模块兼容保留，宿主不再用它做挂载后的全量重推。
 - `payload` 的渲染忽略由 `gen_dispatch` 的 `skip` 属性保证；不需要单独的 `payload_` 组件。

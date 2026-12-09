@@ -12,7 +12,7 @@ Steps (each waits for one Enter; --auto runs unattended, --delay paces the text)
                             stage console shows the `pin` drop, `{id, tag}` (ADR 0034)
   5  send the chart data    the two charts draw into their bands (line chart +
                             the three radars — 00.radar.yaml's set frames)
-  6  one patch per day      the line chart grows to 30 days
+  6  one update per day     the line chart grows to 30 days
   7  TYPE the summary
   8  append the review table + form into the row's review slot -> the form appears
   9  TYPE the car paragraph, then set the splat payload
@@ -121,7 +121,6 @@ CODE_SLOT = "patch_code"       # data slot: the editor's payload {code, lang}
 SAY_GRAPH = "say_graph"        # data slot: the relationship-graph paragraph
 GRAPH_SLOT = "graph"           # data slot: the force graph's {nodes, links, focus?}
 
-TREND_DATA = "/value/data"             # pointer into the trend payload envelope
 TEXT_VALUE = "/source/default"          # pointer into a text slot node
 RADAR_FILE = "examples/yaml/00.radar.yaml"  # the single source of the chart data
 
@@ -372,12 +371,13 @@ def pin_tile(slot, title):
 def chart_node(node_id, slot):
     """An addon pointed at the g2chart module (ADR 0025). `flex` mirrors
     00.radar.yaml: it is a grid item of the band container, and the container's
-    track supplies the height."""
+    track supplies the height. `updates` is a normal list slot for post-mount deltas."""
     return {
         "type": "addon",
         "url": G2CHART_URL,
         "attrs": {"class": "flex"},
         "data": {"slot": slot},
+        "updates": {"slot": f"{slot}_updates"},
     }
 
 
@@ -493,8 +493,26 @@ def set_addon_payload(slot, payload):
 
 
 def frame_patch(slot, path, value):
-    """Patch into a data slot (no row id: slots are addressed by name)."""
+    """Patch into a text slot (no row id: slots are addressed by name)."""
     return {"action": "patch", "slot": slot, "path": path, "op": "append", "value": value}
+
+
+def append_update(slot, update_id, value):
+    """Append one delta to an Addon's normal list slot.
+
+    The row identity is `data.id` (the list slot's own append rule); its payload is
+    the `source.default` value the host hands to the module's `apply(cid, delta)`.
+    This is initialization + update, not a whole-state `patch`.
+    """
+    return {
+        "action": "append",
+        "slot": slot,
+        "data": {
+            "type": "frame",
+            "id": update_id,
+            "source": {"default": value},
+        },
+    }
 
 
 def frame_review_form():
@@ -715,12 +733,13 @@ def main():
     print(f"    send chart data → {mirror.send(chart_data())}")
     grow("charts land")
 
-    step.wait(f"one patch per day, {len(TAIL_DAYS)} days (the line grows to 30 days)")
+    step.wait(f"one update per day, {len(TAIL_DAYS)} days (the line grows to 30 days)")
     for i, (day, rd, mkt, ops) in enumerate(TAIL_DAYS, start=1):
-        body = [
-            frame_patch(TREND, TREND_DATA, {"day": day, "avg": v, "dept": d})
+        rows = [
+            {"day": day, "avg": v, "dept": d}
             for v, d in zip((rd, mkt, ops), DEPTS)
         ]
+        body = [append_update(f"{TREND}_updates", f"trend-{day}", {"data": rows})]
         print(f"    [{i}/{len(TAIL_DAYS)}] {day} → {send_json(mirror, body)}")
         time.sleep(0.12)
 

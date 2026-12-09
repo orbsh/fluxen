@@ -19,8 +19,7 @@
 #   531/531/402); equal column widths do not depend on content.
 #   Top: the change in department averages, all three departments in one coordinate system (color = dept), shape: smooth for smoothed
 #       curves, with the data being mock values from a random walk. This file carries only the first 15 days (09-03…09-17);
-#       the last 15 days (09-18…10-02) are patched day by day into the `trend` slot
-#       (/value/data) as appends (see below).
+#       the last 15 days (09-18…10-02) are appended as deltas to the `trend_updates` list slot (one row per day).
 #   Middle: three independent charts side by side in equal thirds (a three-column grid, one radar coordinate system per department; each bound to
 #       a radar_* slot, with the spec in the set frames at the end of the file),
 #       one closed polygon per person within a department — area with a semi-transparent fill (fillOpacity 0.15 +
@@ -62,6 +61,7 @@
       attrs:
         class: flex
       data: {slot: trend}
+      updates: {slot: trend_updates}
     - type: frame
       id: radar-row
       attrs:
@@ -75,16 +75,19 @@
         attrs:
           class: flex
         data: {slot: radar_rd}
+        updates: {slot: radar_rd_updates}
       - type: addon
         url: /assets/g2chart/index.js
         attrs:
           class: flex
         data: {slot: radar_mkt}
+        updates: {slot: radar_mkt_updates}
       - type: addon
         url: /assets/g2chart/index.js
         attrs:
           class: flex
         data: {slot: radar_ops}
+        updates: {slot: radar_ops_updates}
 
     - type: text
       attrs:

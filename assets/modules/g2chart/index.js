@@ -1,4 +1,4 @@
-// g2chart —— Chart 封装模块：ADR 0007 契约的 ES module 入口，ADR 0009 的载荷，ADR 0051 的图例。
+// g2chart —— Chart 封装模块：ADR 0007 契约的 ES module 入口，ADR 0009 的载荷，ADR 0051 的图例，ADR 0060 的增量 apply。
 // 宿主 Addon 组件 import 本文件（url 指向 /assets/g2chart/index.js）。
 // G2 库是 UMD（不可 import，只能 globalThis.G2），由本模块以 <script>
 // 标签自举加载——onload 门控，浏览器按 URL 缓存，多实例/重复挂载共享
@@ -752,6 +752,21 @@ export function update(id, data) {
   if (view.state.coords.includes(start)) view.state.coord = view.state.coords.indexOf(start);
   // G2 v5 has no chart.update() (measured: options() alone paints nothing); options() diffs the spec tree and
   // render() is what puts it on the canvas.
+  view.chart.options(buildSpec(view.state));
+  return view.chart.render().then(() => drawLegend(view));
+}
+
+// Incremental updates (ADR 0060): every row in an Addon's `updates` list is one delta,
+// not a replacement for the initial spec. A chart delta currently carries `data: [row, ...]`;
+// the module appends those rows and repaints, so the host never re-sends the accumulated table.
+export function apply(id, data) {
+  const view = views.get(id);
+  if (!view) return Promise.resolve();
+  const delta = specOf(data);
+  if (!delta || !Array.isArray(delta.data) || delta.data.length === 0) {
+    return Promise.resolve();
+  }
+  view.state.data = (view.state.data || []).concat(delta.data);
   view.chart.options(buildSpec(view.state));
   return view.chart.render().then(() => drawLegend(view));
 }

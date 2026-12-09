@@ -27,6 +27,10 @@ pub fn addon_(accrete: Addon, ctx: &Ctx, id: String) -> AnyView {
         .unwrap_or_default()
         .to_string();
     let (source, path, inline) = bind_value(&accrete);
+    let updates = accrete
+        .updates
+        .as_ref()
+        .and_then(|u| u.slot.clone().map(|slot| (u.scope, slot)));
     let sink = accrete.sink.clone();
     mount_module(
         &id,
@@ -37,6 +41,7 @@ pub fn addon_(accrete: Addon, ctx: &Ctx, id: String) -> AnyView {
         source,
         path,
         inline,
+        updates,
         accrete.options.clone(),
         sink,
         ctx,
@@ -92,6 +97,7 @@ fn mount_module(
     source: Option<(accrete::Scope, String)>,
     path: Option<String>,
     inline_default: Option<Value>,
+    updates: Option<(accrete::Scope, String)>,
     options: Option<Value>,
     sink: Option<Sink>,
     ctx: &Ctx,
@@ -153,8 +159,7 @@ fn mount_module(
     } else {
         style.clone()
     };
-    // When non-empty, write the node's size style back to the container: the mounting section (update Effect) and the payload guard each hold one.
-    let size_style = style.clone();
+    // When non-empty, write the node's size style back to the container: the payload guard holds it.
     let style_w = style;
 
     let nr = NodeRef::<Custom<String>>::new();
@@ -249,6 +254,7 @@ fn mount_module(
         let payload_w = Rc::clone(&payload);
         let style_w = style_w.clone();
         let options_w = options_json.clone();
+        let updates_w = updates.clone();
         Effect::new(move |_| {
             if let Some((scope, src)) = &source_w {
                 if scope.local() {
@@ -275,10 +281,8 @@ fn mount_module(
             let id = id_w.clone();
             let url = url_w.clone();
             let ctx2 = ctx_w.clone();
-            let source0 = source_w.clone();
-            let payload0 = Rc::clone(&payload_w);
-            let size_style = size_style.clone();
             let opts_json = options_w.clone();
+            let updates_for_mount = updates_w.clone();
             // A failed attribute write can only mean the element left the document; the marker is an idempotency guard, not a data plane.
             #[allow(clippy::expect_used)]
             el.set_attribute("data-module-mounted", "pending")
@@ -349,11 +353,16 @@ fn mount_module(
                         .ok()
                         .and_then(|v| v.dyn_into::<js_sys::Function>().ok());
                 }
-                let [Some(mount), Some(update), Some(resize), Some(unmount)] = contract else {
+                let [Some(mount), Some(_update), Some(resize), Some(unmount)] = contract else {
                     tracing::warn!("module host {id}: module {url:?} misses contract exports");
                     el.remove_attribute("data-module-mounted").ok();
                     return;
                 };
+                // Incremental updates are a separate export: a module that cannot apply deltas simply does not
+                // participate in the `updates` slot (fail-loud, never a silent full-snapshot fallback).
+                let apply = js_sys::Reflect::get(&module, &JsValue::from_str("apply"))
+                    .ok()
+                    .and_then(|v| v.dyn_into::<js_sys::Function>().ok());
 
                 // mount(el, data, host, options) → ctx id (sync or Promise<ctx>)
                 // options is a JS object (ADR 0017): one-off configuration at mount time, interpreted by the module itself.
@@ -397,50 +406,50 @@ fn mount_module(
                 *cid_slot.borrow_mut() = Some(cid.clone());
                 *unmount_slot.borrow_mut() = Some(unmount.clone());
 
-                // Data area changes → update(cid, cbor): the Effect subscribes to the source slot and compares payloads.
-                {
-                    // Baseline = the one pushed to the module at mount, not the slot value re-read now (see above).
-                    let mut last = mounted_payload;
-                    let cid = cid.clone();
-                    let update = update.clone();
-                    let id = id.clone();
-                    let ctx = ctx2.clone();
-                    let src = source0.clone();
-                    let el_eff = el.clone();
-                    Effect::new(move |_| {
-                        if let Some((scope, src)) = &src {
-                            if scope.local() {
-                                let _ = ctx.slot_for_value(src).get();
-                            }
-                            if scope.remote() {
-                                let _ = ctx.slot_for_data(src).get();
-                            }
+                // Post-initialization updates: a normal list slot. Each appended row is one delta; the host
+                // consumes only new rows (cursor) and calls the module's `apply` export. The initial `data`
+                // slot is read only for `mount`; there is deliberately no full-snapshot `update` leg (ADR 0060).
+                if let Some((_, slot)) = updates_for_mount.clone() {
+                    match apply {
+                        Some(apply) => {
+                            let cid = cid.clone();
+                            let id = id.clone();
+                            let ctx = ctx2.clone();
+                            let mut cursor = 0usize;
+                            Effect::new(move |_| {
+                                let rows = ctx.slot_for_list(&slot).get();
+                                if cursor > rows.len() {
+                                    cursor = 0;
+                                }
+                                for row in rows.iter().skip(cursor) {
+                                    let delta = row
+                                        .payload_value()
+                                        .cloned()
+                                        .or_else(|| {
+                                            row.get_source().and_then(|b| b.default.clone())
+                                        })
+                                        .unwrap_or(Value::Null);
+                                    let d = encode(&delta);
+                                    let a = js_sys::Array::new();
+                                    a.push(&cid);
+                                    a.push(&d.into());
+                                    if let Err(e) =
+                                        js_sys::Reflect::apply(&apply, &JsValue::UNDEFINED, &a)
+                                    {
+                                        tracing::warn!(
+                                            "module host {id}: apply threw for update: {e:?}"
+                                        );
+                                    }
+                                }
+                                cursor = rows.len();
+                            });
                         }
-                        let p = payload0();
-                        // ADR 0012: placement follows the payload — an empty payload collapses the container, a non-empty one writes the node's
-                        // size back (`size_style`). Every run writes (idempotently): if the payload arrived before mounting
-                        // completed, the value at construction time is still "empty", and this run is at the same time
-                        // the p == last case (it cannot enter the update branch below), so it is the only
-                        // chance to sync. Opening up itself does not remount — size changes are taken over by the module's own
-                        // ResizeObserver → resize().
-                        let want = if payload_is_empty(&p) {
-                            HIDDEN_STYLE.to_string()
-                        } else {
-                            size_style.clone()
-                        };
-                        el_eff.set_attribute("style", &want).ok();
-                        if p != last {
-                            let d = encode(&p);
-                            last = p;
-                            let a = js_sys::Array::new();
-                            a.push(&cid);
-                            a.push(&d.into());
-                            if let Err(e) = js_sys::Reflect::apply(&update, &JsValue::UNDEFINED, &a)
-                            {
-                                tracing::warn!("module host {id}: update threw: {e:?}");
-                            }
+                        None => {
+                            tracing::warn!(
+                                "module host {id}: updates declared but module {url:?} has no apply export"
+                            );
                         }
-                    });
+                    }
                 }
 
                 // Size belongs to the host: ResizeObserver watches the container (css pixels) → resize(cid, w, h).

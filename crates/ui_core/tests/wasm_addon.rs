@@ -17,6 +17,7 @@ use accrete::Accrete;
 use content::codec::ActiveCodec;
 use leptos::prelude::*;
 use serde_json::json;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use transport::Transport;
@@ -77,7 +78,7 @@ fn window() -> web_sys::Window {
 /// Install the counting module and return the URL the canvas node points at.
 fn counting_module() -> String {
     let src = r#"
-window.__fx = { mount: 0, update: 0, resize: 0, unmount: 0, mounted: [], unmounted: [] };
+window.__fx = { mount: 0, update: 0, apply: 0, resize: 0, unmount: 0, mounted: [], unmounted: [] };
 export function mount(el, data, host, options) {
   window.__fx.mount += 1;
   const cid = window.__fx.mount;
@@ -86,6 +87,7 @@ export function mount(el, data, host, options) {
   return cid;
 }
 export function update(cid, data) { window.__fx.update += 1; }
+export function apply(cid, data) { window.__fx.apply += 1; }
 export function resize(cid, w, h) { window.__fx.resize += 1; }
 export function unmount(cid) { window.__fx.unmount += 1; window.__fx.unmounted.push(cid); }
 "#;
@@ -180,5 +182,46 @@ async fn the_host_unmounts_a_module_whose_layout_was_replaced() {
         mounted_ids(),
         vec![1.0],
         "the unmount names the instance that mounted"
+    );
+}
+
+#[wasm_bindgen_test]
+async fn the_host_applies_only_update_rows() {
+    let url = counting_module();
+    let parsed: Accrete = serde_json::from_value(json!({
+        "type": "addon",
+        "url": url,
+        "data": { "default": { "spec": 1 } },
+        "updates": { "slot": "chart_updates" }
+    }))
+    .unwrap();
+    let Accrete::addon(node) = parsed else {
+        panic!("expected an addon node");
+    };
+    let ctx_slot: Rc<RefCell<Option<Ctx>>> = Rc::new(RefCell::new(None));
+    let ctx_for_mount = Rc::clone(&ctx_slot);
+
+    mount(move || {
+        let ctx = test_ctx();
+        *ctx_for_mount.borrow_mut() = Some(ctx.clone());
+        addon_(node.clone(), &ctx, "cv".to_string()).into_any()
+    });
+    settle(250).await;
+    assert_eq!(counter("mount"), 1.0);
+
+    let ctx = ctx_slot.borrow().clone().expect("the test context");
+    let row: Accrete = serde_json::from_value(json!({
+        "type": "frame",
+        "id": "u1",
+        "source": { "default": { "data": [{ "day": "09-18" }] } }
+    }))
+    .unwrap();
+    ctx.slot_for_list("chart_updates")
+        .set(std::sync::Arc::new(vec![std::sync::Arc::new(row)]));
+    settle(250).await;
+    assert_eq!(
+        counter("apply"),
+        1.0,
+        "one appended update row must become one incremental apply"
     );
 }

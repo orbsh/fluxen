@@ -399,9 +399,15 @@ pub struct Addon {
     pub options: Option<Value>,
     /// Accrete's declaration of the download direction. The slot carries a `payload` node; the
     /// host unwraps `payload.value` (or uses an inline `default`) and gives the module that value.
-    /// Streaming data in = `set`/`patch` on that slot.
+    /// This is the **initial** snapshot: after mount, changes come through `updates`, never by
+    /// resending this value.
     #[serde(rename = "data", skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
+    /// The update direction after initialization: a normal list slot. Each appended row is one
+    /// delta; the host consumes new rows by cursor and calls the module's `apply(cid, delta)`.
+    /// Absent = the module has no incremental stream.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub updates: Option<Source>,
     /// Accrete's declaration of the upload direction. `host.send(event, bytes)` lands here through
     /// `ctx.emit`; the module never names a slot or a dest.
     #[serde(skip_serializing_if = "Option::is_none")]

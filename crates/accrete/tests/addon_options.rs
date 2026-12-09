@@ -70,6 +70,7 @@ fn addon_attrs_are_a_dynamic_bag() {
         "tag": "canvas",
         "attrs": { "class": "chart", "style": "height: 320px", "aria-label": "chart" },
         "data": { "slot": "chart_data" },
+        "updates": { "slot": "chart_updates" },
         "sink": { "dest": "chart/select" }
     });
     let node = accrete(src.clone());
