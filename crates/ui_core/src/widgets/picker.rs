@@ -356,10 +356,11 @@ fn slider_(accrete: Picker, ctx: &Ctx, min: f64, max: f64, step: Option<f64>) ->
 /// notches extend from it along `dir`, and the card's edge is a ring rather than a border — a border
 /// would inset the head by a pixel and make it twitch the moment the card opened.
 ///
-/// The chip in the page IS one of the notches (the current one), so the card repeats it as its head
-/// and lists the REST: a five-step interval shows five signs, never six. With nothing chosen yet
-/// there is no notch to put in the head, so the head is the bare sign and the card lists the whole
-/// interval. Clicking the head clears the value — the same gesture that chose a notch unchoses it.
+/// The chip is a READOUT, not one of the candidates: it says what the value is, and when nothing is
+/// chosen it is the bare sign. What the card lists is the whole interval — every candidate, each
+/// wearing the number it always has (a ladder where the numbers move with the selection cannot be
+/// read as a scale). Clicking the candidate that is already chosen is the way back to nothing, and
+/// clicking the head does the same.
 fn interval_(
     accrete: Picker,
     ctx: &Ctx,
@@ -375,18 +376,30 @@ fn interval_(
         .and_then(|t| ctx.loom.as_ref().and_then(|b| b.field(t)));
     let emit = accrete.emit;
 
-    // The notches. A declared step of zero or a negative one is not a ladder — read it as one whole
-    // number per notch, the only step a sign can stand for.
+    // The candidates. A declared step of zero or a negative one is not a ladder — read it as one
+    // whole number per notch, the only step a sign can stand for.
     let step = step.filter(|s| *s > 0.0).unwrap_or(1.0);
     let mut values = Vec::new();
     let mut v = min;
     while v <= max + step * 0.5 && values.len() < 256 {
-        values.push(v);
+        // Zero has no notch: it is the absence of a choice — what the head shows when nothing is
+        // picked — not a step of the scale. An interval that crosses zero therefore runs straight
+        // from -1 to 1, which is also what puts the minus side against the head instead of at the
+        // far end of the card.
+        if v != 0.0 {
+            values.push(v);
+        }
         v += step;
     }
+    // Ascending, so a signed interval reads ..., -2, -1, 1, 2, ... and each notch keeps the number
+    // it was born with: the ladder is the same five icons whatever the current value is.
+    values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
 
     let dir = accrete.attrs.as_ref().and_then(|a| a.dir);
     let sideways = matches!(dir, Some(Dir::Row) | Some(Dir::RowReverse));
+    // Small to large, AWAY FROM THE CHIP, on both axes: the head is the first thing in the card, so
+    // the candidate nearest it is the smallest step and the scale grows outward. (Reversing a column
+    // would print "5" beside the head and read as if the scale ran backwards.)
     let reversed = matches!(dir, Some(Dir::RowReverse) | Some(Dir::ColReverse));
 
     // The value: the loom's, else the source literal, else nothing at all. Nothing is not zero — an
@@ -506,17 +519,19 @@ fn interval_(
             let picks = values
                 .iter()
                 .copied()
-                .filter(|v| Some(*v) != current)
                 .map(|v| {
                     let n = notch(Some(v));
                     let write = write.clone();
+                    let on = Some(v) == current;
                     view! {
                         <span
                             class="notch pick"
+                            class:on=on
                             title=display_number(v)
                             on:click=move |ev: web_sys::MouseEvent| {
                                 ev.stop_propagation();
-                                write(Some(v));
+                                // The same number again is the way back to no choice at all.
+                                write(if on { None } else { Some(v) });
                             }
                         >
                             {n}

@@ -632,12 +632,14 @@
                 }
             }
 
-            /* Tabular figures: the number changes under the pointer and proportional digits make the
-               sign twitch sideways while it does. */
+            /* The number is the INVERSE of the sign it sits in: the sign is the unit and it is drawn
+               in ink, so the number reads as a hole cut in it. Tabular figures, because a number that
+               changes under the pointer makes a proportional digit twitch sideways. */
             b {
                 position: relative;
                 font-size: 0.55em;
                 line-height: 1;
+                color: var(--surface);
                 font-variant-numeric: tabular-nums;
             }
 
@@ -687,10 +689,14 @@
 
             .notch.pick {
                 cursor: pointer;
-                opacity: 0.45;
+                /* Dimmed by INK, not by opacity: the number is the card showing through the sign, so
+                   fading the whole notch would fade the number out of existence — which is exactly
+                   what a faded ladder of icons looks like. */
+                color: var(--muted);
 
-                &:hover {
-                    opacity: 1;
+                &:hover,
+                &.on {
+                    color: var(--fg);
                     background: var(--wash);
                     border-radius: 4px;
                 }
