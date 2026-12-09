@@ -34,10 +34,11 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             max,
             step,
             unit,
+            tint,
         })) => {
             return match unit {
                 Some(unit) if !unit.trim().is_empty() => {
-                    interval_(accrete, ctx, min, max, step, unit)
+                    interval_(accrete, ctx, min, max, step, unit, tint)
                 }
                 _ => slider_(accrete, ctx, min, max, step),
             };
@@ -368,6 +369,7 @@ fn interval_(
     max: f64,
     step: Option<f64>,
     unit: String,
+    tint: Option<String>,
 ) -> AnyView {
     let ctx = ctx.clone();
     let tag = accrete.tag.clone().filter(|t| !t.is_empty());
@@ -502,6 +504,9 @@ fn interval_(
             view! {
                 <span
                     class="notch head"
+                    // the colour IS the state: a mark holding a value takes the tint, an empty one stays
+                    // muted — a control nobody has touched must not glow
+                    class:has=move || slot.get().is_some()
                     title="click to clear"
                     on:click=move |ev: web_sys::MouseEvent| {
                         ev.stop_propagation();
@@ -699,6 +704,8 @@ fn interval_(
         view! {
             <span
                 class="picker-chip"
+                // same rule as the card's head: the colour says whether the chip is holding a value
+                class:has=move || slot.get().is_some()
                 style="display: inline-flex; align-items: center; cursor: pointer;"
             >
                 {move || notch(slot.get(), true)}
@@ -706,9 +713,25 @@ fn interval_(
         }
     };
 
+    // The tint rides as a custom property on the control's root: one declaration reaches the chip
+    // and every rung, which is what "the same colour" means — a colour written twice is a colour
+    // that can disagree with itself.
+    // `;` and braces would leave the declaration the tint is written into, so a value carrying them
+    // is not a colour — it is dropped and the accent stands. (Checked here, once, rather than escaped:
+    // there is no escaping a `;` inside a declaration.)
+    let tint = tint
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty() && !t.contains(';') && !t.contains('{') && !t.contains('}'));
+    let tint_style = match tint {
+        Some(colour) => format!(
+            "display: inline-flex; position: relative; align-items: center; --tint: {colour};"
+        ),
+        None => "display: inline-flex; position: relative; align-items: center;".to_string(),
+    };
     div()
         .class("picker interval")
-        .style("display: inline-flex; position: relative; align-items: center;")
+        .style(tint_style)
         .on(ev::mouseenter, measure)
         .on(ev::mouseleave, close)
         .on(ev::click, toggle)

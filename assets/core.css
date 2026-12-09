@@ -609,6 +609,19 @@
        sign IS the unit, so the number needs no legend; the card is the same fusion the colour field
        uses, and its edge is a ring because a border would inset the head and make it twitch on open. */
     :where(.interval) {
+        /* One colour for the whole control: the chip's value and the run it lights are the same fact
+           at two ends, so the page declares one tint (or takes the accent) and nothing disagrees. */
+        --tint: var(--accent);
+
+        /* The chip lives in the line, not in the card — its colour is the same rule, one level up. */
+        .picker-chip {
+            color: var(--muted);
+
+            &.has {
+                color: var(--tint);
+            }
+        }
+
         .notch {
             position: relative;
             display: inline-flex;
@@ -616,7 +629,9 @@
             justify-content: center;
             width: 1.7em;
             height: 1.7em;
-            color: var(--fg);
+            /* The colour is the state, set by whatever contains the mark (the chip, a rung, the
+               card's head) — the mark itself only inherits, so one rule cannot fight another. */
+            color: inherit;
 
             .unit {
                 position: absolute;
@@ -697,12 +712,17 @@
                 color: var(--muted);
 
                 &.lit {
-                    color: var(--accent);
+                    color: var(--tint);
                 }
             }
 
             .notch.head {
                 cursor: pointer;
+                color: var(--muted);
+
+                &.has {
+                    color: var(--tint);
+                }
             }
         }
     }

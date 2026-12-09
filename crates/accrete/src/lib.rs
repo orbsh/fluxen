@@ -161,6 +161,22 @@ pub enum PickerStated {
         step: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         unit: Option<String>,
+        /// The colour of the control and of the run it lights — ONE colour for both, because the chip
+        /// and the rungs are the same control saying the same thing: chip = the value, rungs = the
+        /// scale it is read on.
+        ///
+        /// It is a **semantic** colour, not a theme one: the accent is "this page's voice", a tint is
+        /// "what this number is about" — urgency is red the way a warning is red, importance is amber
+        /// the way a mark is amber. A new semantics is allowed to bring its own colour, so the value
+        /// is a plain CSS colour and any of the three forms is taken: `#cc241d`, `oklch(0.6 0.2 30)`,
+        /// or `var(--error)` — a reference to a token the page already has, which is how a control
+        /// follows a palette it was not told about.
+        ///
+        /// Absent, the page's accent. A value carrying `;` or braces is ignored (it would leave the
+        /// declaration it is written into). A mark with no value on it stays muted either way: the
+        /// colour is the state, so a control nobody has touched must not glow.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tint: Option<String>,
     },
     /// A colour field — the whole `L C H` triple a colour member reads, packed as one string, so the
     /// picker and the value stay one thing and nothing downstream has to know a colour picker was

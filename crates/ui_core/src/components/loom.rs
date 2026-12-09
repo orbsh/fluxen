@@ -255,6 +255,7 @@ mod tests {
             max: 1.0,
             step: None,
             unit: None,
+            tint: None,
         })));
         assert_eq!(field_default(&node), Value::Null);
     }
