@@ -9,7 +9,11 @@ update(ctx, data) / apply(ctx, delta) / resize(ctx, w, h) / unmount(ctx)
 ```
 
 `data` / `delta` 是宿主编码的 CBOR 字节。`apply` 是增量路径：每次只合并一行
-delta，不重发历史；`update` 仅保留给没有 `updates` 的模块兼容。
+delta，不重发历史；`update` 仅保留给没有 `updates` 的模块兼容。delta 可以带
+`nodes` / `links` / `focus`，也可以只带 `theme: "light" | "dark"`——主题是表现层，
+不进累积快照，改的是宿主 `data-theme` 与调色板，不移动布局。
+
+挂载失败（WebGL2 不可用）时宿主元素带 `data-forcegraph-failed="webgl2"`。
 
 构建，产物放在 `crates/ui_leptos/assets/forcegraph/`（该目录不在 git 中）：
 

@@ -75,6 +75,15 @@ enum ThemeOption {
     Dark,
 }
 
+impl ThemeOption {
+    fn into_theme(self) -> forcegraph::style::Theme {
+        match self {
+            ThemeOption::Light => forcegraph::style::Theme::Light,
+            ThemeOption::Dark => forcegraph::style::Theme::Dark,
+        }
+    }
+}
+
 fn style_of(options: JsValue) -> forcegraph::Style {
     let parsed: StyleOptions = if options.is_undefined() || options.is_null() {
         StyleOptions::default()
@@ -141,10 +150,7 @@ fn style_of(options: JsValue) -> forcegraph::Style {
         style.palette = v;
     }
     if let Some(v) = parsed.theme {
-        style.theme = match v {
-            ThemeOption::Light => forcegraph::style::Theme::Light,
-            ThemeOption::Dark => forcegraph::style::Theme::Dark,
-        };
+        style.theme = v.into_theme();
     }
     if let Some(v) = parsed.glow_alpha {
         style.glow_alpha = v;
@@ -162,14 +168,30 @@ fn err(message: impl Into<String>) -> JsValue {
     JsValue::from_str(&message.into())
 }
 
-fn decode(bytes: &[u8]) -> Result<Snapshot, JsValue> {
+fn decode(bytes: &[u8]) -> Result<(Snapshot, Option<ThemeOption>), JsValue> {
     // The host writes CBOR; decode through `Value` so integer numbers can land
     // in f32 fields exactly as they do on the native JSON path (`weight: 5`
     // is legal in YAML/JSON, and ciborium's integer visitor is stricter than
     // serde_json's when deserialising directly into `Option<f32>`).
-    let value: Value =
+    let mut value: Value =
         ciborium::from_reader(bytes).map_err(|e| err(format!("forcegraph payload: {e}")))?;
-    serde_json::from_value(value).map_err(|e| err(format!("forcegraph payload: {e}")))
+    // `theme` is a renderer control, not a data-slot field: a delta may carry
+    // `{"theme":"light"}` with no nodes or links. Pull it out before the
+    // Snapshot decoder (which intentionally ignores unknown fields).
+    let theme = match value
+        .as_object_mut()
+        .and_then(|object| object.remove("theme"))
+    {
+        None | Some(Value::Null) => None,
+        Some(Value::String(name)) => Some(
+            serde_json::from_value::<ThemeOption>(Value::String(name))
+                .map_err(|e| err(format!("forcegraph theme: {e}")))?,
+        ),
+        Some(_) => return Err(err("forcegraph theme: expected \"light\" or \"dark\"")),
+    };
+    let snapshot =
+        serde_json::from_value(value).map_err(|e| err(format!("forcegraph payload: {e}")))?;
+    Ok((snapshot, theme))
 }
 
 fn encode(value: &Value) -> Vec<u8> {
@@ -234,18 +256,25 @@ pub fn mount(
     hooks: JsValue,
     options: JsValue,
 ) -> Result<u32, JsValue> {
-    let snapshot = decode(data)?;
+    let (snapshot, theme) = decode(data)?;
     let style = style_of(options);
+    host.remove_attribute("data-forcegraph-failed").ok();
     let emit_hooks = hooks.clone();
     let mut view = forcegraph::View::mount(&host, style, move |event, data| {
         send(&emit_hooks, event, data);
     })
-    .ok_or_else(|| err("forcegraph: WebGL2 unavailable"))?;
+    .ok_or_else(|| {
+        host.set_attribute("data-forcegraph-failed", "webgl2").ok();
+        err("forcegraph: WebGL2 unavailable")
+    })?;
     // `View::mount` starts empty; the initial snapshot has to be fed before the
     // first frame. Without this the graph stays at zero nodes until an update
     // row arrives (measured: `data-fg nodes=0` while the decoded snapshot had
     // the initial nodes).
     view.set_payload(&snapshot);
+    if let Some(theme) = theme {
+        view.set_theme(theme.into_theme());
+    }
     let id = NEXT_ID.with(|next| {
         let id = next.get();
         next.set(id.wrapping_add(1).max(1));
@@ -261,20 +290,27 @@ pub fn mount(
 /// for modules without `updates`; it is not the incremental path.
 #[wasm_bindgen]
 pub fn update(id: u32, data: &[u8]) -> Result<(), JsValue> {
-    let snapshot = decode(data)?;
+    let (snapshot, theme) = decode(data)?;
     with_context(id, |context| {
         context.snapshot = snapshot.clone();
+        if let Some(theme) = theme {
+            context.view.set_theme(theme.into_theme());
+        }
         context.view.set_payload(&snapshot);
     })
 }
 
 /// Incremental path: merge one delta and redraw. The host's cursor means an old
-/// row is never replayed.
+/// row is never replayed. A row may also carry `theme`; it changes presentation
+/// only and is not part of the accumulated snapshot.
 #[wasm_bindgen]
 pub fn apply(id: u32, delta: &[u8]) -> Result<(), JsValue> {
-    let delta = decode(delta)?;
+    let (delta, theme) = decode(delta)?;
     with_context(id, |context| {
         merge(&mut context.snapshot, delta);
+        if let Some(theme) = theme {
+            context.view.set_theme(theme.into_theme());
+        }
         let snapshot = context.snapshot.clone();
         context.view.set_payload(&snapshot);
     })

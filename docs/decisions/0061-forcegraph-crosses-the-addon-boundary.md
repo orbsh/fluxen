@@ -20,8 +20,8 @@ ADR 0029 把三维图留在 wasm 的原因不是“必须编译进框架”，�
 1. `assets/modules/forcegraph` 是独立 workspace，只做 Addon 边界；它依赖
    `crates/forcegraph`，不复制图形实现。
 2. 契约沿用 ADR 0007/0060：`mount/update/apply/resize/unmount`；`data` 是初始化
-   快照，`updates` 每行是一个 delta（`{nodes?, links?, focus?}`），模块 merge 后
-   `set_payload`。
+   快照，`updates` 每行是一个 delta（`{nodes?, links?, focus?, theme?}`），模块 merge
+   后 `set_payload`；`theme` 只改表现，不进累积快照。
 3. 事件经 `host.send(event, cbor)` 上行；宿主 `sink` 决定 destination。无 sink
    时沿用 Addon 的 warn 并丢弃。
 4. `options` 承载原来的 `ForceGraphStyle` 词汇；它仍是模块私有袋，不再是
@@ -38,9 +38,11 @@ ADR 0029 把三维图留在 wasm 的原因不是“必须编译进框架”，�
   拷贝；`apply` 只传 delta，但模块内部仍用完整 Snapshot 调 `set_payload`，
   `Scene::apply` 的 O(N) diff 不消失。
 - 模块多保留一份累积 Snapshot；大图内存高于原来的原生路径。
-- `ForceGraphStyle` 的 schema/patch 校验、`theme` 独立通道、原生节点的
-  `data-forcegraph-failed="webgl2"` 标记和空载荷样式都要由模块或模块入口重新
-  实现。当前模块用 `options.theme` 做挂载时主题，没有运行时的 theme 通道。
+- `ForceGraphStyle` 的 schema/patch 校验没了；`theme` 现在由 delta 行（`{theme:
+  "light"|"dark"}`）控制，仍没有原生那种独立 bind 通道；原生节点的空载荷样式
+  仍要由模块或模块入口重新实现。
+- 挂载失败的 `data-forcegraph-failed="webgl2"` 由模块写回宿主元素；这是原生成
+  本保留下来的一项可见行为。
 - 宿主已有 `ResizeObserver`，模块内部也有一个；模块 `resize` 为空操作，避免双
   resize。
 - 构建增加一个 wasm-bindgen 步骤；`wasm-bindgen` CLI 与 crate 版本必须一致。
@@ -60,6 +62,8 @@ ADR 0029 把三维图留在 wasm 的原因不是“必须编译进框架”，�
   canvas 都渲染；迁移后 `00.main` / `20.forcegraph` 的 Addon graph 也各自实测
   `nodes=5 links=4` 与 `nodes=15 links=14`。浏览器 console 无 module/apply 警告；
   截图核对了节点与标签。
+- 主题 delta：在同一挂载上依次发送 `{theme: "light"}` / `{theme: "dark"}`，Addon
+  宿主的 `data-theme` 从 `dark` 切到 `light` 再切回 `dark`，节点数不变。
 - 发现并修复一个边界差异：CBOR 的整数直接反序列化到 `Option<f32>` 会报
   `expected float`；模块先解成 `serde_json::Value` 再转 `Snapshot`，与 native
   的 JSON 路径一致。另修复 `View::mount` 后未把初始快照送入 renderer 的问题
@@ -68,6 +72,4 @@ ADR 0029 把三维图留在 wasm 的原因不是“必须编译进框架”，�
 ## 仍未做
 
 - 大图首挂载/内存基准；当前只有 300 节点 / 599 边的单次测量。
-- 模块的运行时 theme 通道（现在只有 `options.theme` 的挂载时主题）。
-- 原生 `data-forcegraph-failed` 失败标记的等价物；模块 mount 失败现在只走
-  Addon 的 `mount threw` 警告。
+- 空载荷的模块宿主样式（原生组件那条）没有等价物。
