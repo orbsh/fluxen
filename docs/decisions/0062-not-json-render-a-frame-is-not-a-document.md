@@ -8,7 +8,7 @@
 
 json-render（vercel-labs，Apache-2.0）是生成式 UI 的一个前端方案：用 zod 声明一份**目录**（`defineCatalog`，每个组件有自己的 props 形状、可选的具名 slots、给模型看的 description），模型就只能输出被目录约束的 spec——一个扁平元素表 `{root, elements: {key: {type, props, children[], visible, repeat, on}}}`；渲染器把这份 spec 落成宿主框架的组件，今天覆盖 React、Vue、Svelte、Solid、React Native，另有 PDF、邮件、聊天卡片、终端等非 DOM 目标。状态是**一份文档**，用 JSON Pointer 从根绝对寻址（`$state` 读、`$bindState` 双向、`$computed` / `$template` / `$cond` 在渲染端求值，`repeat` 迭代数组、`visible` 按路径显隐）；流式靠 **SpecStream**——一行一条 RFC 6902 JSON Patch，路径指向 spec 对象内部（`/elements/card-1/props`），渲染器边收边画（json-render 文档的 Streaming 与 Data binding 两节）。
 
-它解决的问题与 fluxen 的相邻，却不是同一个。json-render 的位置在**宿主应用内部**：那棵 spec、那份状态、那些事件处理器都在同一个 JS 上下文里；框架负责渲染，应用负责其余一切，而「应用」就是状态的主人。fluxen 的位置在**生产者的对岸**：页面由远端的摊位驱动，到达渲染器的只有帧，渲染器不提问、不回调、不共享内存，也不知道下一帧从哪个进程来。把视角从「在既有前端里插一张 AI 卡片」移到「整页、多源、流式驱动的终端」，那份方案的四个隐含前提就逐条不成立。
+它解决的问题与 fluxen 的相邻，却不是同一个。json-render 的位置在**宿主应用内部**：那棵 spec、那份状态、那些事件处理器都在同一个 JS 上下文里；框架负责渲染，应用负责其余一切，而「应用」就是状态的主人。fluxen 的位置在**生产者的对岸**：页面由远端的摊位驱动，到达渲染器的只有帧，渲染器不提问、不回调、不共享内存，也不知道下一帧从哪个进程来。把视角从「在既有前端里插一张 AI 卡片」移到「多个生产者驱动一页、帧是唯一输入」，那份方案的四个隐含前提就逐条不成立。
 
 ## 决策
 
@@ -42,22 +42,22 @@ fluxen 的渲染器是自带的 wasm（release 3.25 MB，dev 12.7 MB，`crates/u
 
 | 维度 | json-render | fluxen |
 | --- | --- | --- |
-| 位置 | 宿主应用里的一个渲染器 | 整个页面的终端 |
+| 位置 | 宿主应用里的一个渲染器（一个前端组件） | 一个终端：整页，或既有页面里的一块区域（`mount(el, options)`） |
 | 状态坐标 | 一份文档 + 从根算的 JSON Pointer | `data` / `list` / `vals` 三张表 + 槽内指针 / 行 `id` |
 | 流式 | SpecStream：JSONL 的 RFC 6902 补丁，指向 spec 内部 | 八个 UI 动作：`patch{op: append}` 打字、`move` 重排、`tmpl` 印章 |
 | 输入 | `$bindState` 控件级双向绑定 | `Source` 读 / `Sink` 写分离，`loom` 打包一次提交 |
 | 运行时 | 宿主框架（React / Vue / Svelte / Solid / RN） | 自带 wasm + 自带样式表；CBOR 或 JSON 帧 |
-| 目标 | 一张卡片、一段表单、一封邮件、一张图 | 一个页面及其全部区域 |
+| 目标 | 一张卡片、一段表单、一封邮件、一张图 | 一页（或几块区域）及其全部区域与交互 |
 
 ## 代价
 
 这些选择不是免费的，付了什么要写清：
 
-- **只有一个终端。** json-render 的同一份目录能出 DOM、PDF、邮件、聊天卡片与 TUI；fluxen 只出浏览器 DOM。
+- **终端只有一个实现。** 今天能画的是浏览器 DOM 一个终端（§4 的 wasm 与样式表）。这是**现在只有一个实现**，不是接缝只允许一个：`accrete` / `content` / `transport` 都不知道框架与 DOM（`crates/stage` 就是同一批 crate 上的原生二进制），ADR 0002 的关门条件是「渲染模型仍在零编译期结构里、且不要求 DSL 携带运行时句柄」——第二个终端满足它就能过审。`docs/ideas/gpui-host.md` 记着那条路的价钱：`ui_core` 不复用（`components/` 与 `widgets/` 是 leptos + `web_sys`，`ctx.rs` 的四张表按 `RwSignal` / `Owner` 构造），五个挂载型词汇（`addon` / `g2chart` / `editor` / `diagram` / `forcegraph`）在原生侧各要一份实现，样式通道（`variant` → class → 样式表）消失。json-render 的多目标是一份目录出多个终端；fluxen 的第二终端要先写一个 `ui_gpui`，两者不是同一件事。
 - **没有客户端表达式。** `$computed` / `$template` / `$cond` 这类在渲染端求值的能力 fluxen 没有：值怎么算属于生产者，渲染器只画它收到的。这是刻意的（一个求值器就是第二套语言），但确实少了一种便利。
 - **生产者要讲一门协议。** 八个动作、三张表、两种通道形状，这是一份 SDK 的工作量（reflux 就是那份 SDK）。json-render 的生产者只需输出 JSON。
-- **不能嵌进既有应用的一棵树。** fluxen 要整页：根元素、样式、传输都归它。
-- **自带产物。** 3.25 MB 的 wasm 加一份随版本走的样式表，是「零前端构建」的对价。
+- **嵌进一棵既有应用要认它的边界。** 它可以嵌：入口就是工厂 `mount(element, options)`（ADR 0045），参数交代宿主、路径、编码、额外 query、选项槽、socket 策略、以及一个现成的 `transport`；同一页可以**多实例**——两个 mount 各持一套表，连同名槽都不互相干扰（实测：两个实例各带一个假 transport，都给 `create` 一棵读 `slot: "s"` 的文本；只往 A 的 `s` 发 `set`，画面上是 `["ONLY-A", "BBBB"]`）。代价有两处：样式表（`core.css` / `custom.css`）与 class 令牌由宿主页面引入，渲染器不自己注入；页面上还有两个全局——`window.fluxen.send` 只有一个（页面级上行句柄，给客户端的 hello/nav 用，多实例时属于最后 mount 的那个）和印章表 `TMPL`（`ui_core` 的进程级注册表，两个实例注册同名印章会撞）。
+- **产物归宿主伺服。** 3.25 MB 的 wasm 加一份随版本走的样式表由宿主发布；json-render 是一个 npm 依赖，宿主的打包器本来就在做这件事。
 
 ## 被否决的替代
 
@@ -69,5 +69,5 @@ fluxen 的渲染器是自带的 wasm（release 3.25 MB，dev 12.7 MB，`crates/u
 ## 后果
 
 - 判据不是「谁更强」，而是**状态归谁、意图从哪来**：状态归生产者、意图写在动词里的是 fluxen；状态本来就在这棵 React/Vue 树里、UI 只是它的一个投影的是 json-render，那一侧它更小、更对。
-- 于是这份记录也划了一条边界：凡是「在既有 Web 应用里插一张 AI 生成的卡片」的需求，正确答案是 json-render 这一族，不是把 fluxen 塞进去；凡是「整页、多生产者、不许前端构建」的需求，才轮到这套状态与操作协议。
+- 于是这份记录也划了一条边界：凡是「在既有 Web 应用里插一张 AI 生成的卡片」的需求，正确答案是 json-render 这一族，不是把 fluxen 塞进去；凡是「多个生产者、帧是唯一输入、且不许前端构建」的需求，才轮到这套状态与操作协议。
 - 这条边界写进仓里，是为了下一次有人问「为什么不用现成的」时，答案在文档里而不在对话里。
