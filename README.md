@@ -2,14 +2,14 @@
 
 [中文版](README.zh.md)
 
-AI-native UI rendering library: Accrete DSL + Leptos rendering + operation protocol (create/set/append/move/remove/patch) + CBOR codec. Carved out of Fluxora (the event-bus/Gateway half became [Prism](../prism/); Fluxora itself is migrating to Leptos and keeps its name).
+AI-native UI rendering library: Accrete DSL + Leptos rendering + operation protocol (create/set/append/move/remove/drop/patch/tmpl/empty) + CBOR codec. Carved out of Fluxora (the event-bus/Gateway half became [Prism](../prism/); Fluxora itself is migrating to Leptos and keeps its name).
 
 Design: [Fluxora 架构](https://github.com/orbsh/wiki/blob/main/projects/fluxora-architecture.md) (wiki — Accrete DSL, operation protocol, codec decisions all documented there).
 
 ## What moved in
 
 - **Accrete DSL** (`accrete` / `accrete_macro`): closed typed enum, `#[serde(tag = "type")]`, Bind system, JsonSchema validation for AI generation
-- **Operation protocol** (ADR 0005, replaced the original streaming merge): create/set/append/move/remove/patch actions; `move` reorders a row already in a list, without rebuilding it; `patch` addresses any node by JSON Pointer into its wire shape; `tmpl` registers a stamp definition — a node tree whose `"$name"` values are filled in whole (ADR 0037)
+- **Operation protocol** (ADR 0005, replaced the original streaming merge): create/set/append/move/remove/drop/patch/tmpl/empty actions; `move` reorders a row already in a list, without rebuilding it; `drop` removes a slot name; `patch` addresses any node by JSON Pointer into its wire shape; `tmpl` registers a stamp definition — a node tree whose `"$name"` values are filled in whole (ADR 0037)
 - **Codec** (`codec`): `ActiveCodec` enum dispatch (Json/CBOR), URL-param handshake pinning, `encode_ws()` helper
 
 ## Position
@@ -20,6 +20,33 @@ Integrating it into a host (a gateway that re-wraps the core, or a server that s
 loom) is a documented contract, not folklore: [docs/external-integration.md](docs/external-integration.md)
 (English) · [中文](docs/external-integration.zh-CN.md). The rule it states: the renderer never adapts
 to a host — the host supplies a transport and a boot and speaks the renderer's wire.
+
+## Architecture at a glance
+
+Fluxen is the render layer of a three-layer stack: a reSKILL application runs on Reflux, Reflux produces frames, and Fluxen draws them. The renderer knows nothing about either layer above it; it owns the vocabulary, the drawing, and the determinism, not the event bus, the gateway, or the transport.
+
+The engine is four pieces:
+
+- `accrete` / `accrete_macro`: the closed typed node vocabulary (`#[serde(tag = "type")]`) with schema validation for generated UI. A node is data; the renderer is the only thing that knows how to draw it.
+- The Leptos renderer: Rust compiled to WebAssembly, fine-grained reactivity with no virtual DOM; the release wasm is about 3 MB.
+- `codec`: JSON and CBOR codecs selected per frame from the first byte of each incoming frame, so a gateway may mix encodings; `codec` also carries the page's own send format.
+- `assets/modules/*`: the Addon renderers (g2chart, editor, diagram, 3dbrowser, splatviewer, forcegraph). They are loaded on demand and only when their payload is non-empty; they are not compiled into the core bundle.
+
+A frame **is** the action list — a JSON or CBOR array, with no envelope around it. There are nine actions:
+
+- `create`: replace the one layout root (`slot: ""`).
+- `set`: replace a named data slot.
+- `append`: append a row to a list slot; `position` selects the landing spot.
+- `move`: move an existing row to another position without rebuilding it.
+- `remove`: remove a row from a list slot by its id.
+- `drop`: remove a slot **name** from the renderer's table (`kind`: `list`, `data`, or `value`); `remove` ends a row, `drop` ends the slot.
+- `patch`: change a value by JSON Pointer, including `op: "append"` for streaming text or array growth.
+- `tmpl`: register a stamp definition — a node tree whose `$name` holes are filled in whole (ADR 0037).
+- `empty`: a no-op.
+
+`Source` and `Sink` are the two directions of binding: `Source { slot?, scope?, path?, default? }` reads a value (with `remote` / `local` / `both` scope), `Sink { dest?, scope?, path? }` names where an interaction goes. A `loom` groups tagged fields into one object and owns the submit timing (`enter` / `button` / `change`), send count, reset behavior, and its instance `id`; fields themselves do not carry a network exit. A `path` of `/` on a read merges members into the value already there.
+
+Components space with padding (`pad-*` / `gap-*`), never margin; the sketch border follows the same rule and is drawn on the padding box. A page mounts the renderer with `mount(el, options)` and may supply a `transport`, `query`, and the four hook seams (`open` / `close`, `create`, `slots`, `dests`). `stage` is the development gateway: WebSocket mirror, console REPL that prints both directions as YAML, static/proxy server, protocol validation, and a proxy to `trunk serve` for a hot rebuild.
 
 ## Layout: padding, not margin
 
@@ -114,7 +141,7 @@ Endpoints once running (default port 3002):
 - `GET /cli` — programmatic peers (the console, curl-ws, your own tools)
 - `POST /send` — body is YAML (or JSON — YAML is a superset); parsed into a
   frame and broadcast to all peers. The action head is honored:
-  create/set/append/move/remove/patch/tmpl files are all first-class
+  create/set/append/move/remove/drop/patch/tmpl/empty files are all first-class
 - everything else — the UI itself: reverse-proxyed to `trunk serve` when its
   port (default 8281) is up at startup, otherwise served statically from the
   trunk dist dir (default `crates/ui_leptos/dist`). Probe is TCP-only and
@@ -139,8 +166,8 @@ both sender and event monitor. Commands: `/send <file.yaml>`,
 `/raw <json>` (send a bare `Message<Accrete>`), `/quit`.
 
 Push any frame batch from a YAML file — the file is one Content item or an
-array of them; the action head is preserved (create/set/append/move/remove/patch/
-tmpl; see docs/decisions/0005-operation-layer-value-patch.md). The KDL
+array of them; the action head is preserved (create/set/append/move/remove/drop/patch/
+tmpl/empty; see docs/decisions/0005-operation-layer-value-patch.md). The KDL
 carrier was retired 2026-10-02 (maintained as YAML/JSON only):
 
 ```

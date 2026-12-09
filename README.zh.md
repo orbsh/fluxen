@@ -2,19 +2,46 @@
 
 > 本文是 [README.md](README.md) 的中文镜像；表述冲突时以英文版为准。
 
-AI 原生 UI 渲染库：Accrete DSL + Leptos 渲染 + 操作协议（create/set/append/move/remove/patch）+ CBOR 编码。自 Fluxora 拆出（事件总线/Gateway 半区成为 [Prism](../prism/)；Fluxora 本体迁向 Leptos 并保留原名）。
+AI 原生 UI 渲染库：Accrete DSL + Leptos 渲染 + 操作协议（create/set/append/move/remove/drop/patch/tmpl/empty）+ CBOR 编码。自 Fluxora 拆出（事件总线/Gateway 半区成为 [Prism](../prism/)；Fluxora 本体迁向 Leptos 并保留原名）。
 
 设计文档：[Fluxora 架构](https://github.com/orbsh/wiki/blob/main/projects/fluxora-architecture.md)（wiki —— Accrete DSL、操作协议、codec 决策均在彼处）。
 
 ## 迁入内容
 
 - **Accrete DSL**（`accrete` / `accrete_macro`）：闭合类型 enum，`#[serde(tag = "type")]`，Bind 系统，面向 AI 生成的 JsonSchema 校验
-- **操作协议**（ADR 0005，取代原流式合并）：create/set/append/move/remove/patch 动作；`move` 把已在列表里的行挪位、行本身不重建；`patch` 以 JSON Pointer 寻址任意节点的线上形状；`tmpl` 注册 stamp 定义——一棵节点树，`"$name"` 整值在实例化时填进去（ADR 0037）
+- **操作协议**（ADR 0005，取代原流式合并）：create/set/append/move/remove/drop/patch/tmpl/empty 动作；`move` 把已在列表里的行挪位、行本身不重建；`drop` 去掉一个槽名；`patch` 以 JSON Pointer 寻址任意节点的线上形状；`tmpl` 注册 stamp 定义——一棵节点树，`"$name"` 整值在实例化时填进去（ADR 0037）
 - **编码**（`codec`）：`ActiveCodec` 枚举分发（Json/CBOR），URL 参数握手定版，`encode_ws()` 辅助函数
 
 ## 定位
 
 只做渲染层——没有事件总线，没有 gateway，没有传输。上游（Prism / Aura realm / 任何生产者）发送 Accrete 操作，Fluxen 负责渲染与操作应用。厚壳原则不变：AI 生成经 schema 校验的结构化 JSON（内容 + 结构），框架掌握样式与渲染确定性。
+
+## 架构一览
+
+Fluxen 是三层栈的渲染层：reSKILL 应用跑在 Reflux 上，Reflux 产生帧，Fluxen 负责画出来。渲染器不认识上面两层；它拥有词表、绘制和确定性，不拥有事件总线、网关或传输。
+
+引擎由四部分组成：
+
+- `accrete` / `accrete_macro`：闭合的强类型节点词表（`#[serde(tag = "type")]`），面向生成的 UI 提供 schema 校验。节点是数据；只有渲染器知道怎么把它画出来。
+- Leptos 渲染内核：Rust 编译到 WebAssembly，细粒度响应式，没有虚拟 DOM；release wasm 约 3 MB。
+- `codec`：JSON 与 CBOR 编解码，收到的每一帧按首字节识别，所以网关可以自由混用；`codec` 也承载页面自己发出去的编码。
+- `assets/modules/*`：Addon 渲染器（g2chart、editor、diagram、3dbrowser、splatviewer、forcegraph）。它们按需加载，且只在载荷非空时加载，不编进核心包。
+
+一帧**就是**动作数组——JSON 或 CBOR 数组，外面没有信封。动作有九个：
+
+- `create`：替换唯一的布局根（`slot: ""`）。
+- `set`：替换一个具名数据槽。
+- `append`：往列表槽追加一行；`position` 选择落点。
+- `move`：把已有行移到另一个位置，不重建行。
+- `remove`：按 id 从列表槽删除一行。
+- `drop`：从渲染器的表里去掉一个槽的**名字**（`kind`：`list`、`data`、`value`）；`remove` 结束一行，`drop` 结束一个槽。
+- `patch`：按 JSON Pointer 改值，包括用 `op: "append"` 续写流式文本或追加数组。
+- `tmpl`：注册一个 stamp 定义——一棵带 `$name` 洞的节点树，实例化时整值填入（ADR 0037）。
+- `empty`：空操作。
+
+`Source` 和 `Sink` 是绑定的两个方向：`Source { slot?, scope?, path?, default? }` 读一个值（作用域有 `remote` / `local` / `both`），`Sink { dest?, scope?, path? }` 指定一次交互去哪里。`loom` 把带 `tag` 的字段打成一个对象，并管理提交时机（`enter` / `button` / `change`）、发送次数、重置行为和实例 `id`；字段自己没有网络出口。读通道的 `path` 为 `/` 时把对象按成员合并进已有的值。
+
+组件用 padding（`pad-*` / `gap-*`）撑开自己，不用 margin；线框遵循同一条规则，画在 padding box 上。页面用 `mount(el, options)` 挂载渲染器，可以传入 `transport`、`query`，以及四个钩子接缝（`open` / `close`、`create`、`slots`、`dests`）。`stage` 是开发网关：WebSocket 镜像、把双向帧流以 YAML 打印的控制台 REPL、静态/代理服务器、协议校验，以及为热重建代理到 `trunk serve`。
 
 ## 布局：用 padding，不用 margin
 
@@ -113,7 +140,7 @@ UI 的 WS 地址默认取页面 origin，无需配置。接收侧逐帧自适应
 
 console REPL 把每一帧回显成 YAML——单独一行 `<-`，其后是缩进正文，JSON 与 CBOR 上行皆然——包括 UI 上报的事件：既是发送端也是事件监视器。命令：`/send <file.yaml>`、`/raw <json>`（发送裸 `Message<Accrete>`）、`/quit`。
 
-推送任意帧批次（YAML 文件 = 一个 Content 项或其数组；action 头被保留：create/set/append/move/remove/patch/tmpl，见 docs/decisions/0005-operation-layer-value-patch.md。KDL 载体已于 2026-10-02 退役，只维护 YAML/JSON）：
+推送任意帧批次（YAML 文件 = 一个 Content 项或其数组；action 头被保留：create/set/append/move/remove/drop/patch/tmpl/empty，见 docs/decisions/0005-operation-layer-value-patch.md。KDL 载体已于 2026-10-02 退役，只维护 YAML/JSON）：
 
 ```
 curl -X POST --data-binary @examples/yaml/00.main.yaml http://localhost:3002/send

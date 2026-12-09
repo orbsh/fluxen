@@ -14,10 +14,10 @@ Reuse — the core, no I/O, no browser assumptions:
 
 | crate | holds |
 |:--|:--|
-| `accrete` (+ `accrete_macro`) | the node vocabulary and the eight actions |
+| `accrete` (+ `accrete_macro`) | the node vocabulary and the nine actions |
 | `content` (+ `codec`) | `Outflow` / the action structs; JSON + CBOR codecs |
 | `ui-core` (today `ui_leptos` minus boot) | `Ctx` (layout/data/list/vals/drag signals), `render::dispatch`, components, widgets |
-| `forcegraph` | the 3-D graph core (camera, layout, picking) — no framework, no DSL, no protocol |
+| — (repo `assets/modules/forcegraph`) | the 3-D graph Addon module (camera, layout, picking) — no framework, no DSL, no protocol |
 | — (repo `assets/`) | the sheets and the modules: static sources, not a crate. `ui-assets` only ever wrapped them for `manganis`, and that registry lost its reader when the dioxus backend went |
 
 Deliberately NOT in that list: `transport-ws` and the boot (`ui_leptos`). They are crates like everything
@@ -40,8 +40,8 @@ Above it nothing knows where bytes come from; below it nothing knows Accrete.
 
 ## 2. The wire
 
-Downstream, a frame **is** the action list — the eight actions (`create` / `set` / `append` /
-`move` / `remove` / `patch` / `tmpl` / `empty`) as an ordered array. There is no envelope on this
+Downstream, a frame **is** the action list — the nine actions (`create` / `set` / `append` /
+`move` / `remove` / `drop` / `patch` / `tmpl` / `empty`) as an ordered array. There is no envelope on this
 side (ADR 0021 decision 6). `content` keeps only the actions and `Outflow`, and a host keeps an
 envelope only when it has more than one kind of frame to categorise — prism does (`connected`,
 `init.error`, `echo.result`); `stage` and reflux have a single verb each, so neither has one.
@@ -217,7 +217,7 @@ a feature. The three consumption styles get names instead of folklore:
 
 | style | who | reuses | supplies |
 |:--|:--|:--|:--|
-| core + own boot | nobody today (the road is there for a host that wraps the core in-process) | `ui-core`, `accrete`, `content`, `forcegraph` | its own transport, its own page entry |
+| core + own boot | nobody today (the road is there for a host that wraps the core in-process) | `ui-core`, `accrete`, `content` | its own transport, its own page entry |
 | boot + own frames | prism (Rust, serves the artifact), reflux (Python, pinned loom) | the loom built from the example boot (`mount(el, opts)`, WS, `window.fluxen.send`) | the frames, over its own socket; prism also the static root and `/app.css` |
 | our boot + your transport | a host that needs a JS transport (ADR 0040) | the loom built from the example boot (`mount(el, opts)`, `Ctx`, `mount_to`, `window.fluxen.send`) | only the transport: `window.fluxenTransport`'s `emit`/`subscribe`/`close?`, bytes in and out; the codec stays in Rust |
 
@@ -278,7 +278,7 @@ leg for the CLI and peers — the stage precedent: `/channel` for the page, `/cl
 ## 6. Worked example — reflux, the Python host
 
 Reflux is the reference host for the pinned-loom style: a Python producer builds SDK nodes and the
-eight actions (`reflux/wire.py`), a static shell (`www/`) loads the pinned renderer loom, and the
+nine actions (`reflux/wire.py`), a static shell (`www/`) loads the pinned renderer loom, and the
 page uplinks through `window.fluxen.send` — the handle `mount()` publishes. Its wire is the action list
 itself — a bare array, field for field this document's contract.
 

@@ -13,10 +13,10 @@ reflux（Python，钉住发布产物）。
 
 | crate | 内容 |
 |:--|:--|
-| `accrete`（+ `accrete_macro`） | 节点词汇与八个动作 |
+| `accrete`（+ `accrete_macro`） | 节点词汇与九个动作 |
 | `content`（+ `codec`） | `Outflow` / 动作结构体；JSON 与 CBOR 编解码 |
 | `ui-core`（今天的 `ui_leptos` 去掉 boot） | `Ctx`（layout/data/list/vals/drag 信号）、`render::dispatch`、组件、widgets |
-| `forcegraph` | 三维图核心（相机、布局、拾取）——不认框架、不认 DSL、不认协议 |
+| —（仓库根 `assets/modules/forcegraph`） | 三维图 Addon 模块（相机、布局、拾取）——不认框架、不认 DSL、不认协议 |
 | ——（仓库根 `assets/`） | 样式表与模块：静态源，不是 crate。`ui-assets` 只为 `manganis` 包过一层，而那张登记表在 dioxus 后端退场时就失去了唯一读者 |
 
 刻意不在表里的：`transport-ws` 与 boot（`ui_leptos`）。它们也是 crate，但它们是**我们自己的宿主**——参考构建要发的支持性代码，不是消费者
@@ -35,8 +35,8 @@ crate 里，因为它是调试**工具**而不是示例。核心不依赖这两�
 
 ## 2. 线上格式
 
-下行，一帧**就是**动作列表——`create` / `set` / `append` / `move` / `remove` / `patch` / `tmpl` / `empty`
-八个动作按序组成的数组。渲染器这一侧没有信封（ADR 0021 决策 6）：`content` 只剩动作与
+下行，一帧**就是**动作列表——`create` / `set` / `append` / `move` / `remove` / `drop` / `patch` / `tmpl` / `empty`
+九个动作按序组成的数组。渲染器这一侧没有信封（ADR 0021 决策 6）：`content` 只剩动作与
 `Outflow`；宿主只有在「帧不止一类」时才需要信封——prism 有（`connected`、`init.error`、
 `echo.result`），`stage` 与 reflux 各只有一个动词，所以都没有。
 
@@ -187,7 +187,7 @@ data: { type: text, source: {default: "hello"} }
 
 | 方式 | 谁 | 复用 | 自备 |
 |:--|:--|:--|:--|
-| 核心 + 自己的 boot | 今天没有消费者（这条路留给要进程内包装核心的宿主） | `ui-core`、`accrete`、`content`、`forcegraph` | 自己的 transport、自己的页面入口 |
+| 核心 + 自己的 boot | 今天没有消费者（这条路留给要进程内包装核心的宿主） | `ui-core`、`accrete`、`content` | 自己的 transport、自己的页面入口 |
 | boot + 自己的帧 | prism（Rust，挂产物）、reflux（Python，钉住产物） | 由示例里的 boot 构建出的 loom（`mount(el, opts)`、WS、`window.fluxen.send`） | 帧本身，走自己的 socket；prism 另备静态根与 `/app.css` |
 | 我们的 boot + 你的 transport | 需要 JS 传输的宿主（ADR 0040） | 示例里的 boot 构建出的 loom（`mount(el, opts)`、`Ctx`、`mount_to`、`window.fluxen.send`） | 只有 transport：`window.fluxenTransport` 的 `emit`/`subscribe`/`close?`，字节进出；codec 仍归 Rust |
 
@@ -231,7 +231,7 @@ prism 是 WS 连接面（网关、身份、turn）。它的渲染器腿是 `/cha
 
 ## 6. 实例二：reflux，Python 宿主
 
-reflux 是"钉住产物"这条路的参考宿主：Python 生产端用 SDK 节点与八个动作构建帧
+reflux 是"钉住产物"这条路的参考宿主：Python 生产端用 SDK 节点与九个动作构建帧
 （`reflux/wire.py`），静态壳（`www/`）加载钉住的渲染器 loom，页面上行走 `window.fluxen.send`
 ——`mount()` 发布的那个把手。它的线上格式就是动作列表本身（裸数组），与本文件的契约逐字段一致。
 
