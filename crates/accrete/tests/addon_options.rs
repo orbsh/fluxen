@@ -48,6 +48,21 @@ fn payload_is_a_data_envelope() {
 }
 
 #[test]
+fn payload_accepts_pointer_patches() {
+    let mut node: Accrete = serde_json::from_value(json!({
+        "type": "payload",
+        "value": { "data": [{ "day": "09-01" }] }
+    }))
+    .unwrap();
+    node.append_at("/value/data", json!({ "day": "09-02" }))
+        .expect("append into payload value");
+    assert_eq!(
+        node.payload_value(),
+        Some(&json!({ "data": [{ "day": "09-01" }, { "day": "09-02" }] }))
+    );
+}
+
+#[test]
 fn addon_attrs_are_a_dynamic_bag() {
     let src = json!({
         "type": "addon",

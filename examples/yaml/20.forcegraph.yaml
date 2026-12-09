@@ -1,6 +1,6 @@
-# Native force-directed graph component (ADR 0018): a `forcegraph` node, not a canvas module.
+# Native force-directed graph component (ADR 0018): a `forcegraph` node, not an addon module.
 #
-# This is not a kind of canvas but a component of its own (ADR 0029). The difference from canvas modules is structural:
+# This is not a kind of addon but a component of its own (ADR 0029). The difference from addon modules is structural:
 #   * there is no `url` — the renderer and the layout both live in wasm (crates/forcegraph), with no JS asset,
 #     no mount/update/resize/unmount contract, no 3d-force-graph and no three.js.
 #   * there is no dynamic `options` bag — the knobs are the `style` struct in the DSL, with typed fields that
@@ -70,7 +70,7 @@
           - {id: content, name: content, kind: crate, weight: 7}
           - {id: transport, name: transport, kind: crate, weight: 5}
           - {id: stage, name: stage, kind: crate, weight: 6}
-          - {id: canvas, name: canvas, kind: component, weight: 7}
+          - {id: addon, name: addon, kind: component, weight: 7}
           - {id: chart, name: chart, kind: component, weight: 6}
           - {id: editor, name: editor, kind: component, weight: 6}
           - {id: rack, name: rack, kind: component, weight: 6}
@@ -80,9 +80,9 @@
           - {source: stage, target: content, kind: encodes, strength: 4}
           - {source: stage, target: ui_leptos, kind: serves, strength: 3}
           - {source: transport, target: content, kind: carries, strength: 3}
-          - {source: canvas, target: accrete, kind: node, strength: 2}
+          - {source: addon, target: accrete, kind: node, strength: 2}
           - {source: rack, target: pages, kind: rows, strength: 3}
-          - {source: canvas, target: ui_leptos, kind: mounted-by, strength: 3}
+          - {source: addon, target: ui_leptos, kind: mounted-by, strength: 3}
           - {source: chart, target: ui_leptos, kind: mounted-by, strength: 3}
           - {source: editor, target: ui_leptos, kind: mounted-by, strength: 3}
 
@@ -100,7 +100,7 @@
           - {id: content, name: content, kind: crate, weight: 7}
           - {id: transport, name: transport, kind: crate, weight: 5}
           - {id: stage, name: stage, kind: crate, weight: 6}
-          - {id: canvas, name: canvas, kind: component, weight: 7}
+          - {id: addon, name: addon, kind: component, weight: 7}
           - {id: chart, name: chart, kind: component, weight: 6}
           - {id: editor, name: editor, kind: component, weight: 6}
           - {id: rack, name: rack, kind: component, weight: 6}
@@ -115,14 +115,14 @@
           - {source: stage, target: content, kind: encodes, strength: 4}
           - {source: stage, target: ui_leptos, kind: serves, strength: 3}
           - {source: transport, target: content, kind: carries, strength: 3}
-          - {source: canvas, target: accrete, kind: node, strength: 2}
+          - {source: addon, target: accrete, kind: node, strength: 2}
           - {source: rack, target: pages, kind: rows, strength: 3}
-          - {source: canvas, target: ui_leptos, kind: mounted-by, strength: 3}
+          - {source: addon, target: ui_leptos, kind: mounted-by, strength: 3}
           - {source: chart, target: ui_leptos, kind: mounted-by, strength: 3}
           - {source: editor, target: ui_leptos, kind: mounted-by, strength: 3}
           - {source: forcegraph, target: accrete, kind: node, strength: 3}
-          - {source: browser3d, target: canvas, kind: mounts, strength: 4}
-          - {source: splatviewer, target: canvas, kind: mounts, strength: 4}
+          - {source: browser3d, target: addon, kind: mounts, strength: 4}
+          - {source: splatviewer, target: addon, kind: mounts, strength: 4}
           - {source: g2chart, target: chart, kind: mounts, strength: 3}
           - {source: monaco, target: editor, kind: mounts, strength: 5}
 
@@ -142,7 +142,7 @@
           - {id: content, name: content, kind: crate, weight: 7}
           - {id: transport, name: transport, kind: crate, weight: 5}
           - {id: stage, name: stage, kind: crate, weight: 6}
-          - {id: canvas, name: canvas, kind: component, weight: 7}
+          - {id: addon, name: addon, kind: component, weight: 7}
           - {id: chart, name: chart, kind: component, weight: 6}
           - {id: editor, name: editor, kind: component, weight: 6}
           - {id: rack, name: rack, kind: component, weight: 6}
@@ -157,13 +157,13 @@
           - {source: stage, target: content, kind: encodes, strength: 4}
           - {source: stage, target: ui_leptos, kind: serves, strength: 3}
           - {source: transport, target: content, kind: carries, strength: 3}
-          - {source: canvas, target: accrete, kind: node, strength: 2}
+          - {source: addon, target: accrete, kind: node, strength: 2}
           - {source: rack, target: pages, kind: rows, strength: 3}
-          - {source: canvas, target: ui_leptos, kind: mounted-by, strength: 3}
+          - {source: addon, target: ui_leptos, kind: mounted-by, strength: 3}
           - {source: chart, target: ui_leptos, kind: mounted-by, strength: 3}
           - {source: editor, target: ui_leptos, kind: mounted-by, strength: 3}
           - {source: forcegraph, target: accrete, kind: node, strength: 3}
-          - {source: browser3d, target: canvas, kind: mounts, strength: 4}
-          - {source: splatviewer, target: canvas, kind: mounts, strength: 4}
+          - {source: browser3d, target: addon, kind: mounts, strength: 4}
+          - {source: splatviewer, target: addon, kind: mounts, strength: 4}
           - {source: g2chart, target: chart, kind: mounts, strength: 3}
           - {source: monaco, target: editor, kind: mounts, strength: 5}

@@ -124,9 +124,9 @@ async fn settle(ms: i32) {
     wasm_bindgen_futures::JsFuture::from(promise).await.unwrap();
 }
 
-/// A canvas whose payload is an inline default (non-empty), so ADR 0012's "empty payload = no import"
+/// An addon whose payload is an inline default (non-empty), so ADR 0012's "empty payload = no import"
 /// never enters: the mount is expected on the first Effect run.
-fn canvas_node(url: &str) -> accrete::Addon {
+fn addon_node(url: &str) -> accrete::Addon {
     let parsed: Accrete = serde_json::from_value(json!({
         "type": "addon",
         "url": url,
@@ -142,7 +142,7 @@ fn canvas_node(url: &str) -> accrete::Addon {
 #[wasm_bindgen_test]
 async fn the_host_unmounts_a_module_whose_layout_was_replaced() {
     let url = counting_module();
-    let node = canvas_node(&url);
+    let node = addon_node(&url);
     let flip = RwSignal::new(0);
 
     mount(move || {

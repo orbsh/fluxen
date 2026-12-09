@@ -11,7 +11,7 @@
 - [x] 4 — 示例迁移：fluxora 的 `data/message/*.yaml` 进 `examples/yaml/` — 2026-09-26
 - [x] 5 — nushell 发送工具 `examples/fluxen.nu` — 2026-09-26
 - [x] 6 — 操作层：`Value` 与 `Patch` — ADR 0005 — 2026-09-30
-- [x] 7 — Canvas 组件：外部渲染模块原位挂载 — ADR 0007 — 2026-10-01
+- [x] 7 — Addon 组件（原 Canvas）：外部渲染模块原位挂载 — ADR 0007 — 2026-10-01
 - [x] 8 — 移除 minijinja，template 降为纯槽位替换 — ADR 0006 — 2026-10-01
 - [x] 9 — bind 本地路由：Local 落点与值平面订阅 — ADR 0008 — 2026-10-01
 - [x] 10 — Chart 渲染器：G2 spec 与模块通道 — ADR 0009 — 2026-10-01
@@ -23,7 +23,7 @@
 - [x] 15 — 空载荷的模块宿主不占位 — ADR 0012 — 2026-10-10
 - [x] 16 — Float overlay：背景模糊、不可操作 — ADR 0013，被 ADR 0014 取代 — 2026-10-10
 - [x] 17 — 聊天框自动滚动：只在已经位于底部时跟随 — 2026-10-10
-- [x] 18 — Canvas 模块的加载过渡 — 2026-10-10
+- [x] 18 — Addon 模块的加载过渡 — 2026-10-10
 - [x] 19 — custom CSS 层排在最前 — 2026-10-10 已修
 - [x] 20 — layer + portal：模态层渲染到哪里 — ADR 0014 — 2026-10-12
 - [x] 21 — 组件库按需加载：宿主 import 时机、模块求值、mermaid 预加载 — ADR 0015 — 2026-10-14
@@ -31,7 +31,7 @@
 - [x] 23 — `append` 的落点参数 position — ADR 0005 — 2026-10-16
 - [x] 24 — 页面级上行把手：入口读 `data-path` / `data-codec`，对外发 `window.fluxen.send` — 2026-10-19
 - [x] 25 — 渲染器的发布产物：一份页面能直接引用的 UI bundle（tag `v*` → release 资产）— 2026-10-20
-- [x] 26 — Canvas 的模块选项与 forcegraph 变体 — ADR 0017 — 2026-10-23
+- [x] 26 — Addon 的模块选项与 forcegraph 变体 — ADR 0017 — 2026-10-23
 - [x] 27 — 删 `inject`：op / 消费臂 / 同值守卫 / 测试 / 示例帧 / wire 文档行 — ADR 0031 §2、0038 §1 — 2026-11-24
 - [x] 28 — 页面选项就是槽：挂载选项的 `config` 指定槽名（默认 `__CONFIG__`），选项对象是节点的载荷（`source.default`）；`sink` 带 `path` 写进 local 面并按成员合并，读侧按成员回落；`config` op / `Ctx.config` / `set_config` / 每个选项一个 signal 全部退役 — ADR 0038 §2 — 2026-11-24
 - [x] 29 — 皮肤：`config.skin` 镜像到 `<html data-*>` + roughr 实时画边（frame / panel / loom；帧自己声明 `is-border` 才挂）— ADR 0038 §3-4 — 2026-11-24
@@ -63,7 +63,7 @@
 
 - [x] 53 — `mermaid.min.js` 退出仓库：它与 `mermaid@11.6.0/dist/mermaid.min.js` 逐字节相同（2666850 B，sha256 `3a93016a…`），于是照 G2 / Monaco 的做法改由 Dockerfile 钉版本 + sha256 从 unpkg 取，`.dockerignore` 不再收本地副本（本地取法写在 `crates/ui_leptos/assets/.gitignore` 的注释里）。`git rm --cached` 只让工作树不再跟踪它，历史里那份 blob 仍在 — 2026-11-26
 
-- [x] 54 — 画布的主题由帧声明：`theme` 是 chart spec 的顶层键、G2 自己的名字（`classic` / `classicDark`），随 `chart.options()` 热应用，换主题不重挂载；宿主不替模块读 CSS 变量，`canvas.options` 也不加 `theme`（那是挂载期一次性的模块私有配置，ADR 0017）。模块自己的 chrome（图例）仍跟页面 token，所以帧的声明应与页面一致 — ADR 0056 — 2026-12-02；实测：真机探针（系统 chromium + chromedriver，模块与 `g2.min.js` 拷进临时目录）给 `Chart.prototype.options` 装记录器，两次挂载分别记到 `classic` / `classicDark`；同一份数据的像素从 1472 个（均值 60.3，暗 919 / 亮 0）变成 2757 个（均值 226.9，暗 4 / 亮 2197）
+- [x] 54 — 画布的主题由帧声明：`theme` 是 chart spec 的顶层键、G2 自己的名字（`classic` / `classicDark`），随 `chart.options()` 热应用，换主题不重挂载；宿主不替模块读 CSS 变量，`addon.options` 也不加 `theme`（那是挂载期一次性的模块私有配置，ADR 0017）。模块自己的 chrome（图例）仍跟页面 token，所以帧的声明应与页面一致 — ADR 0056 — 2026-12-02；实测：真机探针（系统 chromium + chromedriver，模块与 `g2.min.js` 拷进临时目录）给 `Chart.prototype.options` 装记录器，两次挂载分别记到 `classic` / `classicDark`；同一份数据的像素从 1472 个（均值 60.3，暗 919 / 亮 0）变成 2757 个（均值 226.9，暗 4 / 亮 2197）
 
 - [x] 55 — 模块实例在宿主重建后不进 `unmount`（2026-10-23 实测，ADR 0007「视图销毁时必调」当时不成立）：根因是登记点——清理写在 `spawn_local` 的异步段里，那时 `on_cleanup` 绑到的 owner 比视图活得久，宿主被换掉时没人调 `unmount`。改为在视图构造处登记（`components/addon.rs`），异步段只把 `cid` + `unmount` 填进 `SendWrapper<Rc<RefCell<…>>>` 槽，ResizeObserver 的断开并进同一处清理 — 2026-12-02；实测：`tests/wasm_addon.rs` 用 Blob URL 模块把四个契约调用记在 `window.__fx`，换掉布局后断言 cid 对得上——改前 `mount=1 / unmount=0`，改后 `1 / 1`
 
@@ -82,7 +82,7 @@
 - HIGH 6：H-1 `append_at` 非字符串臂返回 `None`；H-4 `tile_keys` 滤空 id；H-6 `build_ws_url` 抽纯函数（secure → wss）；H-3 `Content::Set`/data-slot Patch 走 `ctx.set`；H-5 forcegraph 空批守卫（连同 wasm 测试架）；H-2 死链结束 attempt（`Shared.done` + generation 守卫）
 - 权威冲突终态化：A-5 ADR 0017 §4 指向原生后继；A-1 地址不是来源（ADR 0045 §2/§3、0046）；A-3a 具名 dest 先于 `*`；A-3b dest rewriter 抛错＝丢弃该帧（ADR 0047 §5，`DestRewrite::Keep/Replace/Drop`）；A-4 README 属性措辞、默认 codec `cbor`、去掉 replay 承诺
 - F 系：F5 重连补发按 codec 选帧型且全量计丢；F6 发送端 `RefCell` → `futures::lock::Mutex`；F10 `None` 的 id/strength 不上线；F12 `Step`/`PickerStated` `deny_unknown_fields`；F13 退避地板至少 1 tick；F21 `decode_auto` 接受前导空白的 JSON
-- M 系：M1 `value_of` 死 `Err` 臂；M7 `field_default` 读 `PickerKind`；M12 Patch 植入的 stamp 在写回前展开；M13 `slots::note` 事务化（拒环回滚）；M14 自带 sink 的 loom 自成语义；M4 canvas/panel 绑定带 `path` 并 `extract`；M5 frame 按 `scope` 读值面/数据面；M6 untagged 字段（input/picker/color）加 tracked 跟进；M8 锁定 loom 的 picker 行/color 滑块按锁阻断（div 的 `disabled` → `aria-disabled`）；M9 picker Escape 关闭；M10 color 面 `tabindex` + focus 打开；M11 drawer 竖向不再被 `align-items: stretch` 覆盖
+- M 系：M1 `value_of` 死 `Err` 臂；M7 `field_default` 读 `PickerKind`；M12 Patch 植入的 stamp 在写回前展开；M13 `slots::note` 事务化（拒环回滚）；M14 自带 sink 的 loom 自成语义；M4 addon/panel 绑定带 `path` 并 `extract`；M5 frame 按 `scope` 读值面/数据面；M6 untagged 字段（input/picker/color）加 tracked 跟进；M8 锁定 loom 的 picker 行/color 滑块按锁阻断（div 的 `disabled` → `aria-disabled`）；M9 picker Escape 关闭；M10 color 面 `tabindex` + focus 打开；M11 drawer 竖向不再被 `align-items: stretch` 覆盖
 - ◇ MED 复核批（逐条对源码核过）：M4 host 校验（空/空白/带 scheme 即挂载错误）；M9 serve 默认值单一常量化；M10 控制台连接重试（20ms×100）取代 300ms sleep 竞态；M11 断开的 peer 立即剪除（`select!` 任一条腿结束）；M14 `selected` 按 id 跨 reindex 重映射；M15 dispose 移除 3 个 switch 并 drop 闭包；M16 `pointercancel` 清理取消的拖拽；M18 `fit` 按窄轴；M19 拾取深度优先；M20 link 的 color/kind 进 `Scene::link_style`；loom 卸载时从父 `children` 摘除。M2（0046 措辞）经核对是误报：原文已区分「查询串读取移除」与「host/protocol 仍取 location」。
 - r1 的 12 条 LOW（逐条核过）：F11 指针语法收紧（索引 `0|[1-9][0-9]*`、`~` 后必须 0/1、空指针读整值/写拒绝，ADR 0005 记终态并把 `event` 扫成 `slot`）；F14 注释里的退役词（`event`→`slot`、`Outflow.event`→`Outflow.dest`、`accrere`→`accrete`、`dismiss` 已是真实字段）；F15 删死代码（`content::Table`/`Empty`、孤儿 `props.rs`、空 `info` 宏、注释掉的枚举）；F17 宏单测改为真断言（`impl AccreteOps for Frame` 且读 attrs/children），删写仓库文件的副作用与空测试；F18 `delete_class` 去 `unwrap`；F19 WsTransport 记读错并过滤传输帧。F10/F12/F13/F16/F21 已在此前的批次修过；F20 的 `cfg_attr(test, allow)` 头现状已满足。
 - A-2 `Transport` 字节级：`emit(bytes)` 取代 typed `Event{name,id,data}`，`Ctx::send` 用页面 codec 编码一次 `Outflow`（`dest` 一个词），删掉三个 impl 的 `name→dest` 翻译与 hook 持有的 codec，实现与 ADR 0040 §1「two methods over raw bytes」/§3「the boot encodes uplink」一致；ADR 0040 的「31 lines」随事实更新。测试：捕获的上行字节按页面 codec 解码回 `Outflow{dest,id,data}`。

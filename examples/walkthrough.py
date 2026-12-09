@@ -27,7 +27,7 @@ Steps (each waits for one Enter; --auto runs unattended, --delay paces the text)
 The box in child order (what the reader watches fill in):
 
     intro text | pin tile | line chart | radar band | summary text | review form |
-    car text | splat canvas | shoe text | shoe canvas | patch text | code editor |
+    car text | splat addon | shoe text | shoe addon | patch text | code editor |
     graph text
 
 Frames go to the mirror's POST /send, so no WS handshake is needed and the stage
@@ -51,11 +51,11 @@ Implementation choices worth naming:
   cargo can land; anything else is refused silently, which is the pairing rule
   working, not a failure. The source adds no style and no size of its own — what you
   see is the `text` child.
-- The charts are canvases pointed at the g2chart module (ADR 0025) and carry no
+- The charts are addon hosts pointed at the g2chart module (ADR 0025) and carry no
   size of their own, so the size comes from the container (ADR 0009): each one
   sits in a borderless band whose definite size comes from `attrs.grid`, the
   same shape `00.radar.yaml` uses. The band is part of the row from the start —
-  unlike the model canvases below (where the size is on the node and ADR 0012
+  unlike the model addon hosts below (where the size is on the node and ADR 0012
   can collapse it), nothing here can be derived from an empty data area, so it
   reads as an empty band until the spec lands and draws into it.
 - The charts are slot-bound (`trend` / `radar_rd` / `radar_mkt` / `radar_ops`).
@@ -69,7 +69,7 @@ Implementation choices worth naming:
   (`review_rows`), not a `<tr>`: there is no table/theader/tr/td family any more.
 - Models land AFTER the paragraph above them; the trend keeps growing one day per
   frame (the walkthrough's original "chart grows" beat).
-- The code editor is a canvas pointed at the editor module (ADR 0025): it is in
+- The code editor is an addon pointed at the editor module (ADR 0025): it is in
   the row from the start, bound to its own slot, so it costs ZERO requests until
   the code payload lands (ADR 0015) — Monaco is ~4.5 MB and must never ride the
   page load. Its save is Ctrl/Cmd+S in the editor, which uplinks `{code, lang}`
@@ -121,7 +121,7 @@ CODE_SLOT = "patch_code"       # data slot: the editor's payload {code, lang}
 SAY_GRAPH = "say_graph"        # data slot: the relationship-graph paragraph
 GRAPH_SLOT = "graph"           # data slot: the force graph's {nodes, links, focus?}
 
-TREND_DATA = "/source/default/data"     # pointer into the trend slot node
+TREND_DATA = "/value/data"             # pointer into the trend payload envelope
 TEXT_VALUE = "/source/default"          # pointer into a text slot node
 RADAR_FILE = "examples/yaml/00.radar.yaml"  # the single source of the chart data
 
@@ -138,7 +138,7 @@ SPLAT_SIZE = ("720px", "460px")
 SHOE_SIZE = ("640px", "420px")
 
 
-# The editor area (ADR 0016 + 0025). It is a canvas — the same host as the model
+# The editor area (ADR 0016 + 0025). It is an addon — the same host as the model
 # areas — pointed at the editor module, with a definite size; its payload is
 # {code, lang} — "the code as a parameter".
 CODE_SIZE = ("100%", "280px")
@@ -170,7 +170,7 @@ _CRATES = [
     ("accrete_macro", 3), ("ui_leptos_macro", 3), ("fluxen", 6),
 ]
 _NODES = [
-    ("frame", "component", 7), ("canvas", "component", 7), ("rack", "component", 6),
+    ("frame", "component", 7), ("addon", "component", 7), ("rack", "component", 6),
     ("pages", "component", 5), ("form", "component", 6),
     ("popup", "component", 4), ("layer", "component", 5), ("fold", "component", 4),
     ("svg", "component", 4), ("portal", "component", 3),
@@ -204,7 +204,7 @@ GRAPH_LINKS = [
     # components the shell mounts, and the accrete nodes they are
     {"source": "frame", "target": "accrete", "kind": "node", "strength": 5},
     {"source": "frame", "target": "ui_leptos", "kind": "mounted-by", "strength": 3},
-    {"source": "canvas", "target": "ui_leptos", "kind": "mounted-by", "strength": 3},
+    {"source": "addon", "target": "ui_leptos", "kind": "mounted-by", "strength": 3},
     {"source": "rack", "target": "ui_leptos", "kind": "mounted-by", "strength": 3},
     {"source": "rack", "target": "pages", "kind": "rows", "strength": 3},
     {"source": "pages", "target": "frame", "kind": "arranges", "strength": 2},
@@ -216,11 +216,11 @@ GRAPH_LINKS = [
     {"source": "svg", "target": "ui_leptos", "kind": "mounted-by", "strength": 2},
     {"source": "portal", "target": "layer", "kind": "escapes-to", "strength": 2},
     # modules ride inside components
-    {"source": "3dbrowser", "target": "canvas", "kind": "mounts", "strength": 4},
-    {"source": "splatviewer", "target": "canvas", "kind": "mounts", "strength": 4},
-    {"source": "g2chart", "target": "canvas", "kind": "mounts", "strength": 3},
-    {"source": "monaco", "target": "canvas", "kind": "mounts", "strength": 5},
-    {"source": "mermaid", "target": "canvas", "kind": "mounts", "strength": 3},
+    {"source": "3dbrowser", "target": "addon", "kind": "mounts", "strength": 4},
+    {"source": "splatviewer", "target": "addon", "kind": "mounts", "strength": 4},
+    {"source": "g2chart", "target": "addon", "kind": "mounts", "strength": 3},
+    {"source": "monaco", "target": "addon", "kind": "mounts", "strength": 5},
+    {"source": "mermaid", "target": "addon", "kind": "mounts", "strength": 3},
     # the platform underneath
     {"source": "leptos", "target": "wasm_bindgen", "kind": "compiles-to", "strength": 4},
     {"source": "web_sys", "target": "wasm_bindgen", "kind": "binds", "strength": 4},
@@ -242,7 +242,7 @@ GRAPH_LINKS = [
 GRAPH_SEED = {
     "accrete", "ui_leptos", "stage", "content", "transport", "transport_ws",
     "forcegraph", "accrete_macro", "ui_leptos_macro", "fluxen",
-    "frame", "canvas", "rack", "pages", "form", "layer",
+    "frame", "addon", "rack", "pages", "form", "layer",
     "leptos", "wasm_bindgen", "web_sys", "serde",
 }
 
@@ -389,7 +389,7 @@ def chart_band(children, grid, css_class=None):
     return {"type": "frame", "attrs": attrs, "children": children}
 
 
-def canvas_node(url, slot, width, height, options=None):
+def addon_node(url, slot, width, height, options=None):
     node = {
         "type": "addon",
         "url": url,
@@ -440,9 +440,9 @@ def frame_message():
                 # tiles so it can be appended when its turn comes (empty = nothing)
                 {"type": "tiles", "source": {"slot": REVIEW}},
                 text_node(SAY_CAR),
-                canvas_node(SPLAT_URL, CAR_SLOT, *SPLAT_SIZE),
+                addon_node(SPLAT_URL, CAR_SLOT, *SPLAT_SIZE),
                 text_node(SAY_SHOE),
-                canvas_node(THREED_URL, SHOE_SLOT, *SHOE_SIZE),
+                addon_node(THREED_URL, SHOE_SLOT, *SHOE_SIZE),
                 text_node(SAY_PATCH),
                 editor_node("patch-editor", CODE_SLOT, *CODE_SIZE),
                 # The graph is NOT part of the stream any more (ADR 0018): it is
@@ -468,13 +468,27 @@ def frame_set_payload(slot, payload):
 
     A `frame` is the one node that owns a subtree and a value at once, so the old
     `group` wrapper (and the retired `bind.value.kind: default` bag) is this: a
-    frame whose `source.default` IS the payload. `20.forcegraph.yaml` and
-    `00.radar.yaml` write their set frames exactly this way.
+    frame whose `source.default` IS the payload. `20.forcegraph.yaml` writes its
+    set frame exactly this way; chart data uses the data-only `payload` node.
     """
     return {
         "action": "set",
         "slot": slot,
         "data": {"type": "frame", "source": {"default": payload}},
+    }
+
+
+def set_addon_payload(slot, payload):
+    """Set an addon's data slot to a payload envelope.
+
+    `payload` is the data-only node an `Addon` reads: the host unwraps `value`
+    and hands it to the module, so the value does not need a frame (and does not
+    render a DOM node of its own).
+    """
+    return {
+        "action": "set",
+        "slot": slot,
+        "data": {"type": "payload", "value": payload},
     }
 
 
@@ -723,7 +737,7 @@ def main():
     step.wait("the splat car arrives (the payload lands in the slot and opens the box as it gets there)")
     print(
         "    set payload → "
-        f"{send_json(mirror, frame_set_payload(CAR_SLOT, {'assets': {'scene': TRUCK_URL}, 'camera': TRUCK_CAMERA}))}"
+        f"{send_json(mirror, set_addon_payload(CAR_SLOT, {'assets': {'scene': TRUCK_URL}, 'camera': TRUCK_CAMERA}))}"
     )
     grow("splat car")
 
@@ -732,7 +746,7 @@ def main():
 
     step.wait("the shoe mesh arrives (the payload lands in the slot)")
     print(
-        f"    set payload → {send_json(mirror, frame_set_payload(SHOE_SLOT, {'assets': {'shoe': SHOE_URL}}))}"
+        f"    set payload → {send_json(mirror, set_addon_payload(SHOE_SLOT, {'assets': {'shoe': SHOE_URL}}))}"
     )
     grow("shoe mesh")
 
@@ -742,7 +756,7 @@ def main():
     step.wait("the editor arrives (the code lands in the slot as a parameter; Monaco is pulled when the payload gets there — ADR 0015)")
     print(
         "    set payload → "
-        f"{send_json(mirror, frame_set_payload(CODE_SLOT, {'code': PATCH_CODE, 'lang': 'rust'}))}"
+        f"{send_json(mirror, set_addon_payload(CODE_SLOT, {'code': PATCH_CODE, 'lang': 'rust'}))}"
     )
     grow("code editor")
 
