@@ -1,0 +1,38 @@
+# forcegraph 的 Addon 模块产物。
+#
+# 构建（wasm-bindgen 版本必须与生成的 glue 一致）：
+#   cargo build --release --target wasm32-unknown-unknown
+#   wasm-bindgen --target web --out-dir pkg \
+#     target/wasm32-unknown-unknown/release/forcegraph_module.wasm
+#   cp pkg/forcegraph_module.js pkg/forcegraph_module_bg.wasm index.js ../../../crates/ui_leptos/assets/forcegraph/
+#
+# 这里是一个独立 workspace：模块产物要能被单独构建、单独部署，和主 crate 的
+# workspace 编译单元分开。forcegraph 本身仍是核心库；这个 crate 只做 wasm 边界。
+[workspace]
+
+[package]
+name = "forcegraph-module"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+forcegraph = { path = "../../../crates/forcegraph" }
+ciborium = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde-wasm-bindgen = "0.6"
+wasm-bindgen = "=0.2.129"
+js-sys = "=0.3.106"
+web-sys = { version = "=0.3.106", features = [
+    "Element",
+    "HtmlElement",
+    "Window",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+panic = "unwind"

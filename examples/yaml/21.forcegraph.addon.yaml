@@ -1,0 +1,60 @@
+# ForceGraph as an Addon (prototype, ADR 0061).
+#
+# The renderer is still the Rust/wasm forcegraph core, but it now crosses the
+# Addon boundary: `url` points at the module entry, `options` carries the style
+# vocabulary, and data is initialized once then extended by `updates` deltas.
+# The native `forcegraph` node remains in 00.main.yaml for comparison.
+#
+# Data shape: `{nodes, links, focus?}`. Initial `set` is a full snapshot;
+# each appended update row is a delta (`nodes`/`links` fragments), which the
+# module merges into its accumulated snapshot before `set_payload`.
+
+- action: append
+  slot: chat
+  data:
+    type: addon
+    url: /assets/forcegraph/index.js
+    attrs:
+      style: "width: 100%; height: 460px;"
+    data: {slot: fg_data}
+    updates: {slot: fg_updates}
+    sink: {dest: forcegraph/select}
+    options:
+      node_size_ratio: 2
+      link_width_px: 2.5
+      link_opacity: 0.85
+      highlight_reach: true
+      reach_hops: 1
+      fit_padding_px: 56
+      link_shape: straight
+
+- action: set
+  slot: fg_data
+  data:
+    type: payload
+    value:
+      focus: null
+      nodes:
+        - {id: accrete, name: accrete, kind: crate, weight: 9}
+        - {id: ui_leptos, name: ui_leptos, kind: crate, weight: 8}
+        - {id: content, name: content, kind: crate, weight: 7}
+        - {id: transport, name: transport, kind: crate, weight: 5}
+      links:
+        - {source: ui_leptos, target: accrete, kind: renders, strength: 5}
+        - {source: transport, target: content, kind: carries, strength: 3}
+
+# One incremental row: two nodes and the edges that attach them. The host
+# appends this row to `fg_updates`; the module merges it, no history resend.
+- action: append
+  slot: fg_updates
+  data:
+    type: frame
+    id: fg-add-component
+    source:
+      default:
+        nodes:
+          - {id: ui_core, name: ui_core, kind: crate, weight: 6}
+          - {id: stage, name: stage, kind: crate, weight: 6}
+        links:
+          - {source: ui_core, target: accrete, kind: renders, strength: 4}
+          - {source: stage, target: content, kind: encodes, strength: 4}

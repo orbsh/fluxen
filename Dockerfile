@@ -80,6 +80,19 @@ RUN cd assets/modules/3dbrowser \
     && cp pkg/browser3d.js pkg/browser3d_bg.wasm index.js \
          /app/crates/ui_leptos/assets/3dbrowser/
 
+# The forcegraph Addon (ADR 0061 prototype): the graph logic stays in
+# `crates/forcegraph`; this independent wasm module only exposes the Addon
+# contract. It is built here rather than shipped as an artifact, like the 3D
+# browser module above; the wasm-bindgen version is the one pinned at the top of
+# this file (the module's Cargo.lock pins the crate side to the same version).
+RUN cd assets/modules/forcegraph \
+    && cargo build --release --target wasm32-unknown-unknown \
+    && wasm-bindgen --target web --out-dir pkg \
+         target/wasm32-unknown-unknown/release/forcegraph_module.wasm \
+    && mkdir -p /app/crates/ui_leptos/assets/forcegraph \
+    && cp pkg/forcegraph_module.js pkg/forcegraph_module_bg.wasm index.js \
+         /app/crates/ui_leptos/assets/forcegraph/
+
 # The chart module's runtime (ADR 0009): G2 is UMD, loaded by a <script> tag the
 # wrapper injects, so it ships beside the wrapper. The wrapper itself is tracked
 # source (assets/modules/g2chart/) — only its deployed copy is

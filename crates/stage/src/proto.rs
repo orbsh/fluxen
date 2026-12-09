@@ -98,7 +98,7 @@ fn has_retired_key(v: &serde_yaml::Value) -> bool {
 /// check would never see them get that far. Neither is `button`: its sink was a confirm-key marker, not a channel, and ADR 0039 §2
 /// dropped it — the enclosing loom's `submit` set is what names the timing.
 fn illegal_channel(v: &serde_yaml::Value) -> Option<String> {
-    const WRITERS: &[&str] = &["loom", "frame"];
+    const WRITERS: &[&str] = &["addon", "loom", "frame"];
     match v {
         serde_yaml::Value::Mapping(m) => {
             let kind = m.get("type").and_then(|t| t.as_str());
@@ -302,6 +302,9 @@ mod tests {
 
         let ok = y("type: loom\nsink: {dest: x}\nchildren: []\n");
         assert!(illegal_channel(&ok).is_none(), "loom 可以写");
+
+        let addon = y("type: addon\nurl: /x.js\nsink: {dest: x}\n");
+        assert!(illegal_channel(&addon).is_none(), "addon 有 sink 通道");
     }
 
     #[test]
