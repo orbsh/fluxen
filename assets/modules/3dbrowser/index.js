@@ -1,5 +1,5 @@
 // 3dbrowser 的 CDN 入口 —— ADR 0007 模块契约的实现包装。
-// 宿主（ui_leptos Canvas 组件）只 import 本文件，调用
+// 宿主（ui_leptos Addon 组件）只 import 本文件，调用
 //   mount(el, data, host) -> Promise<ctx> / update(ctx, data) / resize(ctx, w, h) / unmount(ctx)
 // 渲染循环与输入事件归本模块（“模块自持事件循环”），wasm 字节码由
 // wasm-bindgen glue（./browser3d.js，同目录）内部加载。

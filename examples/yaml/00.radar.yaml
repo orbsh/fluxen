@@ -57,13 +57,11 @@
         grid-template-rows: minmax(160px, 1fr) minmax(360px, 2fr) auto
         height: 70vh
     children:
-    - type: canvas
+    - type: addon
       url: /assets/g2chart/index.js
-      id: dept-trend
       attrs:
-        class:
-        - flex
-      source: {slot: trend}
+        class: flex
+      data: {slot: trend}
     - type: frame
       id: radar-row
       attrs:
@@ -72,27 +70,21 @@
         grid:
           grid-template-columns: repeat(3, minmax(0, 1fr))
       children:
-      - type: canvas
+      - type: addon
         url: /assets/g2chart/index.js
-        id: radar-rd
         attrs:
-          class:
-          - flex
-        source: {slot: radar_rd}
-      - type: canvas
+          class: flex
+        data: {slot: radar_rd}
+      - type: addon
         url: /assets/g2chart/index.js
-        id: radar-mkt
         attrs:
-          class:
-          - flex
-        source: {slot: radar_mkt}
-      - type: canvas
+          class: flex
+        data: {slot: radar_mkt}
+      - type: addon
         url: /assets/g2chart/index.js
-        id: radar-ops
         attrs:
-          class:
-          - flex
-        source: {slot: radar_ops}
+          class: flex
+        data: {slot: radar_ops}
 
     - type: text
       attrs:
@@ -106,9 +98,9 @@
 - action: set
   slot: trend
   data:
-    type: canvas
+    type: addon
     url: /assets/g2chart/index.js
-    source:
+    data:
       default:
         type: line
         data:
@@ -271,9 +263,9 @@
 - action: set
   slot: radar_rd
   data:
-    type: canvas
+    type: addon
     url: /assets/g2chart/index.js
-    source:
+    data:
       default:
         type: view
         data:
@@ -403,9 +395,9 @@
 - action: set
   slot: radar_mkt
   data:
-    type: canvas
+    type: addon
     url: /assets/g2chart/index.js
-    source:
+    data:
       default:
         type: view
         data:
@@ -527,9 +519,9 @@
 - action: set
   slot: radar_ops
   data:
-    type: canvas
+    type: addon
     url: /assets/g2chart/index.js
-    source:
+    data:
       default:
         type: view
         data:

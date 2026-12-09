@@ -1,7 +1,6 @@
 use crate::Ctx;
 use crate::hooks::extract;
-use accrete::classify::Classify;
-use accrete::{AccreteOps, Canvas};
+use accrete::{AccreteOps, Addon, AddonAttrs, Sink};
 use leptos::html::*;
 use leptos::prelude::*;
 use send_wrapper::SendWrapper;
@@ -11,38 +10,35 @@ use std::rc::Rc;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 
-/// In-place mounting of an external render module (ADR 0007). This is the **only** visualization host:
+/// In-place mounting of an external render module (ADR 0007, now `addon`). This is the **only**
+/// visualization host:
 ///
 /// The core does not know what a module is: the url points to an ES module that must export
-/// mount/update/resize/unmount, four functions; the data area (the `bind["value"]` convention)
-/// is pushed to the module as CBOR bytes, and the semantics belong entirely to the module (3dbrowser uses
-/// `{primitives, assets}`, g2chart uses a G2 spec). The render loop and input events belong to
-/// the module itself; the host only provides the container, payload-change notification and size.
-///
-/// The host does not know what a module is and does not classify it: `url` points to an ES module that exports four functions,
-/// and the kind lives only in the data. Charts, editors, relation graphs and flowcharts are the same node + different urls;
-/// the framework has no names for them (ADR 0020).
-pub fn canvas_(accrete: Canvas, ctx: &Ctx, id: String) -> AnyView {
-    let style = accrete
-        .attrs
+/// mount/update/resize/unmount, four functions; the data area is pushed to the module as CBOR bytes,
+/// and the semantics belong entirely to the module. The placeholder element is named by `tag`; its
+/// attributes are the dynamic `attrs` bag applied verbatim. The render loop and input events belong
+/// to the module itself; the host only provides the container, payload-change notification and size.
+pub fn addon_(accrete: Addon, ctx: &Ctx, id: String) -> AnyView {
+    let attrs = accrete.attrs.clone();
+    let style = attrs
         .as_ref()
-        .map(|a| a.size_style())
-        .unwrap_or_default();
-    let css = accrete
-        .attrs
-        .as_ref()
-        .and_then(|a| a.get_class().clone().map(|c| c.join(" ")))
-        .unwrap_or_default();
+        .and_then(|a| a.0.get("style"))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
     let (source, path, inline) = bind_value(&accrete);
+    let sink = accrete.sink.clone();
     mount_module(
         &id,
         &accrete.url,
-        style,
-        css,
+        accrete.tag.as_deref().unwrap_or("div"),
+        &style,
+        attrs,
         source,
         path,
         inline,
         accrete.options.clone(),
+        sink,
         ctx,
     )
 }
@@ -78,7 +74,7 @@ pub(crate) fn payload_is_empty(v: &Value) -> bool {
 }
 
 /// The container's style while it takes no place (ADR 0012). Inline style rather than the `hide` class: `.f` and
-/// `.hide` on the same div were measured suppressing each other (see Pitfalls), and inline has no such ambiguity. Shared by the canvas/chart host
+/// `.hide` on the same div were measured suppressing each other (see Pitfalls), and inline has no such ambiguity. Shared by the addon/panel host
 /// and layer (ADR 0014).
 pub(crate) const HIDDEN_STYLE: &str = "display: none;";
 
@@ -90,12 +86,14 @@ pub(crate) const HIDDEN_STYLE: &str = "display: none;";
 fn mount_module(
     id: &str,
     url: &str,
-    style: String,
-    css: String,
+    tag: &str,
+    style: &str,
+    attrs: Option<AddonAttrs>,
     source: Option<(accrete::Scope, String)>,
     path: Option<String>,
     inline_default: Option<Value>,
     options: Option<Value>,
+    sink: Option<Sink>,
     ctx: &Ctx,
 ) -> AnyView {
     // Payload resolution: a literal default is used directly; with a slot, read the node in the slot (its source.default
@@ -106,6 +104,7 @@ fn mount_module(
     // "mount the empty layout first, write the data slot later" is exactly the standard streaming order (a defect caught by e2e).
     let empty = Value::Object(Default::default());
     let inline = inline_default.unwrap_or(Value::Null);
+    let style = style.to_string();
     let payload: Rc<dyn Fn() -> Value> = {
         let source = source.clone();
         let path = path.clone();
@@ -121,8 +120,9 @@ fn mount_module(
                 } else {
                     match ctx.slot_for_data(src).get_untracked().map(|a| (*a).clone()) {
                         Some(node) => node
-                            .get_source()
-                            .and_then(|b| b.default.clone())
+                            .payload_value()
+                            .cloned()
+                            .or_else(|| node.get_source().and_then(|b| b.default.clone()))
                             .unwrap_or_else(|| {
                                 serde_json::to_value(&node).unwrap_or(empty.clone())
                             }),
@@ -157,7 +157,7 @@ fn mount_module(
     let size_style = style.clone();
     let style_w = style;
 
-    let nr = NodeRef::<Div>::new();
+    let nr = NodeRef::<Custom<String>>::new();
     let el_id = id.to_string();
     let ctx2 = ctx.clone();
     let url = url.to_string();
@@ -173,7 +173,7 @@ fn mount_module(
     // node* is the one this view is built under — so the cleanup is registered here, while that owner is
     // current, and the mount fills the slots below. It was registered inside the async mount before, whose
     // owner outlives the view: a host replaced by a re-render then never called unmount and the module kept
-    // its context (measured 2026-10-23; pinned by `tests/wasm_canvas.rs`).
+    // its context (measured 2026-10-23; pinned by `tests/wasm_addon.rs`).
     // `SendWrapper` only because `on_cleanup` asks for `Send + Sync`: everything here lives on the wasm
     // thread, and the wrapper asserts exactly that.
     let cid_slot: SendWrapper<Rc<RefCell<Option<JsValue>>>> =
@@ -203,7 +203,18 @@ fn mount_module(
             }
         });
     }
+    let attrs_el = attrs.clone();
     nr.on_load(move |el| {
+        // Dynamic DOM attributes are applied verbatim; `id` belongs to the host and `style` is
+        // owned by the placement effect below.
+        if let Some(attrs) = &attrs_el {
+            for (key, value) in &attrs.0 {
+                if key == "id" || key == "style" || value.is_null() {
+                    continue;
+                }
+                el.set_attribute(key, &attr_text(value)).ok();
+            }
+        }
         // on_load hands back the very div the host built, so the type narrowing can only succeed.
         #[allow(clippy::expect_used)]
         let el: web_sys::HtmlElement = el.dyn_into().expect("div is element");
@@ -223,7 +234,7 @@ fn mount_module(
         }
 
         // ADR 0007's import + mount is triggered by **the first non-empty payload**, not hooked on on_load
-        // (user ruling 2026-10-14: a component's library must be "loaded on use" — a canvas bound to a slot whose data has
+        // (user ruling 2026-10-14: a component's library must be "loaded on use" — an addon bound to a slot whose data has
         // not arrived must not pull down three.js / G2 / wasm first). ADR 0012's
         // "an empty payload takes no place" therefore extends from container style to module loading: empty payload = zero import.
         // This Effect is the only mount initiator: read the slot → sync the placement style → payload non-empty and the host
@@ -276,13 +287,14 @@ fn mount_module(
             // the update below: the slot must not be read again at that point — if a slot write lands inside the import/mount
             // window (an append row and a set payload sent back to back is the normal case), re-reading would take the new value as the
             // baseline, the Effect would judge "no change" → update never fires → the module stays on the empty
-            // spec it mounted with. Symptom: the host is marked mounted and the canvas is there, yet not one asset is requested
+            // spec it mounted with. Symptom: the host is marked mounted and the addon is there, yet not one asset is requested
             // (the import window of a local wasm module is masked by the writer's interval; a CDN module shows it every time).
             let mounted_payload = p;
             // Cloned per run: the Effect is `FnMut`, so the future gets its own handles.
             let cid_slot = cid_slot.clone();
             let unmount_slot = unmount_slot.clone();
             let observer_slot = observer_slot.clone();
+            let sink0 = sink.clone();
             leptos::task::spawn_local(async move {
                 // Initial data (CBOR bytes) — the data argument of mount
                 let data0 = encode(&mounted_payload);
@@ -294,6 +306,7 @@ fn mount_module(
                 let cb = Closure::<dyn FnMut(String, js_sys::Uint8Array)>::new({
                     let ctx = ctx2.clone();
                     let id = id.clone();
+                    let sink = sink0.clone();
                     move |ev: String, bytes: js_sys::Uint8Array| {
                         let buf = bytes.to_vec();
                         let decoded: Value = content::codec::ActiveCodec::Cbor
@@ -301,8 +314,18 @@ fn mount_module(
                             .unwrap_or(Value::Null);
                         let ctx = ctx.clone();
                         let id = id.clone();
+                        let sink = sink.clone();
                         leptos::task::spawn_local(async move {
-                            ctx.send(ev, Some(id), decoded).await;
+                            match sink {
+                                Some(sink) => {
+                                    ctx.emit(&sink, Some(id), decoded);
+                                }
+                                None => {
+                                    tracing::warn!(
+                                        "addon {id}: host.send({ev}) has no sink; dropped"
+                                    );
+                                }
+                            }
                         });
                     }
                 });
@@ -463,12 +486,16 @@ fn mount_module(
         });
     });
 
-    div()
-        .id(id)
-        .class(css.as_str())
-        .style(style_now)
-        .node_ref(nr)
-        .into_any()
+    let view = custom(tag.to_string()).id(id).style(style_now);
+    view.node_ref(nr).into_any()
+}
+
+/// A dynamic attribute value is applied as text; booleans/numbers use their JSON spelling.
+fn attr_text(value: &Value) -> String {
+    match value {
+        Value::String(s) => s.clone(),
+        other => other.to_string(),
+    }
 }
 
 /// `import(new URL(url, document.baseURI))` — relative urls work too (absolute CDN addresses pass straight through).
@@ -481,13 +508,13 @@ async fn import_module(url: &str) -> Option<JsValue> {
         Ok(v) => match v.dyn_into::<js_sys::Promise>() {
             Ok(p) => p,
             Err(_) => {
-                tracing::warn!("canvas import: eval did not return a Promise for {script}");
+                tracing::warn!("addon import: eval did not return a Promise for {script}");
                 return None;
             }
         },
         Err(e) => {
             tracing::warn!(
-                "canvas import: eval threw: {:?}",
+                "addon import: eval threw: {:?}",
                 e.as_string().unwrap_or_else(|| format!("{e:?}"))
             );
             return None;
@@ -500,7 +527,7 @@ async fn import_module(url: &str) -> Option<JsValue> {
         Ok(v) => Some(v),
         Err(e) => {
             tracing::warn!(
-                "canvas import: promise rejected: {:?}",
+                "addon import: promise rejected: {:?}",
                 e.as_string().unwrap_or_else(|| format!("{e:?}"))
             );
             None
@@ -514,7 +541,7 @@ fn encode(v: &Value) -> js_sys::Uint8Array {
     match ciborium::ser::into_writer(v, &mut out) {
         Ok(()) => js_sys::Uint8Array::from(&out[..]),
         Err(e) => {
-            tracing::warn!("canvas: payload encode failed: {e}");
+            tracing::warn!("addon: payload encode failed: {e}");
             js_sys::Uint8Array::new(&JsValue::NULL)
         }
     }
@@ -527,9 +554,9 @@ mod tests {
     #[test]
     fn bind_value_carries_the_path() {
         let node: accrete::Accrete = serde_json::from_value(serde_json::json!({
-            "type": "canvas",
+            "type": "addon",
             "url": "mod.js",
-            "source": { "slot": "sketch", "path": "/spec" }
+            "data": { "slot": "sketch", "path": "/spec" }
         }))
         .unwrap();
         let (source, path, inline) = bind_value(&node);

@@ -1,20 +1,14 @@
 # G2 multiple series + streaming point appends (ADR 0009 + ADR 0005): 11 days × two teams in long format,
 # color encodes the series (the parallel series[] of the original ApexCharts is one and the same table in GoG).
-# The last two frames op:append data rows into the spec's data array (append semantics = push onto the target
-# array, with the pointer aimed at the array itself); this file takes the row-addressed layout-plane route — writing a layout node
-# re-renders the whole row and re-mounts the module host (the chart is rebuilt rather than redrawn in place, see docs/PLAN.md §13),
-# so the correct landing place for streaming content is the data slot: the wrapper's update leg = same instance options + render.
-# This file is kept in order to cover the "row-addressed patch into spec" protocol path.
+# The module is an Addon: the frame carries the G2 spec as its `data.default`; the module owns rendering.
 - action: append
   slot: chat
   data:
-    type: canvas
+    type: addon
     url: /assets/g2chart/index.js
-    id: stream-chart
     attrs:
-      class:
-      - flex
-    source:
+      class: flex
+    data:
       default:
         type: line
         data:
@@ -48,17 +42,3 @@
           lineWidth: 2
         interaction:
           tooltip: {shared: true}
-- action: patch
-  slot: chat
-  id: stream-chart
-  # op:append on an array = push onto the tail (ADR 0005's streaming accumulation semantics):
-  # each team adds a 12th day, simulating live point appends.
-  path: /source/default/data
-  op: append
-  value: {day: Dec 12, value: 49, team: TEAM A}
-- action: patch
-  slot: chat
-  id: stream-chart
-  path: /source/default/data
-  op: append
-  value: {day: Dec 12, value: 58, team: TEAM B}

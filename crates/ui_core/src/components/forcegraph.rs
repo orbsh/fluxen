@@ -129,12 +129,12 @@ pub fn forcegraph_(accrete: ForceGraph, ctx: &Ctx, id: String) -> AnyView {
             let payload = hooks::use_source(&ctx2, &accrete2);
             let empty = payload
                 .as_ref()
-                .map(super::canvas::payload_is_empty)
+                .map(super::addon::payload_is_empty)
                 .unwrap_or(true);
             // Placement follows the payload (ADR 0012): an empty data area = collapse the container, a non-empty one writes back
             // the node's own size. Change the attribute rather than add a class: `.f` and `.hide` suppress each other.
             let want = if empty {
-                super::canvas::HIDDEN_STYLE.to_string()
+                super::addon::HIDDEN_STYLE.to_string()
             } else {
                 host_style.clone()
             };

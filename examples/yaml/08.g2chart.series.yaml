@@ -9,11 +9,11 @@
 action: append
 slot: chat
 data:
-  type: canvas
+  type: addon
   url: /assets/g2chart/index.js
   options:
     marks: [interval, line, area, point]
-  source:
+  data:
     default:
       type: view
       children:

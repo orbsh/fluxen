@@ -14,10 +14,11 @@ struct Field {
     name: String,
     r#type: String,
     has_id: bool,
+    skip: bool,
 }
 
 enum CompInfo {
-    Struct { has_sub: bool },
+    Struct { has_sub: bool, has_id: bool },
     Enum { fields: Vec<Field> },
 }
 
@@ -30,7 +31,11 @@ fn walk(ast: &syn::File) -> HashMap<String, CompInfo> {
                     .fields
                     .iter()
                     .any(|f| f.ident.as_ref().is_some_and(|i| i == "children"));
-                map.insert(s.ident.to_string(), CompInfo::Struct { has_sub });
+                let has_id = s
+                    .fields
+                    .iter()
+                    .any(|f| f.ident.as_ref().is_some_and(|i| i == "id"));
+                map.insert(s.ident.to_string(), CompInfo::Struct { has_sub, has_id });
             }
             syn::Item::Enum(e) => {
                 let fields = e
@@ -51,7 +56,8 @@ fn walk(ast: &syn::File) -> HashMap<String, CompInfo> {
                                 }
                             })
                             .unwrap_or_default();
-                        // Parse #[ui_acrete(has_id = "true")]
+                        // Parse #[ui_acrete(has_id = "true", skip = "true")].
+                        let mut skip = false;
                         let has_id = v.attrs.iter().any(|a| {
                             a.path().is_ident("ui_acrete")
                                 && a.parse_args_with(|input: syn::parse::ParseStream| {
@@ -63,6 +69,9 @@ fn walk(ast: &syn::File) -> HashMap<String, CompInfo> {
                                         if k == "has_id" && val.value() == "true" {
                                             has = true;
                                         }
+                                        if k == "skip" && val.value() == "true" {
+                                            skip = true;
+                                        }
                                         let _: Option<syn::Token![,]> = input.parse()?;
                                     }
                                     Ok(has)
@@ -73,6 +82,7 @@ fn walk(ast: &syn::File) -> HashMap<String, CompInfo> {
                             name: v.ident.to_string(),
                             r#type: ty,
                             has_id,
+                            skip,
                         }
                     })
                     .collect();
@@ -132,19 +142,29 @@ fn gen_dispatch_inner(cfg: &Attrs) -> syn::Result<proc_macro2::TokenStream> {
     for f in fields {
         let var = Ident::new(&f.name, Span::call_site());
         let comp = Ident::new(&format!("{}_", f.name), Span::call_site());
+        if f.skip {
+            arms.push(quote! {
+                #entry::#var(_) => ().into_any()
+            });
+            continue;
+        }
         let has_sub = info
             .get(&f.r#type)
-            .map(|i| matches!(i, CompInfo::Struct { has_sub: true }))
+            .map(|i| matches!(i, CompInfo::Struct { has_sub: true, .. }))
+            .unwrap_or(false);
+        let has_id_field = info
+            .get(&f.r#type)
+            .map(|i| matches!(i, CompInfo::Struct { has_id: true, .. }))
             .unwrap_or(false);
 
         let call = if f.has_id {
-            // Components with an id: generate a fallback id counter and pass it to the component
+            // Components with an id: generate a fallback id counter and pass it to the component.
+            // A component whose own struct has no `id` field always gets the generated id; the
+            // producer cannot name it.
             let counter = Ident::new(&format!("ID_{}", f.name.to_uppercase()), Span::call_site());
             let tag = format!("{}-{{}}", f.name);
-            quote! {
-                {
-                    static #counter: std::sync::LazyLock<std::sync::Mutex<u32>> =
-                        std::sync::LazyLock::new(|| std::sync::Mutex::new(0));
+            let choose_id = if has_id_field {
+                quote! {
                     let id = c.id.clone().unwrap_or_else(|| {
                         let mut tc = #counter
                             .lock()
@@ -152,6 +172,23 @@ fn gen_dispatch_inner(cfg: &Attrs) -> syn::Result<proc_macro2::TokenStream> {
                         *tc += 1;
                         format!(#tag, *tc)
                     });
+                }
+            } else {
+                quote! {
+                    let id = {
+                        let mut tc = #counter
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner);
+                        *tc += 1;
+                        format!(#tag, *tc)
+                    };
+                }
+            };
+            quote! {
+                {
+                    static #counter: std::sync::LazyLock<std::sync::Mutex<u32>> =
+                        std::sync::LazyLock::new(|| std::sync::Mutex::new(0));
+                    #choose_id
                     crate::components::#comp(c.clone(), ctx, id)
                 }
             }

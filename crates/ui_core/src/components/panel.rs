@@ -28,7 +28,7 @@
 //! is decided by the slot). A missing body is a frame error, not "half a panel can be rendered".
 
 use crate::Ctx;
-use crate::components::canvas::{HIDDEN_STYLE, payload_is_empty};
+use crate::components::addon::{HIDDEN_STYLE, payload_is_empty};
 use crate::ctx::{render_accrete, render_children};
 use crate::hooks::{extract, use_common_css, use_default};
 use crate::rough;

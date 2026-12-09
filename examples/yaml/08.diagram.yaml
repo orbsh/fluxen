@@ -3,9 +3,9 @@ slot: chat
 data:
   type: frame
   children:
-  - type: canvas
+  - type: addon
     url: /assets/diagram/index.js
-    source:
+    data:
       default: |
         sequenceDiagram
             participant UI as UI (Frontend)
@@ -41,9 +41,9 @@ data:
 
             UI->>UI: Renders the AI's response in the chat interface
             deactivate UI
-  - type: canvas
+  - type: addon
     url: /assets/diagram/index.js
-    source:
+    data:
       default: |
         graph TD
             subgraph UI
@@ -102,4 +102,3 @@ data:
         - UI Renders Content: The UI receives the message from the WS and renders the new chat content.
     attrs:
       format: md
-

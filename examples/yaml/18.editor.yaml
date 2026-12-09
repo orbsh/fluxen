@@ -14,13 +14,11 @@
 - action: append
   slot: chat
   data:
-    type: canvas
+    type: addon
     url: /assets/editor/index.js
-    id: patch-inline
     attrs:
-      width: 100%
-      height: 320px
-    source:
+      style: "width: 100%; height: 320px"
+    data:
       default:
         code: |
           fn main() {
@@ -30,13 +28,11 @@
 - action: append
   slot: chat
   data:
-    type: canvas
+    type: addon
     url: /assets/editor/index.js
-    id: patch-staged
     attrs:
-      width: 100%
-      height: 240px
-    source: {slot: staged_code}
+      style: "width: 100%; height: 240px"
+    data: {slot: staged_code}
 # The payload shape in the slot is exactly the same as inline (the host takes the slot node's `source.default` and pushes it to the module as is).
 - action: set
   slot: staged_code

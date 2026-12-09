@@ -135,16 +135,16 @@ fn a_module_url_is_the_only_way_to_name_a_renderer() {
     // The ADR 0007 shape is the only shape: the kind lives in the data, the framework picks an implementation for no renderer.
     // The old default urls for chart/editor are removed — those were exactly the traces of "kinds are built in".
     let c: Accrete = serde_json::from_value(json!({
-        "type": "canvas",
+        "type": "addon",
         "url": "/assets/g2chart/index.js",
-        "source": {"default": {"type": "line"}}
+        "data": {"default": {"type": "line"}}
     }))
     .unwrap();
-    assert!(matches!(c, Accrete::canvas(_)));
-    // A canvas without a url is a bad frame, not "a legal default"
+    assert!(matches!(c, Accrete::addon(_)));
+    // An addon without a url is a bad frame, not "a legal default"
     assert!(
-        serde_json::from_value::<Accrete>(json!({"type": "canvas"})).is_err(),
-        "a canvas without a module url must not decode"
+        serde_json::from_value::<Accrete>(json!({"type": "addon"})).is_err(),
+        "an addon without a module url must not decode"
     );
     // The old vocabulary no longer decodes: the framework has no chart kind
     assert!(serde_json::from_value::<Accrete>(json!({"type": "chart"})).is_err());

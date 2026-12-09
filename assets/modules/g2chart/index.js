@@ -1,5 +1,5 @@
 // g2chart —— Chart 封装模块：ADR 0007 契约的 ES module 入口，ADR 0009 的载荷，ADR 0051 的图例。
-// 宿主 Canvas 组件 import 本文件（url 指向 /assets/g2chart/index.js）。
+// 宿主 Addon 组件 import 本文件（url 指向 /assets/g2chart/index.js）。
 // G2 库是 UMD（不可 import，只能 globalThis.G2），由本模块以 <script>
 // 标签自举加载——onload 门控，浏览器按 URL 缓存，多实例/重复挂载共享
 // 一次下载。spec 载荷 = 数据区的 CBOR 字节（宿主统一编码），

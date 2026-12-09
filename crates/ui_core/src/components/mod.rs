@@ -2,8 +2,8 @@
 //! so every component function is re-exported here, making them visible in the `crate::components` namespace.
 pub mod frame;
 pub use frame::frame_;
-pub mod canvas;
-pub use canvas::canvas_;
+pub mod addon;
+pub use addon::addon_;
 pub mod forcegraph;
 pub use forcegraph::forcegraph_;
 pub mod loom;

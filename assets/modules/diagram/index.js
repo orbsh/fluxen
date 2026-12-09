@@ -7,7 +7,7 @@
 //   {"code": "<mermaid 源码>"}            对象形态（给以后带主题/方向的写法留位）
 //
 // 为什么它是模块而不是框架里的一个节点：**种类要住在数据里**。框架认识
-// `canvas` 与它的 url，不认识 mermaid——换流程图库是换 url，不是改 fluxen。
+// `addon` 与它的 url，不认识 mermaid——换流程图库是换 url，不是改 fluxen。
 // 原来那个 `diagram` 节点类型（内联加载器 + dom::eval）已删除，这就是它的替代。
 //
 // 部署：本目录整体拷入 <assets>/diagram/，mermaid.min.js 放 assets 根

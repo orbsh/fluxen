@@ -1,4 +1,4 @@
-# Canvas example (ADR 0007): the splatviewer module — Gaussian splat scene display.
+# Addon example (ADR 0007/0059): the splatviewer module — Gaussian splat scene display.
 # Prerequisites: the module is in crates/ui_leptos/assets/splatviewer/ (plain JS, no build; recipe in the
 # header comment of assets/modules/splatviewer/index.js); the layout side sends 00.main.yaml first.
 # The splat assets truck.ksplat / bonsai.ksplat come from the
@@ -15,21 +15,19 @@
 - action: append
   slot: chat
   data:
-    type: canvas
+    type: addon
     url: /assets/splatviewer/index.js
     attrs:
-      width: 600px
-      height: 400px
-    source: {slot: splat_truck}
+      style: "width: 600px; height: 400px"
+    data: {slot: splat_truck}
 - action: append
   slot: chat
   data:
-    type: canvas
+    type: addon
     url: /assets/splatviewer/index.js
     attrs:
-      width: 600px
-      height: 400px
-    source: {slot: splat_bonsai}
+      style: "width: 600px; height: 400px"
+    data: {slot: splat_bonsai}
 - action: set
   slot: splat_truck
   data:

@@ -370,15 +370,14 @@ def pin_tile(slot, title):
 
 
 def chart_node(node_id, slot):
-    """A canvas pointed at the g2chart module (ADR 0025). `flex` mirrors
+    """An addon pointed at the g2chart module (ADR 0025). `flex` mirrors
     00.radar.yaml: it is a grid item of the band container, and the container's
     track supplies the height."""
     return {
-        "type": "canvas",
+        "type": "addon",
         "url": G2CHART_URL,
-        "id": node_id,
-        "attrs": {"class": ["flex"]},
-        "source": {"slot": slot},
+        "attrs": {"class": "flex"},
+        "data": {"slot": slot},
     }
 
 
@@ -392,12 +391,12 @@ def chart_band(children, grid, css_class=None):
 
 def canvas_node(url, slot, width, height, options=None):
     node = {
-        "type": "canvas",
+        "type": "addon",
         "url": url,
-        "attrs": {"width": width, "height": height},
-        "source": {"slot": slot},
+        "attrs": {"style": f"width: {width}; height: {height}"},
+        "data": {"slot": slot},
     }
-    # A module's private settings ride Canvas.options (ADR 0017): the core moves bytes,
+    # A module's private settings ride Addon.options (ADR 0017): the core moves bytes,
     # the module interprets them.
     if options is not None:
         node["options"] = options
@@ -405,15 +404,14 @@ def canvas_node(url, slot, width, height, options=None):
 
 
 def editor_node(node_id, slot, width, height):
-    """A code editor bound to a data slot (ADR 0016). It is the same `canvas` host
+    """A code editor bound to a data slot (ADR 0016). It is the same `addon` host
     as the model areas, pointed at the editor module (ADR 0025); what the module
     renders is Monaco, and the payload is `{code, lang}`."""
     return {
-        "type": "canvas",
+        "type": "addon",
         "url": EDITOR_URL,
-        "id": node_id,
-        "attrs": {"width": width, "height": height},
-        "source": {"slot": slot},
+        "attrs": {"style": f"width: {width}; height: {height}"},
+        "data": {"slot": slot},
     }
 
 

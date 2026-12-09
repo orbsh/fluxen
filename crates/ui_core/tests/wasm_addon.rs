@@ -20,7 +20,7 @@ use serde_json::json;
 use std::collections::HashMap;
 use std::rc::Rc;
 use transport::Transport;
-use ui_core::components::canvas::canvas_;
+use ui_core::components::addon::addon_;
 use ui_core::ctx::{Ctx, Hooks, LeptosTransport};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::JsValue;
@@ -126,15 +126,15 @@ async fn settle(ms: i32) {
 
 /// A canvas whose payload is an inline default (non-empty), so ADR 0012's "empty payload = no import"
 /// never enters: the mount is expected on the first Effect run.
-fn canvas_node(url: &str) -> accrete::Canvas {
+fn canvas_node(url: &str) -> accrete::Addon {
     let parsed: Accrete = serde_json::from_value(json!({
-        "type": "canvas",
+        "type": "addon",
         "url": url,
-        "source": { "default": { "spec": 1 } }
+        "data": { "default": { "spec": 1 } }
     }))
     .unwrap();
-    let Accrete::canvas(node) = parsed else {
-        panic!("expected a canvas node");
+    let Accrete::addon(node) = parsed else {
+        panic!("expected an addon node");
     };
     node
 }
@@ -152,7 +152,7 @@ async fn the_host_unmounts_a_module_whose_layout_was_replaced() {
             let node = node.clone();
             move || {
                 if flip.get() == 0 {
-                    canvas_(node.clone(), &ctx, "cv".to_string()).into_any()
+                    addon_(node.clone(), &ctx, "cv".to_string()).into_any()
                 } else {
                     view! { <p>"replaced"</p> }.into_any()
                 }

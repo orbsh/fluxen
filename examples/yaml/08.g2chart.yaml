@@ -3,9 +3,9 @@
 action: append
 slot: chat
 data:
-  type: canvas
+  type: addon
   url: /assets/g2chart/index.js
-  source:
+  data:
     default:
       type: interval
       data:

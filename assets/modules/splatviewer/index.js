@@ -21,7 +21,7 @@ const GS3D_URL = "https://esm.sh/@mkkellogg/gaussian-splats-3d@0.4.7?deps=three@
 
 // 库按需加载（2026-10-14）：模块顶层的 await import 会让"本文件被 import"
 // 直接等于"拉 three.js + GS3D"，与"用到才加载"相悖——模块求值现在零下载，
-// 到 mount() 才拉。宿主那边已把 import 推迟到载荷非空（空载荷的 canvas 宿主
+// 到 mount() 才拉。宿主那边已把 import 推迟到载荷非空（空载荷的 addon 宿主
 // 一个字节都不请求），这里再收一道。three 显式拉一次是为了让 GS3D 内部的
 // 那份 three 命中同一个版本（?deps 钉的就是它）。
 let libs = null;

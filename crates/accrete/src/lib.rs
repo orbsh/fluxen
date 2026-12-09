@@ -347,33 +347,77 @@ pub enum Direction {
     R,
 }
 
-/// An in-place mount container for an external render module (ADR 0007).
-/// The core does not interpret `data` — payload semantics belong entirely to the module; size/style go through `attrs`,
-/// and coupling to the data flow goes through the existing bind slot protocol (`set`/`patch` addressed by `data_event`).
+/// A dynamic attribute bag for `Addon`: the host applies each member to the placeholder DOM
+/// element verbatim. The core does not interpret any key; `class` and `style` are ordinary
+/// attributes here, not a typed size/class vocabulary.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(transparent)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct AddonAttrs(pub Map<String, Value>);
+
+#[cfg(feature = "classify")]
+impl classify::Classify for AddonAttrs {
+    fn get_class(&self) -> &Option<Vec<String>> {
+        &None
+    }
+
+    fn add_class(&mut self, _class: &str) {}
+
+    fn get_selector(&self) -> &Option<String> {
+        &None
+    }
+
+    fn delete_class(&mut self, _class: &str) {}
+
+    fn is_horizontal(&self) -> bool {
+        false
+    }
+}
+
+/// An in-place mount container for an external render module (ADR 0007, renamed to Addon).
+/// The core does not interpret `data` — payload semantics belong entirely to the module. The
+/// placeholder element is named by `tag`; its attributes are the dynamic `attrs` bag, applied
+/// verbatim. `data` and `sink` are the Accrete-side declaration of the two data directions.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
-pub struct Canvas {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub id: Option<String>,
+pub struct Addon {
     /// The address of the ES module on the CDN (exports the mount/update/resize/unmount contract).
     pub url: String,
+    /// The placeholder element the host creates. Absent = `div`; `canvas` creates a canvas.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub attrs: Option<SizeAttr>,
+    pub tag: Option<String>,
+    /// Dynamic DOM attributes, applied as-is to the placeholder. `id` is owned by the host and
+    /// is ignored here; `class`/`style` are ordinary attributes, not typed size/class fields.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attrs: Option<AddonAttrs>,
     /// The **dynamic bag** of module-private options (ADR 0017): renderer configuration the core
-    /// does not know (3d-force-graph's node/link sizes, force parameters, colours…) packed up here,
-    /// which the host hands to the module's `mount(el, data, host, options)` as it is, interpreting not one key.
-    /// This is where "variants do not enter accrete" lands: swapping renderers only swaps url + options, the DSL is unchanged.
-    /// Absent/Null = `{}` (the module applies its own defaults); same semantics as `url` — mount-time config,
-    /// not on the update hot-reload leg (changing it takes a remount).
+    /// does not know, handed to the module's `mount(el, data, host, options)` as it is, interpreting
+    /// not one key. Absent/Null = `{}`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub options: Option<Value>,
-    /// `bind["value"]`: the payload convention is kin to Chart/diagram — `kind: source` points at
-    /// a named data slot (the raw JSON of `bind.value.default` on the node in the slot is the module's data area),
-    /// streaming data in = `set`/`patch` on that slot (pointer `/bind/value/default/...`).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Accrete's declaration of the download direction. The slot carries a `payload` node; the
+    /// host unwraps `payload.value` (or uses an inline `default`) and gives the module that value.
+    /// Streaming data in = `set`/`patch` on that slot.
+    #[serde(rename = "data", skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
+    /// Accrete's declaration of the upload direction. `host.send(event, bytes)` lands here through
+    /// `ctx.emit`; the module never names a slot or a dest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sink: Option<Sink>,
+}
+
+/// A data-only node: its value is for a consumer that reads the slot (an `Addon`), not for the
+/// renderer. It has no DOM, no id, and no attributes. The renderer returns an empty view so a
+/// misplaced payload cannot become a visible element.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "ops", derive(AccreteOps))]
+#[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+pub struct Payload {
+    #[serde(default)]
+    pub value: Value,
 }
 
 /// A 3D force-directed relationship graph (ADR 0018). A native component, not a canvas module: the renderer and the layout
@@ -1387,7 +1431,10 @@ pub enum Accrete {
     #[ui_acrete(has_id = "true")]
     frame(Frame),
     #[ui_acrete(has_id = "true")]
-    canvas(Canvas),
+    addon(Addon),
+    /// A data-only envelope read by an `Addon`; it renders no DOM.
+    #[ui_acrete(skip = "true")]
+    payload(Payload),
     #[ui_acrete(has_id = "true")]
     forcegraph(ForceGraph),
     /// A content area: the four cells of the two axes `place` × `state` (ADR 0030). `fold`/`popup`/`layer` as node types
@@ -1431,6 +1478,14 @@ impl Accrete {
 }
 
 impl Accrete {
+    /// If this node is a data-only payload, its value.
+    pub fn payload_value(&self) -> Option<&Value> {
+        match self {
+            Self::payload(p) => Some(&p.value),
+            _ => None,
+        }
+    }
+
     /// Read-only JSON Pointer walk over the WIRE shape (ADR 0008, the
     /// `Source.path` extraction). Same segment vocabulary as the patch
     /// path — one syntax for both directions.
