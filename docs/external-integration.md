@@ -163,7 +163,7 @@ appending does not remount the rows above it.
    value in that slot and leaves the rest alone (ADR 0031 §2); without a `path` the whole `Outflow` is
    stored in the slot named by `dest`. A local emit and an uplink frame therefore carry one shape
    (ADR 0010), which is how the whole chain can be exercised with no socket at all.
-4. **The page's own handle.** The boot publishes `window.fluxen.send(name, data)`; it funnels into
+4. **The page's own handle.** `mount()` returns a handle with `send(name, data)` on it; it funnels into
    the same `Ctx::send`. A page script and a component share one uplink and one frame shape.
 5. **What the host receives** is `Outflow` and nothing else: `id` is the emitter, `data` is
    free-form and belongs entirely to the component that produced it. The renderer adds no envelope
@@ -198,7 +198,7 @@ leave the page's JS and its wasm each holding a socket that the other cannot see
 
 `ui_leptos::mount(element, options)` is the only boot: the page names the element and passes `host` / `path` /
 `codec` / `token` as data (`?token=` and `?codec=` on the URL still apply where the call is silent), it opens
-`ws://<host><path>`, mounts the reactive root, and publishes `window.fluxen.send` as the page-level uplink. A
+`ws://<host><path>`, mounts the reactive root, and returns this instance's uplink handle (`{ send }`). A
 page that wants all the defaults and no script gets them by having `<div id="fluxen">` — our id, not the host's
 `#main` (ADR 0045). A page that calls `init` itself must pass the wasm's path
 (`init('/vendor/fluxen/ui_leptos-<hash>_bg.wasm')`): the hashed name is only known to the page trunk generates,
@@ -210,7 +210,7 @@ Decision (2026-10-29): split `ui_leptos` into
 
 - **`ui-core`** — `ctx` / `render` / `components` / `widgets`. No mounting, no `transport-ws`.
 - **`boot`** — `mount(element, options)`, the `#fluxen` default target, the WS transport wiring,
-  `window.fluxen.send`.
+  the uplink handle it returns.
 
 `fluxen` then has something to be a facade about: it re-exports `ui-core` always, and `boot` behind
 a feature. The three consumption styles get names instead of folklore:
@@ -218,8 +218,8 @@ a feature. The three consumption styles get names instead of folklore:
 | style | who | reuses | supplies |
 |:--|:--|:--|:--|
 | core + own boot | nobody today (the road is there for a host that wraps the core in-process) | `ui-core`, `accrete`, `content` | its own transport, its own page entry |
-| boot + own frames | prism (Rust, serves the artifact), reflux (Python, pinned loom) | the loom built from the example boot (`mount(el, opts)`, WS, `window.fluxen.send`) | the frames, over its own socket; prism also the static root and `/app.css` |
-| our boot + your transport | a host that needs a JS transport (ADR 0040) | the loom built from the example boot (`mount(el, opts)`, `Ctx`, `mount_to`, `window.fluxen.send`) | only the transport: `window.fluxenTransport`'s `emit`/`subscribe`/`close?`, bytes in and out; the codec stays in Rust |
+| boot + own frames | prism (Rust, serves the artifact), reflux (Python, pinned loom) | the loom built from the example boot (`mount(el, opts)`, WS, the uplink handle it returns) | the frames, over its own socket; prism also the static root and `/app.css` |
+| our boot + your transport | a host that needs a JS transport (ADR 0040) | the loom built from the example boot (`mount(el, opts)`, `Ctx`, `mount_to`, the uplink handle it returns) | only the transport: `window.fluxenTransport`'s `emit`/`subscribe`/`close?`, bytes in and out; the codec stays in Rust |
 
 The test for the two rows is who builds the socket, not who writes Rust: what prism writes in Rust is
 the **producer** (gateway, identity, turns). On the renderer's side it serves the artifact, exactly as
@@ -244,8 +244,9 @@ window.fluxenTransport = {
 Five rules: **read once, before mount** (`Ctx::new` consumes the transport, so it cannot be swapped later);
 **bytes only** — the codec stays in Rust and still comes from `mount(el, {codec})` / `?codec=`; **present but
 malformed is a mount error**, never a silent fall back to our WebSocket (which would leave a page believing JS owns
-the socket while wasm opened its own); **retry belongs to the hook** — the framework never retries; and
-`window.fluxen.send` exists in both modes, so page code never learns which transport is running. The only cost is
+the socket while wasm opened its own); **retry belongs to the hook** — the framework never retries; and the same
+uplink handle comes back from `mount()` in both modes, so page code never learns which transport is running. The only
+cost is
 one extra JS↔wasm crossing per frame in hook mode, and nothing at all on the default path.
 
 ## 5. Worked example — prism, the venue
@@ -279,7 +280,7 @@ leg for the CLI and peers — the stage precedent: `/channel` for the page, `/cl
 
 Reflux is the reference host for the pinned-loom style: a Python producer builds SDK nodes and the
 nine actions (`reflux/wire.py`), a static shell (`www/`) loads the pinned renderer loom, and the
-page uplinks through `window.fluxen.send` — the handle `mount()` publishes. Its wire is the action list
+page uplinks through the handle `mount()` returns. Its wire is the action list
 itself — a bare array, field for field this document's contract.
 
 Under the split it consumes **`boot`** (its loom is a boot build) and never the core directly. If
@@ -292,9 +293,8 @@ Two adjustments it owes to the current standard:
   loom at the page root (the bundle IS the origin: `/` answers its `index.html`, and the artifact's
   own `/ui_leptos-….js` and `/assets/core.css` resolve as built), so one root-relative build serves
   both — a host never rewrites the artifact's links and never builds twice for the mount point.
-- **The uplink handle belongs to `boot`.** `reflux.js` requires `window.fluxen.send`; if that
-  handle's name or contract changes, it changes in `boot`, and reflux follows the crate, not the
-  other way round.
+- **The uplink handle belongs to `boot`.** `reflux.js` takes the handle `mount()` returns; if its
+  contract changes, it changes in `boot`, and reflux follows the crate, not the other way round.
 
 ## 7. What this document is not
 

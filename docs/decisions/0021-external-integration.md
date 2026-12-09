@@ -9,7 +9,7 @@
 已经存在两份消费形态：
 
 - **reflux**（Python 宿主）：生产端构建 SDK 节点与八个动作，静态壳加载**钉住的渲染器 loom**，
-  页面上行走 `window.fluxen.send`——`mount()` 发布的那只把手。
+  页面上行走 `mount()` 返回的那只上行把手。
 - **prism**（Rust 会场，在计划中）：连接面、身份、turn 都在它那里，前端要装进它自己的二进制，
   不打算用钉住的 loom。
 
@@ -33,7 +33,7 @@ prism 侧最早写的草案要求 fluxen 加一层"prism 帧适配"（`{ev,args}
    见决策 6。
 3. **boot 从核心拆出。** `ui_leptos` → `ui-core`（`ctx` / `render` / `components` / `widgets`，
    无挂载/配置、无 `transport-ws`）+ `boot`（`mount(element, options)`、`#fluxen` 默认目标、WS 接线、
-   `window.fluxen.send`）。`fluxen` 门面总是重导出 `ui-core`，`boot` 走 feature。
+   上行句柄）。`fluxen` 门面总是重导出 `ui-core`，`boot` 走 feature。
 4. **布局是数据，且是第一个视图操作。** 宿主以普通 `create` 帧下发，没有"布局信封"；客户端不需要
    为布局留一条与其它视图操作不同的路径。
 5. **生产端的输出格式由调用参数决定。** 例：gravity 的 turn 调用带 `protocol` 参数，默认 `data`
@@ -60,7 +60,7 @@ prism 侧最早写的草案要求 fluxen 加一层"prism 帧适配"（`{ev,args}
 | `crates/` | `fluxen`（门面） | 消费者按这一个名字依赖 |
 | `crates/` | `stage` | **例外**：调试工具（mirror/console/静态服务），是给人用的工具，不是示例 |
 | `crates/transport-ws` | `transport-ws` | 92 行，唯一的消费者是 boot；WS 只是一个宿主的倾向，不是协议 |
-| `crates/ui_leptos` | boot（`mount(element, options)`、`#fluxen` 默认目标、`window.fluxen.send`、`index.html`、trunk 配置、assets） | 发布产物的那半；reflux 用产物、prism 自写 boot，没有人按名字依赖它 |
+| `crates/ui_leptos` | boot（`mount(element, options)`、`#fluxen` 默认目标、上行句柄、`index.html`、trunk 配置、assets） | 发布产物的那半；reflux 用产物、prism 自写 boot，没有人按名字依赖它 |
 
 目录名就是包名：`crates/ui_leptos` 的产物是 `ui_leptos-<hash>.js` 与 `ui_leptos-<hash>_bg.wasm`，
 reflux 在 `www/static/vendor/fluxen/` 里钉住的就是这两个名字，改名是一次跨仓 re-pin。
@@ -78,7 +78,7 @@ walkthrough 脚本）。把宿主放进 `examples/` 会让它看起来可删—�
 
 - **fluxen 一行代码不为 prism 改。** prism 侧新增一个很小的前端 crate：一个 `Transport` 实现
   （它的 `/ws` 腿）、一个 boot（自己的 `index.html` 与 wasm 入口）、以及对 `ui-core` 的挂载。
-- **reflux 跟随 `boot` crate。** `reflux.js` 依赖 `window.fluxen.send`；该把手若改名，改在 `boot`，
+- **reflux 跟随 `boot` crate。** `reflux.js` 用的是 `mount()` 返回的句柄；契约若改，改在 `boot`，
   reflux 跟着 crate 走。
 - **产物按挂载点构建。** public URL 是构建参数：reflux 服在页面根，prism 服在 `/assets/`，同一个
   核心可能有两份构建。宿主不改写产物的链接——否则网关成了第二个构建系统。

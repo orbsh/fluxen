@@ -141,7 +141,7 @@ data: { type: text, source: {default: "hello"} }
 3. **`scope: local` 不出页面。** 带 `path` 的本地写只改那个槽里值的一个成员（合并写，ADR 0031 §2）；
    不带 `path` 的把整个 `Outflow` 存进以 `dest` 命名的槽——本地 emit 与上行帧因此共一种形状
    （ADR 0010），整条链可以在没有 socket 的情况下演练。
-4. **页面自己的把手。** boot 发布 `window.fluxen.send(name, data)`，它汇入同一个 `Ctx::send`。
+4. **页面自己的把手。** `mount()` 返回一个带 `send(name, data)` 的句柄，它汇入同一个 `Ctx::send`。
    页面脚本与组件共用一条上行、一种帧形状。
 5. **宿主收到的只有** `Outflow`：`id` 是发射者，`data` 自由，完全属于产出它的那个组件。渲染器
    不加自己的信封，也不加自己的元数据。
@@ -171,7 +171,7 @@ data: { type: text, source: {default: "hello"} }
 
 `ui_leptos::mount(element, options)` 是唯一的 boot：页面自己指定挂载元素、把 `host` / `path` / `codec` /
 `token` 作为数据传入（调用没说的地方，URL 上的 `?token=`／`?codec=` 仍然生效），它开
-`ws://<host><path>`，挂响应式根，并把 `window.fluxen.send` 发布成页面级上行把手。一页只想用全部缺省、
+`ws://<host><path>`，挂响应式根，并返回这个实例的上行句柄（`{ send }`）。一页只想用全部缺省、
 不写脚本时，放一个 `<div id="fluxen">` 即可——那是我们的 id，不是宿主的 `#main`（ADR 0045）。自己调 `init` 的页面
 必须把 wasm 路径传进去（`init('/vendor/fluxen/ui_leptos-<hash>_bg.wasm')`）：带哈希的文件名只有 trunk 生成的页面知道，
 而 `init()` 不带参数会去找 `ui_leptos_bg.wasm`，那个文件不存在。
@@ -180,7 +180,7 @@ data: { type: text, source: {default: "hello"} }
 决定（2026-10-29）：把 `ui_leptos` 拆成
 
 - **`ui-core`**——`ctx` / `render` / `components` / `widgets`。不挂载，没有 `transport-ws`。
-- **`boot`**——`mount(element, options)`、`#fluxen` 默认目标、WS 接线、`window.fluxen.send`。
+- **`boot`**——`mount(element, options)`、`#fluxen` 默认目标、WS 接线、它返回的上行句柄。
 
 这样 `fluxen` 门面才有内容：它总是重导出 `ui-core`，`boot` 走一个 feature。三种消费方式从此有名字，
 不靠口口相传：
@@ -188,8 +188,8 @@ data: { type: text, source: {default: "hello"} }
 | 方式 | 谁 | 复用 | 自备 |
 |:--|:--|:--|:--|
 | 核心 + 自己的 boot | 今天没有消费者（这条路留给要进程内包装核心的宿主） | `ui-core`、`accrete`、`content` | 自己的 transport、自己的页面入口 |
-| boot + 自己的帧 | prism（Rust，挂产物）、reflux（Python，钉住产物） | 由示例里的 boot 构建出的 loom（`mount(el, opts)`、WS、`window.fluxen.send`） | 帧本身，走自己的 socket；prism 另备静态根与 `/app.css` |
-| 我们的 boot + 你的 transport | 需要 JS 传输的宿主（ADR 0040） | 示例里的 boot 构建出的 loom（`mount(el, opts)`、`Ctx`、`mount_to`、`window.fluxen.send`） | 只有 transport：`window.fluxenTransport` 的 `emit`/`subscribe`/`close?`，字节进出；codec 仍归 Rust |
+| boot + 自己的帧 | prism（Rust，挂产物）、reflux（Python，钉住产物） | 由示例里的 boot 构建出的 loom（`mount(el, opts)`、WS、返回的上行句柄） | 帧本身，走自己的 socket；prism 另备静态根与 `/app.css` |
+| 我们的 boot + 你的 transport | 需要 JS 传输的宿主（ADR 0040） | 示例里的 boot 构建出的 loom（`mount(el, opts)`、`Ctx`、`mount_to`、返回的上行句柄） | 只有 transport：`window.fluxenTransport` 的 `emit`/`subscribe`/`close?`，字节进出；codec 仍归 Rust |
 
 两条路的判据是「谁建 socket」，不是「谁写 Rust」：prism 用 Rust 写的是**生产端**（网关、身份、turn），
 渲染器那一侧它和 reflux 一样只挂产物——`crates/prism` 唯一的 fluxen 依赖是 `content`（线上词汇），
@@ -207,7 +207,7 @@ window.fluxenTransport = {
 }
 ```
 
-五条规矩：**在 mount 之前读一次**（`Ctx::new` 构造时就吃掉 transport，之后不能换）；**只搬字节**——codec 仍归 Rust，仍来自 `mount(el, {codec})` / `?codec=`；**挂了但形状不对 = mount 报错**，绝不静默回退到我们的 WS（那会让页面以为 JS 掌控传输、而 wasm 自己开了一条）；**重连归钩子**，框架从不重试；两种模式下 `window.fluxen.send` 都在，页面代码不知道用的是哪条传输。代价只有一条：钩子模式下每帧多一次 JS↔wasm 跨界，而默认路径一分钱不付。
+五条规矩：**在 mount 之前读一次**（`Ctx::new` 构造时就吃掉 transport，之后不能换）；**只搬字节**——codec 仍归 Rust，仍来自 `mount(el, {codec})` / `?codec=`；**挂了但形状不对 = mount 报错**，绝不静默回退到我们的 WS（那会让页面以为 JS 掌控传输、而 wasm 自己开了一条）；**重连归钩子**，框架从不重试；两种模式下 `mount()` 都返回同一只上行句柄，页面代码不知道用的是哪条传输。代价只有一条：钩子模式下每帧多一次 JS↔wasm 跨界，而默认路径一分钱不付。
 
 ## 5. 实例一：prism，会场
 
@@ -232,8 +232,7 @@ prism 是 WS 连接面（网关、身份、turn）。它的渲染器腿是 `/cha
 ## 6. 实例二：reflux，Python 宿主
 
 reflux 是"钉住产物"这条路的参考宿主：Python 生产端用 SDK 节点与九个动作构建帧
-（`reflux/wire.py`），静态壳（`www/`）加载钉住的渲染器 loom，页面上行走 `window.fluxen.send`
-——`mount()` 发布的那个把手。它的线上格式就是动作列表本身（裸数组），与本文件的契约逐字段一致。
+（`reflux/wire.py`），静态壳（`www/`）加载钉住的渲染器 loom，页面上行走 `mount()` 返回的那个把手。它的线上格式就是动作列表本身（裸数组），与本文件的契约逐字段一致。
 
 在拆分后它消费 **`boot`**（它的 loom 就是一次 boot 构建），不直接碰核心。若将来需要进程内渲染，
 它再迁到"核心 + 自己的 boot"——那条路今天没有消费者，prism 也不在它上面。
@@ -243,7 +242,7 @@ reflux 是"钉住产物"这条路的参考宿主：Python 生产端用 SDK 节�
 - **public URL。** 发布产物在构建时声明挂载点。两个宿主都把它挂在页面根（bundle 就是 origin：
   `/` 出它的 `index.html`，产物里的 `/ui_leptos-…js`、`/assets/core.css` 按原样解析），所以一份
   根相对的构建两边通用——宿主从不改写产物的链接，也不为挂载点另建一份构建。
-- **上行把手属于 `boot`。** `reflux.js` 依赖 `window.fluxen.send`；这个名字或契约若要改，改在
+- **上行把手属于 `boot`。** `reflux.js` 用的是 `mount()` 返回的把手；它的契约若要改，改在
   `boot`，reflux 跟着 crate 走，不是反过来。
 
 ## 7. 本文不是

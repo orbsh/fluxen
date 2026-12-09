@@ -135,24 +135,22 @@ fn slot_observer(id: u32) -> ui_core::ctx::SlotObserver {
     })
 }
 
-/// The page's uplink handle, read at the moment `open` speaks: the boot publishes `window.fluxen.send`
-/// when it mounts, which is before any socket can open, so it is there to hand over.
-fn uplink_handle() -> JsValue {
-    web_sys::window()
-        .and_then(|w| js_sys::Reflect::get(&w, &JsValue::from_str("fluxen")).ok())
-        .and_then(|f| js_sys::Reflect::get(&f, &JsValue::from_str("send")).ok())
-        .unwrap_or(JsValue::NULL)
-}
-
-/// The socket's life, said to the host (ADR 0047 §1/§2). `open` gets the uplink handle, because the
-/// first word of a connection is the host's to say and there is nothing else it could say it with.
-fn lifecycle(open: Option<u32>, close: Option<u32>) -> std::rc::Rc<dyn Fn(bool)> {
+/// The socket's life, said to the host (ADR 0047 §1/§2). `open` gets this instance's uplink handle,
+/// because the first word of a connection is the host's to say and there is nothing else it could say it
+/// with. The cell is filled the moment `Ctx` exists — before the view is mounted and long before a socket
+/// can open — so the hook never sees `null` on a live connection.
+fn lifecycle(
+    open: Option<u32>,
+    close: Option<u32>,
+    handle: std::rc::Rc<std::cell::RefCell<Option<JsValue>>>,
+) -> std::rc::Rc<dyn Fn(bool)> {
     std::rc::Rc::new(move |up: bool| {
         if up {
             if let Some(id) = open {
+                let uplink = handle.borrow().clone().unwrap_or(JsValue::NULL);
                 OPEN_HOOKS.with(|table| {
                     if let Some(callback) = table.borrow().get(&id)
-                        && let Err(e) = callback.call1(&JsValue::NULL, &uplink_handle())
+                        && let Err(e) = callback.call1(&JsValue::NULL, &uplink)
                     {
                         web_sys::console::warn_1(&JsValue::from_str(&format!(
                             "fluxen: hooks.open threw: {e:?}"
@@ -225,7 +223,7 @@ fn dest_rewriter(id: u32) -> ui_core::ctx::DestRewriter {
 }
 
 #[wasm_bindgen]
-pub fn mount(element: web_sys::Element, options: JsValue) -> Result<(), JsValue> {
+pub fn mount(element: web_sys::Element, options: JsValue) -> Result<JsValue, JsValue> {
     let el = element
         .dyn_into::<web_sys::HtmlElement>()
         .map_err(|_| JsValue::from_str("fluxen: mount() needs an HTML element"))?;
@@ -268,6 +266,9 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<(), JsValue>
 
     boot(el, opts, hook, slots, dests, create, open, close).map_err(|e| JsValue::from_str(&e))
 }
+
+/// What the returned handle is, for a page reading the generated `.d.ts`:
+/// `{ send(event: string, data: unknown): void }`.
 
 /// The ids a mount's hooks resolved to: slots, dests, then `create`/`open`/`close`.
 type HookIds = (
@@ -365,7 +366,7 @@ fn boot(
     create: Option<u32>,
     open: Option<u32>,
     close: Option<u32>,
-) -> Result<(), String> {
+) -> Result<JsValue, String> {
     // Mounting is a page-level operation; every step can fail (not in a browser, WS won't connect); these are
     // states the caller must surface, so they go through Result, no panic.
     let win = web_sys::window().ok_or("mount() outside a browser (no window)")?;
@@ -410,6 +411,9 @@ fn boot(
         Some(v) => Some(hook::wrap(v)?),
         None => hook::from_window()?,
     };
+    // The uplink handle exists as soon as `Ctx` does, but the socket's lifecycle closure is built before
+    // that; the cell bridges the gap so `open` is handed this instance's handle and no window global.
+    let handle_cell: std::rc::Rc<std::cell::RefCell<Option<JsValue>>> = Default::default();
     let transport: std::rc::Rc<dyn transport::Transport> = match hooked {
         Some(hooked) => {
             if boot.policy_said {
@@ -424,7 +428,7 @@ fn boot(
         None => {
             let live = transport_ws::LiveWs::new(&url, codec.clone(), boot.policy)?;
             if open.is_some() || close.is_some() {
-                live.on_lifecycle(lifecycle(open, close));
+                live.on_lifecycle(lifecycle(open, close, handle_cell.clone()));
             }
             std::rc::Rc::new(live)
         }
@@ -435,6 +439,7 @@ fn boot(
     // The instance's root, kept before `mount_to` consumes the element: the config mirror and the pen write
     // their attributes and custom properties here, not on the document (ADR 0062 §5).
     let region = el.clone();
+    let cell = handle_cell.clone();
     leptos::mount::mount_to(el, move || {
         // Must be assembled inside the Leptos runtime: `Ctx::new` uses Executor::spawn_local, and calling
         // it before mount_to panics ("before a global executor was initialized").
@@ -459,7 +464,7 @@ fn boot(
         // custom properties in step with `sketch` (ui_core's `rough`). One line here; a host that writes its own
         // boot calls the same function, or leaves it out and gets the stylesheet's flat fallback.
         ui_core::rough::watch_skin(&ctx, region.clone().unchecked_into());
-        publish_page_send(ctx.clone());
+        *cell.borrow_mut() = Some(page_handle(ctx.clone()));
         // Reactive root: rebuilt only when the layout changes
         move || {
             let layout = ctx.layout.get();
@@ -467,7 +472,7 @@ fn boot(
         }
     })
     .forget();
-    Ok(())
+    Ok(handle_cell.borrow().clone().unwrap_or(JsValue::NULL))
 }
 
 /// One address component, escaped the way a query string wants it.
@@ -489,14 +494,17 @@ fn report(message: &str) {
     }
 }
 
-/// Page-level uplink handle: `window.fluxen.send(event, data)`.
+/// This instance's uplink handle: `{ send(event, data) }`, handed back by `mount` and passed to the
+/// `open` hook.
 ///
-/// It is the same leg the canvas module gets as `host.send` — both land on `Ctx::send`;
-/// the page has only this one uplink channel. The framework's client runtime uses it to send hello and nav.
+/// It is the same leg the canvas module gets as `host.send` — both land on `Ctx::send`, and an instance
+/// has exactly one uplink. It is returned rather than published on `window` (ADR 0062 §5): a page may
+/// mount several regions, each on its own backend, and a page-wide handle silently belonged to whichever
+/// mount ran last. `hello`/`nav` are the page's own conversation — the page holds the handle it was given.
 ///
 /// Calls made while the connection is still opening are not lost: `emit` is a future, and gloo's `Sink::poll_ready`
 /// suspends while `readyState == 0` and wakes on `open`, so all this does is spawn.
-fn publish_page_send(ctx: Ctx) {
+fn page_handle(ctx: Ctx) -> JsValue {
     let send = Closure::<dyn FnMut(JsValue, JsValue)>::new(move |name: JsValue, data: JsValue| {
         let Some(name) = name.as_string() else {
             web_sys::console::warn_1(&JsValue::from_str(
@@ -522,9 +530,7 @@ fn publish_page_send(ctx: Ctx) {
         &JsValue::from_str("send"),
         send.as_ref().unchecked_ref(),
     );
-    if let Some(window) = web_sys::window() {
-        let _ = js_sys::Reflect::set(&window, &JsValue::from_str("fluxen"), &handle);
-    }
     // Live until the page unloads: reclaiming it would pull the handle away (same reasoning as mount's forget).
     send.forget();
+    handle.into()
 }

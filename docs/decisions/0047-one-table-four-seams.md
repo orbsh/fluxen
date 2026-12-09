@@ -31,7 +31,7 @@ await mount(el, {
   两者都不是；`SendWrapper` 只给 `Send`，进 `Arc` 仍不过。解法不是通道——wasm 单线程，调函数就是
   在 JS 侧执行——而是：**函数住 `thread_local!` 表里，`Ctx` 只拿 id**。适配器闭包捕获一个 `u32`，
   天然 `Send + Sync`。
-- **`open` 的实参是页面的上行句柄**（`window.fluxen.send`，boot 挂载时发布、socket 打开时必定已在）。
+- **`open` 的实参是页面的上行句柄**（`mount()` 的返回值；`Ctx` 一建好就填进去，socket 打开时必定已在）。
   `open(send)` 的 `send` 就是它，没有第二个来源。
 - **`slots` 的合并是一条地图，不是队列**：`set` 只覆盖 `pending[名称]`，`drain` 在消费帧的那个
   Effect 每个 batch 的末尾跑一次。这样不需要调度器（`spawn_local` 在此 crate 不可用：它同时为服务

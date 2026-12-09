@@ -80,7 +80,7 @@ Every field is optional:
 
 A value that is present and unusable is a refusal, not a fallback: an unknown key, a codec that is neither `json` nor `cbor`, a `path` without a leading `/`, a policy whose dead window sits inside its probe window. `mount` throws with the reason, and on the `#fluxen` path the same text also lands in the element — a blank page plus one devtools line is how a configuration mistake gets read as a renderer bug.
 
-Uplinks go through `window.fluxen.send(event, data)`, or through the host's own runtime: reflux drives the renderer from its client runtime and never touches that handle.
+Uplinks go through the handle `mount()` returns — `handle.send(event, data)` — or through the host's own runtime: reflux drives the renderer from its client runtime and never touches that handle.
 
 ## Data binding
 
@@ -259,7 +259,7 @@ await mount(document.querySelector('#app'), {
   codec: 'json',
   query: { token },                       // a session is a query parameter, not a special option (ADR 0046)
   hooks: {
-    // Every socket open, reconnects included. The argument is window.fluxen.send — the host's first word.
+    // Every socket open, reconnects included. The argument is this instance's uplink handle — the host's first word.
     open: (send) => send('identify', { token }),
     close: () => {},
     // The root was replaced (create): any DOM reference the host holds is stale.

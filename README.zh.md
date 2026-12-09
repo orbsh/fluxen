@@ -75,7 +75,7 @@ Fluxen 的组件只用 padding 撑开自己，不用 margin。布局词表里有
 
 值给了但不可用是拒绝，不是降级：未知键、既不是 `json` 也不是 `cbor` 的 codec、不以 `/` 开头的 `path`、死窗落在探针窗里的 policy。`mount` 抛出原因；在 `#fluxen` 那条路上，同一句话还会写进元素——空白页面加一行 devtools 日志，正是把配置错误读成渲染 bug 的方式。
 
-上行走 `window.fluxen.send(event, data)`，或者由宿主自己的 runtime 驱动：reflux 用它的客户端 runtime 驱动渲染器，从不碰这个句柄。
+上行走 `mount()` 返回的句柄——`handle.send(event, data)`——或者由宿主自己的 runtime 驱动：reflux 用它的客户端 runtime 驱动渲染器，从不碰这个句柄。
 
 ## 数据绑定
 
@@ -219,7 +219,7 @@ await mount(document.querySelector('#app'), {
   codec: 'json',
   query: { token },                       // 会话就是查询参数，不是特殊设置（ADR 0046）
   hooks: {
-    // 每次 socket 打开（含重连）。句柄就是 window.fluxen.send，也是页面发第一条的地方。
+    // 每次 socket 打开（含重连）。句柄就是 mount() 返回的那一只，也是页面发第一条的地方。
     open: (send) => send('identify', { token }),
     close: () => {},
     // 整页被替换（create）：手上的 DOM 引用过期了。

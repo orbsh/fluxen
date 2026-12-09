@@ -10,7 +10,7 @@ that §3 hands to whoever owns it — see ADR 0044).
 
 `Transport` is two methods (`emit`, `on`) over raw bytes. But the only way to use
 something other than our WebSocket is to write a **Rust** boot: implement the trait and copy `mount()`'s assembly
-(the renderer's boot: reading its settings, the codec, `Ctx::new`, `mount_to`, `window.fluxen.send`) — 169 lines, every host, every time.
+(the renderer's boot: reading its settings, the codec, `Ctx::new`, `mount_to`, the uplink handle) — 169 lines, every host, every time.
 
 The transports people actually ask for are the ones a browser `WebSocket` cannot express: POST + SSE, a socket
 shared with the rest of the page, auth headers, retry and backoff policies the host already owns, an existing
@@ -65,8 +65,8 @@ Five rules, all of them deliberate:
   none. Retry belongs to whoever owns the socket — the hook in hook mode, and `LiveWs` in the default mode
   (ADR 0044), one layer below the framework. What the framework does on a closed transport is what it does on a
   closed socket: the page stays, the connection does not.
-- **`window.fluxen.send` is published in both modes.** Page code does not know which transport is running; the
-  handle is the same leg into `Ctx::send`.
+- **The uplink handle comes back from `mount()` in both modes.** Page code does not know which transport is
+  running; the handle is the same leg into `Ctx::send`.
 
 ## 3.1 The default path is not the same socket it was
 

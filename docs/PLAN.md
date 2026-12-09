@@ -29,7 +29,7 @@
 - [x] 21 — 组件库按需加载：宿主 import 时机、模块求值、mermaid 预加载 — ADR 0015 — 2026-10-14
 - [x] 22 — editor 组件：Monaco 走模块通道，保存走上行 — ADR 0016 — 2026-10-15
 - [x] 23 — `append` 的落点参数 position — ADR 0005 — 2026-10-16
-- [x] 24 — 页面级上行把手：入口读 `data-path` / `data-codec`，对外发 `window.fluxen.send` — 2026-10-19
+- [x] 24 — 页面级上行把手：入口读 `data-path` / `data-codec`，对外发 `window.fluxen.send` — 2026-10-19（那只 window 全局已于 2026-12-09 由 `mount()` 的返回值取代，ADR 0062 §5）
 - [x] 25 — 渲染器的发布产物：一份页面能直接引用的 UI bundle（tag `v*` → release 资产）— 2026-10-20
 - [x] 26 — Addon 的模块选项与 forcegraph 变体 — ADR 0017 — 2026-10-23
 - [x] 27 — 删 `inject`：op / 消费臂 / 同值守卫 / 测试 / 示例帧 / wire 文档行 — ADR 0031 §2、0038 §1 — 2026-11-24
@@ -112,6 +112,7 @@
 - [x] 信封归宿主 — ADR 0021 决策 6
 - [x] 线上槽位的词是 `slot` — ADR 0022
 - [x] 上行目标叫 `dest` — ADR 0023
+- [x] 一个区域一个实例、一条通道：`mount()` 返回该实例的上行句柄（`{ send }`），`window` 上不再有 `fluxen`；印章表搬到 `Ctx`；选项镜像与墨线写在该实例的挂载元素上（`core.css` 的 `[data-*]`）；`mount` 仍可一页多开、各连自己的后端 — ADR 0062 §5 — 2026-12-09
 - [x] 传输是一个运行时钩子：`{ emit(bytes), subscribe(push) }`，挂载前读一次（`window.fluxenTransport`，或作为 `mount` 的 `transport` 选项按值传）、只搬字节（codec 仍归 Rust）、形状不对即挂载报错且不静默回退、心跳与重连归钩子（没有 `close`：socket 是钩子的，不是我们的）；默认路径仍是内置的 `LiveWs`，reflux/prism 不装钩子 — ADR 0040，ADR 0045 §2 — 2026-11-25
 
 ## 已修 — 这条路付过的代价
