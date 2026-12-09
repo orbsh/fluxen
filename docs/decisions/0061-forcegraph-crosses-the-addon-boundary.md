@@ -48,14 +48,17 @@ ADR 0029 把三维图留在 wasm 的原因不是“必须编译进框架”，�
   模块被 Addon 成功加载：`forcegraph_module.js` + `forcegraph_module_bg.wasm`
   资源均返回 200。
 - 发送 `00.main.yaml` 后发送 `21.forcegraph.addon.yaml`：Addon 元素
-  `data-module-mounted="true"`，内部 canvas 的 `data-fg` 从初始的
-  `nodes=6 links=4` 变为追加一行后的 `nodes=7 links=5`——`apply` 只消费新增
-  行，没有重发初始快照。
+  `data-module-mounted="true"`，初始 `data` 直接画出 `nodes=4 links=2`；
+  追加第一行后为 `nodes=6 links=4`，追加第二行后为 `nodes=7 links=5`——
+  `apply` 只消费新增行，没有重发初始快照。
+- 300 节点 / 599 边的基准里，native 与 Addon 在同一帧附近达到 300 节点
+  （Addon 约晚 7 ms）；模块加载和 CBOR 初始解码的固定成本明显小于布局本身。
 - 页面同时保留 native `forcegraph`（左栏）和 Addon graph（右栏），两边的
   canvas 都渲染；浏览器 console 无 module/apply 警告。截图核对了节点与标签。
 - 发现并修复一个边界差异：CBOR 的整数直接反序列化到 `Option<f32>` 会报
   `expected float`；模块先解成 `serde_json::Value` 再转 `Snapshot`，与 native
-  的 JSON 路径一致。
+  的 JSON 路径一致。另修复 `View::mount` 后未把初始快照送入 renderer 的问题
+  （症状：Addon canvas 的 `data-fg nodes=0`，直到第一行 update 才出现节点）。
 
 ## 未完成
 

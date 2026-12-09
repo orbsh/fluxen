@@ -237,10 +237,15 @@ pub fn mount(
     let snapshot = decode(data)?;
     let style = style_of(options);
     let emit_hooks = hooks.clone();
-    let view = forcegraph::View::mount(&host, style, move |event, data| {
+    let mut view = forcegraph::View::mount(&host, style, move |event, data| {
         send(&emit_hooks, event, data);
     })
     .ok_or_else(|| err("forcegraph: WebGL2 unavailable"))?;
+    // `View::mount` starts empty; the initial snapshot has to be fed before the
+    // first frame. Without this the graph stays at zero nodes until an update
+    // row arrives (measured: `data-fg nodes=0` while the decoded snapshot had
+    // the initial nodes).
+    view.set_payload(&snapshot);
     let id = NEXT_ID.with(|next| {
         let id = next.get();
         next.set(id.wrapping_add(1).max(1));
