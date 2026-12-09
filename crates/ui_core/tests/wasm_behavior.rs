@@ -54,6 +54,7 @@ fn test_ctx(loom: Option<Arc<LoomState>>) -> Ctx {
         owner: Owner::current().expect("a reactive owner"),
         loom,
         hooks: Hooks::default(),
+        tmpl: Default::default(),
         pending: RwSignal::new(HashMap::new()),
     }
 }

@@ -58,6 +58,7 @@ fn test_ctx() -> Ctx {
         owner: Owner::current().expect("a reactive owner"),
         loom: None,
         hooks: Hooks::default(),
+        tmpl: Default::default(),
         pending: RwSignal::new(HashMap::new()),
     }
 }

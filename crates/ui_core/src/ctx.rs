@@ -7,14 +7,16 @@ use leptos::prelude::*;
 use serde_json::{Map, Value, to_value};
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::{LazyLock, RwLock};
+use std::sync::RwLock;
 use transport::Transport;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 
 /// Table of registered stamp definitions (ADR 0037: a definition is a node tree, a value is a whole-value replacement).
-static TMPL: LazyLock<RwLock<accrete::template::Templates>> =
-    LazyLock::new(|| RwLock::new(accrete::template::Templates::new()));
+///
+/// It lives on `Ctx`, not in a process static: a stamp is vocabulary of *this* drawing, and a page may hold
+/// several instances (one per region, ADR 0062 §5) whose producers register the same name independently.
+pub type StampTable = std::sync::Arc<RwLock<accrete::template::Templates>>;
 
 /// Globally shared state container: owns layout, data, lists, and transport send/receive.
 ///
@@ -104,6 +106,9 @@ pub struct Ctx {
     pub loom: Option<Arc<LoomState>>,
     /// The host's seams (ADR 0047): empty until a page names one.
     pub hooks: Hooks,
+    /// Stamps registered by *this* instance's producer (ADR 0037, ADR 0062 §5). Cloned handles share one
+    /// table, so a subtree's `Ctx` sees what the instance registered and nothing from another instance.
+    pub tmpl: StampTable,
     /// Slot values written since the last drain, one entry per name — the newest (ADR 0047 §4). A map
     /// instead of a queue: a host that watches a slot wants its current value, not every intermediate.
     pub pending: RwSignal<HashMap<String, Arc<Accrete>>>,
@@ -186,6 +191,7 @@ impl Ctx {
             owner: Owner::current().expect("Ctx::new requires a reactive owner"),
             loom: None,
             hooks: Hooks::default(),
+            tmpl: Arc::new(RwLock::new(accrete::template::Templates::new())),
             pending: RwSignal::new(HashMap::new()),
         };
 
@@ -571,7 +577,8 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                 // Registration is validation (ADR 0037): every `$name` in the tree must match params one to one,
                 // and a definition is a tree parsed once. On rejection the definition does not enter the table — the next registration of the same name is still
                 // a clean attempt, not a silent reuse of the previous one.
-                if let Err(e) = TMPL
+                if let Err(e) = ctx
+                    .tmpl
                     .write()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .register(
@@ -585,7 +592,8 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
             }
             Content::Create(x) => {
                 let mut d = x.data.clone();
-                let env = TMPL
+                let env = ctx
+                    .tmpl
                     .read()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 for w in d.expand(&env) {
@@ -601,7 +609,8 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
             }
             Content::Set(x) => {
                 let mut d = x.data.clone();
-                let env = TMPL
+                let env = ctx
+                    .tmpl
                     .read()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 for w in d.expand(&env) {
@@ -622,7 +631,8 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
             }
             Content::Append(x) => {
                 let mut d = x.data.clone();
-                let env = TMPL
+                let env = ctx
+                    .tmpl
                     .read()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 for w in d.expand(&env) {
@@ -745,7 +755,7 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                     // Write back to the layout signal, otherwise the reactive root (lib.rs tracked get) never rebuilds
                     if r.is_ok() {
                         // A patch can plant a stamp; expand before write-back (M12).
-                        expand_warn(&mut d);
+                        expand_warn(&mut d, &ctx.tmpl);
                         ctx.layout.set(d);
                     }
                     r
@@ -762,7 +772,7 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                             let row = std::sync::Arc::make_mut(row);
                             let r = apply_patch(row, x);
                             if r.is_ok() {
-                                expand_warn(row);
+                                expand_warn(row, &ctx.tmpl);
                             }
                             r
                         }
@@ -782,7 +792,7 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                             } else {
                                 // A patch can plant a stamp: expand it before the cycle check and the
                                 // write, or it renders as an empty div (M12).
-                                expand_warn(&mut d);
+                                expand_warn(&mut d, &ctx.tmpl);
                                 if let Some(path) = slots::note(&x.slot, &d, true) {
                                     // A patch changes the slot's references too: run the same write-time
                                     // cycle check a `set` runs (M13b). Otherwise a patch installing a
@@ -882,8 +892,8 @@ fn apply_patch(target: &mut Accrete, p: &content::PatchOp) -> Result<(), String>
 
 /// Expand any `$stamp` nodes a patch planted, before the value is written or rendered (ADR 0037).
 /// An unexpanded stamp renders as an empty div with no warn.
-fn expand_warn(d: &mut Accrete) {
-    let env = TMPL
+fn expand_warn(d: &mut Accrete, tmpl: &StampTable) {
+    let env = tmpl
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     for w in d.expand(&env) {
@@ -1202,6 +1212,7 @@ mod slots_seam_tests {
                     slots: vec![("chat".to_string(), observer)],
                     ..Default::default()
                 },
+                tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             dispatch_msg(
@@ -1249,6 +1260,7 @@ mod slots_seam_tests {
                 owner: Owner::current().unwrap(),
                 loom: None,
                 hooks: Hooks::default(),
+                tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             dispatch_msg(
@@ -1290,6 +1302,7 @@ mod slots_seam_tests {
                 owner: Owner::current().unwrap(),
                 loom: None,
                 hooks: Hooks::default(),
+                tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             let slot = ctx.slot_for_list("rows");
@@ -1342,6 +1355,7 @@ mod slots_seam_tests {
                     slots: vec![("chat".to_string(), observer)],
                     ..Default::default()
                 },
+                tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             // Land a node, then isolate the patch's own notification.
@@ -1452,6 +1466,7 @@ mod slots_seam_tests {
                 owner: Owner::current().unwrap(),
                 loom: None,
                 hooks: Hooks::default(),
+                tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             let node = |slot: &str| -> Accrete {
@@ -1493,15 +1508,6 @@ mod slots_seam_tests {
     fn a_patch_that_plants_a_stamp_expands_it() {
         let owner = Owner::new();
         owner.with(|| {
-            super::TMPL
-                .write()
-                .unwrap()
-                .register(
-                    "m12_stamp",
-                    &[],
-                    &serde_json::json!({"type": "text", "source": {"default": "hi"}}),
-                )
-                .unwrap();
             let ctx = Ctx {
                 transport: LeptosTransport {
                     inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(StubTransport)),
@@ -1517,8 +1523,20 @@ mod slots_seam_tests {
                 owner: Owner::current().unwrap(),
                 loom: None,
                 hooks: Hooks::default(),
+                tmpl: std::sync::Arc::new(std::sync::RwLock::new(
+                    accrete::template::Templates::new(),
+                )),
                 pending: RwSignal::new(HashMap::new()),
             };
+            ctx.tmpl
+                .write()
+                .unwrap()
+                .register(
+                    "m12_stamp",
+                    &[],
+                    &serde_json::json!({"type": "text", "source": {"default": "hi"}}),
+                )
+                .unwrap();
             dispatch_msg(
                 &[Content::Set(Influx {
                     slot: "m12".into(),
@@ -1548,6 +1566,72 @@ mod slots_seam_tests {
                 "a patched stamp must be expanded before it renders"
             );
         });
+    }
+
+    /// ADR 0062 §5: a page may hold several instances (one per region). Stamps are the drawing's
+    /// vocabulary, so a name registered by one region's producer must mean nothing to another region —
+    /// with the table on `Ctx`, the other instance's node stays a stamp instead of borrowing the first's.
+    #[test]
+    fn a_stamp_belongs_to_the_instance_that_registered_it() {
+        fn ctx() -> Ctx {
+            let owner = Owner::new();
+            owner.with(|| Ctx {
+                transport: LeptosTransport {
+                    inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(StubTransport)),
+                    frame: RwSignal::new(Vec::new()),
+                },
+                codec: ActiveCodec::Json,
+                layout: RwSignal::new(Accrete::text(Default::default())),
+                data: RwSignal::new(HashMap::new()),
+                list: RwSignal::new(HashMap::new()),
+                vals: RwSignal::new(HashMap::new()),
+                config: RwSignal::new(None),
+                drag: RwSignal::new(None),
+                owner: Owner::current().unwrap(),
+                loom: None,
+                hooks: Hooks::default(),
+                tmpl: Default::default(),
+                pending: RwSignal::new(HashMap::new()),
+            })
+        }
+
+        let first = ctx();
+        first
+            .tmpl
+            .write()
+            .unwrap()
+            .register(
+                "shared_name",
+                &[],
+                &serde_json::json!({"type": "text", "source": {"default": "one"}}),
+            )
+            .unwrap();
+
+        let second = ctx();
+        second.owner.with(|| {
+            dispatch_msg(
+                &[Content::Set(Influx {
+                    slot: "iso".into(),
+                    data: serde_json::from_value(serde_json::json!({
+                        "type": "tiles",
+                        "children": [{"type": "stamp", "name": "shared_name", "data": {}}]
+                    }))
+                    .unwrap(),
+                })],
+                &second,
+            );
+        });
+
+        let kept = second.slot_for_data("iso").get_untracked().unwrap();
+        let child = kept.borrow_children().and_then(|c| c.first()).unwrap();
+        assert!(
+            matches!(child, Accrete::stamp(_)),
+            "the second instance must not see the first instance's stamp"
+        );
+        assert!(
+            first.tmpl.read().unwrap().get("shared_name").is_some(),
+            "the registering instance keeps its own"
+        );
     }
 }
 
@@ -1597,6 +1681,7 @@ mod uplink_bytes_tests {
                 owner: Owner::current().unwrap(),
                 loom: None,
                 hooks: Hooks::default(),
+                tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             futures::executor::block_on(ctx.send(
