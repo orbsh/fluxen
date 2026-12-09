@@ -260,7 +260,7 @@ await mount(document.querySelector('#app'), {
   query: { token },                       // a session is a query parameter, not a special option (ADR 0046)
   hooks: {
     // Every socket open, reconnects included. The argument is this instance's uplink handle — the host's first word.
-    open: (send) => send('identify', { token }),
+    open: (ui) => ui.send('identify', { token }),
     close: () => {},
     // The root was replaced (create): any DOM reference the host holds is stale.
     create: (root) => {},

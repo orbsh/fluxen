@@ -220,7 +220,7 @@ await mount(document.querySelector('#app'), {
   query: { token },                       // 会话就是查询参数，不是特殊设置（ADR 0046）
   hooks: {
     // 每次 socket 打开（含重连）。句柄就是 mount() 返回的那一只，也是页面发第一条的地方。
-    open: (send) => send('identify', { token }),
+    open: (ui) => ui.send('identify', { token }),
     close: () => {},
     // 整页被替换（create）：手上的 DOM 引用过期了。
     create: (root) => {},
