@@ -42,6 +42,21 @@ ADR 0029 把三维图留在 wasm 的原因不是“必须编译进框架”，�
   避免双 resize。
 - 构建增加一个 wasm-bindgen 步骤；`wasm-bindgen` CLI 与 crate 版本必须一致。
 
+## 验证（2026-12-09）
+
+- 用 `wasm-bindgen 0.2.129` 生成 glue（与 `Cargo.lock` / Dockerfile 同版本），
+  模块被 Addon 成功加载：`forcegraph_module.js` + `forcegraph_module_bg.wasm`
+  资源均返回 200。
+- 发送 `00.main.yaml` 后发送 `21.forcegraph.addon.yaml`：Addon 元素
+  `data-module-mounted="true"`，内部 canvas 的 `data-fg` 从初始的
+  `nodes=6 links=4` 变为追加一行后的 `nodes=7 links=5`——`apply` 只消费新增
+  行，没有重发初始快照。
+- 页面同时保留 native `forcegraph`（左栏）和 Addon graph（右栏），两边的
+  canvas 都渲染；浏览器 console 无 module/apply 警告。截图核对了节点与标签。
+- 发现并修复一个边界差异：CBOR 的整数直接反序列化到 `Option<f32>` 会报
+  `expected float`；模块先解成 `serde_json::Value` 再转 `Snapshot`，与 native
+  的 JSON 路径一致。
+
 ## 未完成
 
 - 全量迁移 `00.main` 和 `20.forcegraph`，删除 `Accrete::forcegraph` 与

@@ -163,7 +163,13 @@ fn err(message: impl Into<String>) -> JsValue {
 }
 
 fn decode(bytes: &[u8]) -> Result<Snapshot, JsValue> {
-    ciborium::from_reader(bytes).map_err(|e| err(format!("forcegraph payload: {e}")))
+    // The host writes CBOR; decode through `Value` so integer numbers can land
+    // in f32 fields exactly as they do on the native JSON path (`weight: 5`
+    // is legal in YAML/JSON, and ciborium's integer visitor is stricter than
+    // serde_json's when deserialising directly into `Option<f32>`).
+    let value: Value =
+        ciborium::from_reader(bytes).map_err(|e| err(format!("forcegraph payload: {e}")))?;
+    serde_json::from_value(value).map_err(|e| err(format!("forcegraph payload: {e}")))
 }
 
 fn encode(value: &Value) -> Vec<u8> {
