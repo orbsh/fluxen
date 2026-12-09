@@ -365,7 +365,14 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     if kind.as_ref().is_some_and(|k| k.is_number()) {
         let stepper = div()
             .class("stepper flex")
-            .child(step_button("−", -1.0, slot, field, tag.clone(), ctx.clone()))
+            .child(step_button(
+                "−",
+                -1.0,
+                slot,
+                field,
+                tag.clone(),
+                ctx.clone(),
+            ))
             .child(el)
             .child(step_button("+", 1.0, slot, field, tag.clone(), ctx.clone()));
         return rough::field_host(&ctx, seed_of(&accrete), false, stepper.into_any());

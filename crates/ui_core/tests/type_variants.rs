@@ -44,16 +44,34 @@ fn variant(text: &str, name: &str) -> String {
 fn every_variant_draws_what_its_name_says() {
     let text = block(CORE, ":where(.text) {");
     let h1 = variant(&text, "heading-1");
-    assert!(h1.contains("font-size: var(--size-xl)"), "heading-1 is the xl step: {h1}");
-    assert!(h1.contains("font-weight: 600"), "a heading is not body weight: {h1}");
+    assert!(
+        h1.contains("font-size: var(--size-xl)"),
+        "heading-1 is the xl step: {h1}"
+    );
+    assert!(
+        h1.contains("font-weight: 600"),
+        "a heading is not body weight: {h1}"
+    );
     let h2 = variant(&text, "heading-2");
-    assert!(h2.contains("font-size: var(--size-lg)"), "heading-2 is the lg step: {h2}");
+    assert!(
+        h2.contains("font-size: var(--size-lg)"),
+        "heading-2 is the lg step: {h2}"
+    );
     let h3 = variant(&text, "heading-3");
-    assert!(h3.contains("font-size: var(--font-size)"), "heading-3 is the base step: {h3}");
+    assert!(
+        h3.contains("font-size: var(--font-size)"),
+        "heading-3 is the base step: {h3}"
+    );
     let muted = variant(&text, "muted");
-    assert!(muted.contains("color: var(--secondary)"), "muted is the secondary role: {muted}");
+    assert!(
+        muted.contains("color: var(--secondary)"),
+        "muted is the secondary role: {muted}"
+    );
     let danger = variant(&text, "danger");
-    assert!(danger.contains("color: var(--error)"), "danger is the error role: {danger}");
+    assert!(
+        danger.contains("color: var(--error)"),
+        "danger is the error role: {danger}"
+    );
 }
 
 #[test]
