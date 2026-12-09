@@ -72,6 +72,8 @@
 
 - [x] 58 — `Canvas` 改为 `Addon`，占位 DOM 由 `tag` 指定，`attrs` 是原样落 DOM 的动态字典，`id` 由宿主生成；模块数据走 `data` 槽里的 `payload` 数据信封（`gen_dispatch` 跳过渲染），上行走 `sink`，模块不命名 slot/dest — ADR 0059 — 2026-12-09
 
+- [x] 59 — 数字框画出了自己的手势（ADR 0050 §二，原「还没做」的第一条）：`kind: number` 的 `input` 现在渲染成 `.stepper > [.step −, input, .step +]`，原生 spinner 按不到的问题不再由浏览器承担。点击是离散动作、立刻发（`Emit::IMMEDIATE`），拖动那种等待窗口只属于连续手势；空框被按一次得到 `0 ± 1` 而不是仍为空——`null` 是「没写」，按钮写出的是一个数；锁定 loom 时按钮随字段一起禁用。没有朝向字段：减在左、加在右是常数级差别，`input.dir` 仍开着（ADR 0050「还没做」）。`stepped()` 有单测（数字加减 / 空框起算 / 整数不印 `.0`）；实测（真 Chromium + `stage serve`，`examples/yaml/17.controls.yaml` 新加 `seats`）：DOM 为 `<div class="stepper flex"><button class="step" type="button">−</button><input type="number" value="3"><button class="step" type="button">+</button></div>`，点 `+` 两次得 `5`、点 `−` 一次回到 `4` — 2026-12-09
+
 ## 审计（2026-12-01）
 
 全仓审计（门禁 + 缺陷扫描，四个只读审查员）后落地的东西，已全部关闭。逐条证据在 `~/.hermes/cache/scratch/fluxen-audit-20261201/`（`parent-findings.md`、`r1-protocol.md`、`r2-ui-core.md`）。

@@ -37,3 +37,9 @@
         tag: stroke
         kind: {type: text, candidates: [solid, dashed, dotted]}
         source: {default: dashed}
+      - type: text
+        source: {default: "seats — a number box, stepped by the two buttons beside it"}
+      - type: input
+        tag: seats
+        kind: number
+        source: {default: 3}

@@ -77,6 +77,63 @@ fn parse(kind: &Option<InputKind>, raw: &str) -> Value {
     }
 }
 
+/// One nudge of a stepper: a number moves by one, and an empty box starts from zero rather than
+/// staying empty — a `−` that wrote `null` again would be a button with no effect.
+fn stepped(v: &Value, by: f64) -> Value {
+    let n = match v {
+        Value::Number(n) => n.as_f64().unwrap_or(0.0),
+        _ => 0.0,
+    };
+    Value::from(n + by)
+}
+
+/// A click on one of a number field's two buttons. A click is one act, not a drag, so it is sent as
+/// soon as it happens: the window a keystroke waits for (ADR 0032 §8) would only make a button feel
+/// stuck, and the field's display is written either way.
+fn on_step(
+    by: f64,
+    slot: RwSignal<Value>,
+    field: Option<RwSignal<Value>>,
+    tag: Option<String>,
+    ctx: Ctx,
+) -> impl Fn(web_sys::MouseEvent) + 'static {
+    move |_: web_sys::MouseEvent| {
+        let next = stepped(&slot.get_untracked(), by);
+        slot.set(next.clone());
+        if let (Some(sig), Some(name)) = (field, tag.clone()) {
+            sig.set(next);
+            field_changed(
+                &ctx,
+                ctx.loom.as_ref(),
+                &name,
+                Some(accrete::Emit::IMMEDIATE),
+            );
+        }
+    }
+}
+
+/// One of a number field's two buttons: `label` is what it says, `by` what it adds.
+fn step_button(
+    label: &'static str,
+    by: f64,
+    slot: RwSignal<Value>,
+    field: Option<RwSignal<Value>>,
+    tag: Option<String>,
+    ctx: Ctx,
+) -> AnyView {
+    let lock_ctx = ctx.clone();
+    button()
+        .class("step")
+        // `type="button"`: a stepper inside a form must not submit it.
+        .attr("type", "button")
+        .attr("disabled", move || {
+            locked(lock_ctx.loom.as_ref()).then_some("")
+        })
+        .on(ev::click, on_step(by, slot, field, tag, ctx.clone()))
+        .child(label)
+        .into_any()
+}
+
 /// One keystroke. A tagged field writes the loom's copy on every change, so a
 /// later submit packs what is on screen; whether a change is also a send is the
 /// loom's decision (`attrs.submit`), never the field's.
@@ -301,14 +358,40 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
         (false, Some(ph)) => base.value(value).placeholder(ph).into_any(),
         (false, None) => base.value(value).into_any(),
     };
+    // A NUMBER HAS NO GESTURE OF ITS OWN (ADR 0050): the browser's spinner is a few pixels tall and
+    // only reachable by hovering the exact corner, so a page that wanted "one more" had no target a
+    // finger can hit. Two buttons, in the order the number line runs — minus, then plus — and only
+    // where the kind is a number: a text field has nothing to count.
+    if kind.as_ref().is_some_and(|k| k.is_number()) {
+        let stepper = div()
+            .class("stepper flex")
+            .child(step_button("−", -1.0, slot, field, tag.clone(), ctx.clone()))
+            .child(el)
+            .child(step_button("+", 1.0, slot, field, tag.clone(), ctx.clone()));
+        return rough::field_host(&ctx, seed_of(&accrete), false, stepper.into_any());
+    }
     rough::field_host(&ctx, seed_of(&accrete), is_switch, el)
 }
 
 #[cfg(test)]
 mod parse_tests {
-    use super::{display_of, parse};
+    use super::{display_of, parse, stepped};
     use accrete::InputKind;
     use serde_json::json;
+
+    /// A stepper moves a number by one, and an EMPTY box starts from zero: the button writes a
+    /// number either way, because a `−` that wrote `null` again would be a button with no effect —
+    /// and a box holding nothing is not a box holding zero, which is why the parse differs from the
+    /// step (ADR 0050).
+    #[test]
+    fn a_step_moves_a_number_and_an_empty_box_starts_from_zero() {
+        assert_eq!(stepped(&json!(18.0), 1.0), json!(19.0));
+        assert_eq!(stepped(&json!(18.0), -1.0), json!(17.0));
+        assert_eq!(stepped(&json!(null), 1.0), json!(1.0));
+        assert_eq!(stepped(&json!(null), -1.0), json!(-1.0));
+        // The display of a stepped number is the number, never the JSON spelling: `19`, not `19.0`.
+        assert_eq!(display_of(&stepped(&json!(18.0), 1.0)), "19");
+    }
 
     fn number() -> Option<InputKind> {
         Some(InputKind::number)
