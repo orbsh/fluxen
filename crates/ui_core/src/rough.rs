@@ -189,8 +189,13 @@ fn ops_to_d(set: &OpSet<f32>) -> String {
 /// The scrollbar's strip, as a walk: an irregular sawtooth along `y` from `0` to `H`, swinging across `x` around
 /// the strip's centre. Both orientations are drawn from this one walk, so a horizontal scrollbar carries the same
 /// shape as a vertical one — the hand is not asked to draw twice.
+/// How long one tile of the strip is. Longer than the bar's shortest useful scroll (`--rough-strip-h` says the
+/// same number to CSS): a tile that repeats every 160px puts the seam inside one glance, and the eye reads the
+/// repeats as a pattern no matter how irregular the walk inside is.
+const STRIP_ALONG: f32 = 240.0;
+
 fn strip_walk(seed: u64) -> Vec<(f32, f32)> {
-    const H: f32 = 160.0;
+    const H: f32 = STRIP_ALONG;
     const CENTER: f32 = 6.0;
     let mut rng = seed | 1;
     let mut next = move |lo: f32, hi: f32| {
@@ -203,15 +208,27 @@ fn strip_walk(seed: u64) -> Vec<(f32, f32)> {
     // The fold is named in degrees and everything else follows from it: the angle at the fold, the swing across
     // the bar, then the step (`d = 2a / tan((180° - fold) / 2)`). Naming the step instead is what made the tape
     // overlap — a 1px step under a 1.2px pen is a smudge, however right the angle is.
-    let mut points: Vec<(f32, f32)> = vec![(CENTER + next(3.8, 4.2), 0.0)];
+    // A hand does not hold one line and does not cut every fold at one angle. Fixed swing around a fixed centre
+    // is what made this read as a printed pattern however the numbers were jittered: the amplitude varied by a
+    // tenth of a pixel, so every tooth was the same height and every step the same length.
+    // Three things now differ tooth by tooth — the depth, the angle (which is also the step), and where the line
+    // sits: a leashed random walk keeps the strip from wandering off the bar while letting a run of folds lean.
+    let mut drift = 0.0f32;
+    let mut points: Vec<(f32, f32)> = vec![(CENTER + next(2.9, 4.8), 0.0)];
     let mut y = 0.0f32;
     let mut at_hi = false;
     while y < H {
-        let fold = next(27.0, 31.0).to_radians();
-        let amp = next(3.8, 4.2);
+        drift = (drift + next(-0.5, 0.5)).clamp(-0.7, 0.7);
+        let fold = next(20.0, 38.0).to_radians();
+        // Every so often the pen stops short instead of swinging the full width — a shallow notch, not a tooth.
+        let amp = if next(0.0, 1.0) < 0.10 {
+            next(1.7, 2.6)
+        } else {
+            next(2.9, 4.8)
+        };
         let drop = 2.0 * amp / ((std::f32::consts::PI - fold) / 2.0).tan();
         y += drop;
-        points.push((CENTER + if at_hi { amp } else { -amp }, y));
+        points.push((CENTER + drift + if at_hi { amp } else { -amp }, y));
         at_hi = !at_hi;
     }
     // Trim back to a whole number of folds, so the seam is one hand's rhythm and not a jump, then stretch the
@@ -234,11 +251,11 @@ fn strip_walk(seed: u64) -> Vec<(f32, f32)> {
 /// over in `(across, along)` order, and `horizontal` swaps the two on the way into the picture.
 fn strip_svg(points: &[(f32, f32)], ink: &str, seed: u64, horizontal: bool) -> String {
     const ACROSS: f32 = 12.0;
-    const ALONG: f32 = 160.0;
+    const ALONG: f32 = STRIP_ALONG;
     let Ok(opts) = OptionsBuilder::default()
         .seed(seed)
-        .roughness(0.35)
-        .bowing(0.15)
+        .roughness(0.6)
+        .bowing(0.45)
         .disable_multi_stroke(true)
         .build()
     else {
@@ -283,7 +300,7 @@ fn strip_svg(points: &[(f32, f32)], ink: &str, seed: u64, horizontal: bool) -> S
 }
 
 /// The scrollbar's strip, down the bar. A scrollbar has no element to host a layer, so the pen leaves Rust as a
-/// picture: an irregular sawtooth walked down a 160px strip that CSS repeats. Two things make it a drawing rather
+/// picture: an irregular sawtooth walked down a 240px strip that CSS repeats. Two things make it a drawing rather
 /// than a pattern — the walk drifts (the fold, the swing and the step all vary), and the seed is the clock, not the
 /// page, so the strip is drawn again on every load. A scrollbar that wobbles exactly the same way every time is a
 /// stamp.
@@ -323,7 +340,7 @@ pub fn paint_scroll_strip(root: &web_sys::Element) {
             tracing::warn!("scroll strip: cannot set {var}");
         }
     }
-    style.set_property("--rough-strip-h", "160px").ok();
+    style.set_property("--rough-strip-h", "240px").ok();
 }
 
 /// Keep the strip in step with this instance's options. The pen watches `sketch` itself rather than being called
@@ -742,11 +759,11 @@ mod tests {
         assert!(nums.len() > 12, "a walk of many segments: {d:.40}");
         // It ends at the strip's far edge — that is what lets one tile meet the next — and nothing flies out.
         assert!(
-            nums.iter().any(|v| (*v - 160.0).abs() < 1.0),
+            nums.iter().any(|v| (*v - 240.0).abs() < 1.0),
             "the walk never reaches the end: {d:.80}"
         );
         assert!(
-            nums.iter().all(|v| (-4.0..=172.0).contains(v)),
+            nums.iter().all(|v| (-4.0..=252.0).contains(v)),
             "the walk left its strip: {d:.80}"
         );
         assert_eq!(strip, scroll_strip(11, "#2e2e2e"), "one seed, one walk");
@@ -763,8 +780,10 @@ mod tests {
             let v = vertices(&path_of(&scroll_strip(seed, "#2e2e2e")));
             assert!(v.len() > 60, "a strip of short steps: {} vertices", v.len());
             let (tightest, widest) = folds(&v);
+            // Wide on purpose: the pen's own wobble bends every measured fold, and the walk now varies its angle
+            // by design. What must hold is the shape — always a fold, never a straight run of tape.
             assert!(
-                (20.0..=36.0).contains(&widest),
+                (12.0..=50.0).contains(&widest),
                 "seed {seed}: folds run {tightest:.1}°..{widest:.1}°, want about 30°"
             );
         }
@@ -775,18 +794,19 @@ mod tests {
         // A horizontal scrollbar is not a second drawing: it is the same walk, handed over along the other axis.
         let vertical = scroll_strip(7, "#2e2e2e");
         let horizontal = scroll_strip_horizontal(7, "#2e2e2e");
-        assert!(vertical.contains("width='12' height='160'"), "vertical box");
+        assert!(vertical.contains("width='12' height='240'"), "vertical box");
         assert!(
-            horizontal.contains("width='160' height='12'"),
+            horizontal.contains("width='240' height='12'"),
             "horizontal box"
         );
-        // The walk is one vector, handed over twice, so the two drawings match to within what the pen's own
-        // wobble costs: roughr spends its roughness along the picture's own axes, so the turned copy lands a
-        // fraction of a degree off — measured at most 0.6° over 40 seeds.
+        // The walk is one vector, handed over twice, so the two drawings agree to within what the pen costs:
+        // roughr spends its roughness and its bow along the picture's own axes, so the turned copy lands a few
+        // degrees off at the widest fold (measured 2.9° at seed 7 with the bowed pen; it was 0.6° when the pen
+        // drew straight segments). The claim is "one walk, turned" — not "the same ink".
         let (_, wv) = folds(&vertices(&path_of(&vertical)));
         let (_, wh) = folds(&vertices(&path_of(&horizontal)));
         assert!(
-            (wv - wh).abs() < 2.0,
+            (wv - wh).abs() < 5.0,
             "the turned copy drifts: {wv} vs {wh}"
         );
         let nv = vertices(&path_of(&vertical)).len();
