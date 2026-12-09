@@ -4,6 +4,7 @@ use crate::hooks::{
     field_changed, locked, use_common_css, use_source_list, use_source_untracked, value_of,
 };
 use crate::rough;
+use crate::widgets::color::color_;
 use accrete::{Accrete, AccreteOps, Dir, Picker, PickerKind, PickerStated, classify::Classify};
 use leptos::ev;
 use leptos::html::*;
@@ -25,9 +26,23 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     // ADR 0050 §three: `kind` names the COMPONENT, not a form of one. A switch is not a menu with two
     // rows and a slider is not a menu of numbers, so neither goes through the row machinery below.
     match accrete.kind.clone() {
-        Some(PickerKind::Stated(PickerStated::Number { min, max, step })) => {
-            return slider_(accrete, ctx, min, max, step);
+        // An interval is one component with two faces, and the frame says which by saying whether a
+        // step has a sign: with a `unit` the interval is drawn as its notches, without one it is a
+        // slider. Nothing else decides — a page that gives five stars gets five stars.
+        Some(PickerKind::Stated(PickerStated::Number {
+            min,
+            max,
+            step,
+            unit,
+        })) => {
+            return match unit {
+                Some(unit) if !unit.trim().is_empty() => {
+                    interval_(accrete, ctx, min, max, step, unit)
+                }
+                _ => slider_(accrete, ctx, min, max, step),
+            };
         }
+        Some(PickerKind::Stated(PickerStated::Color { .. })) => return color_(accrete, ctx),
         // `kind: bool` and `kind: {type: bool, labels: [...]}` are the same component — the map only
         // says which of the two values is which, so the labels ride in as a parameter, not a node.
         Some(kind) if kind.is_bool() => return switch_(accrete, ctx),
@@ -328,6 +343,339 @@ fn slider_(accrete: Picker, ctx: &Ctx, min: f64, max: f64, step: Option<f64>) ->
         .child(el)
         .child(readout)
         .child(layer)
+        .into_any()
+}
+
+/// A discrete interval — `kind: {type: number, …, unit: "<svg …>"}`.
+///
+/// The interval is drawn as its notches: one unit sign per step, its number inside it. Five stars
+/// read "five levels of importance" where a track reads "somewhere between", and the number is the
+/// value while the sign is the unit it counts in.
+///
+/// The card is the fusion the colour field uses: the chip that was hovered does not move, the other
+/// notches extend from it along `dir`, and the card's edge is a ring rather than a border — a border
+/// would inset the head by a pixel and make it twitch the moment the card opened.
+///
+/// The chip in the page IS one of the notches (the current one), so the card repeats it as its head
+/// and lists the REST: a five-step interval shows five signs, never six. With nothing chosen yet
+/// there is no notch to put in the head, so the head is the bare sign and the card lists the whole
+/// interval. Clicking the head clears the value — the same gesture that chose a notch unchoses it.
+fn interval_(
+    accrete: Picker,
+    ctx: &Ctx,
+    min: f64,
+    max: f64,
+    step: Option<f64>,
+    unit: String,
+) -> AnyView {
+    let ctx = ctx.clone();
+    let tag = accrete.tag.clone().filter(|t| !t.is_empty());
+    let field = tag
+        .as_ref()
+        .and_then(|t| ctx.loom.as_ref().and_then(|b| b.field(t)));
+    let emit = accrete.emit;
+
+    // The notches. A declared step of zero or a negative one is not a ladder — read it as one whole
+    // number per notch, the only step a sign can stand for.
+    let step = step.filter(|s| *s > 0.0).unwrap_or(1.0);
+    let mut values = Vec::new();
+    let mut v = min;
+    while v <= max + step * 0.5 && values.len() < 256 {
+        values.push(v);
+        v += step;
+    }
+
+    let dir = accrete.attrs.as_ref().and_then(|a| a.dir);
+    let sideways = matches!(dir, Some(Dir::Row) | Some(Dir::RowReverse));
+    let reversed = matches!(dir, Some(Dir::RowReverse) | Some(Dir::ColReverse));
+
+    // The value: the loom's, else the source literal, else nothing at all. Nothing is not zero — an
+    // interval nobody has touched has no notch yet, and the head has to show that.
+    let initial = match field {
+        Some(sig) => sig.get_untracked().as_f64(),
+        None => value_of(&ctx, accrete.get_source(), false).and_then(|v| v.as_f64()),
+    };
+    let slot = RwSignal::new(initial.map(|v| v.clamp(min, max)));
+
+    if let Some(sig) = field {
+        // A write this control did not make (a reset, another writer) moves the choice.
+        Effect::new(move |_| {
+            let value = sig.get().as_f64().map(|v| v.clamp(min, max));
+            if value != slot.get_untracked() {
+                slot.set(value);
+            }
+        });
+    } else if tag.is_none() {
+        // Untagged = no uplink (ADR 0032 §2): the display can follow the source slot without echoing.
+        let src = accrete.get_source().cloned();
+        let ctx2 = ctx.clone();
+        Effect::new(move |_| {
+            slot.set(
+                value_of(&ctx2, src.as_ref(), true)
+                    .and_then(|v| v.as_f64())
+                    .map(|v| v.clamp(min, max)),
+            );
+        });
+    }
+
+    let open = RwSignal::new(false);
+    // The chip's rect, unrounded: a half pixel is a visible nudge on a 20px sign.
+    let at = RwSignal::new(None::<(f64, f64, f64, f64)>);
+    // Which side the rest of the ladder grows on. Reset per opening, then decided by measurement.
+    let flip = RwSignal::new((false, false));
+
+    // One notch: the sign, the number inside it, and — when the number is negative — the minus drawn
+    // beside the sign rather than in it. The sign has no room for a minus, and drawing it outside
+    // means it never changes the notch's box: at the top of a bar there is no space above, and the
+    // row must be cut off there rather than pushed down.
+    let notch: Arc<dyn Fn(Option<f64>) -> AnyView + Send + Sync> = Arc::new({
+        let unit = unit.clone();
+        move |value: Option<f64>| {
+            let glyph = if unit.trim_start().starts_with('<') {
+                view! { <span class="unit" inner_html=unit.clone()></span> }.into_any()
+            } else {
+                view! { <span class="unit"><img src=unit.clone() alt="" /></span> }.into_any()
+            };
+            let negative = value.is_some_and(|v| v < 0.0);
+            let number = value.map(|v| display_number(v.abs()));
+            let mark = number.map(|n| view! { <b>{n}</b> }.into_any());
+            let sign = negative.then(|| view! { <i class="sign">"-"</i> }.into_any());
+            view! {
+                <span class="notch">
+                    {glyph}
+                    {mark}
+                    {sign}
+                </span>
+            }
+            .into_any()
+        }
+    });
+
+    let write: Arc<dyn Fn(Option<f64>) + Send + Sync> = Arc::new({
+        let ctx = ctx.clone();
+        let tag = tag.clone();
+        move |value: Option<f64>| {
+            if locked(ctx.loom.as_ref()) {
+                return;
+            }
+            slot.set(value);
+            if let (Some(sig), Some(name)) = (field, tag.as_ref()) {
+                sig.set(match value {
+                    Some(v) => Value::from(v),
+                    None => Value::Null,
+                });
+                field_changed(&ctx, ctx.loom.as_ref(), name, emit);
+            }
+            open.set(false);
+        }
+    });
+
+    let make_head: Arc<dyn Fn() -> AnyView + Send + Sync> = {
+        let notch = notch.clone();
+        let write = write.clone();
+        Arc::new(move || {
+            // Cloned per call: the click handler owns its copy, or this closure could run once.
+            let write = write.clone();
+            let n = notch(slot.get());
+            view! {
+                <span
+                    class="notch head"
+                    title="click to clear"
+                    on:click=move |ev: web_sys::MouseEvent| {
+                        ev.stop_propagation();
+                        if slot.get_untracked().is_some() {
+                            write(None);
+                        } else {
+                            open.set(false);
+                        }
+                    }
+                >
+                    {n}
+                </span>
+            }
+            .into_any()
+        })
+    };
+
+    let ladder = {
+        let notch = notch.clone();
+        let write = write.clone();
+        let values = values.clone();
+        move || {
+            let current = slot.get();
+            let picks = values
+                .iter()
+                .copied()
+                .filter(|v| Some(*v) != current)
+                .map(|v| {
+                    let n = notch(Some(v));
+                    let write = write.clone();
+                    view! {
+                        <span
+                            class="notch pick"
+                            title=display_number(v)
+                            on:click=move |ev: web_sys::MouseEvent| {
+                                ev.stop_propagation();
+                                write(Some(v));
+                            }
+                        >
+                            {n}
+                        </span>
+                    }
+                    .into_any()
+                })
+                .collect::<Vec<_>>();
+            view! { <span class="picker-ladder">{picks}</span> }
+        }
+    };
+
+    let card_ref = NodeRef::<Div>::new();
+    let card = {
+        let make_head = make_head.clone();
+        let ladder = ladder.clone();
+        move || {
+            if !open.get() {
+                return None;
+            }
+            let rect = at.get()?;
+            let (fx, fy) = flip.get();
+            // The card is anchored by the edge the ladder grows from: with the head first it is the
+            // card's start edge, with the head last it is the card's end edge — and either way the
+            // head lands exactly on the chip, because the head and the chip are the same box.
+            let mut style = format!(
+                "display: flex; flex-direction: {};",
+                if sideways { "row" } else { "column" }
+            );
+            if sideways {
+                if fx {
+                    style += &format!("right: calc(100vw - {}px);", rect.2);
+                } else {
+                    style += &format!("left: {}px;", rect.0);
+                }
+                style += &format!("top: {}px;", rect.1);
+            } else {
+                style += &format!("left: {}px;", rect.0);
+                if fy {
+                    style += &format!("bottom: calc(100vh - {}px);", rect.3);
+                } else {
+                    style += &format!("top: {}px;", rect.1);
+                }
+            }
+            let head = make_head();
+            let body = ladder();
+            // With the head first it is the card's start edge; with the head last the card is
+            // anchored by its end edge instead, so the head still lands on the chip.
+            let head_first = !(if sideways { fx } else { fy });
+            let kids: Vec<AnyView> = if head_first {
+                vec![head.into_any(), body.into_any()]
+            } else {
+                vec![body.into_any(), head.into_any()]
+            };
+            Some(
+                view! {
+                    <div
+                        class=if sideways { "picker-card row" } else { "picker-card col" }
+                        style=style
+                        node_ref=card_ref
+                    >
+                        {kids}
+                    </div>
+                }
+                .into_any(),
+            )
+        }
+    };
+
+    // Measure, then decide the side. Done after the card is in the DOM, because the answer is its
+    // own length — guessing it from the notch count would drift the moment a glyph has a different
+    // width from its neighbour.
+    Effect::new(move |_| {
+        let (Some(rect), true) = (at.get(), open.get()) else {
+            return;
+        };
+        let Some(el) = card_ref.get() else { return };
+        let (card_w, card_h) = (f64::from(el.client_width()), f64::from(el.client_height()));
+        let (ew, eh) = web_sys::window()
+            .map(|w| {
+                let h = |r: Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>| {
+                    r.ok().and_then(|v| v.as_f64()).unwrap_or(0.0)
+                };
+                (h(w.inner_width()), h(w.inner_height()))
+            })
+            .unwrap_or((0.0, 0.0));
+        let head = el
+            .query_selector(".notch.head")
+            .ok()
+            .flatten()
+            .and_then(|h| h.dyn_into::<web_sys::HtmlElement>().ok())
+            .map(|h| {
+                let r = h.get_bounding_client_rect();
+                (r.width(), r.height())
+            })
+            .unwrap_or((card_w, card_h));
+        let (fx, fy) = flip.get_untracked();
+        let next = if sideways {
+            let need = card_w - head.0;
+            let grow_left = fx || (ew - rect.2 < need && rect.0 >= need);
+            (grow_left, fy)
+        } else {
+            let need = card_h - head.1;
+            let grow_up = fy || (eh - rect.3 < need && rect.1 >= need);
+            (fx, grow_up)
+        };
+        if next != (fx, fy) {
+            flip.set(next);
+        }
+    });
+
+    let measure = move |ev: web_sys::MouseEvent| {
+        let Some(target) = ev.current_target() else {
+            return;
+        };
+        let Ok(el) = target.dyn_into::<web_sys::HtmlElement>() else {
+            return;
+        };
+        let r = el.get_bounding_client_rect();
+        at.set(Some((r.left(), r.top(), r.right(), r.bottom())));
+        flip.set((reversed && sideways, reversed && !sideways));
+        open.set(true);
+    };
+    let close = move |_ev: web_sys::MouseEvent| open.set(false);
+    let toggle = move |_ev: web_sys::MouseEvent| {
+        if open.get_untracked() {
+            open.set(false);
+        } else {
+            open.set(true);
+        }
+    };
+
+    let esc = window_event_listener(leptos::ev::keydown, move |ev| {
+        if ev.key() == "Escape" && open.get_untracked() {
+            open.set(false);
+        }
+    });
+    on_cleanup(move || esc.remove());
+
+    let chip = {
+        let notch = notch.clone();
+        view! {
+            <span
+                class="picker-chip"
+                style="display: inline-flex; align-items: center; cursor: pointer;"
+            >
+                {move || notch(slot.get())}
+            </span>
+        }
+    };
+
+    div()
+        .class("picker interval")
+        .style("display: inline-flex; position: relative; align-items: center;")
+        .on(ev::mouseenter, measure)
+        .on(ev::mouseleave, close)
+        .on(ev::click, toggle)
+        .child(chip)
+        .child(card)
         .into_any()
 }
 

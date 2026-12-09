@@ -10,11 +10,16 @@
 //! Opening: hover on a pointer device, click, or focus — ADR 0026's lesson is that state must not live only in
 //! `:hover`. What opens is the WHOLE block (header included), not a menu hung under a static header; the header
 //! inside the panel is the same swatch and literal, so it reads as the field lifting off the page.
+//!
+//! The head must not MOVE while that happens, which is geometry, not taste: the card is anchored to the face,
+//! offset by `--border-width`, and carries no padding above the head — so the copy's content box lands exactly on
+//! the face's. Padding above the head, or anchoring to the field instead of the face, is what made the head jump
+//! on open. Any change here should be checked against that one number: zero pixels between the two heads.
 
 use crate::Ctx;
 use crate::hooks::{field_changed, locked, node_id, use_common_css, value_of};
 use crate::rough;
-use accrete::Color;
+use accrete::Picker;
 use leptos::ev;
 use leptos::html::*;
 use leptos::leptos_dom::helpers::window_event_listener;
@@ -124,7 +129,7 @@ fn header_view(terms: RwSignal<(f64, f64, f64)>, has_value: RwSignal<bool>) -> A
 #[allow(clippy::too_many_arguments)]
 fn row_view(
     ctx: &Ctx,
-    accrete: &Color,
+    accrete: &Picker,
     tag: &Option<String>,
     field: Option<RwSignal<Value>>,
     terms: RwSignal<(f64, f64, f64)>,
@@ -137,7 +142,7 @@ fn row_view(
     let write = {
         let ctx = ctx.clone();
         let tag = tag.clone();
-        let window = accrete.emission();
+        let window = accrete.emit.unwrap_or_default();
         move |l: f64, c: f64, h: f64| {
             // A spent loom (ADR 0032 §7) has no member left to write; dragging must not move the field.
             if locked(ctx.loom.as_ref()) {
@@ -240,7 +245,7 @@ fn row_view(
         .into_any()
 }
 
-pub fn color_(accrete: Color, ctx: &Ctx) -> AnyView {
+pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let ctx = ctx.clone();
     let node_id = node_id(&accrete);
     let mut css = vec!["color", "flex", "row"];
@@ -390,15 +395,24 @@ pub fn color_(accrete: Color, ctx: &Ctx) -> AnyView {
                     .map(|i| row_view(&ctx, &accrete, &tag, field, terms, has_value, texts, i))
                     .collect();
                 div()
-                    .style("position: absolute; top: 0; left: 0; z-index: 30;")
+                    // The card's CONTENT box starts exactly where the face is, not its border box: offset by the
+                    // border width so the head inside the card lands on the head in the flow. Without this the copy
+                    // sat at (border + padding) and the head jumped right and down the instant the panel opened —
+                    // the field looked like it twitched whenever it was touched.
+                    .style(
+                        "position: absolute; z-index: 30; \
+                         top: calc(-1 * var(--border-width)); left: calc(-1 * var(--border-width));",
+                    )
                     // A click inside the panel must not reach the face's toggle, or picking a value would
                     // unpin the panel and the first mouse-leave would close it mid-drag.
                     .on(ev::click, |e| e.stop_propagation())
                     .child(
                         div()
                             .class("color-panel is-border is-shadow")
+                            // No padding above the head: it is the card's first row, and any top padding or
+                            // horizontal inset would move it. The rows below carry the field's own margin.
                             .style(
-                                "display: flex; flex-direction: column; gap: 6px; padding: 8px; \
+                                "display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; \
                                  min-width: 240px; background: var(--surface); border-radius: var(--round);",
                             )
                             .child(header_view(terms, has_value))
@@ -460,9 +474,11 @@ pub fn color_(accrete: Color, ctx: &Ctx) -> AnyView {
                 .class("color-face")
                 .style("position: relative;")
                 .child(header_view(terms, has_value))
-                .child(face_layer),
+                .child(face_layer)
+                // anchored to the FACE, not to the field: the card's job is to land on the head, and any
+                // padding the field itself carries must not come between them
+                .child(panel),
         )
-        .child(panel)
         .into_any()
 }
 

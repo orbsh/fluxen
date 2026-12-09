@@ -33,7 +33,7 @@ each other. **So there is one door.**
       await mount(document.querySelector('#app'), {
         host: 'prism.d', path: '/channel', codec: 'json', token,
         config: 'options',                        // '' means: this page has no option slot
-        policy: { heartbeat: 5000, dead: 10000 },  // the shape ADR 0044 §2 defines
+        policy: { dead: 10000, retry: { base: 500 } },  // the shape ADR 0044 §2 defines
         transport: window.mySocketHook,            // the hook of ADR 0040, by value
       });
     </script>
@@ -81,7 +81,7 @@ configuration surface for every setting.
   trunk generates, so `init()` with no argument asks for `ui_leptos_bg.wasm`, which does not exist (found the
   hard way — a 404 on the wasm looks exactly like "the module never ran"). The five lines above include it.
 - `data-transport`'s vocabulary survives, but only as data: `policy` in the options is the same
-  `transport::reconnect::TransportConfig` (§2), so `{"heartbeat": 0}` and `{"retry": false}` mean what ADR 0044
+  `transport::reconnect::TransportConfig` (§2), so `{"dead": 9000}` and `{"retry": false}` mean what ADR 0044
   §2 says they mean.
 - A misspelled option key, an unusable value, or a self-contradicting policy is a **rejected mount** — the
   promise from `mount` rejects with the reason, the page's `catch` sees it, and nothing is mounted. Mount
@@ -113,6 +113,6 @@ different half of the decision:
 |---|---|
 | `#fluxen` 默认路径 | 页面渲染出帧，没有任何 `mount` 调用 |
 | `mount(#app, {codec:'json'})` | 页面渲染出帧，`data-*` 都不在场 |
-| `policy: {heartbeat: 0}` | 静默 7 秒，零条 `__ping__` |
+| `policy: {dead: 0}` | 静默 7 秒，socket 一条上行都没有，也不自断 |
 | 坏 codec | `mount` 的 promise 被拒，原因写明是哪一个值 |
 | `transport` 按值传入 | 页面无 `__fluxenConn`，且能渲染 hook 推来的帧 |

@@ -200,22 +200,24 @@ mod tests {
     fn a_value_that_cannot_be_used_is_an_error_not_a_default() {
         assert!(Boot::resolve(Some(&opts(r#"{"codec": "protobuf"}"#))).is_err());
         assert!(Boot::resolve(Some(&opts(r#"{"path": "channel"}"#))).is_err());
-        // A policy that contradicts itself is refused where it is read...
-        let err = Boot::resolve(Some(&opts(
-            r#"{"policy": {"heartbeat": 5000, "dead": 1000}}"#,
-        )))
-        .unwrap_err();
-        assert!(err.contains("dead"), "{err}");
-        // ...and a misspelled knob is refused before that, by the options' own shape.
+        // `dead: 0` is the spelled-out "no window", not an error...
+        let none = Boot::resolve(Some(&opts(r#"{"policy": {"dead": 0}}"#))).expect("resolve");
+        assert_eq!(none.policy.dead, None);
+        // ...and a knob that no longer exists is refused before that, by the options' own shape: the probe was
+        // removed (ADR 0044, revised), and a page still asking for it is told rather than quietly ignored.
+        assert!(serde_json::from_str::<Opts>(r#"{"policy": {"heartbeat": 5000}}"#).is_err());
         assert!(serde_json::from_str::<Opts>(r#"{"policy": {"hearbeats": 1}}"#).is_err());
     }
 
     #[test]
     fn a_policy_in_the_call_is_said_and_parsed() {
-        let o = opts(r#"{"policy": {"heartbeat": 0, "retry": false}}"#);
+        let o = opts(r#"{"policy": {"dead": 9000, "retry": false}}"#);
         let b = Boot::resolve(Some(&o)).expect("resolve");
         assert!(b.policy_said);
-        assert_eq!(b.policy.heartbeat, None);
+        assert_eq!(
+            b.policy.dead,
+            Some(transport::reconnect::DeadWindow { dead_ms: 9_000 })
+        );
         assert_eq!(b.policy.backoff, None);
     }
 

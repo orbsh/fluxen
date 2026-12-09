@@ -58,10 +58,6 @@ impl WsTransport {
                         break;
                     }
                 };
-                // ADR 0044 §2: the transport swallows the pong before any decoder sees it.
-                if content::is_transport_frame(&bytes) {
-                    continue;
-                }
                 let _ = tx.unbounded_send(bytes);
             }
         });

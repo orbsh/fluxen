@@ -73,7 +73,8 @@ Five rules, all of them deliberate:
 Taking a hook out of the boot left the default path doing all of the work with none of the supervision: one
 `open`, no heartbeat, no retry. A page that lost its socket stayed on screen looking alive (ADR 0044 §1), which
 is the same failure the hook exists to let hosts solve — our own host should not ship it either. So the default
-is `LiveWs`: heartbeat, dead-link detection, reconnection with backoff, all in the transport. The hook is not
+is `LiveWs`: a dead window the page declares, reconnection with backoff, all in the transport (and no probe:
+ADR 0044 §2). The hook is not
 wrapped in it, for the reason §3 gives.
 
 ## 4. What it costs

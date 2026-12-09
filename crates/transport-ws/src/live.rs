@@ -5,13 +5,15 @@
 //! reference boot uses, because a page that goes deaf when a laptop wakes up is not a page. Three parts,
 //! and each one exists because of a specific failure:
 //!
-//! * **A probe.** A browser cannot send a WebSocket *ping* from JS or wasm — those frames belong to the
-//!   network stack, and were invisible even if they were not. So liveness is asked in the wire's own
-//!   language: an uplink `__ping__`, answered by the host with `__pong__`. An idle page is the case that
-//!   needs it, because silence is what a healthy idle page and a dead link have in common.
-//! * **A dead window.** Silence past `dead_ms` means the link is gone, and the socket is closed on
-//!   purpose so the supervisor starts over. Waiting for the browser to notice a half-open TCP is not a
-//!   plan: a slept laptop's socket stays "open" for minutes and nothing is reported.
+//! * **No probe.** A browser cannot send a WebSocket *ping* from JS or wasm, and for a while this transport
+//!   answered that by asking in the page's own vocabulary — an uplink `__ping__`, answered by the host with
+//!   `__pong__`. That was the framework putting two names on a wire that carries the producer's events, and
+//!   it is gone (ADR 0044, revised): asking "are you there" belongs to whoever owns the conversation. A page
+//!   that needs an answer says so in its own event, over its own transport.
+//! * **A dead window.** Silence past `dead_ms` means the link is gone, and the socket is closed on purpose so
+//!   the supervisor starts over. Waiting for the browser to notice a half-open TCP is not a plan: a slept
+//!   laptop's socket stays "open" for minutes and nothing is reported. The window is the page's to declare,
+//!   because only the page knows whether its conversation is expected to keep talking.
 //! * **Backoff with a cap.** 500 ms doubling to 10 s, jittered downward so a fleet recovering from one
 //!   restart does not knock in lockstep. The policy lives in `transport::reconnect`, where it is testable
 //!   without a browser.
@@ -21,12 +23,11 @@
 //! to a bound — a page offline for a minute should not replay a minute of typing into a fresh session.
 
 use content::codec::ActiveCodec;
-use content::{Outflow, PING_DEST};
 use futures::channel::mpsc;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use transport::Transport;
-use transport::reconnect::Heartbeat;
+use transport::reconnect::DeadWindow;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
@@ -69,10 +70,9 @@ struct Shared {
     /// Uplinks written while the socket was not open, flushed in order on the next `open`.
     outbox: RefCell<Vec<Vec<u8>>>,
     last_inbound: Cell<f64>,
-    last_probe: Cell<f64>,
     state: Cell<ConnState>,
     /// The current attempt's end signal — the supervisor's `closed` future. Shared, not a
-    /// per-connect local, so the heartbeat tick can end the attempt too: a half-open link
+    /// per-connect local, so the dead-window tick can end the attempt too: a half-open link
     /// never fires close, and waiting for one is the stall ADR 0044 names.
     done: RefCell<Option<futures::channel::oneshot::Sender<()>>>,
     /// Bumped on every connect. A stale socket's late close/error (its handlers are
@@ -135,8 +135,8 @@ impl LiveWs {
     }
 
     pub fn new(url: &str, codec: ActiveCodec, cfg: LiveConfig) -> Result<Self, String> {
-        if let Some(hb) = cfg.heartbeat {
-            hb.checked()?;
+        if let Some(window) = cfg.dead {
+            window.checked()?;
         }
         if web_sys::window().is_none() {
             return Err("LiveWs: no window (not a browser)".into());
@@ -146,7 +146,6 @@ impl LiveWs {
             ws: RefCell::new(None),
             outbox: RefCell::new(Vec::new()),
             last_inbound: Cell::new(now_ms()),
-            last_probe: Cell::new(0.0),
             state: Cell::new(ConnState::Connecting),
             done: RefCell::new(None),
             generation: Cell::new(0),
@@ -189,19 +188,20 @@ impl LiveWs {
             });
         }
 
-        // Supervisor 2 — the heartbeat, unless the page turned it off (`heartbeat: 0`). One interval for
-        // the page's lifetime; it reads the shared state, so a reconnect does not restart it.
-        if let Some(hb) = cfg.heartbeat {
+        // Supervisor 2 — the dead window, if the page declared one (`dead: 10000`). One interval for the
+        // page's lifetime; it reads the shared state, so a reconnect does not restart it. Nothing is written
+        // to the socket: the question "are you there" is not this framework's to ask (ADR 0044).
+        if let Some(window) = cfg.dead {
             let shared = Rc::clone(&shared);
-            let codec = codec.clone();
-            let timer = Closure::<dyn FnMut()>::new(move || tick(&shared, &codec, hb));
+            let every = (window.dead_ms / 2).clamp(250, i32::MAX as u64) as i32;
+            let timer = Closure::<dyn FnMut()>::new(move || dead_tick(&shared, window));
             if let Some(win) = web_sys::window() {
                 let _ = win.set_interval_with_callback_and_timeout_and_arguments_0(
                     timer.as_ref().unchecked_ref(),
-                    hb.probe_ms.min(i32::MAX as u64) as i32,
+                    every,
                 );
-                // Live as long as the page: reclaiming it would stop the heartbeat (same reasoning as
-                // every other page-lifetime handle in the boot).
+                // Live as long as the page: reclaiming it would stop the watch (same reasoning as every other
+                // page-lifetime handle in the boot).
                 timer.forget();
             }
         }
@@ -358,12 +358,7 @@ fn connect(
                 let Some(bytes) = bytes else { return };
                 shared.last_inbound.set(now_ms());
                 shared.frames_in.set(shared.frames_in.get() + 1);
-                // The host's answer to our probe is transport business: swallow it, so no decoder ever
-                // sees a frame that is not an action list. Checked in both codecs — the host's answer
-                // does not have to arrive in the encoding we send in.
-                if !content::is_transport_frame(&bytes) {
-                    let _ = tx.unbounded_send(bytes);
-                }
+                let _ = tx.unbounded_send(bytes);
                 publish(&shared);
             });
         ws.set_onmessage(Some(onmessage.as_ref().unchecked_ref()));
@@ -434,14 +429,15 @@ fn declare_attempt_over(
     }
 }
 
-/// The heartbeat tick: declare the link dead after `dead_ms` of silence, otherwise ask whether it is idle.
-fn tick(shared: &Rc<Shared>, codec: &ActiveCodec, hb: Heartbeat) {
+/// The dead window's tick: silence past the window means the link is gone, so the socket is closed on purpose
+/// and the supervisor starts over. Nothing is sent — with no probe, silence is only evidence where the page
+/// said its conversation keeps talking (ADR 0044).
+fn dead_tick(shared: &Rc<Shared>, window: DeadWindow) {
     if shared.state.get() != ConnState::Open {
         return;
     }
-    let now = now_ms();
-    let silent = now - shared.last_inbound.get();
-    if silent >= hb.dead_ms as f64 {
+    let silent = now_ms() - shared.last_inbound.get();
+    if silent >= window.dead_ms as f64 {
         web_sys::console::warn_1(&JsValue::from_str(&format!(
             "fluxen: {silent:.0} ms of silence — closing the socket to reconnect"
         )));
@@ -450,18 +446,6 @@ fn tick(shared: &Rc<Shared>, codec: &ActiveCodec, hb: Heartbeat) {
         }
         declare_attempt_over(&shared.state, &shared.done);
         publish(shared);
-        return;
-    }
-    // Only ask when nothing else is talking: a frame inside the last window is proof enough.
-    if silent >= hb.probe_ms as f64 && now - shared.last_probe.get() >= hb.probe_ms as f64 {
-        shared.last_probe.set(now);
-        if let Ok(bytes) = codec.encode(&Outflow {
-            dest: PING_DEST.to_owned(),
-            id: None,
-            data: serde_json::Value::Null,
-        }) {
-            send_bytes(shared, codec, &bytes);
-        }
     }
 }
 

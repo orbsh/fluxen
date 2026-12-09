@@ -114,6 +114,7 @@
 - [x] 信封归宿主 — ADR 0021 决策 6
 - [x] 线上槽位的词是 `slot` — ADR 0022
 - [x] 上行目标叫 `dest` — ADR 0023
+- [x] 探针从协议里拿走：`content` 不再导出 `__ping__` / `__pong__` / `is_transport_frame`，`LiveWs` 也不再发探针——存活是宿主的会话（用各自的事件名说），框架只留页面自己声明的死窗与退避；`policy` 的 `heartbeat` 随之删除，`dead` 缺省不设窗 — ADR 0044（修订）— 2026-12-09
 - [x] 一个区域一个实例、一条通道：`mount()` 返回该实例的上行句柄（`{ send }`），`window` 上不再有 `fluxen`；印章表搬到 `Ctx`；选项镜像与墨线写在该实例的挂载元素上（`core.css` 的 `[data-*]`）；`mount` 仍可一页多开、各连自己的后端 — ADR 0062 §5 — 2026-12-09
 - [x] 传输是一个运行时钩子：`{ emit(bytes), subscribe(push) }`，挂载前读一次（`window.fluxenTransport`，或作为 `mount` 的 `transport` 选项按值传）、只搬字节（codec 仍归 Rust）、形状不对即挂载报错且不静默回退、心跳与重连归钩子（没有 `close`：socket 是钩子的，不是我们的）；默认路径仍是内置的 `LiveWs`，reflux/prism 不装钩子 — ADR 0040，ADR 0045 §2 — 2026-11-25
 

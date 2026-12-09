@@ -68,12 +68,12 @@ Fluxen 的组件只用 padding 撑开自己，不用 margin。布局词表里有
 - `hooks` —— 四个口子：连接开/关（`open`/`close`）、整页重铺（`create`）、槽观察（`slots`）、上行改写（`dests`）。全部语义（何时触发、合并、异常隔离）见 ADR 0047。
 - `query` —— 额外拼进 socket 地址的参数（`Record<string, string>`），保序、逐项转义；键名的含义是宿主的，不是渲染器的。**token 就在这里**：它是一个普通查询参数，不再是一个特殊设置。
 - `config` —— 本页选项所在的槽（缺省 `__CONFIG__`）；空串表示本页没有选项槽（ADR 0038）。
-- `policy` —— socket 自己的那几个数：`{heartbeat, dead, retry: {base, max, jitter}}`（ADR 0044 §2）。`heartbeat: 0` 同时关掉探针和"静默即自断"；`retry: false` 表示只连一次，之后是终态 `closed`，不假装在重连。
+- `policy` —— socket 自己的那几个数：`{dead, retry: {base, max, jitter}}`（ADR 0044 §2）。`dead` 是"入向静默多久算断"（缺省或 `0` = 不设窗：按需推送的页面在没变化时本来就静默）；`retry: false` 表示只连一次，之后是终态 `closed`，不假装在重连。框架从不问"你还在吗"——那会是一条用生产端词汇写的事件。
 - `transport` —— 页面自带 socket 时传入的活钩子 `{emit(bytes), subscribe(push)}`（ADR 0040）。与 `window.fluxenTransport` 同形，但按值传：活对象不是数据。
 
 `<div id="fluxen">` 的意思是"用缺省挂我"，有它在时，加载模块就是全部集成——`init` 会走这条路。它是我们的 id，不是页面的地标：宿主的 `#main` 什么都不挂，所以"这页有渲染器"和"这页配置了渲染器"不会重叠，也就不需要撤销开关来仲裁。
 
-值给了但不可用是拒绝，不是降级：未知键、既不是 `json` 也不是 `cbor` 的 codec、不以 `/` 开头的 `path`、死窗落在探针窗里的 policy。`mount` 抛出原因；在 `#fluxen` 那条路上，同一句话还会写进元素——空白页面加一行 devtools 日志，正是把配置错误读成渲染 bug 的方式。
+值给了但不可用是拒绝，不是降级：未知键、既不是 `json` 也不是 `cbor` 的 codec、不以 `/` 开头的 `path`、`dead` 写成 0 以外的无意义值。`mount` 抛出原因；在 `#fluxen` 那条路上，同一句话还会写进元素——空白页面加一行 devtools 日志，正是把配置错误读成渲染 bug 的方式。
 
 上行走 `mount()` 返回的句柄——`handle.send(event, data)`——或者由宿主自己的 runtime 驱动：reflux 用它的客户端 runtime 驱动渲染器，从不碰这个句柄。
 

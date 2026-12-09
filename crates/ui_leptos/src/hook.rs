@@ -55,12 +55,9 @@ pub fn wrap(hook: JsValue) -> Result<Rc<dyn Transport>, String> {
             bytes.dyn_ref::<js_sys::Uint8Array>().map(|a| a.to_vec())
         };
         match out {
-            // A hook that also answers the heartbeat must not leak its answer into the page: the same
-            // rule as the default transport (ADR 0044), applied to whatever encoding the host chose.
-            Some(v) if !content::is_transport_frame(&v) => {
+            Some(v) => {
                 let _ = tx.unbounded_send(v);
             }
-            Some(_) => {}
             // A hook that pushes strings is a codec opinion, and the codec is not its to have.
             None => web_sys::console::warn_1(&JsValue::from_str(
                 "fluxen: fluxenTransport.subscribe pushed a non-binary value; expected a Uint8Array",

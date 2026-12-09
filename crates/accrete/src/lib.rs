@@ -148,12 +148,25 @@ pub enum PickerStated {
     ///
     /// `step: None` is a continuous choice: a smooth drag, a slider with no detents. HTML refuses a
     /// step of zero, so a declared `0` reads back as `None` rather than as a divide-by-nothing.
+    ///
+    /// `unit` is the sign that stands for one step — an SVG definition, or a link to one. Give it and
+    /// the interval is drawn as its notches, each carrying its number, instead of as a slider: a
+    /// ladder of five stars says "importance, five levels" where a track says "somewhere between".
+    /// Absent, the component is the slider it always was. A notched ladder has to land on whole
+    /// numbers (a step of 1 unless declared otherwise) — half a star is not a thing the sign can show.
     Number {
         min: f64,
         max: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         step: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit: Option<String>,
     },
+    /// A colour field — the whole `L C H` triple a colour member reads, packed as one string, so the
+    /// picker and the value stay one thing and nothing downstream has to know a colour picker was
+    /// involved (ADR 0052). It is a picker, not a node of its own: what it picks is three numbers,
+    /// and the three rows that pick them are the same number rows every other picker draws.
+    Color {},
     /// A menu with a closed word list spelled in the frame. An empty list is a menu whose options
     /// come from the slot alone, which is why it stays off the wire.
     Text {
@@ -208,11 +221,25 @@ impl PickerKind {
     /// kinds that have no interval to give.
     pub fn numbers(&self) -> Option<(f64, f64, Option<f64>)> {
         match self {
-            Self::Stated(PickerStated::Number { min, max, step }) => {
+            Self::Stated(PickerStated::Number { min, max, step, .. }) => {
                 Some((*min, *max, step.filter(|s| *s > 0.0)))
             }
             _ => None,
         }
+    }
+
+    /// The sign that stands for one step of the interval, when the frame gave one. Its presence is
+    /// what makes the interval a ladder of notches rather than a slider — the component follows the
+    /// declaration, so the page says "levels" by saying it has a sign for a level.
+    pub fn unit(&self) -> Option<&str> {
+        match self {
+            Self::Stated(PickerStated::Number { unit, .. }) => unit.as_deref(),
+            _ => None,
+        }
+    }
+
+    pub fn is_color(&self) -> bool {
+        matches!(self, Self::Stated(PickerStated::Color { .. }))
     }
 
     /// The closed word list, when the kind declares one.
@@ -1054,52 +1081,6 @@ pub struct Input {
     pub emit: Option<Emit>,
 }
 
-/// A colour field (ADR 0052). The value is a written-out `oklch` triple `"<light> <chroma> <hue>"` — the
-/// same spelling colour members already take, so nothing downstream has to know a picker was involved.
-///
-/// The face is a swatch with the literal beside it; the panel behind it carries the three terms as sliders.
-/// Lightness is editable too, which the disc it replaced could not do: a flat face has two dimensions, a panel
-/// has three.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[cfg_attr(feature = "ops", derive(AccreteOps))]
-#[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
-#[serde(deny_unknown_fields)]
-pub struct Color {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub id: Option<String>,
-    /// The field's name inside an enclosing loom (same rule as `input`).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tag: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub attrs: Option<ColorAttr>,
-    /// The current value, in the triple spelling above.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
-    /// The field's own clock (ADR 0032 §8). A drag is continuous, so one window is one frame rather than one
-    /// frame per pointer event; absent = `{debounce: 250}`, the same as a text field.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub emit: Option<Emit>,
-}
-
-/// The usual attribute surface — and nothing else: there is no pinned term left to configure.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
-pub struct ColorAttr {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub class: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
-}
-
-impl Color {
-    /// The field's timing, with the default filled in — the renderer's entry point.
-    pub fn emission(&self) -> Emit {
-        self.emit.unwrap_or_default()
-    }
-}
-
 impl Input {
     /// The field's timing, with the default filled in — the renderer's entry point.
     pub fn emission(&self) -> Emit {
@@ -1148,11 +1129,16 @@ pub struct Picker {
     pub attrs: Option<PickerAttr>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
-    /// Which component this picker is (ADR 0050): a menu of rows (absent), a slider that states its
-    /// interval, or a switch. The kind carries what the component itself needs; the options slot
-    /// carries the rows a menu shows.
+    /// Which component this picker is (ADR 0050): a menu of rows (absent), an interval drawn as a
+    /// slider or as its notches, a switch, or a colour field. The kind carries what the component
+    /// itself needs; the options slot carries the rows a menu shows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<PickerKind>,
+    /// When this field's change reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`. Only the
+    /// interval and the colour field have anything to say here: one click is one send, one drag is a
+    /// stream of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emit: Option<Emit>,
 
     /// Second value: the option rows (list plane).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1331,9 +1317,6 @@ pub enum Accrete {
     image(Image),
     input(Input),
     picker(Picker),
-    /// A colour field: what it packs is the whole `L C H` triple a colour member reads, so the picker and the
-    /// value stay one thing, and nothing downstream has to know a colour picker was involved (ADR 0052).
-    color(Color),
     text(Text),
     /// A registered template by name (ADR 0006), spelled `stamp` since ADR 0034.
     stamp(Stamp),

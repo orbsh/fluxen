@@ -5,42 +5,25 @@
 
 use serde::Deserialize;
 
-/// The two clocks a live socket keeps: how often to ask "are you there", and how long silence may last
-/// before the answer is "no".
+/// How long inbound silence may last before the transport stops believing in the socket (ADR 0044, revised).
+///
+/// Silence is evidence only where the conversation is expected to keep talking. A page whose producer pushes on
+/// change is silent whenever nothing changed, so a dead window cannot be a default — it is a number the page
+/// states about its own traffic. Nothing is ever sent to ask the question: "are you there" in the page's
+/// vocabulary would be the framework inventing an event, and `__ping__`/`__pong__` were exactly that.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Heartbeat {
-    /// Send `__ping__` after this much inbound silence. An idle page is the ambiguous case: nothing
-    /// arrives because nothing is happening, and nothing arrives because the link is gone.
-    pub probe_ms: u64,
-    /// Silence longer than this means the link is gone — reconnect. Must be larger than `probe_ms`,
-    /// so one unanswered probe is enough to declare it without waiting for two.
+pub struct DeadWindow {
+    /// Inbound silence longer than this means the link is gone: close it and let the supervisor reconnect.
     pub dead_ms: u64,
 }
 
-impl Default for Heartbeat {
-    /// 5 s probe, 10 s dead. The probe is cheap (one empty uplink), and 10 s is the shortest dead window
-    /// that survives a stalled main thread — a page blocked in wasm cannot run its own timer, so two
-    /// missed rounds are what actually elapse before it notices.
-    fn default() -> Self {
-        Self {
-            probe_ms: 5_000,
-            dead_ms: 10_000,
-        }
-    }
-}
-
-impl Heartbeat {
-    /// A heartbeat that cannot contradict itself. `dead <= probe` would mean "reconnect before asking",
-    /// which is not a policy, it is a bug with a number on it.
+impl DeadWindow {
+    /// Zero is "off" and is spelled by leaving the key out; a window of no time is a number with no meaning.
     pub fn checked(self) -> Result<Self, String> {
-        if self.probe_ms == 0 {
-            return Err("heartbeat: probe_ms must be > 0".into());
-        }
-        if self.dead_ms <= self.probe_ms {
-            return Err(format!(
-                "heartbeat: dead_ms ({}) must exceed probe_ms ({})",
-                self.dead_ms, self.probe_ms
-            ));
+        if self.dead_ms == 0 {
+            return Err(
+                "dead window: dead_ms must be > 0 (0 means off — leave the key out)".into(),
+            );
         }
         Ok(self)
     }
@@ -49,10 +32,12 @@ impl Heartbeat {
 /// The page's transport knobs, as `mount(el, opts).policy` carries them (ADR 0045 §2).
 ///
 /// ```text
-/// {"heartbeat": 5000, "dead": 10000, "retry": {"base": 500, "max": 10000, "jitter": 20}}
-/// {"heartbeat": 0}    no probes: a page that would rather show a stale view than close a socket on its own guess
+/// {"dead": 10000, "retry": {"base": 500, "max": 10000, "jitter": 20}}
 /// {"retry": false}    a socket that is never re-attached: single-session pages, and tests
 /// ```
+///
+/// There is no "ask are you there" knob, because asking is not the framework's (ADR 0044): a page that wants
+/// proof of life says so in its own words, over its own transport.
 ///
 /// One attribute, not five, because these numbers are one policy: a template that grows
 /// `data-heartbeat` / `data-heartbeat-dead` / `data-backoff-base` / `data-backoff-max` /
@@ -62,10 +47,7 @@ impl Heartbeat {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct TransportConfig {
-    /// Milliseconds of inbound silence before a probe; `0` disables the heartbeat entirely.
-    pub heartbeat: u64,
-    /// Silence that means the link is gone. `0` means twice `heartbeat` — the pairing that keeps the two
-    /// numbers from disagreeing by accident.
+    /// Inbound silence that means the link is gone; `0` (the default) keeps no dead window at all.
     pub dead: u64,
     /// `false` to never reconnect, `true` for the default schedule, or an object to tune it.
     pub retry: Retry,
@@ -73,9 +55,7 @@ pub struct TransportConfig {
 
 impl Default for TransportConfig {
     fn default() -> Self {
-        let hb = Heartbeat::default();
         Self {
-            heartbeat: hb.probe_ms,
             dead: 0,
             retry: Retry::Toggle(true),
         }
@@ -113,43 +93,32 @@ impl Default for BackoffSpec {
 /// What one page's transport should actually do: `None` is "this half is off".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Policy {
-    pub heartbeat: Option<Heartbeat>,
+    pub dead: Option<DeadWindow>,
     pub backoff: Option<Backoff>,
 }
 
 impl Default for Policy {
     fn default() -> Self {
         Self {
-            heartbeat: Some(Heartbeat::default()),
+            dead: None,
             backoff: Some(Backoff::default()),
         }
     }
 }
 
 impl TransportConfig {
-    /// Read the attribute. Malformed JSON, an unknown key, or a self-contradicting heartbeat is an error the
-    /// boot turns into a mount error — never a silently different policy.
+    /// Read the attribute. Malformed JSON or an unknown key is an error the boot turns into a mount error —
+    /// never a silently different policy.
     pub fn parse(raw: &str) -> Result<Self, String> {
         serde_json::from_str(raw).map_err(|e| format!("transport policy: {e}"))
     }
 
     /// Resolve to the two halves, each optional.
     pub fn policy(&self) -> Result<Policy, String> {
-        let heartbeat = if self.heartbeat == 0 {
+        let dead = if self.dead == 0 {
             None
         } else {
-            let dead = if self.dead == 0 {
-                self.heartbeat.saturating_mul(2)
-            } else {
-                self.dead
-            };
-            Some(
-                Heartbeat {
-                    probe_ms: self.heartbeat,
-                    dead_ms: dead,
-                }
-                .checked()?,
-            )
+            Some(DeadWindow { dead_ms: self.dead }.checked()?)
         };
         let backoff = match self.retry {
             Retry::Toggle(false) => None,
@@ -160,7 +129,7 @@ impl TransportConfig {
                 jitter_percent: spec.jitter,
             }),
         };
-        Ok(Policy { heartbeat, backoff })
+        Ok(Policy { dead, backoff })
     }
 }
 
@@ -274,30 +243,28 @@ mod tests {
             .policy()
             .expect("policy");
         assert_eq!(p, Policy::default());
-        assert_eq!(
-            p.heartbeat.map(|h| (h.probe_ms, h.dead_ms)),
-            Some((5_000, 10_000))
+        assert_eq!(p.dead, None, "no window unless the page declares one");
+        assert!(
+            p.backoff.is_some(),
+            "retry is on unless the page says otherwise"
         );
     }
 
     #[test]
-    fn zero_switches_the_heartbeat_off_and_false_switches_retry_off() {
-        let no_probe = TransportConfig::parse(r#"{"heartbeat": 0}"#).unwrap();
-        assert_eq!(no_probe.policy().unwrap().heartbeat, None);
+    fn the_window_and_the_retry_are_each_their_own_switch() {
+        let no_window = TransportConfig::parse(r#"{"dead": 0}"#).unwrap();
+        assert_eq!(no_window.policy().unwrap().dead, None);
 
         let no_retry = TransportConfig::parse(r#"{"retry": false}"#).unwrap();
         let p = no_retry.policy().unwrap();
         assert_eq!(p.backoff, None);
-        assert!(
-            p.heartbeat.is_some(),
-            "switching retry off must not touch the heartbeat"
-        );
+        assert_eq!(p.dead, None, "switching retry off must not invent a window");
 
-        let both = TransportConfig::parse(r#"{"heartbeat": 0, "retry": false}"#).unwrap();
+        let both = TransportConfig::parse(r#"{"dead": 9000, "retry": false}"#).unwrap();
         assert_eq!(
             both.policy().unwrap(),
             Policy {
-                heartbeat: None,
+                dead: Some(DeadWindow { dead_ms: 9_000 }),
                 backoff: None
             }
         );
@@ -310,6 +277,7 @@ mod tests {
         let b = cfg.policy().unwrap().backoff.expect("retry on");
         assert_eq!((b.base_ms, b.max_ms, b.jitter_percent), (100, 800, 0));
         assert_eq!(b.wait_ms(4, 0), 800, "cap honoured");
+        assert_eq!(cfg.policy().unwrap().dead, None);
         assert!(
             TransportConfig::parse(r#"{"retry": true}"#)
                 .unwrap()
@@ -321,46 +289,21 @@ mod tests {
     }
 
     #[test]
-    fn dead_follows_the_probe_unless_it_is_said() {
-        let cfg = TransportConfig::parse(r#"{"heartbeat": 3000}"#).unwrap();
-        let hb = cfg.policy().unwrap().heartbeat.unwrap();
-        assert_eq!((hb.probe_ms, hb.dead_ms), (3_000, 6_000));
-
-        let explicit = TransportConfig::parse(r#"{"heartbeat": 3000, "dead": 15000}"#).unwrap();
-        assert_eq!(
-            explicit.policy().unwrap().heartbeat.unwrap().dead_ms,
-            15_000
-        );
-    }
-
-    #[test]
     fn a_typo_is_an_error_not_a_silent_default() {
         let err = TransportConfig::parse(r#"{"hearbeats": 5000}"#).unwrap_err();
         assert!(err.contains("hearbeats"), "{err}");
         assert!(TransportConfig::parse("not json").is_err());
-        // A dead window inside the probe window is a policy error, caught before anything runs.
-        let bad = TransportConfig::parse(r#"{"heartbeat": 5000, "dead": 1000}"#).unwrap();
-        assert!(bad.policy().is_err());
+        // The probe knob is gone (ADR 0044, revised): a page still setting it is refused, not quietly ignored.
+        let err = TransportConfig::parse(r#"{"heartbeat": 5000}"#).unwrap_err();
+        assert!(err.contains("heartbeat"), "{err}");
     }
 
     #[test]
-    fn the_heartbeat_refuses_to_contradict_itself() {
-        assert!(Heartbeat::default().checked().is_ok());
-        assert!(
-            Heartbeat {
-                probe_ms: 5_000,
-                dead_ms: 5_000
-            }
-            .checked()
-            .is_err()
-        );
-        assert!(
-            Heartbeat {
-                probe_ms: 0,
-                dead_ms: 10_000
-            }
-            .checked()
-            .is_err()
+    fn a_zero_window_is_not_a_window() {
+        assert!(DeadWindow { dead_ms: 0 }.checked().is_err());
+        assert_eq!(
+            DeadWindow { dead_ms: 10_000 }.checked(),
+            Ok(DeadWindow { dead_ms: 10_000 })
         );
     }
 }
