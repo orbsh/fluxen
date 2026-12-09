@@ -36,7 +36,7 @@ COPY assets ./assets
 # sources are what `trunk build` compiles below. Their deployed media is excluded by `.dockerignore`
 # and refetched by the steps that follow.
 
-# Seven build inputs the repo does not carry — all gitignored (media addresses in
+# Eight build inputs the repo does not carry — all gitignored (media addresses in
 # assets/modules/*/README.md, module recipes in the Cargo.toml / module headers):
 #
 #  * the glTF models the examples point at (`/assets/3dbrowser/*.glb`), taken
