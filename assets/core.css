@@ -1560,7 +1560,7 @@
 
 /* ---- The sketch skin (ADR 0038 §3-4) ----------------------------------------------
    The producer sets the `skin` option when it builds a page; the option is mirrored onto
-   `html[data-<member>]` of the page's option slot. A skin is core state (it lives with the `.is-*` family in
+   `[data-<member>]` of the instance's root element (ADR 0062 §5: a page may hold several regions). A skin is core state (it lives with the `.is-*` family in
    `utilities`), so it belongs on the core side: `custom.css` is the page's own layer,
    there to override the look, not where the core grows things.
 
@@ -1573,7 +1573,7 @@
    there, and layer order decides before specificity — in `components` even a more specific
    selector would lose. */
 @layer utilities {
-    html[data-sketch="true"] {
+    [data-sketch="true"] {
         --round: 0;
         --input-round: 0;
         /* The skin draws edges; it does not paint panels. A hand-drawn box on tinted paper would be a filled
@@ -1583,7 +1583,7 @@
 
     /* Whatever drew a border and has its drawing in place drops the painted edge: the space stays (the
        border width is still reserved), so the box does not move a pixel. */
-    html[data-sketch="true"] [data-rough="ready"] {
+    [data-sketch="true"] [data-rough="ready"] {
         border-color: transparent;
     }
 
@@ -1597,7 +1597,7 @@
     /* In the skin the host IS the field's box, so it takes the field's place in the layout: a block-level
        flex box, not an inline one. An inline host shrink-wraps its child, and since the drawing follows the
        host, every field drew itself at the width of its intrinsic content and called that its size. */
-    html[data-sketch="true"] .rough-host {
+    [data-sketch="true"] .rough-host {
         position: relative;
         display: flex;
     }
@@ -1605,16 +1605,16 @@
     /* A switch is the one field that does NOT take the width it is offered: it is a box of its own size,
        centred in whatever it sits in. `flex: 0 0 auto` stops a row from growing it, `align-self` stops a
        column from stretching it, and the child keeps the square its component rule asks for. */
-    html[data-sketch="true"] .rough-host.is-checkbox {
+    [data-sketch="true"] .rough-host.is-checkbox {
         display: inline-flex;
         width: fit-content;
         flex: 0 0 auto;
         align-self: center;
     }
 
-    html[data-sketch="true"] .rough-host > input,
-    html[data-sketch="true"] .rough-host > textarea,
-    html[data-sketch="true"] .rough-host > select {
+    [data-sketch="true"] .rough-host > input,
+    [data-sketch="true"] .rough-host > textarea,
+    [data-sketch="true"] .rough-host > select {
         flex: 1 1 auto;
         min-width: 0;
         width: 100%;
@@ -1622,7 +1622,7 @@
         font-size: inherit;
     }
 
-    html[data-sketch="true"] .rough-host.is-checkbox > input {
+    [data-sketch="true"] .rough-host.is-checkbox > input {
         flex: 0 0 auto;
         width: 1.15em;
         height: 1.15em;
@@ -1632,18 +1632,18 @@
        thing a pen cannot draw, so the skin answers in the only vocabulary it has: the box drawn a second time,
        two pixels down and right, in a lighter ink — the way wired.js does it, and the reason nothing in the
        skin is blurred. Hover lifts it one step further, which is what the soft pair does too. */
-    html[data-sketch="true"] svg.rough g.shadow {
+    [data-sketch="true"] svg.rough g.shadow {
         transform: translate(2px, 2px);
         opacity: 0.35;
     }
 
-    html[data-sketch="true"] .button:hover > svg.rough g.shadow {
+    [data-sketch="true"] .button:hover > svg.rough g.shadow {
         transform: translate(4px, 4px);
     }
 
     /* …and the painted offset goes where the pen already draws one: a box holds one shadow, not two. */
-    html[data-sketch="true"] :is(.is-border, .button, .picker).is-shadow,
-    html[data-sketch="true"] .rough-host .is-shadow {
+    [data-sketch="true"] :is(.is-border, .button, .picker).is-shadow,
+    [data-sketch="true"] .rough-host .is-shadow {
         box-shadow: none;
     }
 
@@ -1652,17 +1652,17 @@
        `clip-path` (measured: both parse, neither paints, the thumb stays a solid slab). What the thumb IS under
        the pen is a squashed tape: a sawtooth whose folds stay around 30°, walked once and repeated, never
        stretched (a stretched sawtooth is one long diagonal). */
-    html[data-sketch="true"] ::-webkit-scrollbar {
+    [data-sketch="true"] ::-webkit-scrollbar {
         width: 12px;
         height: 12px;
     }
 
-    html[data-sketch="true"] ::-webkit-scrollbar-track,
-    html[data-sketch="true"] ::-webkit-scrollbar-corner {
+    [data-sketch="true"] ::-webkit-scrollbar-track,
+    [data-sketch="true"] ::-webkit-scrollbar-corner {
         background: transparent;
     }
 
-    html[data-sketch="true"] ::-webkit-scrollbar-button {
+    [data-sketch="true"] ::-webkit-scrollbar-button {
         display: none;
         width: 0;
         height: 0;
@@ -1672,8 +1672,8 @@
        same walk along it — turned, not redrawn (`--rough-strip` / `--rough-strip-hz` come from one seed). The
        `:vertical`/`:horizontal` words are what tells the two apart: there is no separate thumb pseudo-element per
        axis. Each orientation also gets two inks, since a background image cannot read `--fg`. */
-    html[data-sketch="true"]::-webkit-scrollbar-thumb:vertical,
-    html[data-sketch="true"] ::-webkit-scrollbar-thumb:vertical {
+    [data-sketch="true"]::-webkit-scrollbar-thumb:vertical,
+    [data-sketch="true"] ::-webkit-scrollbar-thumb:vertical {
         min-height: 24px;
         background-color: transparent;
         /* The drawing itself comes from Rust, a fresh walk on every load; the flat sawtooth here is what a host
@@ -1683,8 +1683,8 @@
         background-size: 100% var(--rough-strip-h, 2px);
     }
 
-    html[data-sketch="true"]::-webkit-scrollbar-thumb:horizontal,
-    html[data-sketch="true"] ::-webkit-scrollbar-thumb:horizontal {
+    [data-sketch="true"]::-webkit-scrollbar-thumb:horizontal,
+    [data-sketch="true"] ::-webkit-scrollbar-thumb:horizontal {
         min-width: 24px;
         background-color: transparent;
         background-image: var(--rough-strip-hz, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='12'%3E%3Cpath fill='none' stroke='%232e2e2e' stroke-width='1.2' stroke-linejoin='round' stroke-linecap='round' d='M0 10 L1 2 L2 10'/%3E%3C/svg%3E"));
@@ -1693,13 +1693,13 @@
     }
 
     @media (prefers-color-scheme: dark) {
-        html[data-sketch="true"]::-webkit-scrollbar-thumb:vertical,
-        html[data-sketch="true"] ::-webkit-scrollbar-thumb:vertical {
+        [data-sketch="true"]::-webkit-scrollbar-thumb:vertical,
+        [data-sketch="true"] ::-webkit-scrollbar-thumb:vertical {
             background-image: var(--rough-strip-dark, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='2'%3E%3Cpath fill='none' stroke='%23f2f2f2' stroke-width='1.2' stroke-linejoin='round' stroke-linecap='round' d='M10 0 L2 1 L10 2'/%3E%3C/svg%3E"));
         }
 
-        html[data-sketch="true"]::-webkit-scrollbar-thumb:horizontal,
-        html[data-sketch="true"] ::-webkit-scrollbar-thumb:horizontal {
+        [data-sketch="true"]::-webkit-scrollbar-thumb:horizontal,
+        [data-sketch="true"] ::-webkit-scrollbar-thumb:horizontal {
             background-image: var(--rough-strip-hz-dark, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='12'%3E%3Cpath fill='none' stroke='%23f2f2f2' stroke-width='1.2' stroke-linejoin='round' stroke-linecap='round' d='M0 10 L1 2 L2 10'/%3E%3C/svg%3E"));
         }
     }
@@ -1708,24 +1708,23 @@
        silently switch the pseudo-elements OFF — a page in that mode cannot be drawn on at all, which is why
        the zigzag first came out as a plain thin slab (measured). So the skin hands them back to the UA, and
        Gecko — which never had the pseudo-elements — gets its thin ink bar instead, inside the guard. */
-    html[data-sketch="true"],
-    html[data-sketch="true"] body {
+    /* `scrollbar-*` properties inherit, so naming the instance's root reaches every scroller inside it. */
+    [data-sketch="true"] {
         scrollbar-width: auto;
         scrollbar-color: auto;
     }
 
     @supports not selector(::-webkit-scrollbar) {
-        html[data-sketch="true"],
-        html[data-sketch="true"] body {
+        [data-sketch="true"] {
             scrollbar-width: thin;
             scrollbar-color: var(--fg) transparent;
         }
     }
 
 
-    html[data-sketch="true"] .rough-host[data-rough="ready"] > input,
-    html[data-sketch="true"] .rough-host[data-rough="ready"] > textarea,
-    html[data-sketch="true"] .rough-host[data-rough="ready"] > select {
+    [data-sketch="true"] .rough-host[data-rough="ready"] > input,
+    [data-sketch="true"] .rough-host[data-rough="ready"] > textarea,
+    [data-sketch="true"] .rough-host[data-rough="ready"] > select {
         border-color: transparent;
     }
 
@@ -1743,15 +1742,15 @@
        nearest positioned ancestor, so without it the drawing lands wherever the page's flow put it — three cards
        came out as one long rule across the width of the page (measured). `is-card` also needs `overflow: visible`
        for the same reason as a border: a pen may spill. */
-    html[data-sketch="true"] .is-border,
-    html[data-sketch="true"] .is-card,
-    html[data-sketch="true"] .picker,
-    html[data-sketch="true"] .button {
+    [data-sketch="true"] .is-border,
+    [data-sketch="true"] .is-card,
+    [data-sketch="true"] .picker,
+    [data-sketch="true"] .button {
         position: relative;
         overflow: visible;
     }
 
-    html[data-sketch="true"] svg.rough {
+    [data-sketch="true"] svg.rough {
         position: absolute;
         inset: 0;
         overflow: visible;
@@ -1761,14 +1760,14 @@
     /* The pen: no fill, coloured by `currentColor` (whatever the page gave this box), rounded
        ends, and no concrete colour written here. Each element is traced twice by the module,
        so 1px is a pencil gone over rather than a hairline. */
-    html[data-sketch="true"] svg.rough path {
+    [data-sketch="true"] svg.rough path {
         fill: none;
         stroke: currentColor;
         stroke-linecap: round;
         stroke-linejoin: round;
     }
 
-    html[data-sketch="true"] svg.rough path.edge {
+    [data-sketch="true"] svg.rough path.edge {
         stroke-width: 0.75px;
     }
 
@@ -1776,12 +1775,12 @@
        outside the edge, retraced the same way — the line barely gains weight instead of turning
        into a frame. Hidden until the box says `selected` (or `active`), which the stylesheet can
        see for itself; nothing has to watch the class from script. */
-    html[data-sketch="true"] svg.rough path.mark {
+    [data-sketch="true"] svg.rough path.mark {
         stroke-width: 1px;
         opacity: 0;
     }
 
-    html[data-sketch="true"] .is-border.selected > svg.rough path.mark {
+    [data-sketch="true"] .is-border.selected > svg.rough path.mark {
         opacity: 1;
     }
 
@@ -1789,17 +1788,17 @@
        `clip-path` glyph — a second hand in the middle of a hand-drawn box. It rides in the layer like
        everything else and the stylesheet decides when it shows, because `:checked` is state CSS can see
        for itself; nothing watches the box from script. */
-    html[data-sketch="true"] svg.rough path.check {
+    [data-sketch="true"] svg.rough path.check {
         stroke-width: 1.1px;
         opacity: 0;
     }
 
-    html[data-sketch="true"] .rough-host > input[type="checkbox"]:checked ~ svg.rough path.check {
+    [data-sketch="true"] .rough-host > input[type="checkbox"]:checked ~ svg.rough path.check {
         opacity: 1;
     }
 
     /* …and the painted glyph goes, so the box holds one tick and not two. */
-    html[data-sketch="true"] .rough-host > input[type="checkbox"]::before {
+    [data-sketch="true"] .rough-host > input[type="checkbox"]::before {
         content: none;
     }
 }
