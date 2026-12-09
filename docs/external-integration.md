@@ -290,6 +290,10 @@ mount(document.getElementById('nav'),  { host: 'ops.example:443',  path: '/ui', 
 
 The other shape is one backend driving several regions — then it is ONE instance with several slot names, and the isolation is the address model (a region is a name, not a socket): one ordering, one page turn, and every region on that page belongs to the same producer's picture. Which shape you want is decided by one question: do these regions belong to the same producer or not.
 
+The address is a page fact, and it has exactly one owner. One page has one URL, so routing cannot be per region: the `popstate` listener belongs to the page, and it has to decide which handle the navigation is said on — telling both hands a monitoring backend a page it neither serves nor can answer for. The downward leg has the same shape: the reflux runtime's `mirror()` finds the path marker by id (`document.getElementById('reflux:path')`), so two producers drawing that marker means two writers to one address bar and the second producer's turns vanish without a word. A region that is not the address authority renders no path marker at all.
+
+None of these names are fluxen's. The renderer's contract stops at `Outflow.dest`, an opaque string it never interprets; `hello`, `nav` and `location` are host vocabulary, and the hosts do not even share a dialect — reflux registers `reflux:hello` / `reflux:nav` as its own builtin names (`reflux/reflux/dests.py` keeps "the framework's own names" apart from an app's), while prism speaks `location`, an event it gates by path (an anonymous device never puts one for an `auth` page on the plane) and answers with a not-found notice when no booth claims the path (prism ADR-0060). Nothing in the renderer knows any of them, which is also why two instances cannot be reconciled inside it: it hands out two handles, and which of them speaks for the address is the page's decision.
+
 ## 5. Worked example — prism, the venue
 
 Prism is a WS connection plane (gateway, identity, turns). Its renderer leg is `/channel`, and that leg
