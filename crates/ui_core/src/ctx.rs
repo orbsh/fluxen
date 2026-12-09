@@ -416,17 +416,15 @@ impl Ctx {
         }
     }
 
-    /// Mirror the option slot onto the document root as `data-<member>` (ADR 0038 §3): one effect for the slot,
-    /// one attribute per scalar member of the effective value. A member that goes away takes its attribute with
-    /// it, and an attribute this never wrote is never touched.
-    pub fn mirror_config(&self) {
-        let Some(root) = web_sys::window()
-            .and_then(|w| w.document())
-            .and_then(|d| d.document_element())
-        else {
-            tracing::warn!("mirror_config: no document root to mirror onto");
-            return;
-        };
+    /// Mirror the option slot onto **this instance's root element** as `data-<member>` (ADR 0038 §3, ADR 0062 §5):
+    /// one effect for the slot, one attribute per scalar member of the effective value. A member that goes away
+    /// takes its attribute with it, and an attribute this never wrote is never touched.
+    ///
+    /// The root is handed in, not looked up: a page may hold several instances (one per region), and a skin is the
+    /// drawing's — writing it to `document.documentElement` made the last region to change options repaint every
+    /// other region's drawing. The element is the same one the host mounted into, so `[data-<member>]` scopes the
+    /// skin to that region's subtree and its own scrollers.
+    pub fn mirror_config(&self, root: web_sys::Element) {
         let ctx = self.clone();
         let written: std::rc::Rc<std::cell::RefCell<std::collections::HashSet<String>>> =
             Default::default();

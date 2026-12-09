@@ -432,6 +432,9 @@ fn boot(
 
     // The UnmountHandle returned by mount_to unmounts the view when dropped — `let _ =` tears the UI down as soon as it mounts
     // (the symptom is exactly "ws works but the UI is blank"). It must be forgotten to live for the whole app lifetime.
+    // The instance's root, kept before `mount_to` consumes the element: the config mirror and the pen write
+    // their attributes and custom properties here, not on the document (ADR 0062 §5).
+    let region = el.clone();
     leptos::mount::mount_to(el, move || {
         // Must be assembled inside the Leptos runtime: `Ctx::new` uses Executor::spawn_local, and calling
         // it before mount_to panics ("before a global executor was initialized").
@@ -448,13 +451,14 @@ fn boot(
             ctx.hooks.create = Some(create_observer(id));
         }
         ctx.set_config_slot(boot.config.clone());
-        // Mirror page options onto the document root (ADR 0038 §3): things like `skin` are sent down when the producer builds the page,
-        // and CSS only looks at `html[data-<name>]`. One line of assembly; a host swapping the boot does the same one line.
-        ctx.mirror_config();
+        // Mirror options onto THIS instance's root (ADR 0038 §3 as amended by ADR 0062 §5): `skin` is sent down
+        // when the producer builds the page, and CSS looks at `[data-<name>]` in the region's subtree. One line of
+        // assembly; a host swapping the boot does the same one line, with its own element.
+        ctx.mirror_config(region.clone().unchecked_into());
         // The skin's scrollbar is a drawing, and a drawing is not a config attribute: the pen keeps its own
         // custom properties in step with `sketch` (ui_core's `rough`). One line here; a host that writes its own
         // boot calls the same function, or leaves it out and gets the stylesheet's flat fallback.
-        ui_core::rough::watch_skin(&ctx);
+        ui_core::rough::watch_skin(&ctx, region.clone().unchecked_into());
         publish_page_send(ctx.clone());
         // Reactive root: rebuilt only when the layout changes
         move || {

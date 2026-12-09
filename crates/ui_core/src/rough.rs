@@ -298,12 +298,12 @@ pub fn scroll_strip_horizontal(seed: u64, ink: &str) -> String {
     strip_svg(&strip_walk(seed), ink, seed, true)
 }
 
-/// Hand the strips to CSS as custom properties on the document root: four inks (a background image cannot read
+/// Hand the strips to CSS as custom properties on the instance's root: four inks (a background image cannot read
 /// `--fg`, so each orientation carries its own copy per scheme) and the tile length, because CSS cannot measure an
 /// image it only repeats.
 pub fn paint_scroll_strip(root: &web_sys::Element) {
     let Some(el) = root.dyn_ref::<web_sys::HtmlElement>() else {
-        tracing::warn!("scroll strip: the document root is not an HTML element");
+        tracing::warn!("scroll strip: the mount element is not an HTML element");
         return;
     };
     let seed = (js_sys::Math::random() * u64::MAX as f64) as u64 | 1;
@@ -326,18 +326,14 @@ pub fn paint_scroll_strip(root: &web_sys::Element) {
     style.set_property("--rough-strip-h", "160px").ok();
 }
 
-/// Keep the strip in step with the page's own options. The pen watches `sketch` itself rather than being called
+/// Keep the strip in step with this instance's options. The pen watches `sketch` itself rather than being called
 /// from the boot's config mirroring: mirroring attributes and painting a drawing are two different jobs, and the
 /// drawing is this module's. A host that writes its own boot calls this once, beside `Ctx::mirror_config`; a
 /// host that does not still has the flat fallback tile in the stylesheet.
-pub fn watch_skin(ctx: &Ctx) {
-    let Some(root) = web_sys::window()
-        .and_then(|w| w.document())
-        .and_then(|d| d.document_element())
-    else {
-        tracing::warn!("scroll strip: no document root to paint onto");
-        return;
-    };
+///
+/// The element is the instance's root, the same one `Ctx::mirror_config` writes attributes on: the custom
+/// properties are inherited, so a region paints its own scrollers and leaves another region's alone.
+pub fn watch_skin(ctx: &Ctx, root: web_sys::Element) {
     let ctx = ctx.clone();
     Effect::new(move |_| {
         if matches!(ctx.config_get("sketch"), Some(Value::Bool(true))) {
