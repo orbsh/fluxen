@@ -432,6 +432,10 @@ fn interval_(
     }
 
     let open = RwSignal::new(false);
+    // Which candidate the pointer is on, as an INDEX — the fill is a count from the chip outward, so
+    // it follows the order the notches are laid in, not their values (a signed ladder's first notch
+    // is -2 and its second -1, and both are "one more than the last").
+    let hover = RwSignal::new(None::<usize>);
     // The chip's rect, unrounded: a half pixel is a visible nudge on a 20px sign.
     let at = RwSignal::new(None::<(f64, f64, f64, f64)>);
     // Which side the rest of the ladder grows on. Reset per opening, then decided by measurement.
@@ -441,9 +445,12 @@ fn interval_(
     // beside the sign rather than in it. The sign has no room for a minus, and drawing it outside
     // means it never changes the notch's box: at the top of a bar there is no space above, and the
     // row must be cut off there rather than pushed down.
-    let notch: Arc<dyn Fn(Option<f64>) -> AnyView + Send + Sync> = Arc::new({
+    let notch: Arc<dyn Fn(Option<f64>, bool) -> AnyView + Send + Sync> = Arc::new({
         let unit = unit.clone();
-        move |value: Option<f64>| {
+        // `show` is the head's number. The candidates carry none: they are read by where they sit
+        // and by how many of them are lit, and a column of five digits under a chip that already
+        // says the value is the same fact said three times.
+        move |value: Option<f64>, show: bool| {
             let glyph = if unit.trim_start().starts_with('<') {
                 view! { <span class="unit" inner_html=unit.clone()></span> }.into_any()
             } else {
@@ -451,7 +458,9 @@ fn interval_(
             };
             let negative = value.is_some_and(|v| v < 0.0);
             let number = value.map(|v| display_number(v.abs()));
-            let mark = number.map(|n| view! { <b>{n}</b> }.into_any());
+            let mark = number
+                .filter(|_| show)
+                .map(|n| view! { <b>{n}</b> }.into_any());
             let sign = negative.then(|| view! { <i class="sign">"-"</i> }.into_any());
             view! {
                 <span class="notch">
@@ -489,7 +498,7 @@ fn interval_(
         Arc::new(move || {
             // Cloned per call: the click handler owns its copy, or this closure could run once.
             let write = write.clone();
-            let n = notch(slot.get());
+            let n = notch(slot.get(), true);
             view! {
                 <span
                     class="notch head"
@@ -516,18 +525,25 @@ fn interval_(
         let values = values.clone();
         move || {
             let current = slot.get();
+            // How many notches are lit when the pointer is elsewhere: the ones up to the value, the
+            // same way a rating reads.
+            let resting = current
+                .and_then(|c| values.iter().position(|v| *v == c))
+                .map_or(0, |i| i + 1);
             let picks = values
                 .iter()
                 .copied()
-                .map(|v| {
-                    let n = notch(Some(v));
+                .enumerate()
+                .map(|(i, v)| {
+                    let n = notch(Some(v), false);
                     let write = write.clone();
                     let on = Some(v) == current;
                     view! {
                         <span
                             class="notch pick"
-                            class:on=on
+                            class:lit=move || i < hover.get().map_or(resting, |h| h + 1)
                             title=display_number(v)
+                            on:mouseenter=move |_: web_sys::MouseEvent| hover.set(Some(i))
                             on:click=move |ev: web_sys::MouseEvent| {
                                 ev.stop_propagation();
                                 // The same number again is the way back to no choice at all.
@@ -540,7 +556,14 @@ fn interval_(
                     .into_any()
                 })
                 .collect::<Vec<_>>();
-            view! { <span class="picker-ladder">{picks}</span> }
+            view! {
+                <span
+                    class="picker-ladder"
+                    on:mouseleave=move |_: web_sys::MouseEvent| hover.set(None)
+                >
+                    {picks}
+                </span>
+            }
         }
     };
 
@@ -678,7 +701,7 @@ fn interval_(
                 class="picker-chip"
                 style="display: inline-flex; align-items: center; cursor: pointer;"
             >
-                {move || notch(slot.get())}
+                {move || notch(slot.get(), true)}
             </span>
         }
     };

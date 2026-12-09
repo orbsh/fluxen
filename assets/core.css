@@ -687,18 +687,17 @@
                 flex-direction: column;
             }
 
+            /* No padding and no gap: the rungs touch, so the run of lit ones reads as one bar of
+               ink rather than five separate marks. */
             .notch.pick {
                 cursor: pointer;
-                /* Dimmed by INK, not by opacity: the number is the card showing through the sign, so
-                   fading the whole notch would fade the number out of existence — which is exactly
-                   what a faded ladder of icons looks like. */
+                padding: 0;
+                /* The candidates carry no number: "how much" is said by how many of them are lit, and
+                   the lit run is the one from the chip out to the pointer (or out to the value). */
                 color: var(--muted);
 
-                &:hover,
-                &.on {
-                    color: var(--fg);
-                    background: var(--wash);
-                    border-radius: 4px;
+                &.lit {
+                    color: var(--accent);
                 }
             }
 
