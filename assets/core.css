@@ -591,6 +591,36 @@
         & .selected {
             background: var(--wash);
         }
+
+        /* A slider and a switch are the same node under another kind (ADR 0050 §three), and neither is
+           a column of rows: the handle is the value and the readout is its spelling. The `> * > *` hover
+           above is written for menu rows, so both opt out of it — a range input has no hover state of its
+           own to give, and a checkbox that washed its box on hover would look half-ticked. */
+        &:is(.is-slider, .is-switch) > * {
+            cursor: default;
+
+            &:hover {
+                background-color: transparent;
+            }
+        }
+    }
+
+    :where(.picker.is-slider) {
+        align-items: center;
+        gap: 8px;
+
+        & > input[type="range"] {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        /* Tabular figures: the readout is a number that changes under the thumb, and proportional
+           digits make it twitch sideways while it does. */
+        & > .value {
+            font-variant-numeric: tabular-nums;
+            min-width: 3ch;
+            text-align: right;
+        }
     }
 
     /* `tiles` (ADR 0031 §4): one container for a slot's items. `dir` says which way the ITEMS flow,

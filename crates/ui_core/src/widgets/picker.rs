@@ -4,11 +4,14 @@ use crate::hooks::{
     field_changed, locked, use_common_css, use_source_list, use_source_untracked, value_of,
 };
 use crate::rough;
-use accrete::{AccreteOps, Dir, Picker, classify::Classify};
+use accrete::{
+    AccreteOps, Dir, Picker, PickerBare, PickerKind, PickerStated, classify::Classify,
+};
 use leptos::ev;
 use leptos::html::*;
 use leptos::prelude::*;
 use serde_json::{Value, to_value};
+use wasm_bindgen::JsCast;
 
 /// A picker's menu (ADR 0031 §2): the rows come from a list plane, the current choice from `source`, and the choice
 /// goes out through the enclosing `loom` (ADR 0032) when there is a `tag`.
@@ -20,6 +23,18 @@ use serde_json::{Value, to_value};
 /// - `dir` — the rows run `row` (a row of buttons) or `col` (the default list).
 /// - `multiple` — several keys may be chosen; the field then packs the list of them instead of one.
 pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
+    // ADR 0050 §three: `kind` names the COMPONENT, not a form of one. A switch is not a menu with two
+    // rows and a slider is not a menu of numbers, so neither goes through the row machinery below.
+    match accrete.kind.clone() {
+        Some(PickerKind::Stated(PickerStated::Number { min, max, step })) => {
+            return slider_(accrete, ctx, min, max, step);
+        }
+        Some(PickerKind::Bare(PickerBare::Bool)) => return switch_(accrete, ctx),
+        // Absent is a menu, and so is a `text` kind (ADR 0049's three shapes are about how a menu is
+        // laid out, not about which component it is).
+        _ => {}
+    }
+
     let ctx = ctx.clone();
     let attrs = accrete.attrs.clone().unwrap_or_default();
     let folded = attrs.expand.unwrap_or(false);
@@ -194,6 +209,191 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     }
 }
 
+/// The readout's spelling: an integral float prints without its `.0`, so a choice of `18` reads as `18`
+/// rather than as the JSON spelling `18.0` (the same rule `input`'s number box follows).
+fn display_number(n: f64) -> String {
+    if n.fract() == 0.0 && n.abs() < 1e15 {
+        format!("{}", n as i64)
+    } else {
+        format!("{n}")
+    }
+}
+
+/// The name the hand draws by: the tag if it has one, else the id — the same rule as `input`'s seed.
+fn seed_of(accrete: &Picker) -> Option<&str> {
+    accrete.tag.as_deref().or(accrete.id.as_deref())
+}
+
+/// A slider (ADR 0050 §three): `kind: {type: number, min, max, step?}`.
+///
+/// The element is a native range input, because the interval IS the control's declaration: the browser
+/// clamps to it, and the keyboard (arrows, Home/End) and the touch drag come for free rather than from
+/// us. `step: None` is `step="any"` — a smooth drag, no detents; HTML refuses a step of zero, which is
+/// why a declared `0` was read back as `None` before it ever reached this function.
+///
+/// A drag writes the loom's copy on every move, the way typing does, and whether a move is also a SEND
+/// is the loom's decision (`emit`) — never the field's.
+fn slider_(accrete: Picker, ctx: &Ctx, min: f64, max: f64, step: Option<f64>) -> AnyView {
+    let ctx = ctx.clone();
+    let tag = accrete.tag.clone().filter(|t| !t.is_empty());
+    let field = tag
+        .as_ref()
+        .and_then(|t| ctx.loom.as_ref().and_then(|b| b.field(t)));
+    // A picker carries no `emit` of its own: a menu row is a click and sends at once. A DRAG is a
+    // stream of moves, so it takes the loom's default timing (`None` = the 250 ms debounce, ADR 0032
+    // §8) rather than one frame per pixel.
+
+    // A slider has to show A number, and the interval says which ones are legal: the field's value, else
+    // the source literal, else the bottom of the range — never a value outside it.
+    let initial = match field {
+        Some(sig) => sig.get_untracked().as_f64(),
+        None => value_of(&ctx, accrete.get_source(), false).and_then(|v| v.as_f64()),
+    }
+    .unwrap_or(min)
+    .clamp(min, max);
+    let slot = RwSignal::new(initial);
+
+    if let Some(sig) = field {
+        // A write this control did not make (a reset, another writer) moves the handle. Writing the value
+        // the handle already shows is skipped, so following the signal this control writes costs no loop.
+        Effect::new(move |_| {
+            let Some(v) = sig.get().as_f64() else { return };
+            let v = v.clamp(min, max);
+            if (v - slot.get_untracked()).abs() > f64::EPSILON {
+                slot.set(v);
+            }
+        });
+    } else if tag.is_none() {
+        // Untagged = no uplink (ADR 0032 §2): the display can follow the source slot without echoing.
+        let src = accrete.get_source().cloned();
+        let ctx2 = ctx.clone();
+        Effect::new(move |_| {
+            if let Some(v) = value_of(&ctx2, src.as_ref(), true).and_then(|v| v.as_f64()) {
+                slot.set(v.clamp(min, max));
+            }
+        });
+    }
+
+    let drag = {
+        let ctx = ctx.clone();
+        let tag = tag.clone();
+        move |ev: web_sys::Event| {
+            // A spent loom (ADR 0032 §7) refuses the send, and the handle must not look like it landed.
+            if locked(ctx.loom.as_ref()) {
+                return;
+            }
+            let Some(target) = ev.target() else { return };
+            let Some(el) = target.dyn_ref::<web_sys::HtmlInputElement>() else {
+                return;
+            };
+            let v = el.value_as_number().clamp(min, max);
+            slot.set(v);
+            if let (Some(sig), Some(name)) = (field, tag.clone()) {
+                sig.set(Value::from(v));
+                field_changed(&ctx, ctx.loom.as_ref(), &name, None);
+            }
+        }
+    };
+
+    let disabled_ctx = ctx.clone();
+    let el = input()
+        .r#type("range")
+        .class("slider")
+        .attr("min", min.to_string())
+        .attr("max", max.to_string())
+        .attr(
+            "step",
+            match step {
+                Some(s) => s.to_string(),
+                None => "any".to_string(),
+            },
+        )
+        .attr(
+            "disabled",
+            move || locked(disabled_ctx.loom.as_ref()).then_some(""),
+        )
+        .prop("value", move || slot.get().to_string())
+        .on(ev::input, drag)
+        .into_any();
+
+    let readout = span()
+        .class("value muted")
+        .child(move || display_number(slot.get()))
+        .into_any();
+
+    let layer = rough::drawn_border(&ctx, accrete.id.as_deref());
+    div()
+        .class("picker is-slider flex")
+        .child(el)
+        .child(readout)
+        .child(layer)
+        .into_any()
+}
+
+/// A switch (ADR 0050 §three): `kind: bool`. Two values and nothing to declare, so the element carries the
+/// whole contract — a checkbox, whose `checked` IS the value (which is why a switch can follow the source
+/// slot: writing it is idempotent).
+fn switch_(accrete: Picker, ctx: &Ctx) -> AnyView {
+    let ctx = ctx.clone();
+    let tag = accrete.tag.clone().filter(|t| !t.is_empty());
+    let field = tag
+        .as_ref()
+        .and_then(|t| ctx.loom.as_ref().and_then(|b| b.field(t)));
+    let initial = match field {
+        Some(sig) => sig.get_untracked().as_bool(),
+        None => value_of(&ctx, accrete.get_source(), false).and_then(|v| v.as_bool()),
+    }
+    .unwrap_or(false);
+    let slot = RwSignal::new(initial);
+
+    if let Some(sig) = field {
+        Effect::new(move |_| slot.set(sig.get().as_bool().unwrap_or(false)));
+    } else {
+        let src = accrete.get_source().cloned();
+        let ctx2 = ctx.clone();
+        Effect::new(move |_| {
+            if let Some(v) = value_of(&ctx2, src.as_ref(), true) {
+                slot.set(v.as_bool().unwrap_or(false));
+            }
+        });
+    }
+
+    let toggle = {
+        let ctx = ctx.clone();
+        let tag = tag.clone();
+        move |ev: web_sys::Event| {
+            if locked(ctx.loom.as_ref()) {
+                return;
+            }
+            let Some(target) = ev.target() else { return };
+            let Some(el) = target.dyn_ref::<web_sys::HtmlInputElement>() else {
+                return;
+            };
+            let on = el.checked();
+            slot.set(on);
+            if let (Some(sig), Some(name)) = (field, tag.clone()) {
+                sig.set(Value::Bool(on));
+                // A flip is already discreet: no window to wait for, like a click on a menu row.
+                field_changed(&ctx, ctx.loom.as_ref(), &name, Some(accrete::Emit::IMMEDIATE));
+            }
+        }
+    };
+
+    let disabled_ctx = ctx.clone();
+    let el = input()
+        .r#type("checkbox")
+        .class("is-switch")
+        .prop("checked", move || slot.get())
+        .attr(
+            "disabled",
+            move || locked(disabled_ctx.loom.as_ref()).then_some(""),
+        )
+        .on(ev::change, toggle)
+        .into_any();
+
+    rough::field_host(&ctx, seed_of(&accrete), true, el)
+}
+
 /// The option rows as view nodes: all of them, or (for a folded select's face) only the chosen ones.
 #[allow(clippy::too_many_arguments)]
 fn row_views(
@@ -305,8 +505,17 @@ pub fn clicked(keys: &[String], key: &str, multiple: bool) -> Vec<String> {
 
 #[cfg(test)]
 mod picker_tests {
-    use super::{clicked, keys_of, pack};
+    use super::{clicked, display_number, keys_of, pack};
     use serde_json::{Value, json};
+
+    /// A slider's readout is the number a person set, not the JSON spelling of the float that carries
+    /// it: an interval of whole numbers would otherwise read `0`, `1.0`, `2.0`…
+    #[test]
+    fn a_slider_reads_the_number_not_its_float_spelling() {
+        assert_eq!(display_number(18.0), "18");
+        assert_eq!(display_number(-3.0), "-3");
+        assert_eq!(display_number(1.5), "1.5");
+    }
 
     #[test]
     fn a_click_replaces_or_toggles() {
