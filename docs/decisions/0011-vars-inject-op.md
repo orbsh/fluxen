@@ -1,4 +1,4 @@
-# ADR 0011: 远程 Vars 注入——vals 平面的受控写入口
+# ADR 0011: 远程 Vars 注入——`vals` 表的受控写入口
 
 状态：**已撤除**（2026-11-24）。ADR 0031 §2 下的删除令由 ADR 0038 执行：`inject`、`InjectOp`、消费臂、同值守卫、单测与 `examples/yaml/00.inject.yaml` 全部删除；远端不再有写页面值的门，页面级选项改由独立的 `config` 命名空间承载。下面保留原接受记录。
 日期：2026-10-02
@@ -6,7 +6,7 @@
 
 ## 背景
 
-`vals`（local 平面，裸 Value 槽）自 ADR 0008 分出来之后只有一个写者：浏览器内的 `Ctx::emit` Local 分支（ctx.rs）。layout / data / list 三个平面都有远程写入口（create / set / append / remove / patch 按平面寻址），vals 没有。
+`vals` 表（裸 Value 槽）自 ADR 0008 分出来之后只有一个写者：浏览器内的 `Ctx::emit` Local 分支（ctx.rs）。`layout` 根树与 `data` / `list` 两张表都有远程写入口（create / set / append / remove / patch 按落点寻址），`vals` 没有。
 
 两个真实需求把它逼出来了：
 
@@ -21,7 +21,7 @@ ADR 0008 §5 把"双向同步"列为独立后置单元，理由是"需要 origin
 
 ```rust
 pub struct InjectOp {
-    pub slot: String,                 // vals 平面键（= 频道名）
+    pub slot: String,                 // `vals` 表键（= 频道名）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub event: Option<String>,        // 包装对象的事件名，缺省 = slot
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -32,19 +32,19 @@ pub struct InjectOp {
 
 - 载荷就是 ADR 0010 的 `Outflow {event, id?, data}`（content/src/lib.rs:52），逐字段落在 op 上，不套 `value` 外壳：`slot` 选键，其余三字段就是包装对象的字段。订阅方（`kind: local, slot, path`）看到的形状与浏览器自己 emit 写入的完全一致——"这次切换是谁写的"在订阅方不可分辨，这正是要的性质。
 - `event` 缺省 = slot 名，与本地落点一致（今天写作 `sink` 的 `scope: local`，`dest` 就是槽名；槽即频道）。
-- 该变体不泛型：`Content<T>` 的其它变体携带 T，而 vals 平面的货币是裸 `serde_json::Value`（ADR 0008：事件数据不是展示形态），所以 `InjectOp.data` 是 `Value` 而非 T。两个平面的差异第一次落在类型上。
-- 不新增平面、不新增寻址语法、不新增开关：一个操作、dispatch 一个分支，写 `slot_for_value(slot)`（ctx.rs:196）。
+- 该变体不泛型：`Content<T>` 的其它变体携带 T，而 `vals` 表的货币是裸 `serde_json::Value`（ADR 0008：事件数据不是展示形态），所以 `InjectOp.data` 是 `Value` 而非 T。两张表的差异第一次落在类型上。
+- 不新增表、不新增寻址语法、不新增开关：一个操作、dispatch 一个分支，写 `slot_for_value(slot)`（ctx.rs:196）。
 
 ### 2. 写语义：整值覆盖 + 同值短路
 
-- 写必整值（与 emit 一致）：载荷即槽的新值，不做指针级增量——那是 data 平面的语义。
+- 写必整值（与 emit 一致）：载荷即槽的新值，不做指针级增量——那是 `data` 表的语义。
 - 同值短路：槽当前值与来值相等时跳过写入（不 set、不通知）。这是写读环的正面解法——生产端把收到的值回显回来时，环在第一跳终止。与 ADR 0008 §4"值槽是电平语义"一致（同值两次写订阅方看到的值不变），区别是这次连通知也不发。
 
 ### 3. 可观测性（不鼓励的模式必须显形）
 
 - 每次 inject 打一条日志（槽名 + 值）：状态变更必须可追溯。
 - 操作名 `inject` 自带成本信号：帧流与 stage console 里一眼可辨"这是强制注入"，不需要 flag、开关或权限位——选词优于加约束。
-- 文档口径：vals 的常态写者是浏览器；远程写只用于恢复与强制视图状态，数据展示一律走 data 平面。
+- 文档口径：vals 的常态写者是浏览器；远程写只用于恢复与强制视图状态，数据展示一律走 `data` 表。
 
 ### 4. wire 面同步（新增操作的固定清单）
 
@@ -63,7 +63,7 @@ pub struct InjectOp {
 
 ## Why Not（排除的通道形态）
 
-- 与 data 合并、统一更新：两个平面的货币（Accrete 展示节点 / 裸 Value）与写语义（指针增量 / 整值覆盖）结构性不同，合并只有两条路——让生产端在外部包一层 Accrete 信封（形状不再由事件定义，正是 ADR 0008/0010 拒绝的做法），或把 data 平面放宽成 Value（"这个值是展示节点还是裸通道"变成每个消费方都要分支的形状歧义，且快照再也无法判断哪些值该恢复）。用户 2026-10-02 的判据同此：合并后"没法区分事件还是视图"。
+- 与 data 合并、统一更新：两张表的货币（Accrete 展示节点 / 裸 Value）与写语义（指针增量 / 整值覆盖）结构性不同，合并只有两条路——让生产端在外部包一层 Accrete 信封（形状不再由事件定义，正是 ADR 0008/0010 拒绝的做法），或把 `data` 表放宽成 Value（"这个值是展示节点还是裸通道"变成每个消费方都要分支的形状歧义，且快照再也无法判断哪些值该恢复）。用户 2026-10-02 的判据同此：合并后"没法区分事件还是视图"。
 - 只做 dump/restore 一对专用操作（不做通用写）：强制视图状态是真实第二场景，且与 restore 同形（都是往 vals 灌一份包装对象），分成两条只会多一套语法。用户裁决是走专用通道，但通道本身是一种成本，故不加宽。
 - 另开 forced 子通道（组件显式 opt-in 才接受远程写）：订阅方就要区分"谁写的"，形状一致性丢失；"不鼓励"变成逐组件重复声明，成本更高。
 - 加 origin / epoch 标记：同值短路已经挡住最常见的回显环，交替值环（A→B→A）不是机制能解的，标记只是新增一个 wire 字段而把责任挪个位置。
@@ -77,7 +77,7 @@ pub struct InjectOp {
 
 ## 后果
 
-- 新增操作 = `dispatch_msg` 一个分支，写入 `slot_for_value(slot)`；三个既有平面与订阅侧零改动。
-- 强制视图状态从此在帧流里可见、可审计；数据展示仍走 data 平面，两个平面的边界不因这次扩展而模糊。
+- 新增操作 = `dispatch_msg` 一个分支，写入 `slot_for_value(slot)`；既有三张表与订阅侧零改动。
+- 强制视图状态从此在帧流里可见、可审计；数据展示仍走 `data` 表，两张表的边界不因这次扩展而模糊。
 - 快照/恢复的地基就位：恢复 = 若干 inject（+ 滚动回填），导出 = 一条上行载荷；后者需要渲染器读 DOM 私有状态，属下一个单元。
 - 交替值环是已知残余风险，靠文档标注与生产端自律，不靠机制。

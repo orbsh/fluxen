@@ -26,7 +26,7 @@
 1. `Influx<T> { slot, data }`：`set` 写具名数据槽；`create` 用 `slot: ""` 指向布局根——与 `patch` 的
    根约定同一个写法（`slot: ""` = 根），不再有两套。
 2. `AppendOp<T> { slot, position, data }`、`RemoveOp { slot, id }`、`PatchOp { slot, id?, path, op, value }`。
-3. `InjectOp { slot, event?, id?, data }` **当时不变**：它的 `slot` 是值平面的通道，`event` 才是被模拟
+3. `InjectOp { slot, event?, id?, data }` **当时不变**：它的 `slot` 是 `vals` 表的通道，`event` 才是被模拟
    的事件名（形状与 `Outflow` 一致，ADR 0011）。（`inject` 已由 ADR 0038 撤除，这一条只作当时的记录：
    它是"一个词一个意思"的反面证据——它本来就没混。）
 4. 破坏性变更，无别名：旧帧里的 `"event": "<槽名>"` 现在解不出来（`content` 的 op 不 deny 未知字段，
@@ -48,6 +48,6 @@
   "太乱"的那一条。文档不能修掉一个同词异义。
 - **改成 `name`／`key`／`address`**：`name` 在 `tmpl`（模板名）与 `id`（行身份）旁边照样含混；`key` 与
   `source`/`sink` 的键撞；`address` 太长且没说明"哪些东西有地址"。`slot` 是这个词在本仓已有的含义
-  （`ctx.slot_for_data`、`reflux` 的"槽"、DESIGN 的"四个平面"），换名是收敛不是发明。
+  （`ctx.slot_for_data`、`reflux` 的"槽"、DESIGN 的"根树与三张表"），换名是收敛不是发明。
 - **给 `create` 另设一个不带地址的变体**：`slot: ""` 已经是根的统一写法（`patch` 早就在用），多一个
   变体只是多一条要学的规则。

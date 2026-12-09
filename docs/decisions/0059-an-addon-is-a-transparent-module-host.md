@@ -49,7 +49,7 @@ value: { ... }
 - `payload` 只用于数据槽，不放可见页面子树。
 - `gen_dispatch` 遇到 `payload` 直接返回空视图；它不调用组件，不产生 DOM，也不进入布局。
 - `Addon` 从 `data` 槽读取 `payload.value`；`data.path` 对 `payload.value` 做 JSON Pointer 提取；内联数据仍可直接用 `data.default`。
-- slot 里装的仍然是 Accrete 节点，但 Addon 内部拿到的是纯 `Value`。不新增 value slot，也不让订阅端分叉处理两种平面。
+- slot 里装的仍然是 Accrete 节点，但 Addon 内部拿到的是纯 `Value`。不新增 `vals` 表，也不让订阅端分叉处理两类表。
 
 ### 3. 两个方向都在 Accrete 侧声明
 
@@ -61,7 +61,7 @@ value: { ... }
 
 ## 不做什么
 
-- 不增加 value slot / 第二种远程数据平面；`payload` 已经用同一套 slot 和订阅解决纯数据。
+- 不增加 `vals` 表 / 第二张远程 `data` 表；`payload` 已经用同一套 slot 和订阅解决纯数据。
 - 不接受 `canvas` 作为 `addon` 的别名；示例、测试和文档一次性迁移。
 - 不让 `Addon` 解释 `attrs` 或 `payload` 的语义；模块内部协议不属于 Accrete。
 

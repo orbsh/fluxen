@@ -37,7 +37,7 @@ transform / filter / contain 就会被困住；而"打开模态的是某条消�
 5. **dismiss 是本页瞬时状态**：点 layer 自身（`e.target === e.currentTarget`，即
    模糊区而非模态内容）时**清空所绑的槽**——显示与否本来就是"槽空否"一条规则，
    清空即关，不新造第二个掩蔽状态；槽空了，下次写入必是新值，"同值不写"
-   （ADR 0011）不会误挡重开。只写 local/data 平面，不上线协议。故 dismiss 需要
+   （ADR 0011）不会误挡重开。只写 `vals`/`data` 表，不上线协议。故 dismiss 需要
    槽绑定：inline default 的层无槽可清，只 warn。判等逻辑从 float.rs 搬过来。
 6. **切页不带走模态**：layer 与 pages 平级，页面切换不销毁它——这正是"挂在消息行里"
    给不了的（现状切页即丢）。

@@ -40,8 +40,8 @@ fn source_of(accrete: &Frame) -> Option<(Scope, String)> {
         .and_then(|b| b.slot.clone().map(|s| (b.scope, s)))
 }
 
-/// The tree a bound frame mirrors (ADR 0031 §1): `local`/`both` read the page's value plane and
-/// deserialize it; `remote`/`both`-fallback read the data plane's node. A local value that is not a
+/// The tree a bound frame mirrors (ADR 0031 §1): `local`/`both` read the `vals` table and
+/// deserialize it; `remote`/`both`-fallback read the `data` table's node. A local value that is not a
 /// tree warns and falls through to the far side (for `both`) or to the children.
 fn resolve_frame_source(
     scope: Scope,
@@ -291,7 +291,7 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     // animation in core.css — the element is rebuilt with the slot value, the animation replays itself, and no JS adds or removes classes.
     let inner_ctx = ctx.clone();
     (move || -> AnyView {
-        // ADR 0031 §1: `local`/`both` read the page's value plane (a tree, deserialized); `remote`/`both`-fallback read the data plane's node.
+        // ADR 0031 §1: `local`/`both` read the `vals` table (a tree, deserialized); `remote`/`both`-fallback read the `data` table's node.
         let local = if scope.local() {
             inner_ctx.slot_for_value(&source).get()
         } else {
@@ -360,7 +360,7 @@ mod tests {
 
     #[test]
     fn a_remote_frame_ignores_the_value_plane() {
-        // The value plane is present but `remote` must not read it.
+        // The `vals` table has a value but `remote` must not read it.
         let got = resolve_frame_source(Scope::Remote, Some(tree("draft")), None);
         assert!(got.is_none(), "remote reads only the data plane");
     }

@@ -198,7 +198,7 @@ Rows streamed into a rack should carry `id` — row identity (patch addressing
 and DOM keyed diff) are both keyed on it (see docs/PLAN.md conventions).
 
 Bind routing (ADR 0008): `kind: event` uplinks the action protocol;
-`kind: local { slot }` keeps the payload in-browser on the value plane
+`kind: local { slot }` keeps the payload in-browser in the `vals` table
 (`ctx.vals`), and any reading widget subscribes the same slot (optionally
 extracting by `path` — `kind: source` gained the same `path` for wire-shape
 pointers). `examples/yaml/14.local_routing.yaml` demonstrates the menu→header

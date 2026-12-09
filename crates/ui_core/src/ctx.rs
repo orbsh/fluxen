@@ -18,6 +18,11 @@ static TMPL: LazyLock<RwLock<accrete::template::Templates>> =
 
 /// Globally shared state container: owns layout, data, lists, and transport send/receive.
 ///
+/// The named tables follow one rule — **a table is named by what it holds**: `data` holds display
+/// nodes (`Accrete`), `list` holds rows, `vals` holds bare `Value`s; `layout` is one root and not a
+/// table. `scope: local` on a channel is therefore a DIRECTION (a write that never leaves the page),
+/// not another name for the `vals` table.
+///
 /// `loom` is the render-time environment: `loom_` injects its own
 /// `LoomState` and clones `Ctx` for the subtree, so ownership follows the
 /// clone chain; sibling branches each keep their own clone and cannot pollute
@@ -31,7 +36,7 @@ static TMPL: LazyLock<RwLock<accrete::template::Templates>> =
 /// (O(n²)). The row contents are shared, so changing a row needs `Arc::make_mut` (in place when exclusive, clone that row when shared).
 pub type ListSlot = RwSignal<std::sync::Arc<Vec<std::sync::Arc<Accrete>>>>;
 pub type DataSlot = RwSignal<Option<std::sync::Arc<Accrete>>>;
-/// Bare Value slot (ADR 0008 local plane): event data is not a display shape,
+/// Bare Value slot — one entry of the `vals` table (ADR 0008): event data is not a display shape,
 /// it lives on a plane separate from data (Accrete).
 pub type ValueSlot = RwSignal<Option<Value>>;
 
@@ -80,11 +85,11 @@ pub struct Ctx {
     pub layout: RwSignal<Accrete>,
     pub data: RwSignal<HashMap<String, DataSlot>>,
     pub list: RwSignal<HashMap<String, ListSlot>>,
-    /// local plane: named Value slots shared by where `kind: local` events land and by their subscription.
+    /// The `vals` table: named Value slots that `scope: local` writes land in and subscribers read.
     pub vals: RwSignal<HashMap<String, ValueSlot>>,
     /// The name of the slot this page's options live in (ADR 0038 §2, revised); `None` when the page asked
     /// for none (`config: ""` in the mount options). Options are not a plane of their own: the slot is a slot, the object
-    /// in it is a value, and the page's own half is the local plane every other control already writes.
+    /// in it is a value, and the page's own half is the `vals` table every other control already writes.
     pub config: RwSignal<Option<String>>,
     /// Drag session (ADR 0034): `Some` means "a drag is in flight", and what it holds is that source frame node
     /// itself — the cargo is its own subtree, so there is no second parallel structure (a copy and the original would sooner or later
@@ -280,7 +285,7 @@ impl Ctx {
         };
         if sink.scope.local() {
             match sink.path.as_deref() {
-                // A sink WITH a path writes a value into the local plane, merged at that path (ADR 0031 §2):
+                // A sink WITH a path writes a value into the `vals` table, merged at that path (ADR 0031 §2):
                 // the control owns one member of the value and does not have to know the rest of it.
                 Some(path) => self.write_local_at(&dest, path, payload.clone()),
                 // A sink with no path is a message: the plane holds the event and pages read it back with
@@ -343,8 +348,8 @@ impl Ctx {
             .unwrap_or(slot)
     }
 
-    /// Get (or create on first use) the local value slot of a slot (ADR 0008 local plane,
-    /// same semantics as slot_for_data — per-key signal, built under the root owner).
+    /// Get (or create on first use) one value in the `vals` table (ADR 0008, same semantics as
+    /// slot_for_data — per-key signal, built under the root owner).
     pub fn slot_for_value(&self, source: &str) -> ValueSlot {
         if let Some(s) = self.vals.get_untracked().get(source).copied() {
             return s;
@@ -379,7 +384,7 @@ impl Ctx {
         self.config_members(&slot).remove(member)
     }
 
-    /// A sink that names a `path` writes INTO the local plane at that path, merging (ADR 0031 §2): several
+    /// A sink that names a `path` writes INTO the `vals` table at that path, merging (ADR 0031 §2): several
     /// controls can own several members of one value, and none of them has to know the others. A sink with no
     /// path keeps the event shape (`{dest, id, data}`) — that is what a slot used as a message channel carries,
     /// and pages read it back with `path: /data`.

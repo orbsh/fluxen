@@ -469,7 +469,7 @@ fn read_payload(
     path: &Option<String>,
 ) -> Value {
     // `scope: both`: the local assignment is the draft, the remote slot the fallback — an
-    // empty local plane must not hide a value that did arrive.
+    // empty `vals` table must not hide a value that did arrive.
     if let Some(slot) = local
         && let Some(v) = ctx.slot_for_value(slot).get()
     {

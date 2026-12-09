@@ -29,10 +29,10 @@ Addon {
 }
 ```
 
-| `updates` 没有保留名或新平面；它就是普通 `Source`，槽名由布局/生产者随便起，例如 `chart_updates`。
+| `updates` 没有保留名，也不新开一张表；它就是普通 `Source`，槽名由布局/生产者随便起，例如 `chart_updates`。
 选择 list 槽而不是 data 槽，是因为 `append` 保留每次更新；data 槽的 `set` 是后写覆盖，连续 delta 会丢掉中间项。
 
-**槽的类型不参数化**：`data` 固定读 data 槽，`updates` 固定读 list 槽，二者由字段本身决定。普通组件也是这样——`text` 读 data 槽，`tiles` 读 list 槽，线上 `Source` 没有 `kind` 字段。槽的平面由写操作和读它的组件共同决定，组件再声明一次只会产生两份真值来源；需要“只保留最新一条”的模块就用 data 槽，需要保序逐条消费的模块就用 list 槽。
+**槽的类型不参数化**：`data` 固定读 data 槽，`updates` 固定读 list 槽，二者由字段本身决定。普通组件也是这样——`text` 读 data 槽，`tiles` 读 list 槽，线上 `Source` 没有 `kind` 字段。槽在哪张表由写操作和读它的组件共同决定，组件再声明一次只会产生两份真值来源；需要“只保留最新一条”的模块就用 data 槽，需要保序逐条消费的模块就用 list 槽。
 
 每次更新是一行，行身份仍按普通 list 槽规则取 `data.id`：
 
@@ -65,7 +65,7 @@ unmount(ctx)
 
 ### 4. 不做的
 
-- 不新增第二个数据平面，不引入 value slot。
+- 不新增第二张 `data` 表，也不引入 `vals` 表。
 - 不把 `updates` 做成特殊操作名或保留槽名；它仍是普通槽 + `append`。
 - 不让宿主猜测 delta 的语义；模块的 `apply` 是唯一解释点。
 - 不对 typewriter 文本强制迁移：token 级 `patch` 已是增量，保留现状。

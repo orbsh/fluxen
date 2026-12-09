@@ -167,7 +167,7 @@ python3 examples/push_demo.py
 流入 rack 的行应携带 `id`——补丁寻址与 DOM keyed 身份都以它为键（见 docs/PLAN.md 约定）。
 
 Bind 路由（ADR 0008）：`kind: event` 走动作协议上行；`kind: local { slot }`
-把载荷留在浏览器内的值平面（`ctx.vals`），任意读方组件订阅同槽（可选
+把载荷留在浏览器内的 `vals` 表（`ctx.vals`），任意读方组件订阅同槽（可选
 `path` 提取——`kind: source` 也获得了同一 `path`，指向节点的线上形状）。
 `examples/kdl/14.local_routing.kdl` / `examples/yaml/14.local_routing.yaml`
 演示菜单→标题的频道模式，零 transport 往返。

@@ -6,7 +6,7 @@
 
 ## 背景
 
-三张槽表都在 `Ctx` 上，按域分开：`data`（`set` 写）、`list`（`append`/`remove`/`move` 写）、`vals`（本地值平面）。每个槽是**第一次被引用时**才建的——`slot_for_list` / `slot_for_data` / `slot_for_value` 查不到就 `RwSignal::new(...)` 挂到根 Owner 下，再 memoize 进表；外层 map 用 `get_untracked` 读，所以键集合变化不会打扰任何读者。监听是 Leptos 反应式：组件读 per-slot 的 signal，写时只唤醒读过它的组件。宿主另有一条缝（`hooks.slots` + `pending` + `drain_slots`），按名字合并后在本帧之外回调。
+三张槽表都在 `Ctx` 上，按装的东西命名：`data`（`set` 写）、`list`（`append`/`remove`/`move` 写）、`vals`（裸 `Value`）。每个槽是**第一次被引用时**才建的——`slot_for_list` / `slot_for_data` / `slot_for_value` 查不到就 `RwSignal::new(...)` 挂到根 Owner 下，再 memoize 进表；外层 map 用 `get_untracked` 读，所以键集合变化不会打扰任何读者。监听是 Leptos 反应式：组件读 per-slot 的 signal，写时只唤醒读过它的组件。宿主另有一条缝（`hooks.slots` + `pending` + `drain_slots`），按名字合并后在本帧之外回调。
 
 这套机制里没有删除路径：表只增不减。一个页面每次翻页（SDK 侧先 `remove` 掉旧行、再往新名字里 `append`），就会留下一个空条目；一次会话的导航次数就是条目数。行清了、键还在，这不是「SDK 忘了撤」，是 wire 上没有能让键离开的操作。
 

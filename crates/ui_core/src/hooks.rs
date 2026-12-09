@@ -79,7 +79,7 @@ pub(crate) fn extract(v: Value, path: Option<&String>) -> Option<Value> {
 /// Resolve one channel to a value (ADR 0031 §1: one resolution path).
 ///
 /// No slot: the channel is a literal. With a slot: `local` reads the page's
-/// value plane, `remote` reads the slot's node, `both` prefers the local
+/// `vals` table, `remote` reads the slot's node, `both` prefers the local
 /// assignment (a draft) and falls back to the far side. An empty slot falls
 /// back to `default` — the value to show before anything was sent.
 ///
@@ -104,7 +104,7 @@ pub fn value_of(ctx: &Ctx, bind: Option<&Source>, tracked: bool) -> Option<Value
             ctx.slot_for_value(s).get_untracked()
         }
     };
-    // The local plane decides first — MEMBER by member: a page that chose one member has not chosen the
+    // The `vals` table decides first — MEMBER by member: a page that chose one member has not chosen the
     // others, so a path that misses here is not "no value", it is "the far side still decides this one"
     // (ADR 0038 §2 revised: options are ordinary values, and their precedence is the ordinary one).
     if b.scope.local()

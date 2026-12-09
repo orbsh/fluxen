@@ -19,12 +19,12 @@ What is lost with it, stated now rather than discovered later: **the far side ca
 
 A page option is a value: no row identity, no node tree, and it has to be answerable as a whole — "what is this page configured as" dumps to one object. Everything an option needs already exists for a value in a slot: the far side writes the data plane, the page writes its own half, and a `both` read takes the page's member first and the far side's behind it (ADR 0031 §1). So options are **one slot**, not a namespace of their own.
 
-**Decision.** The page's options live in ONE slot whose name the mount options give (`config`, ADR 0045) — absent means `__CONFIG__`, an empty string means this page has no options — holding ONE object whose members are the options. Members are decided **member by member**: the local plane first, the data plane behind it, so a control that owns `sketch` leaves `density` to the producer. `Ctx::config_get(member)` is that read; `Ctx::mirror_config` (§3) reads the same merge.
+**Decision.** The page's options live in ONE slot whose name the mount options give (`config`, ADR 0045) — absent means `__CONFIG__`, an empty string means this page has no options — holding ONE object whose members are the options. Members are decided **member by member**: the `vals` table first, the `data` table behind it, so a control that owns `sketch` leaves `density` to the producer. `Ctx::config_get(member)` is that read; `Ctx::mirror_config` (§3) reads the same merge.
 
 Two writers, both ordinary:
 
 - **The far side** — `set` (the whole object) or `patch` (one member) on the config slot, in the same stream as the `create` that builds the page. `patch`'s rejection semantics apply, so the object has to be `set` before a member is patched, and there is no equal-value guard: a redundant write notifies its readers.
-- **The page** — a `sink` that names a `path`. `emit` writes the payload INTO the local plane at that path, merging; `sink: {dest: __CONFIG__, scope: local, path: /}` is a checkbox that owns one member and knows nothing about the others — it is a loom now, because a field has no sink (ADR 0032 §2): `{type: loom, attrs: {submit: [change]}, sink: {dest: __CONFIG__, scope: local, path: /}, children: [{type: input, tag: sketch, kind: bool}]}` packs `{sketch: bool}` and `path: /` merges those members into the object. A `null` at one segment drops that member, handing it back to the far side. A sink with **no** path keeps the event shape (`{dest, id, data}`) — that is what a slot used as a message channel carries, and pages read it back with `path: /data`.
+- **The page** — a `sink` that names a `path`. `emit` writes the payload INTO the `vals` table at that path, merging; `sink: {dest: __CONFIG__, scope: local, path: /}` is a checkbox that owns one member and knows nothing about the others — it is a loom now, because a field has no sink (ADR 0032 §2): `{type: loom, attrs: {submit: [change]}, sink: {dest: __CONFIG__, scope: local, path: /}, children: [{type: input, tag: sketch, kind: bool}]}` packs `{sketch: bool}` and `path: /` merges those members into the object. A `null` at one segment drops that member, handing it back to the far side. A sink with **no** path keeps the event shape (`{dest, id, data}`) — that is what a slot used as a message channel carries, and pages read it back with `path: /data`.
 
 This is one capability, not a config special case: a sink may address inside the local value, which is the same `path` a `source` already reads with.
 
@@ -100,7 +100,7 @@ What the earlier version of this section refused — a frame writing options —
 
 ## Rejected
 
-- **`vars`, a second page-value plane.** That is `inject` under a new name: a store whose far side could overwrite the page's own assignment — precisely the power §1 removes. ADR 0031 closed the door conceptually; this ADR closes it in code.
+- **`vars`, a second value table.** That is `inject` under a new name: a store whose far side could overwrite the page's own assignment — precisely the power §1 removes. ADR 0031 closed the door conceptually; this ADR closes it in code.
 - **A namespace of their own** (`config`, `vars`). The first was this ADR's original answer and is retired: it needed an op, an API, a type per option and a mirror per option to say what a slot and a `path` already said. The second is `inject` under a new name (below).
 - **A `<RoughFrame>` wrapper component.** The CSS is structural: `--tile-fields` is a track list written from the field count (tiles.rs:413 → core.css:552,579), and `.tiles > *` styles the items (core.css:708). An element between a container and its items *is* a track or an item. A drawing that needs no space must not occupy one.
 - **`border-image` from a generated data-URI SVG.** Cheapest by far, and two costs end it: colours are baked into the document (no `currentColor`, so a dark page gets light-mode ink), and `border-image` ignores `border-radius`, which silently voids the frame's own shape.
@@ -111,7 +111,7 @@ What the earlier version of this section refused — a frame writing options —
 ## Order
 
 1. Delete `inject` — variant, op, arm, guard, tests, example, documentation rows, ADR 0011 status. (Done in this change.)
-2. The option slot: `config` in the mount options, `config_get`/`config_members`, a sink `path` writing into the local plane, the per-member fallback in `hooks::value_of`, and the bool read a checkbox needs. (Revised: the `config` op, `Ctx.config`, `set_config` and the per-option signals are gone.)
+2. The option slot: `config` in the mount options, `config_get`/`config_members`, a sink `path` writing into the `vals` table, the per-member fallback in `hooks::value_of`, and the bool read a checkbox needs. (Revised: the `config` op, `Ctx.config`, `set_config` and the per-option signals are gone.)
 3. The `data-<member>` mirror on the document root, the skin block in `core.css`, and the bar that owns `sketch` from the page's side. Live check: the bar's checkbox flips `html[data-sketch]`, the drawn borders appear and go, and the page returns to exactly its pre-skin state.
 4. `rough_border` in ui_core, `roughr` behind a wasm target dependency, the size probe — the measured delta goes into this ADR before anything is attached.
 5. Attach at the five widgets. Gates: `normal` renders no observer and no extra node; `sketch` covers `examples/yaml` (tabs, form, login, table, chart, forcegraph); frames per second with a 200-row list.

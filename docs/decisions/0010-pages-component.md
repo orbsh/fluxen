@@ -56,7 +56,7 @@ path 仍是订阅侧字段、发射侧忽略）。Event/Field/Submit 行为不�
 Tiles {
     id: Option<String>,
     attrs: Option<TilesAttr>,
-    source: Option<Source>,    // 页面行的来源：list 平面，槽名即字典键
+    source: Option<Source>,    // 页面行的来源：`list` 表，槽名即字典键
     window: Option<Window>,    // 同时显示几行（`{size: 1}` 是"一页"）
     step: Option<Step>,        // 谁在推进（`{slot: page}` 由另一个值槽推进）
 }
@@ -64,7 +64,7 @@ Tiles {
 
 两个通道，一个方向一个（ADR 0039）：
 
-- `source`（list 平面）：页面行的来源。行 = 任意 Accrete 节点，`id` 即字典键
+- `source`（`list` 表）：页面行的来源。行 = 任意 Accrete 节点，`id` 即字典键
   （复用 `tiles` 的键纪律：无 id 行退位置 `#{idx}`）。服务端用现有
   `append`/`set` 逐页喂，`patch` 可只动一页的子树。
 - 选中的是谁：一个节点只有一个 `source`、一个 `sink`，所以这不是本节点的第二个键，
@@ -87,9 +87,7 @@ Tiles {
 命中页包壳 `page f` 占满剩余空间；隐藏页不带 `f`——同 div 上 `.f` 与
 `.hide` 冲突（实测 display 被算回 flex），互斥直接做进 class 切换。
 
-字典在渲染层维护（`RwSignal<HashMap<String, Accrete>>` 派生自 list
-槽，非 wire 概念），与 Ctx 槽平面无关——Ctx 平面仍是 data / list / 值
-三个（`slot_for_data` / `slot_for_list` / `slot_for_value`），不再增多。
+字典在渲染层维护（`RwSignal<HashMap<String, Accrete>>` 派生自 `list` 表，非 wire 概念），与 Ctx 的三张表无关——`data` / `list` / `vals` 仍是这三张（`slot_for_data` / `slot_for_list` / `slot_for_value`），不再增多。
 
 ### 4. 示例与验证
 

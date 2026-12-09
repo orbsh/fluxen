@@ -103,7 +103,7 @@ fn mount_module(
     ctx: &Ctx,
 ) -> AnyView {
     // Payload resolution: a literal default is used directly; with a slot, read the node in the slot (its source.default
-    // first, otherwise the whole node JSON), and `scope: local` looks at this page's value plane first.
+    // first, otherwise the whole node JSON), and `scope: local` looks at this page's `vals` table first.
     // Streaming data = set/patch on the source slot (ADR 0005 pointer protocol), zero new machinery.
     // Empty slot/no payload = `{}`: every field of a module's spec has a default, so an empty map is a legitimate
     // "no data yet"; feeding null would make a module with strict decode reject at mount — and

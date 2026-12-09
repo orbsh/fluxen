@@ -26,7 +26,7 @@ sink: { dest: chan,  scope: both }    # 先写本页，再上行——同一个�
 
 `dest` 是那个值槽的名字。取 `dest` 而不是 `path`：槽位是"持有值的那个东西"，没人沿它走；也不是 `id`——节点已经有一个 id。一个 `sink` 一个落点，两处都要时不是再加一个出口，而是 `scope: both`。
 
-**两个槽平面。** `Ctx` 有数据平面（`slot_for_data`，装 Accrete 展示节点）与值平面（`slot_for_value`，装裸 `Value`）。本地落点与事件订阅走值平面——事件数据不是展示形态，硬包成一个 `text` 节点塞进数据平面是拿槽位当垃圾通道。
+**两张槽表。** `Ctx` 上的表**按它装的东西命名**：`data` 表（`slot_for_data`，装 Accrete 展示节点）、`list` 表（`slot_for_list`，装行）、`vals` 表（`slot_for_value`，装裸 `Value`）；同一套规则下 `layout` 只有一个根，不成表。本地落点与事件订阅走 `vals` 表——事件数据不是展示形态，硬包成一个 `text` 节点塞进 `data` 表是拿槽位当垃圾通道。`scope: local` 说的是这条通道的**方向**（不上行），不是另一张表的名字。
 
 `Source` 带可选 `path: Option<String>`（JSON Pointer，进槽内节点的 WIRE SHAPE 提取，复用 ADR 0005 的路径词法，只读版 `get_at`）。对裸 `Value` 的订阅同样吃 path，形状归生产端，与 wire-shape 无关。
 
@@ -67,7 +67,7 @@ Canvas 的 `host.send` 同样只到 `ctx.send`——将来 Canvas 要事件绑�
 - 组件内瞬态交互（hover/focus/drag）：无跨组件消费者，不进任何槽，归组件内部信号，wire 不认识它。
 - 服务端联动表/路由 DSL：连线是布局帧生产端声明的（`source`/`sink` 里写槽名即连线），UI 核心不预设任何业务联动。
 - 事件名与本地槽的 fan-out/fan-in 语法：一个出口一个落点，要多落点就在布局里多一个节点。
-- 列表槽的本地写入（`append`/`remove` 语义）：本 ADR 只写值平面的整值替换。流式列表联动（往 `tiles` 追行）等真实需求出现再扩，语义上等价于把 `Content::Append` 的落点本地化，机制同族。
+- 列表槽的本地写入（`append`/`remove` 语义）：本 ADR 只写 `vals` 表的整值替换。流式列表联动（往 `tiles` 追行）等真实需求出现再扩，语义上等价于把 `Content::Append` 的落点本地化，机制同族。
 
 ## 后果
 
