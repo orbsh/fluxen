@@ -463,7 +463,7 @@ pub struct ForceGraph {
     pub theme: Option<Source>,
 }
 
-/// The graph renderer's knobs. Same semantics as canvas's `options`: mount-time config, changing it takes
+/// The graph renderer's knobs. Same semantics as the addon's `options`: mount-time config, changing it takes
 /// a remount (not on the update leg). The only difference is that this is our own renderer's vocabulary, so it can be
 /// typed and checked by schema and by patch.
 /// The direction of an edge. Both orientations are "interfaces on a node": a link leaves from one orientation and enters
