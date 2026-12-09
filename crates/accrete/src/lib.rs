@@ -400,12 +400,13 @@ pub struct Addon {
     /// Accrete's declaration of the download direction. The slot carries a `payload` node; the
     /// host unwraps `payload.value` (or uses an inline `default`) and gives the module that value.
     /// This is the **initial** snapshot: after mount, changes come through `updates`, never by
-    /// resending this value.
+    /// resending this value. Fixed data-slot plane; there is no `kind` parameter.
     #[serde(rename = "data", skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
     /// The update direction after initialization: a normal list slot. Each appended row is one
     /// delta; the host consumes new rows by cursor and calls the module's `apply(cid, delta)`.
-    /// Absent = the module has no incremental stream.
+    /// Absent = the module has no incremental stream. Fixed list-slot plane; there is no `kind`
+    /// parameter (the field's role already names the plane).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub updates: Option<Source>,
     /// Accrete's declaration of the upload direction. `host.send(event, bytes)` lands here through

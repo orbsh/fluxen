@@ -29,8 +29,10 @@ Addon {
 }
 ```
 
-`updates` 没有保留名或新平面；它就是普通 `Source`，槽名由布局/生产者随便起，例如 `chart_updates`。
+| `updates` 没有保留名或新平面；它就是普通 `Source`，槽名由布局/生产者随便起，例如 `chart_updates`。
 选择 list 槽而不是 data 槽，是因为 `append` 保留每次更新；data 槽的 `set` 是后写覆盖，连续 delta 会丢掉中间项。
+
+**槽的类型不参数化**：`data` 固定读 data 槽，`updates` 固定读 list 槽，二者由字段本身决定。普通组件也是这样——`text` 读 data 槽，`tiles` 读 list 槽，线上 `Source` 没有 `kind` 字段。槽的平面由写操作和读它的组件共同决定，组件再声明一次只会产生两份真值来源；需要“只保留最新一条”的模块就用 data 槽，需要保序逐条消费的模块就用 list 槽。
 
 每次更新是一行，行身份仍按普通 list 槽规则取 `data.id`：
 
