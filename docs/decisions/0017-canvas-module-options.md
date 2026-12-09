@@ -61,11 +61,11 @@ options 与 url 一样是**挂载期**配置：改它们不热生效，要重新
 这不是新增限制，而是照抄 url 的既有规则——ADR 0007 写的就是"url 变更 = 重新挂载
 （不做热替换）"。把配置做进 update 腿会引出"模块如何热重配"这套新机制，收益不抵。
 
-### 4. 三维关系图：从示例模块到独立组件
+### 4. 三维关系图：Addon 模块
 
-本节原先用一个 canvas 模块（`assets/modules/forcegraph/`，3d-force-graph）演示 `options` 袋。那张图后来被 ADR 0018（场景层）与 ADR 0029（图留在 wasm）提升为原生组件 `crates/forcegraph` 加 `forcegraph` 变体，不再走 `url + options`；JS 模块、`3d-force-graph` 依赖与示例帧 `19.canvas.forcegraph.yaml` 都已删除。
+本节原先用一个 canvas 模块（`assets/modules/forcegraph/`，3d-force-graph）演示 `options` 袋。那张图后来被 ADR 0018（场景层）与 ADR 0029（图留在 wasm）提升为原生组件 `crates/forcegraph` 加 `forcegraph` 变体；ADR 0061 又把渲染器包成 wasm Addon 模块，节点重新走 `url + options`，原生变体已删除。
 
-`options` 作为"渲染器自己的配置不进 DSL"的机制仍然成立；只是最早给出这个例子的模块已退役。现行三维图形态见 ADR 0029。
+`options` 作为"渲染器自己的配置不进 DSL"的机制仍然成立；现行三维图形态见 ADR 0061。
 
 ## 后果
 

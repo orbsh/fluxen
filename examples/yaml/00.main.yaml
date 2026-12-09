@@ -1,7 +1,7 @@
 # Initial layout: graph on the left, stream on the right (the main UI shape after ADR 0018).
 #
 # The screen has a fixed two columns, no menu, no tabs, no routing:
-#   left column  a persistent 3D force-directed graph (the native `forcegraph` component), for structure, relations and state;
+#   left column  a persistent 3D force-directed graph (the Addon module, ADR 0061), for structure, relations and state;
 #   right column  a single message stream (tiles + the chat data slot), for reading, input and actions.
 # When width runs short, shrink the left graph first (see .stage-graph / .stage-stream in custom.css).
 #
@@ -9,8 +9,8 @@
 # left, and a channel list is addressed by category — a judgement made once and never revised. The graph is
 # addressed by relation, so the navigation elements come from the graph; tabs / pages / channel are gone.
 #
-# Further frames keep feeding the graph data (whole snapshots, diffed by id): this file only lays down the
-# crate layer, so the left column has something to show on the very first screen.
+# Further frames keep feeding the graph through `graph_updates` (one delta per row): this file only lays down
+# the crate layer, so the left column has something to show on the very first screen.
 - action: create
   slot: ""
   data:
@@ -27,16 +27,18 @@
         class:
         - stage-graph
       children:
-      - type: forcegraph
+      - type: addon
+        url: /assets/forcegraph/index.js
         attrs:
-          width: 100%
-          height: 100%
-        style:
+          style: 'width: 100%; height: 100%;'
+        options:
           fit_padding_px: 56
-        source: {slot: graph}
+        data: {slot: graph}
+        updates: {slot: graph_updates}
+        sink: {dest: forcegraph/select}
       # ---- the corner switch (ADR 0030, `place: anchor`) ----------------------
-      # The graph's own buttons live inside the component, at the top edge; this one is a page node that
-      # floats over the bottom-right corner — empty in the component's own layout. `place: anchor` means children[0] is the trigger and children[1] the card; Esc
+      # The graph's own buttons live inside the module, at the top edge; this one is a page node that
+      # floats over the bottom-right corner — empty in the module's own layout. `place: anchor` means children[0] is the trigger and children[1] the card; Esc
       # and a click outside close it. The checkbox owns `sketch` from the page's side (ADR 0038 §2).
       - type: panel
         attrs:

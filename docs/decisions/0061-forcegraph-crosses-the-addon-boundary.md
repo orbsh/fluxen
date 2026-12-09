@@ -1,6 +1,6 @@
 # ADR 0061: ForceGraph crosses the Addon boundary
 
-状态：已接受（原型）
+状态：已接受
 日期：2026-12-09
 仓库：fluxen
 
@@ -26,8 +26,10 @@ ADR 0029 把三维图留在 wasm 的原因不是“必须编译进框架”，�
    时沿用 Addon 的 warn 并丢弃。
 4. `options` 承载原来的 `ForceGraphStyle` 词汇；它仍是模块私有袋，不再是
    Accrete 的类型化字段。这是迁移的明确代价，不假装无损。
-5. 示例 `examples/yaml/21.forcegraph.addon.yaml` 作为原型；`00.main.yaml` 的
-   native 变体暂时保留，等 prototype 的首挂载/大图内存测量通过后再迁。
+5. `examples/yaml/00.main.yaml`、`20.forcegraph.yaml` 和 `21.forcegraph.addon.yaml`
+   都使用 Addon 节点；`Accrete::forcegraph`、`ui_core::forcegraph`、`ForceGraph`、
+   `ForceGraphStyle`、`LinkShape`、`Theme` 以及 `ui_core` 对 `forcegraph` 的
+   依赖全部删除。
 
 ## 后果
 
@@ -35,11 +37,12 @@ ADR 0029 把三维图留在 wasm 的原因不是“必须编译进框架”，�
 - 首挂载多一次 wasm 下载/实例化与 CBOR 解码；初始数据多一次 CBOR 编解码和
   拷贝；`apply` 只传 delta，但模块内部仍用完整 Snapshot 调 `set_payload`，
   `Scene::apply` 的 O(N) diff 不消失。
-- 模块多保留一份累积 Snapshot；大图内存高于 native 路径。
-- `ForceGraphStyle` 的 schema/patch 校验、`theme` 独立通道、native 的 WebGL2
-  失败提示/空载荷样式都要由模块或模块入口重新实现。
-- 宿主已有 `ResizeObserver`，模块内部也有一个；原型让模块 `resize` 为空操作，
-  避免双 resize。
+- 模块多保留一份累积 Snapshot；大图内存高于原来的原生路径。
+- `ForceGraphStyle` 的 schema/patch 校验、`theme` 独立通道、原生节点的
+  `data-forcegraph-failed="webgl2"` 标记和空载荷样式都要由模块或模块入口重新
+  实现。当前模块用 `options.theme` 做挂载时主题，没有运行时的 theme 通道。
+- 宿主已有 `ResizeObserver`，模块内部也有一个；模块 `resize` 为空操作，避免双
+  resize。
 - 构建增加一个 wasm-bindgen 步骤；`wasm-bindgen` CLI 与 crate 版本必须一致。
 
 ## 验证（2026-12-09）
@@ -53,16 +56,18 @@ ADR 0029 把三维图留在 wasm 的原因不是“必须编译进框架”，�
   `apply` 只消费新增行，没有重发初始快照。
 - 300 节点 / 599 边的基准里，native 与 Addon 在同一帧附近达到 300 节点
   （Addon 约晚 7 ms）；模块加载和 CBOR 初始解码的固定成本明显小于布局本身。
-- 页面同时保留 native `forcegraph`（左栏）和 Addon graph（右栏），两边的
-  canvas 都渲染；浏览器 console 无 module/apply 警告。截图核对了节点与标签。
+- 迁移前页面同时保留 native `forcegraph`（左栏）和 Addon graph（右栏），两边的
+  canvas 都渲染；迁移后 `00.main` / `20.forcegraph` 的 Addon graph 也各自实测
+  `nodes=5 links=4` 与 `nodes=15 links=14`。浏览器 console 无 module/apply 警告；
+  截图核对了节点与标签。
 - 发现并修复一个边界差异：CBOR 的整数直接反序列化到 `Option<f32>` 会报
   `expected float`；模块先解成 `serde_json::Value` 再转 `Snapshot`，与 native
   的 JSON 路径一致。另修复 `View::mount` 后未把初始快照送入 renderer 的问题
   （症状：Addon canvas 的 `data-fg nodes=0`，直到第一行 update 才出现节点）。
 
-## 未完成
+## 仍未做
 
-- 全量迁移 `00.main` 和 `20.forcegraph`，删除 `Accrete::forcegraph` 与
-  `ui_core::forcegraph`（在原型指标通过后）。
-- 大图首挂载/内存基准；如果不可接受，保留 native 主界面路径，只把外部 JS
-  使用场景交给 Addon。
+- 大图首挂载/内存基准；当前只有 300 节点 / 599 边的单次测量。
+- 模块的运行时 theme 通道（现在只有 `options.theme` 的挂载时主题）。
+- 原生 `data-forcegraph-failed` 失败标记的等价物；模块 mount 失败现在只走
+  Addon 的 `mount threw` 警告。

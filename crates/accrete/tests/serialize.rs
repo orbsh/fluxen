@@ -8,7 +8,7 @@
     clippy::panic_in_result_fn
 )]
 
-use accrete::{Button, ForceGraphStyle, Input};
+use accrete::{Button, Input};
 use serde_json::json;
 
 #[test]
@@ -25,12 +25,6 @@ fn a_none_id_or_strength_is_absent_from_the_wire() {
             .contains("\"id\""),
         "Input id should not serialize as null"
     );
-    assert!(
-        !serde_json::to_string(&ForceGraphStyle::default())
-            .unwrap()
-            .contains("link_strength"),
-        "link_strength should not serialize as null"
-    );
 }
 
 #[test]
@@ -46,5 +40,4 @@ fn a_present_value_still_rides_the_wire() {
 fn the_sparse_forms_still_decode() {
     assert!(serde_json::from_value::<Button>(json!({})).is_ok());
     assert!(serde_json::from_value::<Input>(json!({})).is_ok());
-    assert!(serde_json::from_value::<ForceGraphStyle>(json!({})).is_ok());
 }

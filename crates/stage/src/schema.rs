@@ -80,7 +80,7 @@ fn normalise(doc: &mut Value) {
     }
 }
 
-/// A tag's type name: `input` → `Input`, `force-graph` → `ForceGraph`.
+/// A tag's type name: `input` → `Input`, `tiles` → `Tiles`.
 fn type_name(tag: &str) -> String {
     tag.split(['-', '_'])
         .filter(|part| !part.is_empty())

@@ -1,9 +1,9 @@
-# ForceGraph as an Addon (prototype, ADR 0061).
+# ForceGraph as an Addon (ADR 0061). The standalone carrier for the renderer;
+# `00.main.yaml` and `20.forcegraph.yaml` use the same node in their layouts.
 #
-# The renderer is still the Rust/wasm forcegraph core, but it now crosses the
+# The renderer is still the Rust/wasm forcegraph core, but it crosses the
 # Addon boundary: `url` points at the module entry, `options` carries the style
 # vocabulary, and data is initialized once then extended by `updates` deltas.
-# The native `forcegraph` node remains in 00.main.yaml for comparison.
 #
 # Data shape: `{nodes, links, focus?}`. Initial `set` is a full snapshot;
 # each appended update row is a delta (`nodes`/`links` fragments), which the

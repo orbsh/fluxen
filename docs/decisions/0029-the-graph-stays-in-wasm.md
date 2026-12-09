@@ -1,9 +1,10 @@
 # ADR 0029: The three-dimensional graph stays in wasm
 
-状态：已接受
+状态：已被 ADR 0061 取代（2026-12-09）。本文记录当时保留原生实现的理由；当前实现是
+`assets/modules/forcegraph` 的 Addon wasm 模块，原生 `forcegraph` 变体已删除。
 日期：2026-11-18
 仓库：fluxen
-修订：ADR 0025 的例外
+修订：ADR 0025 的例外（已撤销）
 
 ## 背景
 
@@ -30,12 +31,14 @@ vs 模块边界外）与能力（同帧拾取、发光层、边的朝向几何�
 
 ## 决定
 
-`forcegraph` 是一个**独立组件**：自己的 enum 变体、自己的 crate、自己的组件函数、自己的
-`style` 词表。它不是 canvas 的一种，也不走 `url + options` 那条路。
+2026-11-18 当时的决定是：`forcegraph` 是一个**独立组件**——自己的 enum 变体、自己的
+crate、自己的组件函数、自己的 `style` 词表，不是 canvas 的一种，也不走 `url + options`
+那条路；保留它，删掉 JS 模块那一版。
 
-保留它，删掉 JS 模块那一版
-（`assets/modules/forcegraph/`、`examples/yaml/19.canvas.forcegraph.yaml`、
-Dockerfile 里 3d-force-graph 的装配）。
+这个决定已由 ADR 0061 取代：渲染器仍留在 `crates/forcegraph`，但边界改成 Addon wasm
+模块（`assets/modules/forcegraph`），原生 `forcegraph` 变体、`ForceGraphStyle` 和组件
+函数已删除。模块仍保留本文列出的能力（同帧拾取、可达高亮、朝向几何），只是它们现在
+在模块 wasm 内部，而不是框架的 enum/DSL 内部。
 
 ## 定制能力往哪里长
 
@@ -44,24 +47,24 @@ Dockerfile 里 3d-force-graph 的装配）。
 
     载荷（Snapshot）   加字段：node_cluster / edge_cluster 这类分组，作为节点与边的新属性
                        进来，按 id 差量，整份快照重复送达仍然幂等
-    词表（style）      加旋钮：分组的分层、折叠、着色、可见性，类型化，进 schema 与 patch
+    词表（options）    加旋钮：分组的分层、折叠、着色、可见性；现在是模块私有袋，
+                       由 `assets/modules/forcegraph` 解释（ADR 0061）
 
-两条都不需要新的节点类型，也不需要换渲染器——这正是它留在框架里的理由：维度一多，
+两条都不需要新的节点类型，也不需要换渲染器——这正是它留在 wasm 里的理由：维度一多，
 跨模块边界的配置就成了猜谜。
 
 ## 与 ADR 0025 的关系
 
 0025 说：种类住在数据里，条件是框架既不为它选实现、也不替它定义词表。`forcegraph`
-两条都不满足——它就住在框架里。
+两条都不满足——当时它就住在框架里。
 
-这是**自觉的例外，不是疏忽**：框架内值得有一个需要 wasm 内拾取与布局的图，因为它
-要当界面用；其余可视化（chart、editor、diagram）继续走 url。判据因此补一句：一个种类
-可以住在框架里，前提是它提供的能力在模块边界之外（同帧拾取、可达高亮、朝向几何），
-而不是"画得出来"。
+这是当时**自觉的例外**，不是疏忽：框架内值得有一个需要 wasm 内拾取与布局的图，因为
+它要当界面用；其余可视化（chart、editor、diagram）继续走 url。ADR 0061 后来把这个例外
+收回：图仍在 wasm 里，但边界是 Addon 模块，框架不再有同名 enum 变体或类型化词表。
 
 ## 后果
 
-- `enum Accrete` 里有一个跟渲染器同名的变体，这是唯一一个，且它带着类型化 `style`
-  （可被 schema / patch 校验）——新增另一种图仍然应该是 canvas 模块。
+- `enum Accrete` 里曾有唯一一个跟渲染器同名的变体，且带着类型化 `style`；ADR 0061 后
+  这个变体和 `style` 都已删除，新增另一种图继续走 Addon 模块。
 - 三维场景的渲染细节（标签层、配色、布局稳定规则）留在 `crates/forcegraph` 与
   ADR 0018 里。

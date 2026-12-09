@@ -1,28 +1,28 @@
-# Native force-directed graph component (ADR 0018): a `forcegraph` node, not an addon module.
+# Force-directed graph as an Addon (ADR 0061): the renderer and layout still live in
+# wasm (`crates/forcegraph`), but the node is a module host rather than a native
+# component. The difference from the old native node is structural:
+#   * `url` points at the module, which owns the mount/update/apply/resize/unmount
+#     contract; the JS file is only the wasm-bindgen loader.
+#   * the knobs are the module's `options` bag, not a typed `style` field on the DSL.
+#   * `data` is the initial snapshot and `updates` is a list slot: later frames append
+#     deltas (`{nodes?, links?, focus?}`) instead of resending the whole graph.
 #
-# This is not a kind of addon but a component of its own (ADR 0029). The difference from addon modules is structural:
-#   * there is no `url` — the renderer and the layout both live in wasm (crates/forcegraph), with no JS asset,
-#     no mount/update/resize/unmount contract, no 3d-force-graph and no three.js.
-#   * there is no dynamic `options` bag — the knobs are the `style` struct in the DSL, with typed fields that
-#     the schema and patch validation can check.
-#   * the framing rule has changed: `auto_fit` only takes effect on the first non-empty payload; later appends do not re-lay out and do not fly
-#     the camera; new points settle next to their neighbours (a stable layout is the precondition for navigation).
+# The renderer still diffs by node id. `focus` is a view instruction: `{ids, seq?}`;
+# when `seq` changes the same target can be flown to once more; a repeated write that
+# does not raise `seq` leaves the camera alone.
 #
-# The way data is fed is unchanged: every frame sends a whole snapshot (`{nodes, links, focus?}`), and the component diffs
-# by node id, so repeated delivery is idempotent. `focus` is a view instruction: `{ids, seq?}`; when `seq` changes the same
-# target can be flown to once more; a repeated write that does not raise `seq` leaves the camera alone.
-#
-# Prerequisites: the layout side sends 00.main.yaml first. This file depends on no module assets.
+# Prerequisites: the layout side sends 00.main.yaml first. The module assets are built
+# by the Dockerfile (see assets/modules/forcegraph/README.md).
 
-# ---- frame 1: skeleton (an empty payload takes up no space, ADR 0012) ---------
+# ---- frame 1: skeleton (an empty data area takes up no space, ADR 0012) -------
 - action: append
   slot: chat
   data:
-    type: forcegraph
+    type: addon
+    url: /assets/forcegraph/index.js
     attrs:
-      width: 100%
-      height: 460px
-    style:
+      style: 'width: 100%; height: 460px;'
+    options:
       # diameter = 2 × edge width; without node_size_px, the size is decided by this ratio alone.
       node_size_ratio: 2
       link_width_px: 2.5
@@ -32,11 +32,12 @@
       reach_hops: 1
       fit_padding_px: 56
       # Edge direction: straight connects directly (default); axes goes along ±x ±y ±z; tetra goes along the four directions of a regular tetrahedron.
-      # The buttons on the panel can switch this at runtime.
       link_shape: straight
-    source: {slot: mfg}
+    data: {slot: mfg}
+    updates: {slot: mfg_updates}
+    sink: {dest: forcegraph/select}
 
-# ---- frame 2: crate layer -----------------------------------------------------
+# ---- frame 2: crate layer (initial data) -------------------------------------
 - action: set
   slot: mfg
   data:
@@ -56,70 +57,42 @@
           - {source: stage, target: ui_leptos, kind: serves, strength: 3}
           - {source: transport, target: content, kind: carries, strength: 3}
 
-# ---- frame 3: component layer -------------------------------------------------
-- action: set
-  slot: mfg
+# ---- frame 3: component layer (delta) ----------------------------------------
+- action: append
+  slot: mfg_updates
   data:
     type: frame
+    id: mfg-components
     source:
       default:
-        focus: null
         nodes:
-          - {id: accrete, name: accrete, kind: crate, weight: 9}
-          - {id: ui_leptos, name: ui_leptos, kind: crate, weight: 8}
-          - {id: content, name: content, kind: crate, weight: 7}
-          - {id: transport, name: transport, kind: crate, weight: 5}
-          - {id: stage, name: stage, kind: crate, weight: 6}
           - {id: addon, name: addon, kind: component, weight: 7}
           - {id: chart, name: chart, kind: component, weight: 6}
           - {id: editor, name: editor, kind: component, weight: 6}
           - {id: rack, name: rack, kind: component, weight: 6}
           - {id: pages, name: pages, kind: component, weight: 5}
         links:
-          - {source: ui_leptos, target: accrete, kind: renders, strength: 5}
-          - {source: stage, target: content, kind: encodes, strength: 4}
-          - {source: stage, target: ui_leptos, kind: serves, strength: 3}
-          - {source: transport, target: content, kind: carries, strength: 3}
           - {source: addon, target: accrete, kind: node, strength: 2}
           - {source: rack, target: pages, kind: rows, strength: 3}
           - {source: addon, target: ui_leptos, kind: mounted-by, strength: 3}
           - {source: chart, target: ui_leptos, kind: mounted-by, strength: 3}
           - {source: editor, target: ui_leptos, kind: mounted-by, strength: 3}
 
-# ---- frame 4: external module layer (appends do not re-lay out, no camera flight) ----
-- action: set
-  slot: mfg
+# ---- frame 4: external module layer (delta; no re-layout, no camera flight) ----
+- action: append
+  slot: mfg_updates
   data:
     type: frame
+    id: mfg-modules
     source:
       default:
-        focus: null
         nodes:
-          - {id: accrete, name: accrete, kind: crate, weight: 9}
-          - {id: ui_leptos, name: ui_leptos, kind: crate, weight: 8}
-          - {id: content, name: content, kind: crate, weight: 7}
-          - {id: transport, name: transport, kind: crate, weight: 5}
-          - {id: stage, name: stage, kind: crate, weight: 6}
-          - {id: addon, name: addon, kind: component, weight: 7}
-          - {id: chart, name: chart, kind: component, weight: 6}
-          - {id: editor, name: editor, kind: component, weight: 6}
-          - {id: rack, name: rack, kind: component, weight: 6}
-          - {id: pages, name: pages, kind: component, weight: 5}
-          - {id: forcegraph, name: forcegraph, kind: native, weight: 7}
+          - {id: forcegraph, name: forcegraph, kind: module, weight: 7}
           - {id: browser3d, name: 3dbrowser, kind: module, weight: 5}
           - {id: splatviewer, name: splatviewer, kind: module, weight: 5}
           - {id: g2chart, name: g2chart, kind: module, weight: 4}
           - {id: monaco, name: monaco, kind: lib, weight: 7}
         links:
-          - {source: ui_leptos, target: accrete, kind: renders, strength: 5}
-          - {source: stage, target: content, kind: encodes, strength: 4}
-          - {source: stage, target: ui_leptos, kind: serves, strength: 3}
-          - {source: transport, target: content, kind: carries, strength: 3}
-          - {source: addon, target: accrete, kind: node, strength: 2}
-          - {source: rack, target: pages, kind: rows, strength: 3}
-          - {source: addon, target: ui_leptos, kind: mounted-by, strength: 3}
-          - {source: chart, target: ui_leptos, kind: mounted-by, strength: 3}
-          - {source: editor, target: ui_leptos, kind: mounted-by, strength: 3}
           - {source: forcegraph, target: accrete, kind: node, strength: 3}
           - {source: browser3d, target: addon, kind: mounts, strength: 4}
           - {source: splatviewer, target: addon, kind: mounts, strength: 4}
@@ -127,43 +100,14 @@
           - {source: monaco, target: editor, kind: mounts, strength: 5}
 
 # ---- frame 5: focus (the equivalent of hitting search) ------------------------
-# The same snapshot + focus: the camera flies to this cluster and the rest does not vanish (highlighting is decided by the renderer from focus).
-# `seq` must change — otherwise delivering the same target again does not fly there again.
-- action: set
-  slot: mfg
+# The camera flies to this cluster and the rest does not vanish (highlighting is
+# decided by the renderer from focus). `seq` must change — otherwise delivering the
+# same target again does not fly there again.
+- action: append
+  slot: mfg_updates
   data:
     type: frame
+    id: mfg-focus
     source:
       default:
         focus: {ids: [accrete, content, transport], seq: 1}
-        nodes:
-          - {id: accrete, name: accrete, kind: crate, weight: 9}
-          - {id: ui_leptos, name: ui_leptos, kind: crate, weight: 8}
-          - {id: content, name: content, kind: crate, weight: 7}
-          - {id: transport, name: transport, kind: crate, weight: 5}
-          - {id: stage, name: stage, kind: crate, weight: 6}
-          - {id: addon, name: addon, kind: component, weight: 7}
-          - {id: chart, name: chart, kind: component, weight: 6}
-          - {id: editor, name: editor, kind: component, weight: 6}
-          - {id: rack, name: rack, kind: component, weight: 6}
-          - {id: pages, name: pages, kind: component, weight: 5}
-          - {id: forcegraph, name: forcegraph, kind: native, weight: 7}
-          - {id: browser3d, name: 3dbrowser, kind: module, weight: 5}
-          - {id: splatviewer, name: splatviewer, kind: module, weight: 5}
-          - {id: g2chart, name: g2chart, kind: module, weight: 4}
-          - {id: monaco, name: monaco, kind: lib, weight: 7}
-        links:
-          - {source: ui_leptos, target: accrete, kind: renders, strength: 5}
-          - {source: stage, target: content, kind: encodes, strength: 4}
-          - {source: stage, target: ui_leptos, kind: serves, strength: 3}
-          - {source: transport, target: content, kind: carries, strength: 3}
-          - {source: addon, target: accrete, kind: node, strength: 2}
-          - {source: rack, target: pages, kind: rows, strength: 3}
-          - {source: addon, target: ui_leptos, kind: mounted-by, strength: 3}
-          - {source: chart, target: ui_leptos, kind: mounted-by, strength: 3}
-          - {source: editor, target: ui_leptos, kind: mounted-by, strength: 3}
-          - {source: forcegraph, target: accrete, kind: node, strength: 3}
-          - {source: browser3d, target: addon, kind: mounts, strength: 4}
-          - {source: splatviewer, target: addon, kind: mounts, strength: 4}
-          - {source: g2chart, target: chart, kind: mounts, strength: 3}
-          - {source: monaco, target: editor, kind: mounts, strength: 5}

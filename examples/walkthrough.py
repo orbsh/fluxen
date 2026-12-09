@@ -21,8 +21,8 @@ Steps (each waits for one Enter; --auto runs unattended, --delay paces the text)
      (Monaco is pulled at THAT moment — ADR 0015) and press Ctrl/Cmd+S to watch
      the uplink land on the stage console
  12  TYPE the graph paragraph — the left graph has been growing all along: every
-     beat above pushed a cumulative snapshot, so a chart appearing on the right
-     also added its node on the left (ADR 0018)
+     beat above appended a delta, so a chart appearing on the right also added
+     its node on the left (ADR 0061)
 
 The box in child order (what the reader watches fill in):
 
@@ -75,14 +75,12 @@ Implementation choices worth naming:
   page load. Its save is Ctrl/Cmd+S in the editor, which uplinks `{code, lang}`
   over the same leg the review form submits through (ADR 0016).
 - The graph is the LEFT COLUMN, not a message (ADR 0018), and it is not a finale:
-  each beat above pushes the snapshot for what has appeared so far, so the two
-  halves advance together. A native `forcegraph`
-  component with its own WebGL2 renderer — no JS asset, no `url`, no module
-  contract, no three.js. Its knobs are typed DSL (`style`), not an opaque options
-  bag, because the renderer is ours. Cumulative snapshots (not per-node patches)
-  because one update = one physics push; it diffs by node id, so re-sending what
-  is already there is a no-op, and an append never re-frames the camera. The
-  final frame is a `focus` directive — the equivalent of "a search landed".
+  each beat above pushes the nodes and links for what has appeared so far, so the
+  two halves advance together. It is an Addon module (ADR 0061): the renderer and
+  layout still live in wasm (`crates/forcegraph`), but the node is a normal
+  `addon` with `data` for the initial snapshot and a normal list slot for deltas.
+  `apply` merges each delta by node id; an append never re-frames the camera. The
+  final update is a `focus` directive — the equivalent of "a search landed".
 
 Prerequisites: crates/ui_leptos/assets/3dbrowser/ (with MaterialsVariantsShoe.glb),
 crates/ui_leptos/assets/splatviewer/ (with truck.ksplat), crates/ui_leptos/assets/g2chart/
@@ -119,7 +117,7 @@ CAR_SLOT = "intro_car"         # data slot: the splat scene's payload
 SHOE_SLOT = "intro_shoe"       # data slot: the mesh model's payload
 CODE_SLOT = "patch_code"       # data slot: the editor's payload {code, lang}
 SAY_GRAPH = "say_graph"        # data slot: the relationship-graph paragraph
-GRAPH_SLOT = "graph"           # data slot: the force graph's {nodes, links, focus?}
+GRAPH_UPDATES_SLOT = "graph_updates"  # list slot: one forcegraph delta per beat
 
 TEXT_VALUE = "/source/default"          # pointer into a text slot node
 RADAR_FILE = "examples/yaml/00.radar.yaml"  # the single source of the chart data
@@ -152,7 +150,7 @@ PATCH_CODE = """pub fn render(nodes: &[Node]) -> Frame {
 # watching work. 32 nodes / 41 links in five clusters; the standalone carrier is
 # examples/yaml/20.forcegraph.yaml (smaller, same vocabulary) — this table keeps
 # the demo free of a YAML parser. `weight` drives node size, `strength` drives
-# edge width — both are typed `style` fields.
+# edge width — both are payload fields the module interprets.
 # The graph is the project's own structure, not decoration: crates, the nodes
 # they render, the modules that ride inside them, and the libraries underneath.
 # Small graphs all look like a blob, and a blob is exactly what this view must
@@ -235,9 +233,9 @@ GRAPH_LINKS = [
 # it, twenty nodes. The rest arrives with the beats that name it, so the graph
 # grows while the stream talks — an edge appears only once BOTH ends are on
 # screen.
-# Cumulative snapshots — one write = one physics push; the component diffs by
-# node id, so re-sending what is already there is a no-op and an append never
-# re-frames the camera.
+# `graph_payload` builds cumulative snapshots; `grow` diffs them and appends one
+# delta row. One update = one physics push; the module diffs by node id, so an
+# append never re-frames the camera.
 GRAPH_SEED = {
     "accrete", "ui_leptos", "stage", "content", "transport", "transport_ws",
     "forcegraph", "accrete_macro", "ui_leptos_macro", "fluxen",
@@ -328,7 +326,7 @@ Try a line — swap collect() for something else — then press Ctrl/Cmd+S and w
 
 GRAPH_TEXT = """One last look at the graph on the left — it has been here the whole time. This page has had this shape since its first second: a permanent relationship graph on the left, a stream on the right. No menu, no tabs, no channel list. The old interface handed "where do I go" to categories, and a category is a one-time judgement written once and never revised; here "where do I go" is handed to relations, and relations are current — "who else is connected to this" is a question a tree-shaped menu cannot answer.
 
-The graph is this thing itself: dots are crates / components / external modules, lines are "who renders whom, who mounts whom", and bigger dots and thicker lines mean more weight in the chain. Two things are worth a look. First, it is not outsourced to a JS graph library: rendering, force layout, camera and picking all live in this wasm, so the knobs are typed fields of a DSL (node size, edge width, force parameters) rather than a black-box config passed through to someone else — which is also why there is no 1.4 MB of three.js. Second, the graph grows: the whole-snapshot frames sent earlier are diffed by node id, components arrive in batches, and the points already settled do not reshuffle; the last move is a focus — the camera flies to a few nodes and the rest do not disappear, they fall back. That is how search lands.
+The graph is this thing itself: dots are crates / components / external modules, lines are "who renders whom, who mounts whom", and bigger dots and thicker lines mean more weight in the chain. Two things are worth a look. First, it is not outsourced to a JS graph library: rendering, force layout, camera and picking all live in this wasm; the knobs are a module options bag (node size, edge width, force parameters), and there is no 1.4 MB of three.js. Second, the graph grows by deltas, not whole snapshots: components arrive in batches, the points already settled do not reshuffle; the last move is a focus — the camera flies to a few nodes and the rest do not disappear, they fall back. That is how search lands.
 
 Left-drag turns the view, the wheel zooms, and clicking a node sends an event back up."""
 
@@ -460,21 +458,6 @@ def frame_seed_text(slot):
         "action": "set",
         "slot": slot,
         "data": {"type": "text", "source": {"default": ""}},
-    }
-
-
-def frame_set_payload(slot, payload):
-    """Set a slot to a frame that carries the payload as its value (ADR 0027).
-
-    A `frame` is the one node that owns a subtree and a value at once, so the old
-    `group` wrapper (and the retired `bind.value.kind: default` bag) is this: a
-    frame whose `source.default` IS the payload. `20.forcegraph.yaml` writes its
-    set frame exactly this way; chart data uses the data-only `payload` node.
-    """
-    return {
-        "action": "set",
-        "slot": slot,
-        "data": {"type": "frame", "source": {"default": payload}},
     }
 
 
@@ -691,16 +674,42 @@ def main():
 
     # The graph grows with the stream: every beat that makes something appear on
     # the right also adds its node on the left, so the reader watches the two
-    # halves tell the same story instead of a reveal at the end.
+    # halves tell the same story instead of a reveal at the end. `00.main.yaml`
+    # seeds the crate layer as the Addon's initial `data`; every later beat is one
+    # delta row in `graph_updates`, never a full snapshot.
     revealed = set(GRAPH_SEED)
+    shown_nodes = {"accrete", "ui_leptos", "content", "transport", "stage"}
+    shown_links = {
+        ("ui_leptos", "accrete", "renders"),
+        ("stage", "content", "encodes"),
+        ("stage", "ui_leptos", "serves"),
+        ("transport", "content", "carries"),
+    }
 
     def grow(label):
         ids = next((ids for name, ids in GRAPH_REVEAL if name == label), ())
         revealed.update(ids)
         snapshot = graph_payload(revealed)
+        new_nodes = [n for n in snapshot["nodes"] if n["id"] not in shown_nodes]
+        new_links = [
+            l
+            for l in snapshot["links"]
+            if (l["source"], l["target"], l["kind"]) not in shown_links
+        ]
+        if not new_nodes and not new_links:
+            print(f"    graph ← {label}: no new nodes or links")
+            return
+        shown_nodes.update(n["id"] for n in new_nodes)
+        shown_links.update((l["source"], l["target"], l["kind"]) for l in new_links)
+        delta = {}
+        if new_nodes:
+            delta["nodes"] = new_nodes
+        if new_links:
+            delta["links"] = new_links
+        row_id = "graph-" + "-".join(label.lower().split())
         print(
-            f"    graph ← {label}: {len(snapshot['nodes'])} nodes / {len(snapshot['links'])} links → "
-            f"{send_json(mirror, frame_set_payload(GRAPH_SLOT, snapshot))}"
+            f"    graph ← {label}: +{len(new_nodes)} nodes / +{len(new_links)} links → "
+            f"{send_json(mirror, append_update(GRAPH_UPDATES_SLOT, row_id, delta))}"
         )
 
     step.wait("send 00.main.yaml")
@@ -786,9 +795,10 @@ def main():
     grow("graph paragraph")
 
     step.wait("focus the graph: the equivalent of a search — the camera flies to the accrete/content/transport cluster")
-    focus_payload = graph_payload(revealed)
-    focus_payload["focus"] = {"ids": ["accrete", "content", "transport"], "seq": 1}
-    print(f"    set payload → {send_json(mirror, frame_set_payload(GRAPH_SLOT, focus_payload))}")
+    focus_payload = {"focus": {"ids": ["accrete", "content", "transport"], "seq": 1}}
+    print(
+        f"    focus delta → {send_json(mirror, append_update(GRAPH_UPDATES_SLOT, 'graph-focus', focus_payload))}"
+    )
     time.sleep(1.2)
 
     print(

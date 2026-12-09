@@ -15,15 +15,13 @@
 | `chart` | `#[serde(default)]` → `/assets/g2chart/index.js` | 是 | — |
 | `editor` | `#[serde(default)]` → `/assets/editor/index.js` | 是 | — |
 | `diagram` | 无字段 | 否（`dom::eval` 注入 mermaid） | — |
-| `forcegraph` | 无字段 | 否（wasm-bindgen 直连） | `ForceGraphStyle`（17 个类型化字段） |
+| `forcegraph` | `/assets/forcegraph/index.js`（Addon, ADR 0061） | 是（Addon wasm module） | `options`（module-private） |
 
 `chart`/`editor` 的实现只是 `canvas` 加一个默认 url；`diagram` 自己注入脚本；
-`forcegraph` 的旋钮进了 schema 而 `canvas.options` 的旋钮不进——同一个角色
-（外部渲染器），四种形态。
-
-代价不是代码重复，是**种类住在框架里**：新增一种可视化要改 `accrete`（加
-struct 与 enum 变体）、改 `ui_core`（加组件函数）、重新编译 wasm；而可视化
-本来是最该在部署侧扩展的东西。默认 url 更直接：「`chart` 这个词汇」就等于
+`forcegraph` 后来也搬到 Addon 模块（ADR 0061），它的旋钮现在和 `canvas.options`
+一样是模块私有袋。此前同一个角色（外部渲染器）有四种形态，代价不是代码重复，是
+**种类住在框架里**：新增一种可视化要改 `accrete`（加 struct 与 enum 变体）、改
+`ui_core`（加组件函数）、重新编译 wasm；而可视化本来是最该在部署侧扩展的东西。默认 url 更直接：「`chart` 这个词汇」就等于
 「用 g2chart 画 G2 spec」，换渲染实现要么改 url 要么改节点，两种都对，所以
 这个词汇自己没有说清它是什么。
 
@@ -62,6 +60,5 @@ struct 与 enum 变体）、改 `ui_core`（加组件函数）、重新编译 wa
   地方，`url` 指向它。
 - 一次 `cargo check` 就能看出框架里还有没有种类：`enum Accrete` 里不该再有
   跟渲染器同名的变体。
-- `forcegraph` 已单独裁决（ADR 0029）：保留 wasm 里的 `three-d` 实现，删掉 JS 模块
-  那一版。它是本判据的**自觉例外**——同帧拾取、可达路径高亮、边的朝向几何在模块边界
-  之外，不能靠 url 换实现。其余可视化仍走 url。
+- `forcegraph` 已单独裁决（ADR 0029）：保留 wasm 里的 `three-d` 实现；后来 ADR 0061
+  把它也移到 Addon 模块，框架里不再有可视化变体。其余可视化仍走 url。

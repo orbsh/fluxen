@@ -4,8 +4,6 @@ pub mod frame;
 pub use frame::frame_;
 pub mod addon;
 pub use addon::addon_;
-pub mod forcegraph;
-pub use forcegraph::forcegraph_;
 pub mod loom;
 pub use loom::loom_;
 

@@ -1,6 +1,6 @@
-//! Renderer knobs. Mirrors `accrete::ForceGraphStyle` (the DSL side owns the
-//! wire shape; this crate stays free of the DSL), so the mapping between the
-//! two happens once, in the host component.
+//! Renderer knobs. The Addon module's `options` bag mirrors this struct; the DSL
+//! no longer owns the wire shape, so the mapping happens in
+//! `assets/modules/forcegraph` (ADR 0061).
 
 use crate::force;
 

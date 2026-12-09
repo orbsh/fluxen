@@ -80,7 +80,7 @@ RUN cd assets/modules/3dbrowser \
     && cp pkg/browser3d.js pkg/browser3d_bg.wasm index.js \
          /app/crates/ui_leptos/assets/3dbrowser/
 
-# The forcegraph Addon (ADR 0061 prototype): the graph logic stays in
+# The forcegraph Addon (ADR 0061): the graph logic stays in
 # `crates/forcegraph`; this independent wasm module only exposes the Addon
 # contract. It is built here rather than shipped as an artifact, like the 3D
 # browser module above; the wasm-bindgen version is the one pinned at the top of
