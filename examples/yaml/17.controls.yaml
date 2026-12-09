@@ -1,0 +1,39 @@
+# The three components that share one node name (fluxen ADR 0050): a menu, a slider, a switch.
+#
+# A page of nothing else, so the difference is what you see: the menu is rows, the slider is a range
+# with its interval declared in `kind`, the switch is a box whose `checked` IS its value. Each one is
+# tagged, so each one is a member of the loom and a change goes out through its sink.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    attrs:
+      class:
+      - is-card
+    children:
+    - type: loom
+      attrs:
+        class:
+        - flex
+        - col
+        submit: [change]
+      sink: {dest: __CONFIG__, scope: local, path: /}
+      children:
+      - type: text
+        source: {default: "volume — a slider, its interval in kind"}
+      - type: picker
+        tag: volume
+        kind: {type: number, min: 0, max: 64, step: 1}
+        source: {default: 32}
+      - type: text
+        source: {default: "mute — a switch, checked IS the value"}
+      - type: picker
+        tag: mute
+        kind: bool
+        source: {default: true}
+      - type: text
+        source: {default: "stroke — a menu whose words travel in the frame"}
+      - type: picker
+        tag: stroke
+        kind: {type: text, candidates: [solid, dashed, dotted]}
+        source: {default: dashed}

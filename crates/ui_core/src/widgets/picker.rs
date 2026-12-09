@@ -5,12 +5,13 @@ use crate::hooks::{
 };
 use crate::rough;
 use accrete::{
-    AccreteOps, Dir, Picker, PickerBare, PickerKind, PickerStated, classify::Classify,
+    Accrete, AccreteOps, Dir, Picker, PickerBare, PickerKind, PickerStated, classify::Classify,
 };
 use leptos::ev;
 use leptos::html::*;
 use leptos::prelude::*;
 use serde_json::{Value, to_value};
+use std::sync::Arc;
 use wasm_bindgen::JsCast;
 
 /// A picker's menu (ADR 0031 §2): the rows come from a list plane, the current choice from `source`, and the choice
@@ -407,7 +408,33 @@ fn row_views(
     open: RwSignal<bool>,
     only_chosen: bool,
 ) -> Vec<AnyView> {
-    let option = use_source_list(ctx, accrete).unwrap_or_default();
+    // Two sources for a menu's rows, and they are not merged (ADR 0050 §three): `candidates` is a word
+    // list spelled in the frame and travels with it; the `options` slot is where rows come from data. A
+    // frame that names its words means those words, so a non-empty list wins — otherwise the declared
+    // vocabulary would be a field nothing draws.
+    let spelled: Arc<Vec<Arc<Accrete>>> = match accrete.kind.as_ref() {
+        Some(PickerKind::Stated(PickerStated::Text { candidates })) if !candidates.is_empty() => {
+            Arc::new(candidates
+                .iter()
+                .map(|word| {
+                    Arc::new(Accrete::text(accrete::Text {
+                        id: Some(word.clone()),
+                        source: Some(accrete::Source {
+                            default: Some(Value::String(word.clone())),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    }))
+                })
+                .collect())
+        }
+        _ => Arc::new(Vec::new()),
+    };
+    let option = if spelled.is_empty() {
+        use_source_list(ctx, accrete).unwrap_or_default()
+    } else {
+        spelled
+    };
     let picked = chosen.get();
     let mut out: Vec<AnyView> = Vec::new();
     for (idx, child) in option.iter().enumerate() {
