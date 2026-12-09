@@ -160,6 +160,14 @@ pub enum PickerStated {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         candidates: Vec<String>,
     },
+    /// A switch that says which of its two values is which. The array IS the pairing — index 0 is
+    /// `false`, index 1 is `true` — so a page cannot name one word and leave the other out. A bare
+    /// `bool` remains legal and means an unlabelled switch: the asymmetry the kinds rest on is
+    /// "a bare word declares nothing, a map declares something", and labels are something.
+    Bool {
+        /// `[off, on]` — the two words the switch shows, in the order it reads them.
+        labels: [String; 2],
+    },
 }
 
 impl Default for PickerKind {
@@ -171,7 +179,18 @@ impl Default for PickerKind {
 
 impl PickerKind {
     pub fn is_bool(&self) -> bool {
-        matches!(self, Self::Bare(PickerBare::Bool))
+        matches!(
+            self,
+            Self::Bare(PickerBare::Bool) | Self::Stated(PickerStated::Bool { .. })
+        )
+    }
+
+    /// The switch's two words, `[off, on]`, when the frame gave them.
+    pub fn labels(&self) -> Option<[String; 2]> {
+        match self {
+            Self::Stated(PickerStated::Bool { labels }) => Some(labels.clone()),
+            _ => None,
+        }
     }
 
     pub fn is_menu(&self) -> bool {

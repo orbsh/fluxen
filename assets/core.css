@@ -625,8 +625,9 @@
 
     /* A number field's two buttons (ADR 0050): the browser's own spinner is a few pixels tall and
        only found by hovering the exact corner, so "one more" gets a surface a finger can hit. The
-       order follows the number line — minus, then plus — and no field mirrors it: a constant-level
-       difference is not a second layout, it is a second set of behaviours for nothing. */
+       order follows the number line — minus, then plus — and no field mirrors it: an `input` is a
+       WRITE, and a write runs one way, left to right. Direction is not a variable of a write (it
+       belongs to `picker`, which enumerates), so there is nothing here to configure. */
     :where(.stepper) {
         align-items: stretch;
         gap: 2px;
@@ -650,6 +651,20 @@
         & > input {
             flex: 1 1 auto;
             min-width: 0;
+        }
+    }
+
+    /* A labelled switch (ADR 0050 §three): the two words flank the control, off first — the order
+       the `labels` array itself carries. The word that is not current is dimmed by an inline style
+       (it tracks the value), so nothing here decides which one is lit. */
+    :where(.switch) {
+        align-items: center;
+        gap: 8px;
+
+        & > .word {
+            font-size: 0.92em;
+            white-space: nowrap;
+            user-select: none;
         }
     }
 

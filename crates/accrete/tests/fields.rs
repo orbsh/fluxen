@@ -123,6 +123,26 @@ fn a_grid_round_trips_with_its_header_and_rows() {
         panic!("not picker: {sw:?}")
     };
     assert!(p.kind.as_ref().is_some_and(|k| k.is_bool()));
+    // A switch that says which value is which states something, so it is a map — and the labels are
+    // the pairing itself: `[off, on]`, index 0 false. One word alone has no shape to land in.
+    let labelled = roundtrip(json!({
+        "type": "picker",
+        "kind": {"type": "bool", "labels": ["no", "yes"]}
+    }));
+    let Accrete::picker(p) = &labelled else {
+        panic!("not picker: {labelled:?}")
+    };
+    let kind = p.kind.as_ref().expect("kind");
+    assert!(kind.is_bool());
+    assert_eq!(kind.labels(), Some(["no".to_string(), "yes".to_string()]));
+    assert!(
+        serde_json::from_value::<Accrete>(json!({
+            "type": "picker",
+            "kind": {"type": "bool", "labels": ["no"]}
+        }))
+        .is_err(),
+        "half a pairing is not a pairing"
+    );
     let plain = roundtrip(json!({"type": "picker"}));
     let Accrete::picker(p) = &plain else {
         panic!("not picker: {plain:?}")

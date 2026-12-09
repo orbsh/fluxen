@@ -5,7 +5,7 @@ use crate::hooks::{
 };
 use crate::rough;
 use accrete::{
-    Accrete, AccreteOps, Dir, Picker, PickerBare, PickerKind, PickerStated, classify::Classify,
+    Accrete, AccreteOps, Dir, Picker, PickerKind, PickerStated, classify::Classify,
 };
 use leptos::ev;
 use leptos::html::*;
@@ -30,7 +30,9 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         Some(PickerKind::Stated(PickerStated::Number { min, max, step })) => {
             return slider_(accrete, ctx, min, max, step);
         }
-        Some(PickerKind::Bare(PickerBare::Bool)) => return switch_(accrete, ctx),
+        // `kind: bool` and `kind: {type: bool, labels: [...]}` are the same component — the map only
+        // says which of the two values is which, so the labels ride in as a parameter, not a node.
+        Some(kind) if kind.is_bool() => return switch_(accrete, ctx),
         // Absent is a menu, and so is a `text` kind (ADR 0049's three shapes are about how a menu is
         // laid out, not about which component it is).
         _ => {}
@@ -335,6 +337,7 @@ fn slider_(accrete: Picker, ctx: &Ctx, min: f64, max: f64, step: Option<f64>) ->
 /// whole contract — a checkbox, whose `checked` IS the value (which is why a switch can follow the source
 /// slot: writing it is idempotent).
 fn switch_(accrete: Picker, ctx: &Ctx) -> AnyView {
+    let labels = accrete.kind.as_ref().and_then(PickerKind::labels);
     let ctx = ctx.clone();
     let tag = accrete.tag.clone().filter(|t| !t.is_empty());
     let field = tag
@@ -392,7 +395,28 @@ fn switch_(accrete: Picker, ctx: &Ctx) -> AnyView {
         .on(ev::change, toggle)
         .into_any();
 
-    rough::field_host(&ctx, seed_of(&accrete), true, el)
+    // The two words sit on either side of the switch, off first — the order the array itself carries
+    // (ADR 0050 §three). The one that is not current is dimmed rather than hidden: a switch whose
+    // other word disappears makes the reader work out what it flips back to.
+    let body = match labels {
+        None => el,
+        Some([off, on]) => {
+            let word = |text: String, on_word: bool| {
+                span()
+                    .class("word")
+                    .style(move || if slot.get() == on_word { "" } else { "opacity: .45" })
+                    .child(text)
+            };
+            div()
+                .class("switch flex")
+                .child(word(off, false))
+                .child(el)
+                .child(word(on, true))
+                .into_any()
+        }
+    };
+
+    rough::field_host(&ctx, seed_of(&accrete), true, body)
 }
 
 /// The option rows as view nodes: all of them, or (for a folded select's face) only the chosen ones.

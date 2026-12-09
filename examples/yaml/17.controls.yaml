@@ -32,6 +32,12 @@
         kind: bool
         source: {default: true}
       - type: text
+        source: {default: "flow — the same switch with its two words"}
+      - type: picker
+        tag: flow
+        kind: {type: bool, labels: [off, on]}
+        source: {default: false}
+      - type: text
         source: {default: "stroke — a menu whose words travel in the frame"}
       - type: picker
         tag: stroke
