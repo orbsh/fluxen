@@ -4,9 +4,7 @@ use crate::hooks::{
     field_changed, locked, use_common_css, use_source_list, use_source_untracked, value_of,
 };
 use crate::rough;
-use accrete::{
-    Accrete, AccreteOps, Dir, Picker, PickerKind, PickerStated, classify::Classify,
-};
+use accrete::{Accrete, AccreteOps, Dir, Picker, PickerKind, PickerStated, classify::Classify};
 use leptos::ev;
 use leptos::html::*;
 use leptos::prelude::*;
@@ -115,7 +113,8 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             // same box drawn by the pen under the skin (`is-border` + `is-shadow` are the stylesheet's handles
             // for exactly that swap). The positioning sits on a wrapper, because the skin gives `.is-border`
             // `position: relative` and an absolutely positioned menu has to stay where it was put.
-            let place = "position: absolute; top: 100%; left: 0; z-index: 30; min-width: 100%; margin-top: 4px;";
+            let place =
+                "position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 100%;";
             let box_style = format!(
                 "padding: 4px; display: flex; {direction} background: var(--surface); \
                  border-radius: var(--round);"
@@ -311,10 +310,9 @@ fn slider_(accrete: Picker, ctx: &Ctx, min: f64, max: f64, step: Option<f64>) ->
                 None => "any".to_string(),
             },
         )
-        .attr(
-            "disabled",
-            move || locked(disabled_ctx.loom.as_ref()).then_some(""),
-        )
+        .attr("disabled", move || {
+            locked(disabled_ctx.loom.as_ref()).then_some("")
+        })
         .prop("value", move || slot.get().to_string())
         .on(ev::input, drag)
         .into_any();
@@ -378,7 +376,12 @@ fn switch_(accrete: Picker, ctx: &Ctx) -> AnyView {
             if let (Some(sig), Some(name)) = (field, tag.clone()) {
                 sig.set(Value::Bool(on));
                 // A flip is already discreet: no window to wait for, like a click on a menu row.
-                field_changed(&ctx, ctx.loom.as_ref(), &name, Some(accrete::Emit::IMMEDIATE));
+                field_changed(
+                    &ctx,
+                    ctx.loom.as_ref(),
+                    &name,
+                    Some(accrete::Emit::IMMEDIATE),
+                );
             }
         }
     };
@@ -388,10 +391,9 @@ fn switch_(accrete: Picker, ctx: &Ctx) -> AnyView {
         .r#type("checkbox")
         .class("is-switch")
         .prop("checked", move || slot.get())
-        .attr(
-            "disabled",
-            move || locked(disabled_ctx.loom.as_ref()).then_some(""),
-        )
+        .attr("disabled", move || {
+            locked(disabled_ctx.loom.as_ref()).then_some("")
+        })
         .on(ev::change, toggle)
         .into_any();
 
@@ -404,7 +406,13 @@ fn switch_(accrete: Picker, ctx: &Ctx) -> AnyView {
             let word = |text: String, on_word: bool| {
                 span()
                     .class("word")
-                    .style(move || if slot.get() == on_word { "" } else { "opacity: .45" })
+                    .style(move || {
+                        if slot.get() == on_word {
+                            ""
+                        } else {
+                            "opacity: .45"
+                        }
+                    })
                     .child(text)
             };
             div()
@@ -438,19 +446,21 @@ fn row_views(
     // vocabulary would be a field nothing draws.
     let spelled: Arc<Vec<Arc<Accrete>>> = match accrete.kind.as_ref() {
         Some(PickerKind::Stated(PickerStated::Text { candidates })) if !candidates.is_empty() => {
-            Arc::new(candidates
-                .iter()
-                .map(|word| {
-                    Arc::new(Accrete::text(accrete::Text {
-                        id: Some(word.clone()),
-                        source: Some(accrete::Source {
-                            default: Some(Value::String(word.clone())),
+            Arc::new(
+                candidates
+                    .iter()
+                    .map(|word| {
+                        Arc::new(Accrete::text(accrete::Text {
+                            id: Some(word.clone()),
+                            source: Some(accrete::Source {
+                                default: Some(Value::String(word.clone())),
+                                ..Default::default()
+                            }),
                             ..Default::default()
-                        }),
-                        ..Default::default()
-                    }))
-                })
-                .collect())
+                        }))
+                    })
+                    .collect(),
+            )
         }
         _ => Arc::new(Vec::new()),
     };

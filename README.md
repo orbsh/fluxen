@@ -21,6 +21,10 @@ loom) is a documented contract, not folklore: [docs/external-integration.md](doc
 (English) · [中文](docs/external-integration.zh-CN.md). The rule it states: the renderer never adapts
 to a host — the host supplies a transport and a boot and speaks the renderer's wire.
 
+## Layout: padding, not margin
+
+A Fluxen component spaces itself with padding, not margin. The layout vocabulary has `pad-*` and `gap-*` but no `m-*`: a node's inner space is its padding (`--card-pad` for `.is-card`), and the distance between siblings belongs to their parent's padding or `gap`, never to a child's margin. This is what lets boxes nest freely: a child cannot drag an outside gap into a parent that did not ask for one, and the child keeps its own whitespace when it is moved. The sketch border follows the same rule — it is drawn on the padding box, so a stroke cannot fall into a margin where an ancestor's clipping would cut it. The browser's default margins on prose elements (`p`, `nav`, headings) are reset-level typography, not component spacing.
+
 ## Mounting it in a page
 
 The renderer is a library, not an application: a page names an element and passes its settings as data (ADR 0045). There are no transport attributes — the only one is `data-codec` on `#fluxen`, which the page's own snippet writes — so the question "which of my two configurations wins" does not exist. The address is not an input at all (ADR 0046): the snippet reads `?codec=` and hands it in, and a token is just another entry in `query`. The boot joins and escapes; it decides nothing.

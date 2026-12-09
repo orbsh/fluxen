@@ -1729,11 +1729,16 @@
         border-color: transparent;
     }
 
-    /* The layer: absolutely positioned over the host's border box — `inset` is one border
-       width negative, so the drawn line lands exactly where the CSS edge was. The stroke is
-       allowed to spill out of the box: a hand-drawn line should not be cropped by its own
-       box, and `overflow: visible` also undoes `.round`'s clipping (the radius is 0 here,
-       so there is nothing to clip). */
+    /* The layer: absolutely positioned over the host's padding box — `inset: 0`
+       anchors to the inner edge of the border, and Rust measures
+       `clientWidth/Height` for the viewBox. The rectangle itself is pulled two and a
+       half pixels inside that box before `roughr` draws it, so the pen's outward bow
+       stays in the padding area. The stroke is still allowed to spill out of the
+       SVG (a hand-drawn line should not be cropped by its own box, and
+       `overflow: visible` also undoes `.round`'s clipping — the radius is 0 here,
+       so there is nothing to clip), but it starts inside the padding box rather
+       than on the border box: Fluxen spaces with padding, never margin, and a
+       stroke that starts at the border box can land in a margin and be clipped. */
     /* A card is in this list although it paints no edge: the layer is `position: absolute` and anchors to the
        nearest positioned ancestor, so without it the drawing lands wherever the page's flow put it — three cards
        came out as one long rule across the width of the page (measured). `is-card` also needs `overflow: visible`
@@ -1748,7 +1753,7 @@
 
     html[data-sketch="true"] svg.rough {
         position: absolute;
-        inset: calc(-1 * var(--border-width));
+        inset: 0;
         overflow: visible;
         pointer-events: none;
     }

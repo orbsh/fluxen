@@ -30,6 +30,15 @@ pub fn border_paths(w: f32, h: f32, seed: u64) -> Vec<String> {
 }
 
 fn rect_passes(w: f32, h: f32, seed: u64) -> Vec<String> {
+    // Keep the pen inside the padding box: roughr bows outward by about two
+    // pixels, and the SVG is already anchored to the padding box (see
+    // `border_svg`). A rectangle on the exact edge would put that bow into the
+    // border ring, and on a borderless box into the margin, where an ancestor
+    // can clip it. Two and a half pixels covers the bow plus the 0.75px stroke.
+    const INSET: f32 = 2.5;
+    let inset = INSET.min(w / 4.0).min(h / 4.0);
+    let inner_w = (w - inset * 2.0).max(1.0);
+    let inner_h = (h - inset * 2.0).max(1.0);
     let Ok(opts) = OptionsBuilder::default()
         .seed(seed)
         .roughness(1.2)
@@ -41,7 +50,7 @@ fn rect_passes(w: f32, h: f32, seed: u64) -> Vec<String> {
     else {
         return Vec::new();
     };
-    let drawable = Generator::default().rectangle(0.0f32, 0.0, w, h, &Some(opts));
+    let drawable = Generator::default().rectangle(inset, inset, inner_w, inner_h, &Some(opts));
     drawable
         .sets
         .iter()
@@ -473,7 +482,8 @@ fn border_svg(seed: u64, check: bool) -> AnyView {
 
     Effect::new(move |_| {
         // The host is the element this layer is a child of: what gets drawn is its
-        // border box, which is why the layer is inset by one border width.
+        // padding box, not the border box, so the stroke starts inside the border
+        // and cannot spill into the margin. `clientWidth/Height` are that box.
         let Some(host) = svg_ref.get().and_then(|el| el.parent_element()) else {
             return;
         };
@@ -481,13 +491,14 @@ fn border_svg(seed: u64, check: bool) -> AnyView {
         let host_measure = host.clone();
         let host_mark = host.clone();
         let cb = Closure::<dyn FnMut(js_sys::Array, web_sys::ResizeObserver)>::new(move |_, _| {
-            // offsetWidth/Height are the border box in whole pixels — the same box
-            // the CSS border occupies, and the one the layer is inset to.
+            // clientWidth/Height are the padding box: the border is outside it,
+            // the margin outside that. The sketch draws here, not on the border
+            // box, so a stroke cannot spill into (and be clipped by) the margin.
             let Some(box_el) = host_measure.dyn_ref::<web_sys::HtmlElement>() else {
                 return;
             };
-            let w = box_el.offset_width() as f32;
-            let h = box_el.offset_height() as f32;
+            let w = box_el.client_width() as f32;
+            let h = box_el.client_height() as f32;
             let prev = last.get();
             if (prev.0 - w).abs() < 0.5 && (prev.1 - h).abs() < 0.5 {
                 return;
@@ -613,6 +624,33 @@ mod tests {
     #[test]
     fn the_same_seed_draws_the_same_line() {
         assert_eq!(border_paths(120.0, 60.0, 7), border_paths(120.0, 60.0, 7));
+    }
+
+    #[test]
+    fn the_pen_stays_inside_the_padding_box() {
+        // The sketch layer is measured on the padding box and must not paint
+        // into the border ring / margin. `border_paths` insets the rectangle
+        // before roughr adds its outward bow; this pins the result.
+        for (w, h) in [(120.0, 60.0), (218.0, 98.0), (18.0, 18.0), (40.0, 20.0)] {
+            for d in border_paths(w, h, 7) {
+                let nums: Vec<f32> = d
+                    .split(|c: char| c.is_ascii_alphabetic() || c.is_whitespace())
+                    .filter(|part| !part.is_empty())
+                    .map(|part| {
+                        part.parse().unwrap_or_else(|_| {
+                            panic!("bad coordinate {part:?} in {d:?}");
+                        })
+                    })
+                    .collect();
+                for [x, y] in nums.as_chunks::<2>().0 {
+                    let (x, y) = (*x, *y);
+                    assert!(
+                        x >= -0.01 && x <= w + 0.01 && y >= -0.01 && y <= h + 0.01,
+                        "({x}, {y}) escaped the {w}x{h} padding box: {d:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
