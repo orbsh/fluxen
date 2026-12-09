@@ -75,6 +75,8 @@
 - [x] 61 — ForceGraph 全量迁到 Addon：独立 wasm 模块 + JS glue，`data` 初始化、`updates` 增量；`00.main` / `20.forcegraph` / `21.forcegraph.addon` 都走 Addon；删除 `ForceGraph`/`ForceGraphStyle`/`LinkShape`/`Theme`、`ui_core::forcegraph` 与框架依赖；主题用 delta 行 `{theme}` 切换，WebGL2 失败写 `data-forcegraph-failed` — ADR 0061 — 2026-12-09
 - [x] 62 — 线框画在 padding box：`svg.rough` `inset: 0`，Rust 用 `clientWidth/Height` 量 padding box，笔迹再内缩 2.5px 吃掉 roughr 的向外抖动；边框不再落入 margin。顺带移除 picker 菜单的 `margin-top`，改用 `top: calc(100% + 4px)`；README / ADR 0038 明确 Fluxen 组件只用 padding 不用 margin — ADR 0038 §4 — 2026-12-09
 
+- [x] 63 — 3dbrowser 的 GLB/纹理同步解码移入 Web Worker（`decode-worker.js`）：主线程只上传完成后的 CPU model；Worker 生命周期就是取消信号——Addon 切页 `unmount` 时 terminate，未完成的解码不会落地。不缓存模型；`three-d-asset` 打开 `serde`，Worker 把 `Model` 编成 CBOR 回传，主线程只做 GPU 创建。实测走查页切回 `/demo` 的最长 long task 从 4112 ms 降到约 364 ms，CPU profile 中 `browser3d` 的 `powf`/JPEG 解码不再出现在主线程 — 2026-12-09
+
 - [x] 59 — 数字框画出了自己的手势（ADR 0050 §二，原「还没做」的第一条）：`kind: number` 的 `input` 现在渲染成 `.stepper > [.step −, input, .step +]`，原生 spinner 按不到的问题不再由浏览器承担。点击是离散动作、立刻发（`Emit::IMMEDIATE`），拖动那种等待窗口只属于连续手势；空框被按一次得到 `0 ± 1` 而不是仍为空——`null` 是「没写」，按钮写出的是一个数；锁定 loom 时按钮随字段一起禁用。没有朝向字段：减在左、加在右是常数级差别，`input.dir` 仍开着（ADR 0050「还没做」）。`stepped()` 有单测（数字加减 / 空框起算 / 整数不印 `.0`）；实测（真 Chromium + `stage serve`，`examples/yaml/17.controls.yaml` 新加 `seats`）：DOM 为 `<div class="stepper flex"><button class="step" type="button">−</button><input type="number" value="3"><button class="step" type="button">+</button></div>`，点 `+` 两次得 `5`、点 `−` 一次回到 `4` — 2026-12-09
 
 ## 审计（2026-12-01）

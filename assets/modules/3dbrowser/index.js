@@ -5,6 +5,58 @@
 // wasm-bindgen glue（./browser3d.js，同目录）内部加载。
 import init, * as wasm from "./browser3d.js";
 
+// A worker per mounted viewer. Terminating it is the cancellation path: a page switch unmounts
+// the Addon, and the worker's synchronous GLB/JPEG decode dies with it instead of blocking main.
+const WORKER_URL = new URL("./decode-worker.js", import.meta.url);
+
+function cancelDecode(view) {
+  view.serial += 1;
+  if (view.worker) {
+    view.worker.terminate();
+    view.worker = null;
+  }
+}
+
+function startDecode(view, id, url) {
+  cancelDecode(view);
+  const serial = view.serial;
+  let worker;
+  try {
+    worker = new Worker(WORKER_URL, { type: "module" });
+  } catch (error) {
+    console.warn("3dbrowser: decode worker unavailable:", error);
+    wasm.fail_job(view.ctx, id);
+    return;
+  }
+  view.worker = worker;
+  const settle = () => {
+    if (view.worker === worker) view.worker = null;
+    worker.terminate();
+  };
+  worker.onmessage = (event) => {
+    if (serial !== view.serial || registry.get(view.ctx) !== view) return;
+    const result = event.data || {};
+    if (result.ok) {
+      try {
+        wasm.land_model(view.ctx, id, new Uint8Array(result.bytes));
+      } catch (error) {
+        console.warn("3dbrowser: land model failed:", error);
+        wasm.fail_job(view.ctx, id);
+      }
+    } else {
+      console.warn("3dbrowser: decode failed:", result.error, url);
+      wasm.fail_job(view.ctx, id);
+    }
+    settle();
+  };
+  worker.onerror = (event) => {
+    console.warn("3dbrowser: decode worker error:", event.message || event);
+    if (serial === view.serial) wasm.fail_job(view.ctx, id);
+    settle();
+  };
+  worker.postMessage({ serial, url: new URL(url, document.baseURI).href });
+}
+
 // wasm 到首次 mount() 才下载/实例化：模块顶层的 init() 会让"本文件被 import"
 // 直接等于"拉 wasm 字节"，与"用到才加载"相悖（2026-10-14）。宿主已把 import
 // 推迟到载荷非空，这里再收一道。重复调用共享同一 Promise。
@@ -33,10 +85,12 @@ export async function mount(el, data, host) {
   const ctx = wasm.mount(canvas, data, host);
 
   // rAF 循环归模块；宿主只负责 update/resize/unmount
-  const view = { ctx, canvas, el, raf: 0, drag: null };
+  const view = { ctx, canvas, el, raf: 0, drag: null, worker: null, serial: 0 };
   const loop = () => {
     try {
       wasm.frame(view.ctx);
+      const job = wasm.take_job(view.ctx);
+      if (job) startDecode(view, job[0], job[1]);
     } catch (e) {
       // wasm panic 在 JS 侧只有裸 `unreachable`，消息与栈必须一起打出来
       console.warn("3dbrowser frame stopped:", e && (e.message || e.toString()), e && e.stack);
@@ -103,6 +157,7 @@ export function unmount(ctx) {
   const view = registry.get(ctx);
   if (!view) return;
   cancelAnimationFrame(view.raf);
+  cancelDecode(view);
   registry.delete(ctx);
   wasm.unmount(ctx);
   view.el.replaceChildren();

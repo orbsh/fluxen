@@ -65,7 +65,6 @@ dependencies = [
  "three-d",
  "three-d-asset",
  "wasm-bindgen",
- "wasm-bindgen-futures",
  "web-sys",
 ]
 
@@ -123,6 +122,7 @@ checksum = "1a98d30140e3296250832bbaaff83b27dcd6fa3cc70fb6f1f3e5c9c0023b5317"
 dependencies = [
  "approx",
  "num-traits",
+ "serde",
 ]
 
 [[package]]
@@ -364,6 +364,7 @@ dependencies = [
  "cfg-if",
  "crunchy",
  "num-traits",
+ "serde",
  "zerocopy",
 ]
 
@@ -1178,6 +1179,7 @@ dependencies = [
  "half",
  "image",
  "reqwest",
+ "serde",
  "thiserror",
  "web-sys",
 ]

@@ -1,8 +1,9 @@
 # 3dbrowser 素材下载地址
 
-模块产物（browser3d.js / browser3d_bg.wasm / index.js）构建配方见
-assets/modules/3dbrowser/Cargo.toml 头注释。以下为模型素材来源，
-全部 CC0（Khronos glTF-Sample-Assets）：
+模块产物（browser3d.js / browser3d_bg.wasm / index.js / decode-worker.js）构建配方见
+assets/modules/3dbrowser/Cargo.toml 头注释。GLB 解析与纹理解码在 decode-worker.js 的 Web Worker 里完成；
+页面切换卸载 Addon 时 worker 被 terminate，解码随之取消。
+以下为模型素材来源，全部 CC0（Khronos glTF-Sample-Assets）：
 
 | 文件 | 下载地址 |
 |------|----------|

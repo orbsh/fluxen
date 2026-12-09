@@ -77,7 +77,7 @@ RUN cd assets/modules/3dbrowser \
     && cargo build --release --target wasm32-unknown-unknown \
     && wasm-bindgen --target web --out-dir pkg \
          target/wasm32-unknown-unknown/release/browser3d.wasm \
-    && cp pkg/browser3d.js pkg/browser3d_bg.wasm index.js \
+    && cp pkg/browser3d.js pkg/browser3d_bg.wasm index.js decode-worker.js \
          /app/crates/ui_leptos/assets/3dbrowser/
 
 # The forcegraph Addon (ADR 0061): the graph logic stays in

@@ -140,7 +140,7 @@ impl State {
         }
     }
 
-    /// Handle one pending asset; the async caller wraps it in spawn_local.
+    /// Handle one pending asset; the decode worker asks for it via `take_job`.
     fn pump(&mut self) -> Option<(String, String)> {
         self.pending.pop_front()
     }
@@ -237,9 +237,6 @@ impl State {
 
 thread_local! {
     static CTXS: RefCell<Vec<Option<Rc<RefCell<State>>>>> = const { RefCell::new(Vec::new()) };
-    /// Staging area for models that finished async loading: the callback never touches CTXS (frame()'s borrow_mut
-    /// is in progress, and borrowing directly panics on a RefCell conflict); the next frame takes them.
-    static LOADED: RefCell<Vec<(u32, String, three_d_asset::Model)>> = const { RefCell::new(Vec::new()) };
 }
 
 fn with_ctx<T>(ctx: u32, f: impl FnOnce(&mut State) -> T) -> Result<T, JsError> {
@@ -312,6 +309,22 @@ fn overlay_hide_if_idle(ctx: u32) {
     if let Ok(Some(el)) = el {
         el.remove();
     }
+}
+
+/// Decode a self-contained asset (GLB) in the decode worker and return the CPU model as CBOR.
+///
+/// The worker owns this synchronous parse/decode: `deserialize` includes GLTF parsing, JPEG
+/// decoding and sRGB conversion, all of which would freeze the page's main thread. The worker's
+/// lifetime is the cancellation signal: terminating it drops the in-flight load.
+#[wasm_bindgen]
+pub fn decode_model(url: &str, bytes: &[u8]) -> Result<Uint8Array, JsError> {
+    install_panic_hook();
+    let model: three_d_asset::Model = three_d_asset::io::deserialize(url, bytes.to_vec())
+        .map_err(|e| JsError::new(&format!("3dbrowser: decode failed: {e:?} {url}")))?;
+    let mut out = Vec::new();
+    ciborium::ser::into_writer(&model, &mut out)
+        .map_err(|e| JsError::new(&format!("3dbrowser: model encode failed: {e:?}")))?;
+    Ok(Uint8Array::from(out.as_slice()))
 }
 
 /// Contract mount: canvas + custom data area (CBOR) + host channel (unused in this example, kept as a hook).
@@ -398,65 +411,49 @@ pub fn unmount(ctx: u32) {
     });
 }
 
-/// One frame driven by the host's rAF: pump async assets first, then redraw if dirty.
+/// Give the decode worker its next job: `[id, url]` or null. The worker resolves the URL and
+/// decodes; the main thread never runs the synchronous parse.
+#[wasm_bindgen]
+pub fn take_job(ctx: u32) -> JsValue {
+    let job = with_ctx(ctx, |s| s.pump()).ok().flatten();
+    let Some((id, url)) = job else {
+        return JsValue::NULL;
+    };
+    overlay_ensure(ctx);
+    let out = js_sys::Array::new();
+    out.push(&JsValue::from_str(&id));
+    out.push(&JsValue::from_str(&url));
+    out.into()
+}
+
+/// Land a worker's CBOR-encoded CPU model in this context. The asset id is checked against the
+/// current spec so a result from a replaced asset is dropped.
+#[wasm_bindgen]
+pub fn land_model(ctx: u32, id: &str, data: JsValue) -> Result<(), JsError> {
+    // Check the current spec before decoding: a result from a replaced asset must not spend main
+    // thread time on CBOR either.
+    let wanted = with_ctx(ctx, |s| s.current_assets.iter().any(|asset| asset == id))?;
+    if !wanted {
+        return Ok(());
+    }
+    let bytes = Uint8Array::new(&data).to_vec();
+    let model: three_d_asset::Model = ciborium::de::from_reader(std::io::Cursor::new(&bytes[..]))
+        .map_err(|e| JsError::new(&format!("3dbrowser: model decode failed: {e:?}")))?;
+    with_ctx(ctx, |s| s.add_model(model))?;
+    overlay_hide_if_idle(ctx);
+    Ok(())
+}
+
+/// The worker failed (or was cancelled): release the retry marker and the loading overlay.
+#[wasm_bindgen]
+pub fn fail_job(ctx: u32, id: &str) {
+    forget(ctx, id);
+    overlay_hide_if_idle(ctx);
+}
+
+/// One frame driven by the host's rAF: redraw if dirty. Asset loading lives in the worker.
 #[wasm_bindgen]
 pub fn frame(ctx: u32) -> Result<(), JsError> {
-    // Land the previous async load into the scene first (inside this borrow window, so no cross-domain borrow conflict)
-    let mut arrived: Vec<three_d_asset::Model> = Vec::new();
-    LOADED.with(|q| {
-        let mut rest = Vec::new();
-        for (c, id, cpu) in q.borrow_mut().drain(..) {
-            if c == ctx {
-                arrived.push(cpu);
-            } else {
-                rest.push((c, id, cpu));
-            }
-        }
-        *q.borrow_mut() = rest;
-    });
-    for cpu in arrived {
-        with_ctx(ctx, |s| s.add_model(cpu))?;
-    }
-    let job = with_ctx(ctx, |s| s.pump())?;
-    if let Some((id, url)) = job {
-        // Spin in the container during the fetch (three-d has no built-in progress; the only built-in loading UI
-        // is in GS3D over on the splash side)
-        overlay_ensure(ctx);
-        // reqwest only accepts absolute URLs: resolve a relative url against document.baseURI
-        // (payloads are specified as same-origin relative paths, e.g. `/assets/3dbrowser/tile.glb`).
-        let base = web_sys::window()
-            .and_then(|w| w.document())
-            .and_then(|d| d.base_uri().ok().flatten())
-            .unwrap_or_default();
-        let url = web_sys::Url::new_with_base(&url, &base)
-            .map(|u| u.href())
-            .unwrap_or(url);
-        // Async load: on success push back into LOADED, and the next frame lands it inside the borrow window;
-        // a failed asset is not returned to seen, so the next update can retry
-        wasm_bindgen_futures::spawn_local(async move {
-            match three_d_asset::io::load_async(&[&url]).await {
-                Ok(mut loaded) => {
-                    // The failure reason must reach the console: `.ok()` swallows it, and problems like a missing feature /
-                    // unknown extension show up as "the model silently doesn't appear"
-                    match loaded.deserialize(&url) {
-                        Ok(cpu) => LOADED.with(|q| q.borrow_mut().push((ctx, id, cpu))),
-                        Err(e) => {
-                            web_sys::console::warn_1(
-                                &format!("3dbrowser: deserialize failed: {e:?} {url}").into(),
-                            );
-                            forget(ctx, &id);
-                        }
-                    }
-                }
-                Err(e) => {
-                    web_sys::console::warn_1(&format!("3dbrowser: load failed: {e:?} {url}").into());
-                    forget(ctx, &id);
-                }
-            }
-            // Remove the overlay only when the queue is empty: no mid-way flicker when one payload carries several assets
-            overlay_hide_if_idle(ctx);
-        });
-    }
     with_ctx(ctx, |s| {
         if s.dirty {
             s.render();

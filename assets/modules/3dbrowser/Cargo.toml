@@ -3,9 +3,9 @@
 #   cargo build --release --target wasm32-unknown-unknown
 #   wasm-bindgen --target web --out-dir pkg \
 #     target/wasm32-unknown-unknown/release/browser3d.wasm
-# The pkg/ contents (browser3d.js + browser3d_bg.wasm), together with this directory's index.js,
-# are copied into crates/ui_leptos/assets/3dbrowser/ (that dir is not in git); the Canvas component's
-# url points at index.js.
+# The pkg/ contents (browser3d.js + browser3d_bg.wasm), together with this directory's index.js
+# and decode-worker.js, are copied into crates/ui_leptos/assets/3dbrowser/ (that dir is not in
+# git); the Canvas component's url points at index.js.
 [workspace]
 
 [package]
@@ -18,14 +18,13 @@ crate-type = ["cdylib"]
 
 [dependencies]
 three-d = { version = "0.19", default-features = false }
-three-d-asset = { version = "0.10", features = ["gltf", "http", "image"] }
+three-d-asset = { version = "0.10", features = ["gltf", "http", "image", "serde"] }
 ciborium = "0.2"
 glow = "0.17"
 js-sys = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 wasm-bindgen = "0.2"
-wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
     "HtmlCanvasElement",
     "HtmlElement",
