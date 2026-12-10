@@ -1,6 +1,6 @@
 # Fluxen
 
-[中文版](README.zh.md)
+[中文版](README.zh-CN.md)
 
 AI-native UI rendering library: Accrete DSL + Leptos rendering + operation protocol (create/set/append/move/remove/drop/patch/tmpl/empty) + CBOR codec. Carved out of Fluxora (the event-bus/Gateway half became [Prism](../prism/); Fluxora itself is migrating to Leptos and keeps its name).
 
