@@ -4,9 +4,9 @@ The plane-level model is already written down and this note does not restate it:
 
 ## What the word usually means, and what it costs
 
-Astro-style islands: a page of static markup plus interactive components hydrated independently, several frameworks permitted on one page, a loomr deciding what each island loads. The judgement to record is that a meta-framework of that kind supplies a packaging mechanism and not the things a page needs in order to stay one application — no shared UI vocabulary, no shared meaning for an interaction, no shared transport. Each island keeps its own runtime, its own styling convention and its own idea of what an event is, so the page becomes a set of applications rather than one application in parts.
+Astro-style islands: a page of static markup plus interactive components hydrated independently, several frameworks permitted on one page, a bundler deciding what each island loads. The judgement to record is that a meta-framework of that kind supplies a packaging mechanism and not the things a page needs in order to stay one application — no shared UI vocabulary, no shared meaning for an interaction, no shared transport. Each island keeps its own runtime, its own styling convention and its own idea of what an event is, so the page becomes a set of applications rather than one application in parts.
 
-The target is also the wrong one. "Several stacks can live on one page" is a loomr's achievement; what island mode is actually after is that separate business modules evolve on their own schedule and still compose into one interface. Coexistence of stacks is what makes that second goal expensive, not what achieves it.
+The target is also the wrong one. "Several stacks can live on one page" is the bundler's achievement; what island mode is actually after is that separate business modules evolve on their own schedule and still compose into one interface. Coexistence of stacks is what makes that second goal expensive, not what achieves it.
 
 ## What this stack supplies instead
 
