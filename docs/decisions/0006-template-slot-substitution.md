@@ -1,88 +1,88 @@
-# ADR 0006: 移除 minijinja，template 降级为纯槽位替换
+# 0006 — `template` becomes pure slot substitution
 
-状态：已接受（**定义侧已被 ADR 0037 取代**，2026-11-19：模板本体不再是带 `{{key}}`
-洞的 JSON 文本，而是节点树；槽位从文本插值变成整值替换 `"$name"`。本文以下内容记录
-的是当时的推理与 wire 之外的取舍）
+Status: **Accepted** (**the definition side is superseded by ADR 0037**, 2026-11-19: the template body is no longer a JSON text with
+`{{key}}` holes but a node tree; a slot went from text interpolation to whole-value substitution `"$name"`. What follows records
+the reasoning of the time and the trade-offs outside the wire)
 
-## 背景
+## Background
 
-minijinja 的引入先于 ADR 0005，当时刻意不预设立场（0005 第 98 行：
-"另立 ADR（0006）"。现状：`Accrete::template { name, data }` 节点在
-create/set/append 落地前经 `Accrete::expand` 渲染——模板本体是 Jinja
-文本，`data` 是渲染上下文，产物是 Accrete JSON。
+minijinja came in before ADR 0005, deliberately without prejudging the question at the time (0005, line 98:
+"a separate ADR (0006)". Current state: an `Accrete::template { name, data }` node is, before
+create/set/append land, rendered through `Accrete::expand` — the template body is Jinja
+text, `data` is the render context, the product is Accrete JSON.
 
-ADR 0005 之后重新审视，template 承担的两类活计已经分化：
+Re-examined after ADR 0005, the two kinds of work template carried had already split:
 
-1. **对已完成组件的局部修改**（token 流拼接、字段级编辑）——已被
-   Patch 的 JSON Pointer 路径取代，模板不再是必要的寻址手段。
-2. **结构复用**（一份骨架 + 每次不同的数据）——仍然需要，但真正被
-   用到的只是 Jinja 的 `{{ var }}` 插值；控制流（`{% for %}` /
-   `{% if %}`）只有 01.segment 一个示例在用，而那点逻辑本可由生产
-   端在拼载荷时顺手做完。
+1. **A local change to a component already finished** (token-stream splicing, field-level edits) — replaced by
+   Patch's JSON Pointer paths; a template is no longer a necessary means of addressing.
+2. **Structural reuse** (one skeleton + different data each time) — still needed, but what is really
+   used is only Jinja's `{{ var }}` interpolation; control flow (`{% for %}` /
+   `{% if %}`) is used by one example, 01.segment, and that little logic could just as well be done on the producer
+   side while assembling the payload.
 
-为一个没人用的模板语言养一条 2.19 的依赖链（accrete 的 `template`
-feature、ui_leptos、stage 的 feature 组合坑、wasm 体积），收益不成立。
+Carrying a 2.19 dependency chain (accrete's `template`
+feature, ui_leptos, stage's feature-combination pitfalls, wasm size) for a template language nobody uses does not pay.
 
-## 决策
+## Decision
 
-**移除 minijinja。template 语义收缩为纯槽位替换，wire 形态不变。**
+**Remove minijinja. template shrinks to pure slot substitution; the wire shape does not change.**
 
-### 1. 不变的部分（wire 面零改动）
+### 1. What does not change (zero change on the wire)
 
-- 注册：`Content::Tmpl { name, data: String }`（`action: tmpl`）——
-  `data` 本来就是字符串，槽位文本直接放得下。
-- 应用：`Accrete::template { name, data: Map<String, Value> }`——
-  指明模板名和数据，与现有节点同形。
-- KDL/YAML 载体、schema 导出、classify/ops derive 全部照旧。
+- Registration: `Content::Tmpl { name, data: String }` (`action: tmpl`) —
+  `data` was a string already, so the slot text fits.
+- Application: `Accrete::template { name, data: Map<String, Value> }` —
+  names the template and the data, the same shape as the existing node.
+- The KDL/YAML carriers, schema export, and classify/ops derive all stay as they are.
 
-### 2. 替换语义（expand 的全部新行为）
+### 2. Substitution semantics (all of what expand newly does)
 
-- 模板本体 = **带 `{{key}}` 槽位的 Accrete JSON 文本**（非严格 JSON，
-  替换完成后才是）。
-- 按值类型分派：
-  - **字符串值 → 原样文本注入**（插值语义，槽位位于 JSON 字符串内部，
-    同 Jinja `{{ x }}`——存量 `00.chat_layout` 示例的形状）。含引号的
-    值会破坏 JSON：生产端的义务，替换层不转义。
-  - **其余 JSON 值（对象/数组/数字/布尔）→ 紧凑序列化**注入，槽位占
-    整个 JSON 节点位置（拼接子树/数组片段，`01.segment` 改造的形状）。
-- 替换完成后 `serde_json::from_str::<Accrete>`；成功则替换节点，
-  失败则**保留节点不动**。
-- 不支持：`{% %}` 控制流、过滤器、默认值语法、`{{ a.b }}` 路径取值
-  （值已经是完整 JSON，无此必要）。
+- The template body = **Accrete JSON text with `{{key}}` slots** (not strict JSON;
+  it only is once substitution is done).
+- Dispatch by value type:
+  - **String value → injected as text, verbatim** (interpolation semantics; the slot sits inside a JSON string,
+    the same as Jinja `{{ x }}` — the shape of the existing `00.chat_layout` example). A value containing quotes
+    breaks the JSON: the producer's obligation, the substitution layer does not escape.
+  - **Any other JSON value (object/array/number/boolean) → compact serialization** injected; the slot takes
+    a whole JSON node position (splicing a subtree or an array fragment — the shape of `01.segment` after the change).
+- After substitution, `serde_json::from_str::<Accrete>`; on success the node is replaced,
+  on failure **the node is left as it was**.
+- Not supported: `{% %}` control flow, filters, default-value syntax, `{{ a.b }}` path lookup
+  (the value is already complete JSON; there is no need).
 
-### 3. 错误策略（修正存量缺陷）
+### 3. Error policy (fixing an existing defect)
 
-现状 `expand` 渲染失败 `Err(_) => {}` 静默吞掉。新实现：未注册模板名、
-替换后 parse 失败——`tracing::warn` + 节点保持 `template` 原形（渲染端
-对未知变体的既有兜底展示）。对齐 ev 通道的 fail-loud 惯例。warn 打在
-ui_leptos 调用侧（accrete 保持零日志依赖，`expand` 返回结果供调用方
-决定）。
+Today `expand` swallows a render failure silently with `Err(_) => {}`. The new implementation: an unregistered template
+name, or a parse failure after substitution — `tracing::warn` + the node keeps its `template` original form (the
+renderer's existing fallback display for an unknown variant). Aligned with the ev channel's fail-loud convention. The warn is emitted on
+the ui_leptos calling side (accrete keeps zero logging dependencies; `expand` returns a result for the caller to
+decide on).
 
-### 4. feature 门控删除
+### 4. Removing the feature gate
 
-`template` cargo feature 的原有作用是隔离 minijinja 依赖成本。替换实现
-零依赖，门控失去存在理由：`Accrete::template` 变体常开。连带删除
-accrete 的 self-dev-dependency feature 组合、stage 的 `template` feature
-列表项与对应 Pitfall（stage 需带 template 否则 KDL 拒绝模板节点——
-常开后自然消失）。
+The `template` cargo feature existed to isolate the cost of the minijinja dependency. The replacement implementation
+has zero dependencies, so the gate has no reason to exist: the `Accrete::template` variant is always on. Deleted along with it:
+accrete's self-dev-dependency feature combination, stage's `template` feature list entry and the matching Pitfall (stage had to
+carry template or KDL rejected template nodes — with it always on, that disappears by itself).
 
-### 5. 示例迁移
+### 5. Example migration
 
-- `01.segment.tmpl.yaml`：`{% for %}` 构造 `children` 数组的逻辑上移
-  ——body 改为 `{"type":"frame","children":{{kids}},...}`，注册帧改写，
-  `01.segment.render.yaml` 的 `data` 里由生产端给出完整 `kids` 数组。
-- `00.chat_layout.yaml` / `12.placeholder.yaml`：`{{var}}` 插值同形，
-  零改动。
+- `01.segment.tmpl.yaml`: the logic that built the `children` array with `{% for %}` moves upstream
+  — the body becomes `{"type":"frame","children":{{kids}},...}`, the registration frame is rewritten, and
+  `01.segment.render.yaml`'s `data` carries the complete `kids` array from the producer.
+- `00.chat_layout.yaml` / `12.placeholder.yaml`: `{{var}}` interpolation has the same shape,
+  zero change.
 
-## 后果
+## Consequences
 
-- 依赖删除：根 Cargo.toml、accrete（两处）、ui_leptos 的 minijinja；
-  `crates/accrete/src/template.rs` 重写为 ~40 行纯 std + serde_json。
-- `ui_leptos` 的 `static TMPL: RwLock<Environment>` 改
-  `RwLock<HashMap<String, String>>`。
-- 主包 wasm 体积下降（minijinja 不进 wasm 侧的程度未实测，方向确定）。
-- 模板语言表面收窄是刻意的：fluxen 的哲学是封闭词汇表 + 生产端组装，
-  模板引擎的控制流与这条原则相抵。将来若真需要循环复用，正解是 `tiles`
-  + data 槽（现成机制），不是给模板重新加语法。
-- `stage schema` 不受影响（template 变体常开后 schema 反而更稳定，
-  不再随 feature 组合变化）。
+- Dependencies removed: minijinja from the root Cargo.toml, from accrete (two places), from ui_leptos;
+  `crates/accrete/src/template.rs` rewritten as ~40 lines of pure std + serde_json.
+- `ui_leptos`'s `static TMPL: RwLock<Environment>` becomes
+  `RwLock<HashMap<String, String>>`.
+- The main package's wasm size drops (how far minijinja stays out of the wasm side is not measured; the direction is
+  certain).
+- Narrowing the template language surface is deliberate: fluxen's philosophy is a closed vocabulary + assembly on the producer
+  side, and a template engine's control flow runs against that principle. If loop reuse is ever genuinely needed, the right answer is `tiles`
+  + a data slot (an existing mechanism), not grammar added back to templates.
+- `stage schema` is unaffected (with the template variant always on the schema is if anything more stable: it no
+  longer varies with the feature combination).

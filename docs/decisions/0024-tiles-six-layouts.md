@@ -1,102 +1,133 @@
-# ADR 0024: tiles 的六种摆法——同一批行，不同的走法
+# 0024 — `tiles` has six arrangements: one batch of rows, walked differently
 
-状态：已定（代码同时落地）。**节点名已是 `tiles`，六轴已落成它的 `window`／`step`／`dir`／`wrap` 等字段**（ADR 0031 §4）——`attrs.view` 这个名字不再存在，下文按终态描述。
-日期：2026-10-31
-仓库：fluxen
+Status: **Accepted** (2026-10-31, landed in code at the same time). **The node is already named
+`tiles`, and the six axes have landed as its `window` / `step` / `dir` / `wrap` fields**
+(ADR 0031 §4) — the name `attrs.view` no longer exists, and what follows describes the end state.
 
-## 背景
+## Background
 
-管理屏需要一条说给人听的话：保存被拒时，屏上得有个地方出现一行字、停一会儿、自己走开，
-而且不占版面。这个需求的形状是"通知区"，但把它做成一个通知组件是错的方向——真正被复用的
-是**行的摆法**，不是"通知"这个用途：首页横幅要的也是同一批东西（一次一条、淡入、换下一条、
-能按住），聊天流要的是另一头（全挂着、可滚、跟尾巴）。
+An admin screen needs a sentence that can be said to a person: when a save is refused, a line of
+text has to appear somewhere on the screen, stay a moment, walk away by itself, and take up no
+layout. The shape of that need is "a notice area", but making a notice component out of it is the
+wrong direction — what is actually reused is **how rows are arranged**, not the purpose "notice":
+the home page banner wants the same batch (one at a time, fade in, swap to the next, can be held
+down), and the chat stream wants the other end (all of them stacked, scrollable, following the
+tail).
 
-所以问题不是"要不要一个通知组件"，而是 `tiles` 只会一种摆法：`attrs.scroll: bool`。
+So the question is not "do we want a notice component" but that `tiles` knew one arrangement only:
+`attrs.scroll: bool`.
 
-同时有一条上位裁定（2026-10-31）：**服务端只送消息，显示多久、什么效果归 UI**。所以帧里不出现
-任何时长、任何效果的描述——那些是渲染器的词汇，不是线上协议的一部分。
+There is also a ruling from above (2026-10-31): **the server sends messages only; how long they
+show and what effect they use belong to the UI**. So a frame carries no duration and no
+description of an effect — those are the renderer's vocabulary, not part of the wire protocol.
 
-## 决策
+## The decision
 
-1. **不新增容器类型。** `tiles` 里带不变量的是"槽 → 键控行 → 行模板"这套（行身份、merge、
-   位置索引），而下面六条轴全是同一批行的搬法。另起一个走马灯类型等于把行机制抄第二份，两份
-   迟早分叉。这些轴长在 `tiles` 自己身上：`window`（同时几行）、`step`（谁在推进）、
-   `dir`、`wrap`（ADR 0031 §4）。
+1. **No new container type.** What `tiles` holds that is invariant is "slot → keyed row → row
+   template" (row identity, merge, position index), and the six axes below are all ways of moving
+   the same rows. A separate carousel type would be the row mechanism copied a second time, and
+   the two copies would diverge sooner or later. These axes grow on `tiles` itself: `window` (how
+   many rows at once), `step` (who advances), `dir`, `wrap` (ADR 0031 §4).
 
-2. **六个轴，默认值等于原来的行为。** `layout`（adaptive 流／fixed N／exclusive 一行）、
-   `direction`（vertical／horizontal）、`enter`（none／fade／translate）、`scroll`
-   （none／bar／indicator／arrow）、`play`（newest／rotate，`every` 毫秒）、`pause`
-   （off／click／hover）。六个默认值合起来正好是既有行为，所以老帧不写 `view` 时行为一字不变：
-   不新增包装节点、不建定时器、不加类名。旧的 `scroll: true` 保留，解释成 `scroll: "bar"`。
+2. **Six axes, defaults equal to the old behaviour.** `layout` (adaptive flow / fixed N / exclusive
+   one row), `direction` (vertical / horizontal), `enter` (none / fade / translate), `scroll`
+   (none / bar / indicator / arrow), `play` (newest / rotate, `every` milliseconds), `pause`
+   (off / click / hover). The six defaults together are exactly the existing behaviour, so an old
+   frame that writes no `view` behaves identically: no wrapper node added, no timer created, no
+   class name added. The old `scroll: true` is kept and read as `scroll: "bar"`.
 
-3. **槽是真相，view 只决定露出哪几行。** 轮换、隐藏、窗口都不删行：列表里一个不少，历史留得住。
-   轮换走完最后一行归 `None`（没人），而不是回到第一行——一条说过的消息不该每隔一段时间自己回来。
-   于是"通知放完区域自然空掉"不需要任何删除动作。
+3. **The slot is the truth; view only decides which rows show.** Rotation, hiding and the window
+   delete no rows: the list loses nothing, history is kept. When rotation passes the last row it
+   goes to `None` (nobody), not back to the first — a message already spoken should not come back
+   by itself every so often. So "the notice area empties by itself once it has played" needs no
+   delete action at all.
 
-4. **进出场都是 CSS 的事，因此没有渲染器之外的时钟。** 独占布局把所有行叠在同一个 grid 格子里，
-   当前那行不透明，显隐走 `opacity` 过渡——淡出不需要谁把节点多留一会儿。进场是一次性的
-   `animation`。一条实测教训：进场动画若带 `fill-mode: both`，它会把自己那帧的 `opacity: 1`
-   永久钉住，压过"非当前行 opacity 0"的规则，表现为所有排队行全都可见——`both` 必须去掉。
+4. **Entry and exit are CSS's business, hence no clock outside the renderer.** The exclusive layout
+   stacks all rows in the same grid cell, the current row is opaque, and showing/hiding goes
+   through an `opacity` transition — a fade-out needs nobody to keep the node around a moment
+   longer. Entry is a one-shot `animation`. One measured lesson: if the entry animation carries
+   `fill-mode: both`, it pins its own frame's `opacity: 1` for good, overriding the "a non-current
+   row has opacity 0" rule, and every queued row shows — `both` has to go.
 
-5. **时钟在渲染器里，轮换是队列。** `set_interval(every)` 推进索引，走的是行被说出来的顺序：
-   第二条在第一條正被读的时候到达，就排在它后面——队列就是队列，"插队"只在一种情况下发生：
-   区域是空的（没人正在读）而有没读过的行，那就立刻给第一行没读过的。轮换走完最后一行归
-   `None`，不是回到第一行：一条说过的消息不该每隔一段时间自己回来。`pause: click` 把轮换按住，
-   `hover` 同理。行被移除（`remove`）时游标归零重来——位置索引会因删除而重编号，指针不该指向
-   一个形状已经变了的列表的中间。
+5. **The clock is in the renderer; rotation is a queue.** `set_interval(every)` advances the index,
+   following the order in which rows were spoken: a second row arriving while the first is being
+   read queues behind it — a queue is a queue, and queue-jumping happens in one case only: the area
+   is empty (nobody is reading) and there are unread rows, then the first unread row is served at
+   once. When rotation passes the last row it goes to `None`, not back to the first: a message
+   already spoken should not come back by itself every so often. `pause: click` holds rotation,
+   `hover` likewise. When a row is removed (`remove`) the cursor resets to zero — the position
+   index is renumbered by the deletion, and the pointer should not sit in the middle of a list
+   whose shape has changed.
 
-6. **方向只有一个旋钮。** 帧里说 `view.direction`，渲染器把它落成 `attrs.horizontal`
-   （`use_common_css` 早就在读的字段）。自己再推一个类名的话，`.f.col` 的权重会赢，帧里说什么
-   和类名是什么就各说一套。
+6. **One knob for direction.** The frame says `view.direction`, and the renderer lands it as
+   `attrs.horizontal` (the field `use_common_css` has been reading all along). Pushing a second
+   class name would let `.f.col`'s weight win, and what the frame says and what the class name says
+   would each tell their own story.
 
-7. **"跟尾巴"只活在三种条件的交点上**：`scroll: bar` + vertical + adaptive。聊天流的老行为不该
-   泄漏到独占轮换的 `tiles` 上。
+7. **"Following the tail" lives only at the intersection of three conditions**: `scroll: bar` +
+   vertical + adaptive. The chat stream's old behaviour should not leak onto an exclusive
+   rotation's `tiles`.
 
-8. **通知不是类型，是一组值。** 浮动区（`.toast`）+ `layout: exclusive`、`enter: fade`、
-   `scroll: none`、`play: rotate`、`pause: click` 就是通知区；横幅同理，只是 `enter: translate`、
-   `every` 更长。渲染器里没有"通知"这个物种。
+8. **A notice is not a type, it is a set of values.** The floating area (`.toast`) +
+   `layout: exclusive`, `enter: fade`, `scroll: none`, `play: rotate`, `pause: click` is the notice
+   area; a banner likewise, only with `enter: translate` and a longer `every`. There is no
+   "notice" species in the renderer.
 
-## 补记 2026-10-31（同日第二批）：`scroll` 说了什么，以及翻页
+## Addendum 2026-10-31 (second batch, same day): what `scroll` says, and paging
 
-`scroll` 这个轴此前只影响"跟不跟尾巴"，没影响容器本身——帧还得自己写 `scrolly` 这个类才真能滚。
-现在它决定容器提供的**滚动手艺**：`bar` 就是那个老类（现有帧本来都手写了它，所以行为不变），
-`none` / `indicator` / `arrow` 一律裁剪（`noscroll`），因为分页的 `tiles` 不能在自己的控件底下滚动。
+The `scroll` axis used to affect only "follow the tail" and not the container itself — a frame
+still had to write the `scrolly` class itself to really scroll. Now it decides the **scrolling
+craft** the container offers: `bar` is that old class (existing frames already wrote it by hand, so
+behaviour is unchanged), `none` / `indicator` / `arrow` all clip (`noscroll`), because a paging
+`tiles` cannot scroll under its own controls.
 
-`indicator` / `arrow` 落地为翻页控件：点数 = 页数（exclusive 每页一行，fixed 每页 `count` 行），
-当前页高亮；箭头在同两端置灰。点击只改本地窗口，不上行——和轮换同一条规矩；点击一律
-`stopPropagation`，因为 `pause: click` 就挂在同一容器上，翻页不是暂停。`adaptive` 不提供翻页
-（它没有"页"可言）。
+`indicator` / `arrow` land as paging controls: the number of dots = the number of pages (exclusive:
+one row per page; fixed: `count` rows per page), the current page highlighted; the arrows grey out
+at both ends. A click changes the local window only, no uplink — the same rule as rotation; every
+click is `stopPropagation`ed, because `pause: click` hangs on the same container and paging is not
+pausing. `adaptive` offers no paging (it has no "page" to speak of).
 
-同一批修掉一个真缺陷：`exclusive` + `play: newest` 在没有人设过游标时什么都不显示。说"一次一行、
-跟最新"的帧必须露出最后一行，否则那是一块谁也解释不了的空白。现在"哪一行在场"由一个函数
-（`stage_row`）回答，行自己的可见性、点的点亮、窗口起点（`window_start`，仅 `fixed`）共用它，
-三者不可能各说一套。
+The same batch fixed a real defect: `exclusive` + `play: newest` showed nothing when nobody had set
+a cursor. A frame that says "one row at a time, follow the newest" has to show the last row,
+otherwise it is a blank nobody can explain. Now "which row is on stage" is answered by one function
+(`stage_row`), shared by the row's own visibility, the dot's lighting and the window start
+(`window_start`, `fixed` only) — the three cannot each tell their own story.
 
-## 补记 2026-10-31（第三批）：时长是值，尾巴有两个方向
+## Addendum 2026-10-31 (third batch): duration is a value, the tail has two directions
 
-**时长**：`enter_ms` / `leave_ms` 两个轴，缺省就是 CSS 里原本的 350ms。渲染器不自己算动画——它只把
-这两个数写成容器的自定义属性（`--enter-ms` / `--leave-ms`），CSS 用 `var()` 读；帧不说就一个属性
-都不写（不是写个空属性占位）。实测（真浏览器、真场馆）：说 `enter_ms: 1200, leave_ms: 900` 的帧，
-`exclusive` 行的 computed `animation-duration` 是 1.2s、`transition-duration` 是 0.9s，容器上两个
-变量分别是 `1200ms` / `900ms`；不说的帧容器上没有 `style` 属性。
+**Duration**: two axes, `enter_ms` / `leave_ms`, defaulting to the 350ms already in the CSS. The
+renderer does not compute animations itself — it only writes these two numbers as the container's
+custom properties (`--enter-ms` / `--leave-ms`), which the CSS reads with `var()`; a frame that
+says nothing gets no property at all (not an empty one as a placeholder). Measured (real browser,
+real venue): a frame saying `enter_ms: 1200, leave_ms: 900` gives an `exclusive` row a computed
+`animation-duration` of 1.2s and a `transition-duration` of 0.9s, with the two variables on the
+container at `1200ms` / `900ms`; a frame that says nothing has no `style` attribute on the
+container.
 
-**尾巴有两个方向**：跟随规则原先绑死在 vertical 上，而"尾巴"本来只是"滚动轴的一端"。现在
-`bar` + `adaptive` 就跟随，轴向由 `direction` 定：竖直钉 `scrollTop`，横向钉 `scrollLeft`。注入脚本里
-是一个三元组（位置 / 内容长度 / 视口长度）按轴选，两个方向共用同一条"生长追赶、只在尾部才跟随"的
-逻辑，不各写一份。实测：3 行长消息的横向条被压到 40px 宽后 `scrollLeft == scrollWidth - clientWidth
-== 1849`；此后每加一行尾部依次推到 1888 / 1926 / 1965，`scrollLeft` 每次跟到位。
+**The tail has two directions**: the follow rule used to be tied to vertical, while a "tail" was
+always just "one end of the scroll axis". Now `bar` + `adaptive` follows, and `direction` picks the
+axis: pin `scrollTop` vertically, `scrollLeft` horizontally. The injected script picks one triple
+(position / content length / viewport length) by axis, and both directions share one "grow and catch
+up, follow only at the tail" logic instead of one copy each. Measured: a horizontal bar of 3 long
+rows squeezed to 40px wide gives `scrollLeft == scrollWidth - clientWidth == 1849`; each added row
+then pushes the tail to 1888 / 1926 / 1965, with `scrollLeft` keeping up every time.
 
-至此 ADR 0024 的六轴没有未做的部分了。
+At this point none of ADR 0024's six axes is left undone.
 
-## 补记 2026-11-26：换行的列里，"撑满"撑的是那一行
+## Addendum 2026-11-26: in a wrapping column, "stretch" stretches that row
 
-一个 `dir: col` + `wrap` 的 `tiles` 里，每个换行后的**行**沿交叉轴（宽度）有自己的尺寸：行默认按内容算，
-`align-content` 决定它要不要吃掉容器剩下的宽度。`ac-start` 是"不吃"——行只有最宽那一块那么宽。于是
-`as-stretch` 的 tile 撑的是**这一行**，不是这一列：一份把图表挂进聊天流的示例因此得到 98px 的图卡（列宽
-730px），而图卡自身每一处都是"撑满"，看不出哪里错了。
+In a `tiles` with `dir: col` + `wrap`, each wrapped **row** has its own size along the cross axis
+(the width): a row is sized by content by default, and `align-content` decides whether it eats the
+container's remaining width. `ac-start` is "does not eat" — the row is only as wide as its widest
+block. So an `as-stretch` tile stretches **that row**, not the column: an example that hung a chart
+in the chat stream therefore got a 98px image card in a 730px column, while every part of the card
+said "stretch" and nothing looked wrong.
 
-聊天流的 `tiles` 用 `ac-stretch`：行吃掉整列，要撑的块才撑到列宽；靠边的块（`as-end`／`as-start`）不受
-影响——对齐是每块自己的，容器只决定行有多宽。
+The chat stream's `tiles` uses `ac-stretch`: the row eats the whole column, and only then does the
+block that wants stretching reach column width; blocks at the edges (`as-end` / `as-start`) are
+unaffected — alignment belongs to each block, the container only decides how wide the row is.
 
-教训记在这里的理由：这是**两个正确的东西叠出来的错**（tile 说 `as-stretch`，容器说 `ac-start`，各自都对），
-而画面只是"小"，不会报错。要看容器的 `align-content`，不要只看元素的 `align-self`。
+Why the lesson is recorded here: this is **two correct things stacked into a wrong one** (the tile
+says `as-stretch`, the container says `ac-start`, each right on its own), and the picture is merely
+"small" — it raises no error. Read the container's `align-content`, not only the element's
+`align-self`.

@@ -1,89 +1,87 @@
-# ADR 0062: 不采用 json-render——帧不是一份文档
+# 0062 — Not json-render: a frame is not a document
 
-状态：已接受
-日期：2026-12-09
-仓库：fluxen
+Status: **Accepted** (2026-12-09).
 
-## 背景
+## Context
 
-json-render（vercel-labs，Apache-2.0）是生成式 UI 的一个前端方案：用 zod 声明一份**目录**（`defineCatalog`，每个组件有自己的 props 形状、可选的具名 slots、给模型看的 description），模型就只能输出被目录约束的 spec——一个扁平元素表 `{root, elements: {key: {type, props, children[], visible, repeat, on}}}`；渲染器把这份 spec 落成宿主框架的组件，今天覆盖 React、Vue、Svelte、Solid、React Native，另有 PDF、邮件、聊天卡片、终端等非 DOM 目标。状态是**一份文档**，用 JSON Pointer 从根绝对寻址（`$state` 读、`$bindState` 双向、`$computed` / `$template` / `$cond` 在渲染端求值，`repeat` 迭代数组、`visible` 按路径显隐）；流式靠 **SpecStream**——一行一条 RFC 6902 JSON Patch，路径指向 spec 对象内部（`/elements/card-1/props`），渲染器边收边画（json-render 文档的 Streaming 与 Data binding 两节）。
+json-render (vercel-labs, Apache-2.0) is one front-end approach to generative UI: a **catalog** is declared in zod (`defineCatalog`, each component with its own props shape, optional named slots, and a description written for the model), so the model can only emit a spec constrained by that catalog — a flat element table `{root, elements: {key: {type, props, children[], visible, repeat, on}}}`; the renderer realises the spec as components of the host framework, today covering React, Vue, Svelte, Solid, React Native, plus non-DOM targets such as PDF, email, chat cards and terminal. State is **one document**, addressed absolutely from the root with JSON Pointer (`$state` reads, `$bindState` two-way, `$computed` / `$template` / `$cond` evaluated on the render side, `repeat` iterating an array, `visible` showing or hiding by path); streaming goes through **SpecStream** — one RFC 6902 JSON Patch per line, the path pointing inside the spec object (`/elements/card-1/props`), the renderer drawing as it receives (json-render's Streaming and Data binding sections).
 
-它解决的问题与 fluxen 的相邻，却不是同一个。json-render 的位置在**宿主应用内部**：那棵 spec、那份状态、那些事件处理器都在同一个 JS 上下文里；框架负责渲染，应用负责其余一切，而「应用」就是状态的主人。fluxen 的位置在**生产者的对岸**：页面由远端的摊位驱动，到达渲染器的只有帧，渲染器不提问、不回调、不共享内存，也不知道下一帧从哪个进程来。把视角从「在既有前端里插一张 AI 卡片」移到「多个生产者驱动一页、帧是唯一输入」，那份方案的四个隐含前提就逐条不成立（§1–§4）。
+It solves a problem adjacent to fluxen's, but not the same one. json-render's place is **inside a host application**: that spec, that state, those event handlers all live in one JS context; the framework renders, the application owns everything else, and "the application" is the owner of the state. fluxen's place is **on the far side of the producer**: the page is driven by remote booths, only frames reach the renderer, and the renderer asks nothing, calls nothing back, shares no memory, and does not know which process the next frame comes from. Move the viewpoint from "insert an AI card into an existing front end" to "several producers drive one page, frames are the only input", and that approach's four implicit premises fail one by one (§1–§4).
 
-## 决策
+## The decision
 
-不采用 json-render 作为渲染层，也不在它上面做一层 shim；不采用它的地址模型与补丁格式。逐条：
+json-render is not adopted as the render layer, and no shim is built over it; its address model and patch format are not adopted. Point by point:
 
-### 1. 坐标不在全局树上，在命名表里
+### 1. Coordinates live in named tables, not on a global tree
 
-json-render 的状态坐标是从根算起的绝对指针：`/user/profile/name`。一份文档只有一个根，于是多个生产者写同一页时，隔离只能靠前缀约定——谁的路径以什么开头、谁来防撞，全部落在文档之外去协调。
+json-render's state coordinates are absolute pointers counted from the root: `/user/profile/name`. One document has one root, so when several producers write one page, isolation can only rest on a prefix convention — whose path starts with what, who prevents collisions — all of it coordinated outside the document.
 
-fluxen 的表**按它装的东西命名**（`data` 装展示节点、`list` 装行、`vals` 装裸值），槽名就是坐标系的第一段：`set` 换一个槽，`patch` 的 `path` 只在该槽内部（或某一行的 `id` 里）走，`append` / `remove` / `move` 按行身份。**区域即名字**：两个生产者各写各的槽，不存在一个共用的根可以撞上。全局的写只有 `create` 那一个——它换布局根，而布局属于页：一次画一页，翻页时上一张画叫过的名字跟着结束（ADR 0058）。
+fluxen's tables are **named after what they hold** (`data` holds display nodes, `list` holds rows, `vals` holds bare values), and the slot name is the first segment of the coordinate system: `set` swaps a slot, `patch`'s `path` runs only inside that slot (or inside one row's `id`), `append` / `remove` / `move` go by row identity. **A region is a name**: two producers each write their own slots, and there is no shared root to collide on. The only global write is `create` — it swaps the layout root, and the layout belongs to the page: one page per drawing, and when the page turns, the names the previous drawing called end with it (ADR 0058).
 
-### 2. 线上是操作，不是文档补丁
+### 2. The wire carries operations, not document patches
 
-RFC 6902 的六个操作是针对 JSON 文档的增删改（`add` / `replace` / `remove` / `move` / `copy` / `test`）：它能说「这个位置的值变了」，说不出「这一行挪了位置但节点不许重建」「这个槽名随着它那张画一起死了」。后两句都不是文档的结构，是 UI 的生命周期。
+RFC 6902's six operations are add/change/delete on a JSON document (`add` / `replace` / `remove` / `move` / `copy` / `test`): it can say "the value at this position changed", and it cannot say "this row moved but its node must not be rebuilt" or "this slot name dies with the drawing it belongs to". Neither of the last two is document structure; both are UI lifecycle.
 
-accrete 的八个动作（`crates/content/src/lib.rs` 的 `Content`，`empty` 是缺省空臂）命名的是那套生命周期：`create`（换根）、`set`（换槽）、`patch`（改槽或行里的一个值，`op: replace | append`——打字机就是这样只送新增字符）、`append` / `remove` / `move`（按键的行级增删与重排）、`tmpl`（注册过的印章 + 变量）、`drop`（槽名离开渲染器的表，`kind` 指明去敲 `data` / `list` / `vals` 哪一张）。渲染器因此不需要从文档差异里推断意图：意图写在动词里。收益是具体的、可测的——重排只有一条 `move`，keyed 列表复用行节点，焦点与滚动位置由渲染器接住（ADR 0005 的实测）。
+accrete's eight actions (`Content` in `crates/content/src/lib.rs`, `empty` being the default empty arm) name that lifecycle: `create` (swap the root), `set` (swap a slot), `patch` (change one value in a slot or a row, `op: replace | append` — this is how the typewriter sends only the new characters), `append` / `remove` / `move` (row-level add, delete and reorder by key), `tmpl` (a registered stamp + variables), `drop` (a slot name leaves the renderer's tables, `kind` saying which of `data` / `list` / `vals` to knock on). The renderer therefore need not infer intent from a document diff: the intent is in the verb. The payoff is concrete and measurable — a reorder is one `move`, a keyed list reuses row nodes, focus and scroll position are caught by the renderer (the measurement in ADR 0005).
 
-### 3. 写不是绑定：一次提交，而且它属于哪次调用是显式的
+### 3. A write is not a binding: one submission, and which call it belongs to is explicit
 
-`$bindState` 是控件级的双向绑定：每次输入都往共享文档里写。对一张嵌在页面里的表单这很好用；对一条流式对话里随时弹出的动态表单，它有两个问题——每次击键都在动全局状态，而「这次提交属于哪一个表单实例」不是文档能回答的问题。
+`$bindState` is control-level two-way binding: every keystroke writes into the shared document. For a form embedded in a page that is convenient; for a dynamic form that pops up at any moment inside a streaming conversation it has two problems — every keystroke moves global state, and "which form instance this submission belongs to" is not a question the document can answer.
 
-fluxen 把读写拆成两个形状：`Source` 只读、`Sink` 只写；字段自己**没有出口**，只有一个 `tag`（它的名字）；出口由 `loom` 拥有——`submit`（`enter` / `button` / `change`）、`reset`（发送之后字段变成什么）、`sends`（这个 loom 还允许发几次，是次数额度而不是速率限制）。触发时 loom 把内部所有带 `tag` 的字段**打包成一个对象**，连同它自己的 `id`（这次提交的实例）发一帧到 `dest`。于是「对话流里的第 N 个审批表单」在线上是一个带身份的对象，不是 N 次写入。
+fluxen splits read and write into two shapes: `Source` reads only, `Sink` writes only; a field itself **has no exit**, only a `tag` (its name); the exit is owned by the `loom` — `submit` (`enter` / `button` / `change`), `reset` (what the field becomes after a send), `sends` (how many more sends this loom allows; a count quota, not a rate limit). On trigger the loom **packs every field inside it that carries a `tag` into one object** and sends it, together with its own `id` (this submission's instance), as one frame to `dest`. So "the Nth approval form in a conversation stream" is one object with an identity on the wire, not N writes.
 
-### 4. 渲染器不进宿主的构建链
+### 4. The renderer does not enter the host's build chain
 
-json-render 是一族前端库：渲染器就是宿主框架里的组件，于是词表或样式的每一次扩展都意味着宿主工程重新编译、打包、版本对齐。
+json-render is a family of front-end libraries: the renderer is a component inside the host framework, so every extension of the vocabulary or the styling means the host project recompiles, rebundles and realigns versions.
 
-fluxen 的渲染器是自带的 wasm（release 3.25 MB，dev 12.7 MB，`crates/ui_leptos/dist`），带自己的样式表与 class 令牌，词表编译在里面，响应式是细粒度的、没有虚拟 DOM。生产者只输出帧：CBOR 是默认编码，JSON 也接受（按首字节判定，`content::codec`）。同一帧在任何浏览器里落到同一棵 DOM 上，而生产者那一侧不需要存在一个前端工程。
+fluxen's renderer is its own wasm (release 3.25 MB, dev 12.7 MB, `crates/ui_leptos/dist`), with its own stylesheet and class tokens, the vocabulary compiled in, and fine-grained reactivity with no virtual DOM. The producer emits frames only: CBOR is the default codec, JSON is accepted too (decided by the first byte, `content::codec`). The same frame lands on the same DOM in any browser, and no front-end project needs to exist on the producer's side.
 
-### 5. 区域即实例，通道随实例走
+### 5. A region is an instance, and the channel goes with the instance
 
-混合部署是常态：右下角一个悬浮聊天窗口连对话后端，导航栏一条实时状态连监控后端——两块区域彼此不认识，也就没有一条共同的上行可走。这不是要解决的问题，是配置：`mount(el, options)` 的 `host` / `path` / `codec` / `policy` 都是**每次挂载**的参数，`boot` 在每次 mount 里建自己的 `LiveWs`，所以两块区域就是两条 WS、直连两个后端，中间不需要网关分流。实测：两个 mount 分别指向 `127.0.0.1:8801` 与 `:8802` 两个 WS 后端，0.4 秒后两块区域各画出自己后端的那张画（`["from-8801", "from-8802"]`）。
+Mixed deployment is the norm: a floating chat window in the bottom right connected to a conversation backend, a live status strip in the navigation connected to a monitoring backend — two regions that do not know each other, and therefore have no common uplink to take. This is not a problem to solve, it is configuration: `mount(el, options)`' `host` / `path` / `codec` / `policy` are **per-mount** parameters, and `boot` builds its own `LiveWs` in each mount, so two regions are two WS to two backends directly, with no gateway splitting traffic in between. Measured: two mounts pointing at the WS backends `127.0.0.1:8801` and `:8802`, and 0.4 s later each region had drawn its own backend's picture (`[\"from-8801\", \"from-8802\"]`).
 
-于是两种形状都成立，取决于后端是不是同一个：**一个后端驱动多块区域** → 一个实例、多个槽名（§1 的隔离就是为它准备的，一次排序、一次翻页）；**多个后端各驱动一块区域** → 一个区域一个实例，一条通道。区域与通道是一一对应的，页面不管通道数。
+So both shapes hold, depending on whether the backend is one: **one backend driving several regions** → one instance, several slot names (the isolation of §1 exists for this — one sort, one page turn); **several backends each driving one region** → one region one instance, one channel. Regions and channels correspond one to one, and the page does not care how many channels there are.
 
-「协议与通道解耦」在实现上就是三条各说各的子协议：
+"Protocol decoupled from channel" in implementation is three sub-protocols, each speaking for itself:
 
-- **渲染**：一次挂载一条通道，画一棵树。§1–§4 的全部论证都在这层，一行没变。
-- **页面级子协议**（`hello` / `nav` 这类整页动作）：它曾经走 `window.fluxen.send`——渲染器发布在 window 上的一只把手，**后挂载的实例覆盖先挂载的**，等于把页面级子协议寄生在某一条渲染通道上，两块屏一拆就串线。已落地：`mount(element, options)` **返回**这个实例的句柄（`{ send(event, data) }`），不再往 `window` 上写任何东西；`open` 钩子的实参就是同一只句柄（`Ctx` 一建好就填进 lifecycle 的格子，先于任何 socket 打开）。于是页面级子协议是页面自己的事：它拿 `mount` 的返回值说话，或者干脆自己连一条通道。
-- **印章**：`TMPL` 是 `ui_core` 的进程级注册表，两个实例注册同名印章会撞。印章是这张画的词汇，该跟 `Ctx` 走。
+- **Rendering**: one mount, one channel, draws one tree. All of §1–§4's argument sits at this layer, unchanged by a line.
+- **The page-level sub-protocol** (whole-page actions such as `hello` / `nav`): it once went through `window.fluxen.send` — a handle the renderer published on window, where **a later mount overwrote an earlier one**, which put the page-level sub-protocol parasitically on one rendering channel and crossed the wires as soon as the screen split in two. Landed: `mount(element, options)` **returns** this instance's handle (`{ send(event, data) }`) and writes nothing to `window` any more; the `open` hook's argument is that same handle (filled into the lifecycle cell as soon as `Ctx` exists, before any socket opens). So the page-level sub-protocol is the page's own business: it speaks through `mount`'s return value, or opens a channel of its own.
+- **Stamps**: `TMPL` is a process-level registry in `ui_core`, so two instances registering the same stamp name collide. A stamp is this drawing's vocabulary and should travel with `Ctx`.
 
-同类的还有一处页面范围的事实：`mirror_config` 把选项写成 `<html data-*>`，而样式表按文档根取值——两块区域各有皮肤时会互相覆盖。已落地：开关改成映射到**该实例的挂载元素**，`core.css` 的 44 处 `html[data-*]` 收窄成 `[data-*]`，滚动条那对规则改成在实例根上给 `scrollbar-*`（这两个属性继承，覆盖子树里每个滚容器）。实测两个实例各带一个选项槽：A 给 `sketch`、B 给 `density`，结果是 A 有 `data-sketch` 且画出滚动条墨线、B 有 `data-density` 且没有 sketch，`<html>` 上两个属性都没有；把 A 的选项清空，属性和墨线一起消失，B 不动。
+One more page-scoped fact of the same kind: `mirror_config` wrote the options out as `<html data-*>`, and the stylesheet reads them from the document root — two regions with different skins would overwrite each other. Landed: the switch now maps onto **that instance's mount element**, the 44 `html[data-*]` occurrences in `core.css` are narrowed to `[data-*]`, and the scrollbar rule pair now gives `scrollbar-*` on the instance root (both properties inherit and cover every scroll container in the subtree). Measured, one option slot per instance: A given `sketch`, B given `density`, the result is A with `data-sketch` and an ink-line scrollbar, B with `data-density` and no sketch, and neither attribute on `<html>`; clearing A's options removed the attribute and the ink line together, B untouched.
 
-裁决（2026-12-09）：**混合部署按「一区域一实例一通道」支持**，页面级子协议与渲染分开，网关不分流。三处都已落地：印章表搬到 `Ctx`（`ctx.tmpl`，两个实例注册同名印章互不可见）；配置镜像与墨线写在实例的挂载元素上；页面把手改成 `mount()` 的返回值（`window` 上不再有 `fluxen`）。消费者随之改在各自仓里：reflux 的 `start()` 收 `mount()` 返回的句柄，prism 的页面用它发 `location`。
+Ruling (2026-12-09): **mixed deployment is supported as "one region, one instance, one channel"**, with the page-level sub-protocol separate from rendering and no gateway splitting traffic. All three landed: the stamp table moved to `Ctx` (`ctx.tmpl`, so two instances registering the same stamp name cannot see each other); configuration mirroring and the ink line are written on the instance's mount element; the page handle became `mount()`'s return value (`window` no longer has `fluxen`). Consumers changed in their own repos accordingly: reflux's `start()` takes the handle `mount()` returns, prism's page uses it to send `location`.
 
-### 6. 两边逐项对照
+### 6. Side by side, item by item
 
-| 维度 | json-render | fluxen |
+| dimension | json-render | fluxen |
 | --- | --- | --- |
-| 位置 | 宿主应用里的一个渲染器（一个前端组件） | 一个终端：整页，或既有页面里的一块区域（`mount(el, options)`） |
-| 状态坐标 | 一份文档 + 从根算的 JSON Pointer | `data` / `list` / `vals` 三张表 + 槽内指针 / 行 `id` |
-| 流式 | SpecStream：JSONL 的 RFC 6902 补丁，指向 spec 内部 | 八个 UI 动作：`patch{op: append}` 打字、`move` 重排、`tmpl` 印章 |
-| 输入 | `$bindState` 控件级双向绑定 | `Source` 读 / `Sink` 写分离，`loom` 打包一次提交 |
-| 运行时 | 宿主框架（React / Vue / Svelte / Solid / RN） | 自带 wasm + 自带样式表；CBOR 或 JSON 帧 |
-| 目标 | 一张卡片、一段表单、一封邮件、一张图 | 一页（或几块区域）及其全部区域与交互 |
+| position | one renderer inside a host application (one front-end component) | a terminal: a whole page, or one region of an existing page (`mount(el, options)`) |
+| state coordinates | one document + JSON Pointer from the root | the three `data` / `list` / `vals` tables + a pointer inside a slot / a row `id` |
+| streaming | SpecStream: RFC 6902 patches as JSONL, pointing inside the spec | eight UI actions: `patch{op: append}` typing, `move` reordering, `tmpl` stamps |
+| input | `$bindState` control-level two-way binding | `Source` read / `Sink` write separated, `loom` packs one submission |
+| runtime | the host framework (React / Vue / Svelte / Solid / RN) | its own wasm + its own stylesheet; CBOR or JSON frames |
+| target | one card, one form, one email, one chart | one page (or several regions) with all its regions and interactions |
 
-## 代价
+## What it costs
 
-这些选择不是免费的，付了什么要写清：
+These choices are not free, and what was paid for them has to be written down:
 
-- **终端只有一个实现。** 今天能画的是浏览器 DOM 一个终端（§4 的 wasm 与样式表）。这是**现在只有一个实现**，不是接缝只允许一个：`accrete` / `content` / `transport` 都不知道框架与 DOM（`crates/stage` 就是同一批 crate 上的原生二进制），ADR 0002 的关门条件是「渲染模型仍在零编译期结构里、且不要求 DSL 携带运行时句柄」——第二个终端满足它就能过审。`docs/ideas/gpui-host.md` 记着那条路的价钱：`ui_core` 不复用（`components/` 与 `widgets/` 是 leptos + `web_sys`，`ctx.rs` 的四张表按 `RwSignal` / `Owner` 构造），五个挂载型词汇（`addon` / `g2chart` / `editor` / `diagram` / `forcegraph`）在原生侧各要一份实现，样式通道（`variant` → class → 样式表）消失。json-render 的多目标是一份目录出多个终端；fluxen 的第二终端要先写一个 `ui_gpui`，两者不是同一件事。
-- **没有客户端表达式。** `$computed` / `$template` / `$cond` 这类在渲染端求值的能力 fluxen 没有：值怎么算属于生产者，渲染器只画它收到的。这是刻意的（一个求值器就是第二套语言），但确实少了一种便利。
-- **生产者要讲一门协议。** 八个动作、三张表、两种通道形状，这是一份 SDK 的工作量（reflux 就是那份 SDK）。json-render 的生产者只需输出 JSON。
-- **嵌进一棵既有应用要认它的边界。** 它可以嵌：入口就是工厂 `mount(element, options)`（ADR 0045），参数交代宿主、路径、编码、额外 query、选项槽、socket 策略、以及一个现成的 `transport`；混合部署就是一页多实例，一块区域一条通道（§5）。样式表（`core.css` / `custom.css`）与 class 令牌仍由宿主页面引入，渲染器不自己注入。
-- **产物归宿主伺服。** 3.25 MB 的 wasm 加一份随版本走的样式表由宿主发布；json-render 是一个 npm 依赖，宿主的打包器本来就在做这件事。
+- **The terminal has one implementation.** What can draw today is one terminal, the browser DOM (§4's wasm and stylesheet). That is **only one implementation now**, not that the seam allows only one: `accrete` / `content` / `transport` know neither the framework nor the DOM (`crates/stage` is a native binary on the same crates), and ADR 0002's closing condition is "the render model stays inside zero compile-time structure and does not require the DSL to carry runtime handles" — a second terminal that satisfies it passes review. `docs/ideas/gpui-host.md` records the price of that road: `ui_core` is not reusable (`components/` and `widgets/` are leptos + `web_sys`, and `ctx.rs`'s four tables are built on `RwSignal` / `Owner`), the five mounting kinds of vocabulary (`addon` / `g2chart` / `editor` / `diagram` / `forcegraph`) each need an implementation on the native side, and the styling channel (`variant` → class → stylesheet) disappears. json-render's multiple targets are one catalog producing several terminals; fluxen's second terminal needs a `ui_gpui` written first — the two are not the same thing.
+- **No client-side expressions.** `$computed` / `$template` / `$cond` — evaluation on the render side — fluxen does not have: how a value is computed belongs to the producer, and the renderer draws only what it receives. That is deliberate (an evaluator is a second language), but it does give up one convenience.
+- **A producer has to speak a protocol.** Eight actions, three tables, two channel shapes — that is an SDK's worth of work (reflux is that SDK). A json-render producer only has to emit JSON.
+- **Embedding into an existing application means accepting its boundary.** It can embed: the entrance is the factory `mount(element, options)` (ADR 0045), whose parameters state the host, path, codec, extra query, option slot, socket policy, and a ready-made `transport`; mixed deployment is several instances on one page, one region one channel (§5). The stylesheets (`core.css` / `custom.css`) and the class tokens are still brought in by the host page; the renderer injects nothing itself.
+- **The artifact is served by the host.** 3.25 MB of wasm plus a stylesheet that travels with the version is published by the host; json-render is an npm dependency, which the host's bundler was doing anyway.
 
-## 被否决的替代
+## The rejected alternatives
 
-- **把 json-render 嵌进来当渲染层，包一层 shim。** 它的状态默认由宿主应用持有，而 fluxen 的宿主是远端进程；两者一接上，每个区域都要造一个合成的根路径——正是 §1 要消掉的那种协调。
-- **用 RFC 6902 当线上操作集。** 为了表达「挪行而不重建」「名字随画而死」，得让渲染器对文档差异做推断；补丁比整棵树省字节，但仍然把意图丢在路径里，而渲染器最不该做的是猜。
-- **只讲 JSON。** CBOR 是默认编码：同一份负载字节更少，且跨语言；留 JSON 是为了调试与手工构造仍然可能，不是主路。
-- **让渲染器适配宿主前端工程。** 那样词表每扩展一次就要宿主重编一次，生产者对最终呈现就无法作任何承诺。
+- **Embed json-render as the render layer, wrapping it in a shim.** Its state is held by the host application by default, while fluxen's host is a remote process; join the two and every region has to invent a synthetic root path — exactly the coordination §1 exists to remove.
+- **Use RFC 6902 as the wire's operation set.** To express "move a row without rebuilding it" and "a name dies with its drawing", the renderer would have to infer from document diffs; a patch saves bytes over the whole tree, but still leaves the intent in the path, and guessing is the last thing the renderer should do.
+- **Speak JSON only.** CBOR is the default codec: fewer bytes for the same payload, and cross-language; JSON is kept so that debugging and hand construction remain possible, not as the main road.
+- **Make the renderer adapt to the host's front-end project.** Then every vocabulary extension needs a host rebuild, and the producer can promise nothing about the final rendering.
 
-## 后果
+## Consequences
 
-- 判据不是「谁更强」，而是**状态归谁、意图从哪来**：状态归生产者、意图写在动词里的是 fluxen；状态本来就在这棵 React/Vue 树里、UI 只是它的一个投影的是 json-render，那一侧它更小、更对。
-- 于是这份记录也划了一条边界：凡是「在既有 Web 应用里插一张 AI 生成的卡片」的需求，正确答案是 json-render 这一族，不是把 fluxen 塞进去；凡是「多个生产者、帧是唯一输入、且不许前端构建」的需求，才轮到这套状态与操作协议。
-- 这条边界写进仓里，是为了下一次有人问「为什么不用现成的」时，答案在文档里而不在对话里。
+- The criterion is not "who is stronger" but **who owns the state, and where the intent comes from**: state with the producer, intent in the verb, is fluxen; state already inside this React/Vue tree with the UI merely a projection of it is json-render — on that side it is smaller and more correct.
+- This record therefore draws a boundary too: for every requirement of the shape "insert an AI-generated card into an existing web application" the right answer is the json-render family, not stuffing fluxen in; only for "several producers, frames the only input, and no front-end build allowed" does this state and operation protocol come into play.
+- This boundary is written into the repo so that the next time someone asks "why not use the off-the-shelf one", the answer is in a document rather than in a conversation.

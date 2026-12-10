@@ -1,59 +1,66 @@
-# ADR 0013: Float 的 overlay 选项——背景模糊 + 不可操作
+# 0013 — Float's `overlay` option: background blur, non-interactive
 
-状态：**被 ADR 0014 取代**（2026-10-10 用户「撤」）。模态语义归 layer + portal：
-遮罩不该从消息行子树里靠 `fixed` 逃出去（祖先一旦有 transform/filter/contain
-就困住），而且"按钮在某条消息里、遮罩属于应用外壳"是本质错配。`PositionAttr` 的
-`overlay`/`dismiss` 两个字段已从 wire 撤掉；下面保留原接受记录。
-原状态：已接受（2026-10-10 用户确认后实施）
-日期：2026-10-10
-仓库：fluxen
+Status: **Superseded by ADR 0014** (2026-10-10, the user said "withdraw"). Modal semantics belong
+to layer + portal: a scrim should not escape from a message row's subtree by `fixed` (an ancestor
+with transform/filter/contain traps it), and "the button is in some message, the scrim belongs to
+the application shell" is an essential mismatch. Both `overlay`/`dismiss` fields of `PositionAttr`
+are withdrawn from the wire; the original acceptance record is kept below.
+Original status: Accepted (implemented after the user's confirmation, 2026-10-10)
+Date: 2026-10-10
+Repo: fluxen
 
-## 背景
+## Background
 
-Float 是个纯定位容器：`PositionAttr` 给 left/right/top/bottom 偏移，CSS 里
-`.float` 只有 `position: absolute`；Popup 负责 hover 展开，两者组合出悬浮卡片
-（examples/yaml/00.chat.yaml 的购物车浮层就是这么搭的）。
+Float is a pure positioning container: `PositionAttr` supplies left/right/top/bottom offsets, and
+`.float` in CSS has nothing but `position: absolute`; Popup handles hover expansion, and the two
+together make a floating card (the cart float in examples/yaml/00.chat.yaml is built that way).
 
-缺的是**模态形态**：登录框这类浮层要"把后面的页面挡住、并模糊它"，现在拿
-PositionAttr 摆位置做不到——背景既没被遮，交互也没被挡住。用户 2026-10-10：
-「浮动层添加选项，背景模糊不可操作，用于登录模态框」。
+What was missing is the **modal form**: a float like a login box has to "block the page behind it
+and blur it", and placing it with PositionAttr cannot do that — the background is neither covered
+nor its interaction blocked. User, 2026-10-10: "add an option to a floating layer, background
+blurred and non-interactive, for a login modal".
 
-## 决策
+## Decision
 
-**Float 加 `overlay` 选项：铺满视口、背景模糊、背后页面不可操作；`dismiss`
-选项让它点模糊区关闭。**
+**Float gains an `overlay` option: fill the viewport, blur the background, make the page behind
+non-interactive; a `dismiss` option lets a click on the blurred area close it.**
 
-1. **wire 形状**：`PositionAttr` 加两个普通（非 flatten）可选字段
-   `overlay: bool`、`dismiss: bool`，线上写 `attrs: {overlay: true,
-   dismiss: true}`。PositionAttr 只被 Float 引用（accrete/src/lib.rs 唯一使用
-   点），所以爆炸半径是这一个组件；新字段不进 PosH/PosV 那对 flatten enum，
-   不引入信封歧义，省略时旧行为逐字不变。
-2. **overlay 的形式**：`float.rs` 在 overlay 模式加 `overlay` 类，几何（`position:
-   fixed; inset: 0; z-index: 100` + flex 居中）**内联**在宿主 div 上；CSS 只负责
-   `::before` 的模糊与色调、以及把内容压在模糊层之上。几何必须内联的原因是一条
-   实测的层级缺陷：custom 层实际排在最前——core.css 第 1 行的
-   `@import url("custom.css") layer(custom)` 先于第 3 行的 `@layer theme, base,
-   layout, element, custom, style;` 出现 `custom`，而层序由首次出现决定，于是写在
-   custom 层里的 `position` 会输给 element 层的 `.float{position:absolute}`（同一
-   缺陷正是老坑"`.hide` 打不过 `.f`"的根因；PLAN §19 记录，并于 2026-10-10 按用户
-   指示修掉——层序声明移到 import 之前，`custom` 归位到 element 与 style 之间）。
-   内联无此问题，与 ADR 0012 的 display 内联同款，故保留。h/v 偏移在 overlay 模式下
-   没有意义，随之忽略。
-3. **"不可操作"靠铺满视口**：点模糊区就是点在浮层自身（空白填充区），事件不会
-   落到背后页面；模态内容照常可交互。因此不需要 pointer-events 小把戏，也不需要
-   给背后页面加 inert。
-4. **dismiss 是本页瞬时状态，不上线协议**：点浮层自身（`e.target === el`，即模糊
-   区而非模态内容）时本地隐藏（内联 `display: none`）。这与 Popup 的 hover 展开
-   同类——组件内部瞬时状态按既定纪律不进 wire（Pitfalls）；应用要真正移除节点仍
-   走常规 `remove` 帧。
-5. **stacking**：overlay 的 z-index 取应用面板之上，具体值写在 custom.css 那条
-   规则的注释里，免得被 sidebar / tooltip 一类盖住（数值依据是现有面板的层级）。
+1. **Wire shape**: `PositionAttr` gains two ordinary (non-flatten) optional fields, `overlay: bool`
+   and `dismiss: bool`; on the wire they read `attrs: {overlay: true, dismiss: true}`. PositionAttr
+   is referenced by Float only (accrete/src/lib.rs is its single use site), so the blast radius is
+   this one component; the new fields do not join the PosH/PosV pair of flatten enums, introduce no
+   envelope ambiguity, and when omitted the old behaviour is unchanged word for word.
+2. **The overlay form**: in overlay mode `float.rs` adds an `overlay` class, and the geometry
+   (`position: fixed; inset: 0; z-index: 100` plus flex centring) is **inline** on the host div; CSS
+   only owns the `::before` blur and tint and putting the content above the blurred layer. The
+   geometry has to be inline because of a measured layer-order defect: the custom layer actually
+   sorted first — `@import url("custom.css") layer(custom)` on line 1 of core.css mentions `custom`
+   before `@layer theme, base, layout, element, custom, style;` on line 3, and layer order is
+   decided by first appearance, so a `position` written in the custom layer lost to element's
+   `.float{position:absolute}` (the same defect is the root cause of the old trap "`.hide` cannot
+   beat `.f`"; PLAN §19 records it, fixed on 2026-10-10 by the user's instruction — the layer-order
+   declaration moved ahead of the import and `custom` went home between element and style). Inline
+   has no such problem and is the same treatment as ADR 0012's inline display, so it stays. The h/v
+   offsets mean nothing in overlay mode and are ignored along with it.
+3. **"Non-interactive" comes from filling the viewport**: a click on the blurred area is a click on
+   the float itself (the blank fill), so the event does not reach the page behind it; the modal
+   content stays interactive as usual. No pointer-events trick is needed, and no inert on the page
+   behind either.
+4. **dismiss is this page's transient state, and does not go on the wire**: a click on the float
+   itself (`e.target === el`, i.e. the blurred area rather than the modal content) hides it locally
+   (inline `display: none`). This is the same kind as Popup's hover expansion — by standing
+   discipline a component's internal transient state never goes on the wire (Pitfalls); an
+   application that really wants the node gone still sends an ordinary `remove` frame.
+5. **Stacking**: the overlay's z-index sits above the application's panels, with the exact value in
+   a comment on that custom.css rule so a sidebar / tooltip and the like cannot cover it (the number
+   is based on the levels of the existing panels).
 
-## 后果
+## Consequences
 
-- 新增 `examples/yaml/NN.login.yaml` 作为回归样本：overlay float + 登录表单、
-  `dismiss: true`。
-- schema 自动跟随（PositionAttr 已 derive JsonSchema），`stage schema` 不需要
-  手改。
-- 向后兼容：不带新字段的旧帧解出的 Float 与今天行为一致。两类形状（带/不带新
-  字段）都要过真实 codec 的往返测试——这是 Binding/Attr 加字段后的既定门槛。
+- A new `examples/yaml/NN.login.yaml` serves as the regression sample: an overlay float + a login
+  form, `dismiss: true`.
+- The schema follows automatically (PositionAttr already derives JsonSchema), so `stage schema`
+  needs no hand edit.
+- Backward compatible: an old frame without the new fields decodes to a Float that behaves as it
+  does today. Both shapes (with / without the new fields) must pass a real codec round-trip test —
+  that is the standing gate after adding a field to Binding/Attr.

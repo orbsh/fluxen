@@ -1,80 +1,101 @@
-# ADR 0017: Canvas 的模块选项——一个动态袋，语义归模块
+# 0017 — A module's options are one dynamic bag; the semantics belong to the module
 
-状态：已接受（2026-10-23 用户裁决后实施）
-日期：2026-10-23
-仓库：fluxen
+Status: **Accepted** (2026-10-23, implemented after the user's ruling that day).
 
-## 背景
+## Background
 
-用户 2026-10-23：「Canvas 再加一个 3d-force-graph 的变体，示例参考 k10r。边和节点
-的基础尺寸之类的做成可配置选项。……这种属于变体的不要放在 accrete 中，在 canvas
-的选项中添加一个 Value 动态类型把额外的选项打包传给它引用的 js，js 那边自己处理
-就可以了」。
+The user, 2026-10-23: "Canvas gets one more variant, 3d-force-graph, with k10r as the example to
+follow. Things like the base size of edges and nodes should be configurable options. … A variant
+like this does not go into accrete: add a dynamic `Value` type to canvas's options, pack the extra
+options into it and hand it to the js it references, and let the js side deal with them."
 
-两件事被同时定下来：
+Two things were settled at once:
 
-1. 需要一个力导向关系图的渲染器（k10r 的 `docs/kg-demo-3d.html` 是实测过的参考实现）。
-2. 这类渲染器自己的配置项（节点/边的基础尺寸、力参数、配色……）**不进 DSL**。
+1. A force-directed graph renderer is needed (k10r's `docs/kg-demo-3d.html` is a measured
+   reference implementation).
+2. This class of renderer's own configuration (base node/edge size, force parameters, colours …)
+   **does not enter the DSL**.
 
-ADR 0007 的 Canvas 只有 `id / url / attrs / source / sink`：`attrs` 是尺寸与 CSS 钩子，
-`source` 是**数据区**（流式载荷）。渲染器的静态配置没有落点。三条候选：
+ADR 0007's Canvas had only `id / url / attrs / source / sink`: `attrs` is size and CSS hooks,
+`source` is the **data region** (a streamed payload). A renderer's static configuration had nowhere
+to land. Three candidates:
 
-- **每个渲染器一个 Accrete 变体**（`Graph { nodeSize, linkWidth, … }`）——否决。DSL 的
-  封闭词汇表会被外部库的词表逐个污染：换一个图库就改一次 wire，核心还得理解它不认识
-  的键。用户裁决的原话就是这个意思（"这种属于变体的不要放在 accrete 中"）。
-- **capability/registry 抽象**——ADR 0007 已否决过（为想象中的插件市场预付成本），
-  不复活。
-- **塞进数据区**（`source.default.options`）——否决。数据区是流：配置会跟着
-  每一帧载荷重推，槽写入也会把配置一起改掉；配置与数据是两条生命周期不同的腿。
+- **One Accrete variant per renderer** (`Graph { nodeSize, linkWidth, … }`) — rejected. The DSL's
+  closed vocabulary would be polluted library by library: change the graph library and the wire
+  changes, and the core still has to understand keys it does not know. That is what the user's
+  ruling says in so many words ("a variant like this does not go into accrete").
+- **A capability/registry abstraction** — already rejected in ADR 0007 (paying up front for an
+  imagined plugin market); not revived.
+- **Stuff it into the data region** (`source.default.options`) — rejected. The data region is a
+  stream: the configuration would be re-pushed with every frame's payload, and a slot write would
+  change the configuration along with it; configuration and data are two legs with different
+  lifetimes.
 
-## 决策
+## The decision
 
-### 1. `options` 是 Accrete 里唯一的动态袋
+### 1. `options` is the only dynamic bag in Accrete
 
 ```rust
 Canvas {
     id: Option<String>,
     url: String,
     attrs: Option<SizeAttr>,
-    options: Option<Value>,        // wire tag `options`，缺省不出现
+    options: Option<Value>,        // wire tag `options`, absent by default
     source: Option<Source>,
     sink: Option<Sink>,
 }
 ```
 
-核心对它零解释：不认键、不校验、不导出 schema。缺省/`Null` 时宿主传 `{}`，模块
-自己套默认值。形状上的判据只有一条——**它是挂载期配置，不是数据**。
+The core interprets none of it: it knows no keys, validates nothing, exports no schema. On
+default/`Null` the host passes `{}` and the module applies its own defaults. There is exactly one
+criterion on its shape — **it is configuration at mount time, not data**.
 
-### 2. 宿主契约扩成四参：`mount(el, data, host, options)`
+### 2. The host contract widens to four parameters: `mount(el, data, host, options)`
 
-- `options` 以 **JS 对象**过界：wire 上的 `Value` 由宿主序列化成 JSON 文本，在
-  mount 那一跳 `JSON.parse` 成对象。
-- **不套 CBOR 信封**。数据面（`data`）用 CBOR 是因为它是流、模块必须防御式解码；
-  配置是一次性静态值，模块不该为它再背一份解码器。ADR 0007 的"边界传数据不传
-  对象"约束的是跨模块句柄与运行时对象（`host` 那种回调），一个纯 JSON 对象不是
-  句柄——它没有身份、没有方法、不能反向调用宿主。
-- 契约的其余三参不动；`update/resize/unmount` 都拿不到 options（它们不需要）。
+- `options` crosses as a **JS object**: the `Value` on the wire is serialised by the host into JSON
+  text and `JSON.parse`d into an object at the mount hop.
+- **No CBOR envelope.** The data face (`data`) uses CBOR because it is a stream and the module must
+  decode defensively; configuration is a one-shot static value, and the module should not carry a
+  second decoder for it. ADR 0007's "data crosses the boundary, objects do not" constrains
+  cross-module handles and runtime objects (something like `host`); a plain JSON object is not a
+  handle — it has no identity, no methods, and cannot call back into the host.
+- The other three parameters of the contract do not move; `update/resize/unmount` get no options
+  (they do not need them).
 
-### 3. 语义与 `url` 同级：挂载期静态
+### 3. Same rank as `url`: static at mount time
 
-options 与 url 一样是**挂载期**配置：改它们不热生效，要重新挂载（换行 / 换节点）。
-这不是新增限制，而是照抄 url 的既有规则——ADR 0007 写的就是"url 变更 = 重新挂载
-（不做热替换）"。把配置做进 update 腿会引出"模块如何热重配"这套新机制，收益不抵。
+options are configuration **at mount time** exactly like url: changing them does not take effect
+hot, they take a remount (another row / another node). This is not a new restriction; it copies
+url's existing rule — ADR 0007 literally writes "a url change = a remount (no hot swapping)".
+Putting configuration on the update leg would drag in a whole new mechanism for "how does a module
+reconfigure hot", and the gain does not pay for it.
 
-### 4. 三维关系图：Addon 模块
+### 4. The 3-D graph: an Addon module
 
-本节原先用一个 canvas 模块（`assets/modules/forcegraph/`，3d-force-graph）演示 `options` 袋。那张图后来被 ADR 0018（场景层）与 ADR 0029（图留在 wasm）提升为原生组件 `crates/forcegraph` 加 `forcegraph` 变体；ADR 0061 又把渲染器包成 wasm Addon 模块，节点重新走 `url + options`，原生变体已删除。
+This section originally demonstrated the `options` bag with a canvas module
+(`assets/modules/forcegraph/`, 3d-force-graph). That graph was later promoted by ADR 0018 (the
+scene layer) and ADR 0029 (the graph stays in wasm) into a native component
+`crates/forcegraph` plus a `forcegraph` variant; ADR 0061 then wrapped the renderer as a wasm
+Addon module, the node went back to `url + options`, and the native variant was deleted.
 
-`options` 作为"渲染器自己的配置不进 DSL"的机制仍然成立；现行三维图形态见 ADR 0061。
+`options` as the mechanism for "a renderer's own configuration does not enter the DSL" still
+holds; the current 3-D graph shape is in ADR 0061.
 
-## 后果
+## Consequences
 
-- wire 只多一个可选键，**向后兼容**：旧帧没有 options 就是空配置，任何模块照旧工作。
-- 加一个新渲染器 = 新模块 + 新 `url`/`options`，DSL 形状不变；核心永远不知道图。
-- 代价一：options **没有模式校验**。键名打错只有模块的 `console.warn` 与"这项用了
-  默认值"的结果，不是错误帧。这是把语义归模块的必然后果——模式若要在核心侧校验，
-  就等于核心开始认识每个渲染器的词表。
-- 代价二：`patch` 能写 `/options/...`，但需要重新挂载才生效（§3）。写进去了不生效
-  是容易误判的形态，所以这一条必须留在文档里；它不是缺陷，而是与 url 同一规则。
-- `stage`/KDL 侧零改动：新字段经 serde 推导自动可用（`canvas { url "…" options { … } }`）。
-- 边界澄清：本条只管"渲染器是外部模块"的形态；渲染 DOM 的原生节点（如 ADR 0063 的 `tree`）不进这条规则，它们是变体、不是模块。
+- The wire gains one optional key, **backwards compatible**: an old frame without options is empty
+  configuration, and any module keeps working as before.
+- Adding a renderer = a new module + a new `url`/`options`, the DSL's shape unchanged; the core
+  never knows about the graph.
+- Cost one: options **has no schema validation**. A mistyped key gives only the module's
+  `console.warn` and "this one used its default", not a bad frame. That is the necessary
+  consequence of handing the semantics to the module — validating the schema on the core side
+  would mean the core starting to know every renderer's vocabulary.
+- Cost two: `patch` can write `/options/...`, but it takes a remount to take effect (§3). Written
+  in and not in effect is a shape that is easy to misjudge, so this line has to stay in the
+  document; it is not a defect, it is the same rule as url.
+- Zero change on the `stage`/KDL side: the new field is available automatically through serde
+  derivation (`canvas { url "…" options { … } }`).
+- Boundary clarified: this item covers only the shape where "the renderer is an external module";
+  native nodes that render DOM (such as ADR 0063's `tree`) do not fall under this rule, they are
+  variants, not modules.

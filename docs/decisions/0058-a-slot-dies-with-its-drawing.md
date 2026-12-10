@@ -1,25 +1,49 @@
-# ADR 0058: 槽的生命到它所属的那次绘制为止
+# 0058 — A slot's life ends with the drawing it belongs to
 
-状态：已接受
-日期：2026-12-08
-仓库：fluxen
+Status: **Accepted** (2026-12-08).
+Date: 2026-12-08
+Repo: fluxen
 
-## 背景
+## Background
 
-三张槽表都在 `Ctx` 上，按装的东西命名：`data`（`set` 写）、`list`（`append`/`remove`/`move` 写）、`vals`（裸 `Value`）。每个槽是**第一次被引用时**才建的——`slot_for_list` / `slot_for_data` / `slot_for_value` 查不到就 `RwSignal::new(...)` 挂到根 Owner 下，再 memoize 进表；外层 map 用 `get_untracked` 读，所以键集合变化不会打扰任何读者。监听是 Leptos 反应式：组件读 per-slot 的 signal，写时只唤醒读过它的组件。宿主另有一条缝（`hooks.slots` + `pending` + `drain_slots`），按名字合并后在本帧之外回调。
+All three slot tables live on `Ctx` and are named by what they hold: `data` (written by `set`),
+`list` (written by `append`/`remove`/`move`), `vals` (a bare `Value`). A slot is created **the
+first time it is referenced** — `slot_for_list` / `slot_for_data` / `slot_for_value` miss, so they
+hang `RwSignal::new(...)` under the root Owner and memoize it into the table; the outer map is read
+with `get_untracked`, so a change in the key set disturbs no reader. Watching is Leptos reactivity:
+a component reads its per-slot signal, and a write wakes only the components that read it. The host
+has a separate seam (`hooks.slots` + `pending` + `drain_slots`) that merges by name and calls back
+outside this frame.
 
-这套机制里没有删除路径：表只增不减。一个页面每次翻页（SDK 侧先 `remove` 掉旧行、再往新名字里 `append`），就会留下一个空条目；一次会话的导航次数就是条目数。行清了、键还在，这不是「SDK 忘了撤」，是 wire 上没有能让键离开的操作。
+There is no deletion path in this mechanism: the tables only grow. Every page turn on a page (the
+SDK `remove`s the old rows, then `append`s into new names) leaves an empty entry behind; a
+session's entry count is its number of navigations. The rows are gone, the keys remain, and that is
+not "the SDK forgot to withdraw" but that the wire has no operation that lets a key leave.
 
-## 决定
+## Decision
 
-**加一条丢弃槽的操作：`{"action": "drop", "slot": "<名字>", "kind": "list" | "data" | "value"}`。**
+**Add an operation that drops a slot:
+`{"action": "drop", "slot": "<name>", "kind": "list" | "data" | "value"}`.**
 
-- `kind` 必须显式：同一个名字可以同时存在于不同域（三张表是独立的），猜会删错表。
-- 语义是「这个名字离开表」。之后的读者按「第一次引用」的规矩重新建一个空的——正是新一次绘制想要的状态。
-- 名字的所有权在 SDK：槽名是它创建的，所以也只有它知道什么时候死。渲染端不做任何推断（不扫树猜「新树还引用哪些槽」——今天树通过 `source.slot` 引用，明天可能有 sink、模板展开，扫漏就是悄悄清掉别人在用的槽）。
+- `kind` must be explicit: the same name can exist in different domains at once (the three tables
+  are independent), and guessing deletes from the wrong table.
+- The semantics are "this name leaves the table". A later reader builds a fresh empty one by the
+  "first reference" rule — exactly the state a new drawing wants.
+- The name belongs to the SDK: it created the slot name, so only it knows when the name dies. The
+  rendering side infers nothing (it does not scan the tree to guess "which slots the new tree still
+  references" — today the tree references through `source.slot`, tomorrow there may be sinks and
+  template expansion, and a missed scan silently clears a slot someone else is using).
 
-## 后果
+## Consequences
 
-- 一次绘制的槽随这次绘制结束：翻页时 SDK 对它这一版创建过的列表槽发 `drop`，条目数封顶于「页面里的槽个数」，不再随导航增长。
-- `crates/ui_core/src/ctx.rs` 的反向测试 `a_drop_ends_a_slots_life` 钉住语义：`drop` 之后表里没有这个名字，重新读它是空的。
-- 三张表各有**自己的**生产者，因为「谁要过这个名字」各自知道：`list` 是 SDK 的 `tiles`（行和名字一起结束）、`data` 是绑定的那几类（字段绑定、区域、页面自己的 `set` 槽）、`vals` 是树里 `scope: local` 的 source/sink（effector 记下它画过的名字，翻页时发 `kind: "value"`）。删除键的能力与域无关，所以 `drop` 只有一个动词，`kind` 只是说去敲哪张表。
+- A drawing's slots end with that drawing: on a page turn the SDK sends `drop` for the list slots
+  its version created, and the entry count is capped at "the number of slots in the page" instead
+  of growing with navigations.
+- The reverse test `a_drop_ends_a_slots_life` in `crates/ui_core/src/ctx.rs` pins the semantics:
+  after `drop` the table has no such name, and reading it again is empty.
+- Each of the three tables has **its own** producer, because each knows who asked for the name:
+  `list` belongs to the SDK's `tiles` (rows and names end together), `data` to the binding kinds
+  (field bindings, regions, the page's own `set` slots), `vals` to the `scope: local` sources and
+  sinks in the tree (effector records the names it drew and sends `kind: "value"` on a page turn).
+  The ability to delete a key has nothing to do with the domain, so `drop` is one verb and `kind`
+  only says which table to knock on.

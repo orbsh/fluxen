@@ -1,83 +1,83 @@
-# ADR 0011: 远程 Vars 注入——`vals` 表的受控写入口
+# 0011 — Remote Vars injection: a controlled write into the `vals` table
 
-状态：**已撤除**（2026-11-24）。ADR 0031 §2 下的删除令由 ADR 0038 执行：`inject`、`InjectOp`、消费臂、同值守卫、单测与 `examples/yaml/00.inject.yaml` 全部删除；远端不再有写页面值的门，页面级选项改由独立的 `config` 命名空间承载。下面保留原接受记录。
-日期：2026-10-02
-仓库：fluxen
+Status: **Withdrawn** (2026-11-24). The deletion order under ADR 0031 §2 was carried out by ADR 0038: `inject`, `InjectOp`, the consuming arm, the same-value guard, the unit tests and `examples/yaml/00.inject.yaml` are all deleted; there is no longer a remote gate that writes page values, and page-level options are carried by a separate `config` namespace instead. The original acceptance record is kept below.
+Date: 2026-10-02
+Repo: fluxen
 
-## 背景
+## Background
 
-`vals` 表（裸 Value 槽）自 ADR 0008 分出来之后只有一个写者：浏览器内的 `Ctx::emit` Local 分支（ctx.rs）。`layout` 根树与 `data` / `list` 两张表都有远程写入口（create / set / append / remove / patch 按落点寻址），`vals` 没有。
+Since ADR 0008 split it out, the `vals` table (bare Value slots) has had exactly one writer: the Local branch of `Ctx::emit` inside the browser (ctx.rs). The `layout` root tree and the `data` / `list` tables both have remote write entries (create / set / append / remove / patch, addressed by where they land); `vals` has none.
 
-两个真实需求把它逼出来了：
+Two real needs forced it out:
 
-- 强制视图状态：聊天应用里发送了重要消息，希望用户立刻看到——生产端把用户所在频道（`page` 槽）切过去。本质是"以用户的名义合成一次交互"，用户明确判定这种模式不鼓励。
-- 页面状态快照/恢复：val 槽装的是页面内部状态（当前页、过滤器等），导出再回灌是"整页保存恢复"的必要一半（另一半是渲染器私有的 DOM 状态，如容器滚动）。
+- Forcing view state: an important message has been sent in a chat application and the user should see it at once — the producer switches to the channel the user is in (the `page` slot). In essence this is "synthesizing an interaction in the user's name", and the user has explicitly ruled that this pattern is not encouraged.
+- Page-state snapshot/restore: a val slot holds page-internal state (current page, filters and so on), and exporting then feeding it back is the necessary half of "save and restore the whole page" (the other half is renderer-private DOM state, such as container scroll).
 
-ADR 0008 §5 把"双向同步"列为独立后置单元，理由是"需要 origin 标记或同值短路防写读环"。本 ADR 把那条路走完，但不引入 origin 标记：写读环用同值短路正面挡。
+ADR 0008 §5 listed "two-way sync" as a separate later unit, on the grounds that it "needs an origin flag or a same-value short circuit to stop a write-read loop". This ADR finishes that road without introducing an origin flag: the write-read loop is blocked head-on by the same-value short circuit.
 
-## 决策
+## Decision
 
-### 1. 新 Content 变体 Inject（wire `action: inject`）
+### 1. A new Content variant, Inject (wire `action: inject`)
 
 ```rust
 pub struct InjectOp {
-    pub slot: String,                 // `vals` 表键（= 频道名）
+    pub slot: String,                 // `vals` table key (= channel name)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub event: Option<String>,        // 包装对象的事件名，缺省 = slot
+    pub event: Option<String>,        // event name of the wrapper object; default = slot
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
-    pub data: Value,                  // 载荷（裸 JSON）
+    pub data: Value,                  // payload (bare JSON)
 }
 ```
 
-- 载荷就是 ADR 0010 的 `Outflow {event, id?, data}`（content/src/lib.rs:52），逐字段落在 op 上，不套 `value` 外壳：`slot` 选键，其余三字段就是包装对象的字段。订阅方（`kind: local, slot, path`）看到的形状与浏览器自己 emit 写入的完全一致——"这次切换是谁写的"在订阅方不可分辨，这正是要的性质。
-- `event` 缺省 = slot 名，与本地落点一致（今天写作 `sink` 的 `scope: local`，`dest` 就是槽名；槽即频道）。
-- 该变体不泛型：`Content<T>` 的其它变体携带 T，而 `vals` 表的货币是裸 `serde_json::Value`（ADR 0008：事件数据不是展示形态），所以 `InjectOp.data` 是 `Value` 而非 T。两张表的差异第一次落在类型上。
-- 不新增表、不新增寻址语法、不新增开关：一个操作、dispatch 一个分支，写 `slot_for_value(slot)`（ctx.rs:196）。
+- The payload is ADR 0010's `Outflow {event, id?, data}` (content/src/lib.rs:52) laid onto the op field by field, with no `value` wrapper: `slot` picks the key, and the other three fields are the wrapper object's fields. A subscriber (`kind: local, slot, path`) sees exactly the shape the browser writes when it emits — "who wrote this switch" is indistinguishable on the subscriber side, and that is the property wanted.
+- `event` defaults to the slot name, matching local landing (today it is written as `sink` with `scope: local`, where `dest` is the slot name; the slot is the channel).
+- The variant is not generic: the other `Content<T>` variants carry T, while the currency of the `vals` table is a bare `serde_json::Value` (ADR 0008: event data is not a display form), so `InjectOp.data` is a `Value`, not T. The difference between the two tables lands in the type for the first time.
+- No new table, no new addressing syntax, no new switch: one operation, one branch in dispatch, writing through `slot_for_value(slot)` (ctx.rs:196).
 
-### 2. 写语义：整值覆盖 + 同值短路
+### 2. Write semantics: whole-value overwrite + same-value short circuit
 
-- 写必整值（与 emit 一致）：载荷即槽的新值，不做指针级增量——那是 `data` 表的语义。
-- 同值短路：槽当前值与来值相等时跳过写入（不 set、不通知）。这是写读环的正面解法——生产端把收到的值回显回来时，环在第一跳终止。与 ADR 0008 §4"值槽是电平语义"一致（同值两次写订阅方看到的值不变），区别是这次连通知也不发。
+- A write is always whole-value (as with emit): the payload is the slot's new value, with no pointer-level increment — that is the `data` table's semantics.
+- Same-value short circuit: when the slot's current value equals the incoming one, the write is skipped (no set, no notification). This is the head-on solution to the write-read loop — when the producer echoes a value back, the loop ends at the first hop. Consistent with ADR 0008 §4, "a value slot is level-semantics" (two writes of the same value leave the subscriber seeing no change); the difference is that this time not even a notification is sent.
 
-### 3. 可观测性（不鼓励的模式必须显形）
+### 3. Observability (a pattern that is not encouraged must show itself)
 
-- 每次 inject 打一条日志（槽名 + 值）：状态变更必须可追溯。
-- 操作名 `inject` 自带成本信号：帧流与 stage console 里一眼可辨"这是强制注入"，不需要 flag、开关或权限位——选词优于加约束。
-- 文档口径：vals 的常态写者是浏览器；远程写只用于恢复与强制视图状态，数据展示一律走 `data` 表。
+- Every inject logs one line (slot name + value): a state change must be traceable.
+- The operation name `inject` carries its own cost signal: in the frame stream and in the stage console it is obvious at a glance that "this is a forced injection", with no flag, switch or permission bit — choosing the right word beats adding a constraint.
+- Documentation stance: the normal writer of vals is the browser; remote writes are only for restore and for forcing view state, and data display always goes through the `data` table.
 
-### 4. wire 面同步（新增操作的固定清单）
+### 4. Keeping the wire side in step (the standing checklist for a new operation)
 
-- content crate：`Content` 闭词汇 +1 变体，唯一改动点；`Message<T>` 与 decode 自动跟。
-- accrete 与 `stage schema` 零改动：载荷是裸 Value，不进 Accrete 词汇表。
-- YAML/JSON 载体自动可用（`Content` 是 `action` 内部标记的自洽枚举，stage 的 `parse_yaml_to_frame` 不需要特判）。
-- 老 UI 收到 `action: inject` 会 decode 失败并 loud 报错（ADR 0003 fail-loud），不静默丢帧。
+- content crate: the `Content` closed vocabulary +1 variant, the only change point; `Message<T>` and decode follow automatically.
+- accrete and `stage schema`: zero change — the payload is a bare Value and does not enter the Accrete vocabulary.
+- The YAML/JSON carriers work automatically (`Content` is a self-consistent enum tagged internally by `action`, and stage's `parse_yaml_to_frame` needs no special case).
+- An old UI that receives `action: inject` fails to decode and reports loudly (ADR 0003 fail-loud); it does not drop the frame silently.
 
-### 5. 示例与验证
+### 5. Example and verification
 
-- 示例 `examples/yaml/00.inject.yaml`：在 00.main.yaml 骨架下发一帧 inject，把 main 布局的当前页切到 home（骨架本地无人写 `page` 槽，注入前按"信号未写入 = 空白"回落，注入后首页出现）。
-- 单测 `crates/content/tests/inject_op.rs`：只带 slot+data 的解码、显式 event/id 透传、缺省 event = slot、缺 event/id 时 wire 上省略、结构型载荷不被重塑、以及"不携带 T"（`Content<u8>` 也能装）。
-- 单测 `crates/ui_leptos/src/ctx.rs`（同值短路的纯函数 `inject_writes`）：空槽写、同值不写、异值写。真写路径要反应式运行时，故抽纯函数测判定。
-- e2e（stage 直驱，headless chromium 读 DOM）：00.main.yaml 后 pages 空白（`page` 槽未写，符合"信号未写入 = 空白"）；00.inject.yaml 一帧后 visible = home；同值帧重发无变化（短路，DOM 看不出"没通知"，那部分由单测覆盖）；改值 inject `page=about` → 切到 about（textarea 行，innerText 为空，以容器 class 判定）；未命中的键 → 回落空白。
-- 三门槛：workspace build/test、wasm（trunk build）全过。
+- Example `examples/yaml/00.inject.yaml`: under the 00.main.yaml skeleton it sends one inject frame that switches the main layout's current page to home (nobody on the skeleton's local side writes the `page` slot, so before the injection it falls back to "signal not written = blank", and after it the home page appears).
+- Unit test `crates/content/tests/inject_op.rs`: decoding with only slot+data, explicit event/id passed through, default event = slot, event/id omitted on the wire when absent, a structural payload not reshaped, and "carries no T" (`Content<u8>` can hold it too).
+- Unit test `crates/ui_leptos/src/ctx.rs` (the pure function `inject_writes` behind the same-value short circuit): write to an empty slot, no write for the same value, write for a different value. The real write path needs a reactive runtime, so the decision is tested as a pure function.
+- e2e (stage driving directly, headless chromium reading the DOM): after 00.main.yaml the pages are blank (the `page` slot is unwritten, matching "signal not written = blank"); after one frame of 00.inject.yaml, visible = home; resending the same-value frame changes nothing (short-circuited; the DOM cannot show "no notification", that part is covered by the unit test); an inject of a changed value `page=about` → switches to about (a textarea row, `innerText` empty, judged by the container class); an unmatched key → falls back to blank.
+- Three gates: workspace build/test and wasm (`trunk build`) all pass.
 
-## Why Not（排除的通道形态）
+## Why Not (the channel shapes that were excluded)
 
-- 与 data 合并、统一更新：两张表的货币（Accrete 展示节点 / 裸 Value）与写语义（指针增量 / 整值覆盖）结构性不同，合并只有两条路——让生产端在外部包一层 Accrete 信封（形状不再由事件定义，正是 ADR 0008/0010 拒绝的做法），或把 `data` 表放宽成 Value（"这个值是展示节点还是裸通道"变成每个消费方都要分支的形状歧义，且快照再也无法判断哪些值该恢复）。用户 2026-10-02 的判据同此：合并后"没法区分事件还是视图"。
-- 只做 dump/restore 一对专用操作（不做通用写）：强制视图状态是真实第二场景，且与 restore 同形（都是往 vals 灌一份包装对象），分成两条只会多一套语法。用户裁决是走专用通道，但通道本身是一种成本，故不加宽。
-- 另开 forced 子通道（组件显式 opt-in 才接受远程写）：订阅方就要区分"谁写的"，形状一致性丢失；"不鼓励"变成逐组件重复声明，成本更高。
-- 加 origin / epoch 标记：同值短路已经挡住最常见的回显环，交替值环（A→B→A）不是机制能解的，标记只是新增一个 wire 字段而把责任挪个位置。
+- Merge with data, one unified update: the two tables' currencies (Accrete display nodes / bare Value) and write semantics (pointer increment / whole-value overwrite) differ structurally, and merging leaves two roads — have the producer wrap an Accrete envelope outside (the shape is then no longer defined by the event, which is exactly what ADR 0008/0010 rejected), or loosen the `data` table to Value ("is this value a display node or a bare channel" becomes a shape ambiguity every consumer has to branch on, and a snapshot can no longer tell which values should be restored). The user's criterion of 2026-10-02 is the same: after merging there is "no way to tell an event from a view".
+- Only a dedicated dump/restore pair (no general write): forcing view state is a genuine second scenario and has the same shape as restore (both pour a wrapper object into vals), so splitting it into two operations would only add a second syntax. The user's ruling was to go with a dedicated channel, but a channel is itself a cost, so it is not widened.
+- A separate `forced` sub-channel (a component must opt in explicitly to accept remote writes): subscribers would then have to tell "who wrote it", and shape consistency is lost; "not encouraged" becomes a repeated per-component declaration, at a higher cost.
+- Add an origin / epoch flag: the same-value short circuit already stops the common echo loop, and an alternating-value loop (A→B→A) is not something a mechanism can solve; a flag would only add a wire field and move the responsibility somewhere else.
 
-## 明确不做
+## Explicitly not doing
 
-- 地址栏/历史同步（popstate 等环境原点）：仍属独立单元（ADR 0008 §5）。
-- list 槽的远程本地写（本地 append/remove）：等真实需求；语义同族，到时按同一纪律扩，不预先加。
-- 快照/恢复本体（dump 载荷形状、滚动的身份锚点与读写方、可恢复 vs 瞬态的判据）：下一个单元，骑同一条通道；本 ADR 只定通道。
-- stage 侧 CLI 子命令：stage 只做 YAML → 帧的转发，注入是生产端的事。
+- Address bar / history sync (popstate and other environment origins): still a separate unit (ADR 0008 §5).
+- Remote local writes to a list slot (local append/remove): waiting for a real need; the semantics are in the same family and can be extended under the same discipline when it comes, not added in advance.
+- Snapshot/restore itself (dump payload shape, the identity anchor for scroll and who reads and writes it, the criterion for restorable vs transient): the next unit, riding the same channel; this ADR only defines the channel.
+- A CLI subcommand on the stage side: stage only forwards YAML → frames, and injection is the producer's business.
 
-## 后果
+## Consequences
 
-- 新增操作 = `dispatch_msg` 一个分支，写入 `slot_for_value(slot)`；既有三张表与订阅侧零改动。
-- 强制视图状态从此在帧流里可见、可审计；数据展示仍走 `data` 表，两张表的边界不因这次扩展而模糊。
-- 快照/恢复的地基就位：恢复 = 若干 inject（+ 滚动回填），导出 = 一条上行载荷；后者需要渲染器读 DOM 私有状态，属下一个单元。
-- 交替值环是已知残余风险，靠文档标注与生产端自律，不靠机制。
+- A new operation = one branch in `dispatch_msg`, writing through `slot_for_value(slot)`; the three existing tables and the subscriber side are unchanged.
+- Forced view state is from now on visible and auditable in the frame stream; data display still goes through the `data` table, and the boundary between the two tables does not blur because of this extension.
+- The foundation for snapshot/restore is in place: restore = several injects (+ scroll backfill), export = one uplink payload; the latter needs the renderer to read DOM-private state and belongs to the next unit.
+- Alternating-value loops are a known residual risk, handled by documentation and producer discipline rather than by a mechanism.

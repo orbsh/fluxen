@@ -1,64 +1,67 @@
-# ADR 0025: A renderer is a url — the framework has no visualization kinds
+# 0025 — A renderer is a URL: the framework has no visualization kinds
 
-状态：已接受
-日期：2026-11-18
-仓库：fluxen
+Status: **Accepted** (2026-11-18).
 
-## 背景
+## Background
 
-`accrete` 的节点表里曾经有五个可视化节点：`canvas`、`chart`、`editor`、`diagram`、
-`forcegraph`。它们的能力分布是这样的：
+`accrete`'s node table once held five visualization nodes: `canvas`, `chart`, `editor`,
+`diagram`, `forcegraph`. Their capabilities were distributed like this:
 
-| 节点 | url | 走模块契约 | 自家词表 |
+| node | url | uses the module contract | own vocabulary |
 |---|---|---|---|
-| `canvas` | 必填 | 是 | — |
-| `chart` | `#[serde(default)]` → `/assets/g2chart/index.js` | 是 | — |
-| `editor` | `#[serde(default)]` → `/assets/editor/index.js` | 是 | — |
-| `diagram` | 无字段 | 否（`dom::eval` 注入 mermaid） | — |
-| `forcegraph` | `/assets/forcegraph/index.js`（Addon, ADR 0061） | 是（Addon wasm module） | `options`（module-private） |
+| `canvas` | required | yes | — |
+| `chart` | `#[serde(default)]` → `/assets/g2chart/index.js` | yes | — |
+| `editor` | `#[serde(default)]` → `/assets/editor/index.js` | yes | — |
+| `diagram` | no field | no (`dom::eval` injects mermaid) | — |
+| `forcegraph` | `/assets/forcegraph/index.js` (Addon, ADR 0061) | yes (Addon wasm module) | `options` (module-private) |
 
-`chart`/`editor` 的实现只是 `canvas` 加一个默认 url；`diagram` 自己注入脚本；
-`forcegraph` 后来也搬到 Addon 模块（ADR 0061），它的旋钮现在和 `canvas.options`
-一样是模块私有袋。此前同一个角色（外部渲染器）有四种形态，代价不是代码重复，是
-**种类住在框架里**：新增一种可视化要改 `accrete`（加 struct 与 enum 变体）、改
-`ui_core`（加组件函数）、重新编译 wasm；而可视化本来是最该在部署侧扩展的东西。默认 url 更直接：「`chart` 这个词汇」就等于
-「用 g2chart 画 G2 spec」，换渲染实现要么改 url 要么改节点，两种都对，所以
-这个词汇自己没有说清它是什么。
+`chart`/`editor` were implemented as `canvas` plus a default url; `diagram` injected a script
+itself; `forcegraph` later moved to an Addon module too (ADR 0061), its knobs now a
+module-private bag like `canvas.options`. So one role (an external renderer) had four forms, and
+the price was not duplicated code but **kinds living in the framework**: a new visualization
+meant changing `accrete` (a new struct and enum variant), changing `ui_core` (a new component
+function), and recompiling the wasm — while visualization is exactly what should be extended on
+the deployment side. The default url puts it more directly: "the word `chart`" equals "draw a G2
+spec with g2chart", and changing the render implementation means changing either the url or the
+node, both of which work, so the word itself does not say what it is.
 
-## 判据
+## The test
 
-**种类住在数据里，框架就只需要契约；框架一旦替某个种类设了默认值或定义了
-词表，种类就住在框架里了。**
+**Kinds live in the data and the framework needs the contract only; once the framework sets a
+default for a kind or defines a vocabulary for it, the kind lives in the framework.**
 
-`canvas` 通过：url 必填（框架替你选不了）、`options` 是不解释的袋（ADR 0017）、
-载荷语义归模块。其余四个不过。
+`canvas` passes: the url is required (the framework cannot choose it for you), `options` is an
+uninterpreted bag (ADR 0017), the payload semantics belong to the module. The other four fail.
 
-## 决定
+## The decision
 
-1. 可视化只有 `canvas` 一个节点：`url` + `source`（载荷，CBOR）+ `options`
-   + `attrs`。`url` 必填——没有 url 的 canvas 是坏帧，解码失败，不是"合法的默认"。
-2. 模块契约不变（ADR 0007）：ES module 导出 `mount/update/resize/unmount`。
-3. 种类全部落到 assets：`g2chart`、`editor`、`diagram`、`forcegraph`（JS 版）
-   各自一个 `index.js`，由部署装配。换渲染器是换 url。
-4. 已删除：`Chart`/`Editor`/`Diagram` 三个 struct 与 enum 变体、
-   `default_chart_url`/`default_editor_url`、组件 `chart_`/`editor_`/`diagram_`
-   与 `components/diagram.rs`（内联 mermaid 加载器）。
-5. 本仓新增 `assets/modules/diagram/index.js`：mermaid 作为模块实现契约
-   （v10 `run()` / v9 `init()` 都支持，因为库版本归部署）。
+1. Visualization has one node only, `canvas`: `url` + `source` (payload, CBOR) + `options`
+   + `attrs`. `url` is required — a canvas without a url is a bad frame, a decode failure, not
+   "a legal default".
+2. The module contract is unchanged (ADR 0007): an ES module exporting `mount/update/resize/unmount`.
+3. Every kind lands in assets: `g2chart`, `editor`, `diagram`, `forcegraph` (the JS version) each
+   with its own `index.js`, assembled by the deployment. Changing renderers means changing the url.
+4. Deleted: the `Chart`/`Editor`/`Diagram` structs and enum variants,
+   `default_chart_url`/`default_editor_url`, the components `chart_`/`editor_`/`diagram_`
+   and `components/diagram.rs` (the inline mermaid loader).
+5. This repo gains `assets/modules/diagram/index.js`: mermaid implements the contract as a module
+   (both v10 `run()` and v9 `init()` supported, because the library version belongs to the
+   deployment).
 
-## 迁移
+## Migration
 
     {"type":"chart"}   → {"type":"canvas","url":"/assets/g2chart/index.js"}
     {"type":"editor"}  → {"type":"canvas","url":"/assets/editor/index.js"}
     {"type":"diagram"} → {"type":"canvas","url":"/assets/diagram/index.js"}
 
-`examples/yaml/08.chart.yaml`、`08.g2chart.yaml`、`08.diagram.yaml` 已按此改写。
+`examples/yaml/08.chart.yaml`, `08.g2chart.yaml`, `08.diagram.yaml` are rewritten accordingly.
 
-## 后果
+## Consequences
 
-- 新增一种可视化不改 fluxen：写一个导出四个函数的模块，放在它能被取到的
-  地方，`url` 指向它。
-- 一次 `cargo check` 就能看出框架里还有没有种类：`enum Accrete` 里不该再有
-  跟渲染器同名的变体。
-- `forcegraph` 已单独裁决（ADR 0029）：保留 wasm 里的 `three-d` 实现；后来 ADR 0061
-  把它也移到 Addon 模块，框架里不再有可视化变体。其余可视化仍走 url。
+- Adding a visualization no longer changes fluxen: write a module exporting four functions, put
+  it where it can be fetched, point `url` at it.
+- One `cargo check` shows whether kinds are still in the framework: `enum Accrete` should have no
+  variant named after a renderer.
+- `forcegraph` was ruled on separately (ADR 0029): keep the `three-d` implementation in the wasm;
+  ADR 0061 later moved it to an Addon module as well, and the framework holds no visualization
+  variants any more. The other visualizations still go by url.

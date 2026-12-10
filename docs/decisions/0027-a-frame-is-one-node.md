@@ -1,52 +1,56 @@
-# ADR 0027: A frame is one node — "will this be filled?" is a binding, not a type
+# 0027 — A frame is one node: "will this be filled?" is a binding, not a type
 
-状态：已接受
-日期：2026-11-18
-仓库：fluxen
+Status: **Accepted** (2026-11-18).
 
-## 背景
+## Background
 
-组件目录里有两个东西住在同一个文件（`components/case.rs`），却分属两条轴：
+Two things in the component directory lived in one file (`components/case.rs`) and yet belonged
+to two axes:
 
-    case         case.rs:9    结构容器：children 写死，bind 只是个名字（class/id）
-    placeholder  case.rs:52   数据区域：绑 Source 时画槽里的节点树并淡入，否则画 children
+    case         case.rs:9     structural container: children fixed, bind is only a name (class/id)
+    placeholder  case.rs:52    data region: bound to a Source it draws the node tree in the slot with a fade, otherwise draws children
 
-`placeholder` 的实现是 `case` 的超集——它的 else 分支就是 `case` 干的事。唯一
-的差别是"绑了 source 时读不读槽"。
+`placeholder` was an implementation superset of `case` — its else branch is what `case` does. The
+only difference is "does it read the slot when a source is bound".
 
-把它们分成两个组件，等于要求作者在写布局时预判这块将来会不会被数据填。而答案
-会变：今天静态的容器，明天要变成某个区域。类型不能后加，绑定能。
+Splitting them into two components asks the author, while writing a layout, to predict whether
+this area will be filled with data later. And the answer changes: a container that is static
+today becomes some region tomorrow. A type cannot be added later; a binding can.
 
-这个代价在 prism 的外框上真实发生过：pager 的行用了 `case` + `source`，看起来
-完全正确，渲染出来却永远是空盒子——因为 `case` 把 binding 当名字，不画槽里的东西。
-一个组件如果是"画 children 的盒子"，另一个是"画槽的盒子"，那这条规则就该由
-**绑定**表达，而不是由节点类型表达；否则同一个盒子在两种用法之间切换要换类型，
-而写帧的人并不知道自己六个月后会不会需要它。
+That price was actually paid on prism's outer shell: the pager's rows used `case` + `source`,
+which looked entirely correct and always rendered as an empty box — because `case` treats the
+binding as a name and does not draw what is in the slot. If one component is "a box that draws
+children" and the other "a box that draws a slot", then the rule should be expressed by the
+**binding**, not by the node type; otherwise the same box changes type as it moves between the
+two usages, and whoever writes the frame does not know whether it will be needed six months from
+now.
 
-## 决定
+## The decision
 
-1. `case` 改名 `frame`（结构体 `Case` → `Frame`，`CaseAttr` → `FrameAttr`）。
-2. 删 `placeholder`。它的行为并入 `frame`：
+1. `case` is renamed `frame` (struct `Case` → `Frame`, `CaseAttr` → `FrameAttr`).
+2. `placeholder` is deleted. Its behaviour merges into `frame`:
 
-       source 有值   槽有节点 → 画槽里的树（一次性淡入淡出）
-       槽空          → 画 children（默认内容）
-       无 source     → 画 children
+       source set     slot holds nodes → draw the tree in the slot (a one-off fade in and out)
+       slot empty                      → draw children (the default content)
+       no source                       → draw children
 
-3. `attrs` 统一用 `FrameAttr`（`class`/`selector`/`horizontal`/`grid`），所以原来
-   `placeholder` 撑不起的 grid 布局现在一条路都通。
-4. 淡入淡出改由 CSS 一次性动画承担（`core.css` 里的 `.fade-in-and-out`）：元素随
-   槽值重建，动画自己重播，不再需要 JS 去找 id 加类再删类。
+3. `attrs` uniformly uses `FrameAttr` (`class`/`selector`/`horizontal`/`grid`), so grid layouts
+   that `placeholder` could not support now work the same way.
+4. The fade is now a one-off CSS animation (`core.css`'s `.fade-in-and-out`): the element is
+   rebuilt with the slot value and the animation replays itself, with no JS having to find the
+   id, add a class and remove it again.
 
-## 迁移
+## Migration
 
     {"type": "case"}         → {"type": "frame"}
-    {"type": "placeholder"}  → {"type": "frame"}   （保留 bind，行为不变）
+    {"type": "placeholder"}  → {"type": "frame"}   (keeps bind, behaviour unchanged)
 
-## 后果
+## Consequences
 
-- 一个盒子只有一种写法；"静态"与"被数据填"是同一个节点的两种状态。
-- **隐藏耦合要记住**：`use_common_css`（`hooks.rs:12`）按类型名决定默认是否加
-  `col`，表里原本写的是 `"Case"`。改名时这张字符串表必须同步，否则所有 frame
-  都不再默认纵排——布局会整体散掉，而编译器不会提醒。
-- DOM 里的 class 从 `case`/`placeholder` 变成 `frame`。`core.css` 里没有这两
-  个类的样式（`.f`/`.g`/`.col` 管布局），所以没有样式回退。
+- A box has one spelling; "static" and "filled with data" are two states of the same node.
+- **Remember the hidden coupling**: `use_common_css` (`hooks.rs:12`) decides by type name whether
+  to add `col` by default, and the table said `"Case"`. Renaming has to update that string table
+  in step, or every frame stops being a column by default — the whole layout falls apart and the
+  compiler does not warn.
+- The class in the DOM goes from `case`/`placeholder` to `frame`. `core.css` has no styles for
+  those two classes (`.f`/`.g`/`.col` handle layout), so no styling falls back.

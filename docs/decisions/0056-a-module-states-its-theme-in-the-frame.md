@@ -1,57 +1,64 @@
-# ADR 0056: 模块的主题由帧声明，宿主不伸手进去
+# 0056 — A module states its theme in the frame
 
-状态：已接受
-日期：2026-12-02
-仓库：fluxen
+Status: **Accepted** (2026-12-02).
 
-## 背景
+## Background
 
-2026-11-26 实测：页面切到暗色，画布里的图几乎看不见——坐标轴与图例的标签取的是 G2 的默认
-（浅色）主题，黑字配深底。模块外的界面这时已经全部走 token 层（ADR 0055），只有模块画出来的
-那一片停在旧主题上。
+Measured 2026-11-26: with the page switched to dark, a chart in the canvas was almost invisible — the
+axis and legend labels took G2's default (light) theme, black text on a dark ground. Everything
+outside the module already went through the token layer by then (ADR 0055); only the patch the module
+drew still stood on the old theme.
 
-两条路摆在桌面上，2026-12-02 由用户裁决：
+Two roads were on the table, and the user ruled on 2026-12-02:
 
-1. 模块读宿主的 CSS 变量（`--fg` 一类），跟着页面的 token 走；
-2. 帧里声明主题，宿主照帧给的来。
+1. the module reads the host's CSS variables (`--fg` and the like) and follows the page's tokens;
+2. the frame declares the theme, and the host does as the frame says.
 
-## 决定
+## Decision
 
-**第二条：帧声明。**
+**The second: the frame declares.**
 
-理由不是实现方便，是归属：ADR 0020/0025 已经把「一个渲染器就是一个 url，它的数据就是
-spec」定死——框架不知道模块是什么，也不该知道它该长什么样。既然如此，宿主凭什么替它决定
-主题？token 层（ADR 0055）描述的是宿主自己的界面，它没有、也不该有一个伸进模块内部的口子。
-帧是唯一一处 producer 能说话的地方，而 producer 恰好是唯一知道「这段内容画在什么页面上」的
-人。
+The reason is not ease of implementation but ownership: ADR 0020/0025 already settled that "a renderer
+is a url and its data is the spec" — the framework does not know what a module is, and should not know
+what it ought to look like. That being so, by what right would the host decide its theme for it? The
+token layer (ADR 0055) describes the host's own interface; it has no opening into a module's inside,
+and should not have one. The frame is the one place a producer can speak, and the producer is exactly
+the one that knows "what page this content is drawn on".
 
-**形状**：`theme` 走 chart spec 的顶层键——G2 自己的名字（`classic` / `classicDark`），与
-spec 的其余部分一样随 `chart.options()` 热应用，不需要重新挂载。`g2chart` 早在 `VIEW_KEYS`
-里就把它当 view 级键（`coordinate`、`axis`、`scale`、`interaction`、`animate`、`padding`、
-`theme`、`legend`），所以这一条不是新增机制，而是把一个已经存在、从没被用过的入口写成契约。
+**Shape**: `theme` travels as a top-level key of the chart spec — G2's own names (`classic` /
+`classicDark`) — hot-applied through `chart.options()` like the rest of the spec, with no remount
+needed. `g2chart` already treated it as a view-level key in `VIEW_KEYS` (`coordinate`, `axis`,
+`scale`, `interaction`, `animate`, `padding`, `theme`, `legend`), so this is not a new mechanism but an
+entrance that already existed and had never been used, written down as a contract.
 
-**不做什么**：宿主不替模块读 CSS 变量，`canvas.options` 也不加 `theme`——`options` 是挂载期
-一次性的模块私有配置（ADR 0017），主题要跟着 spec 走，才能在数据更新时一起变。
+**What it does not do**: the host does not read CSS variables on a module's behalf, and
+`canvas.options` gains no `theme` — `options` is mount-time, one-off, module-private configuration
+(ADR 0017), whereas the theme has to travel with the spec so that it changes together with the data
+update.
 
-## 后果
+## Consequences
 
-- 帧不写 `theme` 就保持 G2 的默认（`classic`，浅色）。这是一条显式契约，不是缺陷：
-  暗色页面的 producer 要自己说。
-- 模块自己的 chrome（图例、形态切换按钮）仍走 token，跟着页面走。所以帧的声明应当与页面
-  一致；不一致是 producer 写错了，不是渲染器有两个真相。
-- 换主题不需要重挂载：`update` 走 `chart.options()`，主题和 spec 一起重画。
+- A frame that writes no `theme` keeps G2's default (`classic`, light). That is an explicit contract,
+  not a defect: a dark page's producer has to say so itself.
+- The module's own chrome (legend, mark-switch buttons) still goes through tokens and follows the
+  page. So the frame's declaration should agree with the page; a disagreement means the producer wrote
+  it wrong, not that the renderer holds two truths.
+- A theme change needs no remount: `update` goes through `chart.options()`, and theme and spec redraw
+  together.
 
-## 证据
+## Evidence
 
-2026-12-02 用一次真机探针（chromium + chromedriver，模块与 `g2.min.js` 放进临时目录）
-量到两件事：
+On 2026-12-02 a real-machine probe (chromium + chromedriver, the module and `g2.min.js` in a temporary
+directory) measured two things:
 
-- 帧里的 `theme` 确实到达 G2：给 `Chart.prototype.options` 装上记录器之后，两次挂载分别
-  记到 `classic` 与 `classicDark`；
-- 它确实改变了画面：同一份数据、同一个模块，`classic` 渲染出 1472 个不透明像素、平均亮度
-  60.3（919 个暗像素、0 个亮像素），`classicDark` 渲染出 2757 个、平均亮度 226.9（4 暗、
-  2197 亮）——标签从黑字翻成白字。
+- the frame's `theme` really reaches G2: with a recorder installed on `Chart.prototype.options`, the
+  two mounts recorded `classic` and `classicDark` respectively;
+- it really changes the drawing: same data, same module, `classic` rendered 1472 opaque pixels at mean
+  brightness 60.3 (919 dark pixels, 0 bright), `classicDark` rendered 2757 at mean brightness 226.9 (4
+  dark, 2197 bright) — the labels flipped from black to white.
 
-探针脚本不进仓库（它依赖一份临时的模块拷贝和 G2 包），数字记在这里，重跑方法写在同一份
-交接记录里：起一个静态服务、把 `assets/modules/g2chart/{index.js,cbor.js}` 与
-`crates/ui_leptos/assets/g2chart/g2.min.js` 放在一起，页面里按上面的形状挂两次、读像素。
+The probe script does not enter the repository (it depends on a temporary copy of the module and on
+the G2 package); the numbers are recorded here, and how to rerun it is written in the same handover
+record: start a static server, put `assets/modules/g2chart/{index.js,cbor.js}` and
+`crates/ui_leptos/assets/g2chart/g2.min.js` together, mount twice in a page with the shape above, and
+read pixels.

@@ -1,56 +1,82 @@
-# 0055 — 颜色只住在 token 层：六个调色板名字，其余全是派生
+# 0055 — Colour lives in the token layer only: six palette names, everything else derived
 
-状态：Accepted（2026-11-26 实现，测试守着）
+Status: **Accepted** (2026-11-26, implemented, tests guard it).
 
-## 问题
+## The problem
 
-一份样式表里，颜色可以从三个地方来：调色板的 token、从 token 派生出来的值、以及某条规则自己写下的字面量。
-第三种最省事，也最贵——它不是"多了一个颜色"，是**一个颜色的第二个来源**：主题一改，它不跟着改；暗色模式下它
-还是那个浅灰；换一版皮肤，它是唯一没被换掉的东西。
+In one stylesheet a colour can come from three places: a palette token, a value derived from a
+token, and a literal some rule writes itself. The third is the least work and the most expensive —
+it is not "one colour more" but **a second source for one colour**: change the theme and it does
+not follow; in dark mode it is still that light grey; change the skin and it is the one thing that
+was not replaced.
 
-审计时的实际分布：
+The actual distribution at audit time:
 
-- `var(--secondary)` 在规则里出现 12 次，其中 10 次是在画线（边框、描边、分隔）。"次色"这个角色其实在做两件
-  事：调色板里的一个角色，和"界面上所有的线"。而 `--border-color` 早就存在，只有 2 处在用。
-- 模块（图表）从 JS 写行内样式，`rgba(0,0,0,.18)` 这样的字面量出现 6 次：色块内环、菜单阴影、选中态底色。
-- `--surface` 是两个写死的亮度（0.965 / 0.205），`--shadow-color` 是裸黑，玻璃效果里 4 个 `oklch(1 0 0 / …)`。
-- `--border-style` 只被 `--border` 用一次，值永远是 `solid`。
+- `var(--secondary)` appeared 12 times in rules, 10 of them drawing lines (borders, strokes,
+  dividers). The "secondary" role was in fact doing two jobs: a palette role, and "every line in
+  the interface". And `--border-color` had long existed, used in 2 places.
+- Modules (the chart) wrote inline styles from JS, with literals like `rgba(0,0,0,.18)` appearing
+  6 times: the swatch's inner ring, the menu shadow, the selected background.
+- `--surface` was two hard-coded lightnesses (0.965 / 0.205), `--shadow-color` was bare black, and
+  the glass effect had 4 `oklch(1 0 0 / …)`.
+- `--border-style` was used once, by `--border` only, and its value was always `solid`.
 
-## 决定
+## The decision
 
-1. **源头只有两类值**：六个调色板名字（`accent` / `primary` / `secondary` 说"是什么"，`disabled` / `warn` /
-   `error` 说"什么意思"）与两个模式端点（`--fg` / `--bg`，`light-dark()` 切换）。除此之外，没有第三种"基础色"。
-2. **其余在 token 层算一次**：`--surface`（页面往墨的方向走一档，用 `color-mix` 写成混合而不是两个亮度，换纸
-   换墨时它跟着走，两个模式下方向一致）、`--border-color`（= 次色）、`--wash`（悬停/选中底，墨 12%）、
-   `--ring`（1px 内环，墨 18%）、`--shadow-ink`（墨 10%）。**alpha 而不是第二个灰**：洗色落在它下面的东西上
-   （页面、卡片、面板），不自己挖一个颜色的洞。
-3. **两个绝对量不派生**：`--ink`（黑）与 `--gloss`（白）。影子是没有光、玻璃的高光是有光，与主题无关；把它们
-   从调色板派生，就是暗色模式下每张卡都发白光的原因。
-4. **规则里只读 token，不写字面量**：`rgb()` / `rgba()` / `hsl()` / 十六进制 / 不带 `from` 或 `var()` 的 `oklch()`
-   都算字面量。`crates/ui_core/tests/tokens.rs` 把这条变成测试：切掉 `@layer tokens` 之后逐字扫描两份样式表，
-   命中即红。
-5. **层里再分两段，界线画在层上**：`tokens` 不是一张平表，它有主人。`@layer options` 排在层序**最前**
-   （`@layer options, tokens, reset, components, utilities, custom;`），里面是十三个宿主可以整体替换的叶子：六个
-   调色板名字，形式四个（`--round`、`--input-round`、`--border-width`、`--border-style`），字三个（`--font-size`、
-   `--font-family`、`--focus-width`）。宿主往这一层追加就赢 —— `@layer options { :root { --accent: …; --round: 14px } }`
-   —— 同一层、后出现，不打架、不用 `!important`、不碰皮肤，这比"未分层样式天然压过分层样式"可靠得多。
-   下面是端点与派生：`--fg`/`--bg` 两两成对，一个设置槽只装得下一个值，所以它们不是选项；再往下全部由那十三个算出来。
-   **选项必须是叶子**（不许 `var()` / `color-mix()` / `light-dark()`）：能整体换掉的值得自己站得住，否则换掉它时
-   底下那些派生就断了。测试守三条（`an_option_is_a_leaf_a_host_can_swap`）：选项恰好十三个、每条是叶子、同一个名字
-   不许在两段里各写一遍（那等于宿主设了又被表覆盖）。
-6. **模块不是例外**：图表模块从 JS 写样式，但它的颜色也读 `var(--ring)` / `var(--wash)` / `--surface`——一张自己
-   注入的 `<style>`，内容是四个类规则。测试同时守它。
-7. **内容色是唯一许可的例外，且写在测试里**：`--bar` 的三条渐变（L 黑到白、C 的彩度、H 的整圈色轮）画的是色彩
-   空间本身，不是界面色。测试按声明名（`--bar`）放行，不按人记。
+1. **There are only two kinds of source value**: six palette names (`accent` / `primary` /
+   `secondary` say "what it is", `disabled` / `warn` / `error` say "what it means") and two mode
+   endpoints (`--fg` / `--bg`, switched by `light-dark()`). Beyond those there is no third "base
+   colour".
+2. **Everything else is computed once in the token layer**: `--surface` (the page one step toward
+   the ink, written as a `color-mix` blend rather than two lightnesses, so it follows when the
+   paper or the ink changes and goes the same direction in both modes), `--border-color` (= the
+   secondary), `--wash` (hover/selected background, ink 12%), `--ring` (a 1px inner ring, ink
+   18%), `--shadow-ink` (ink 10%). **Alpha rather than a second grey**: a wash lands on whatever
+   is under it (page, card, panel) and does not dig a colour hole of its own.
+3. **Two absolutes are not derived**: `--ink` (black) and `--gloss` (white). A shadow is light
+   absent and glass's highlight is light present, independent of theme; deriving them from the
+   palette is why every card glows white in dark mode.
+4. **Rules read tokens and write no literals**: `rgb()` / `rgba()` / `hsl()` / hex / an `oklch()`
+   without `from` or `var()` all count as literals. `crates/ui_core/tests/tokens.rs` turns this
+   into a test: with `@layer tokens` cut out, both stylesheets are scanned literally, and a hit is
+   a failure.
+5. **The layer splits into two segments, the line drawn on the layer**: `tokens` is not one flat
+   table, it has an owner. `@layer options` sits **first** in the layer order
+   (`@layer options, tokens, reset, components, utilities, custom;`) and holds thirteen leaves a
+   host can replace wholesale: six palette names, four formal ones (`--round`, `--input-round`,
+   `--border-width`, `--border-style`), three type ones (`--font-size`, `--font-family`,
+   `--focus-width`). A host that appends to this layer wins —
+   `@layer options { :root { --accent: …; --round: 14px } }` — same layer, later, no fight, no
+   `!important`, no touching the skin, which is far more reliable than "unlayered styles naturally
+   beat layered ones". Below it are the endpoints and the
+   derivations: `--fg`/`--bg` pair up, and one setting slot holds one value, so they are not
+   options; everything further down is computed from those thirteen. **An option must be a leaf**
+   (no `var()` / `color-mix()` / `light-dark()`): what can be replaced wholesale must stand on its
+   own, or replacing it breaks the derivations beneath. The test guards three things
+   (`an_option_is_a_leaf_a_host_can_swap`): exactly thirteen options, each one a leaf, and no name
+   written in both segments (that would mean the host sets it and the sheet overrides it).
+6. **Modules are no exception**: the chart module writes styles from JS, but its colours read
+   `var(--ring)` / `var(--wash)` / `--surface` too — a `<style>` it injects itself, holding four
+   class rules. The test guards that as well.
+7. **Content colour is the only permitted exception, and it is written in the test**: `--bar`'s
+   three gradients (L black to white, C's chroma, H's full wheel) draw colour space itself, not
+   interface colour. The test lets them through by declared name (`--bar`), not by remembering a
+   person.
 
-## 后果
+## Consequences
 
-- 12 处 `var(--secondary)` 各自归位：画线的 → `--border-color`，当底色的 → `--wash`。
-- `--border-style` **留着**：在这份表里它只有一个读者（`--border`）、没有写者，看上去是死的，其实写它的是宿主——
-  设置页的 picker 把它从 `solid` 切到 `dashed`，`--border` 跟着变（`gate_settings` 第 8 步量的就是这一条）。
-- 选中/悬停的对比度略微变成 alpha：落在卡片和落在页面上不再一样深，这是想要的（之前是一个灰，两种底色上浓淡
-  不同）。
-- 暗色模式下 `--surface` 现在由混合算出（0.208 而不是写死的 0.205），差值肉眼不可见，但它从此跟着 `--bg` 走。
-- 新增一条规矩给后来的人：**要一个新颜色，先问它是"调色板里的角色"还是"某个值的派生"**；两者都不是，说明它是内容。
-- 测试是逐字扫描，不是解析器：`#face` 这样的 id 选择器会被当成颜色。目前两份表里没有，出现时把规则写清楚，
-  不要放宽测试。
+- The 12 `var(--secondary)` uses each go home: line-drawing → `--border-color`, background →
+  `--wash`.
+- `--border-style` **stays**: in this sheet it has one reader (`--border`) and no writer, so it
+  looks dead, but the writer is the host — the settings page's picker flips it from `solid` to
+  `dashed` and `--border` follows (`gate_settings` step 8 measures exactly this).
+- The contrast of selection/hover becomes slightly alpha: it is no longer the same depth on a card
+  as on the page, which is wanted (before, one grey read at different strengths on the two
+  backgrounds).
+- In dark mode `--surface` is now computed by blending (0.208 rather than the hard-coded 0.205);
+  the difference is invisible to the eye, but it follows `--bg` from now on.
+- One more rule for whoever comes next: **want a new colour? ask first whether it is a palette
+  role or a derivation of some value**; if it is neither, it is content.
+- The test scans literally, it is not a parser: an id selector like `#face` would be read as a
+  colour. Neither sheet has one today; when one appears, write the rule clearly and do not loosen
+  the test.

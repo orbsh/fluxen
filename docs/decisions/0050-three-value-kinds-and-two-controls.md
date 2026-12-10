@@ -1,116 +1,116 @@
-# 0050 — 三种值类型，两种字段节点：一个行为的形式，与几种组件的一个名字
+# 0050 — Three value kinds and two field nodes: the forms of one behavior, and several components under one name
 
-状态：Accepted（类型层 2026-11-26；三种组件都已画出——菜单 2026-11-25、滑块与开关 2026-12-08；数字框的 `−` / `+` 与开关的两个词 2026-12-09）
+Status: **Accepted** (type layer 2026-11-26; all three components are drawn — menu 2026-11-25, slider and switch 2026-12-08; the number box's `−` / `+` and the switch's two words 2026-12-09)
 
-## 问题
+## The problem
 
-表单里能拿到一个值的地方只有两处：`input` 和 `picker`（改名前的 `select`）。两处各只认一种值：
+Only two places in a form can hold a value: `input` and `picker` (the `select` of before the rename). Each recognises only one kind of value:
 
-- `input` 的 `kind` 是六个裸词（`text` / `number` / `bool` / `password` / `button` / `submit`），形式齐全，但数字
-  只是把 `type="number"` 交给浏览器：原生 spinner 的加减按钮在多数系统上只有 12px 高，按不到，页面上等于没有
-  加减。
-- `picker` 没有 `kind`：它永远是选项行，一行一个。数字、布尔借道 `picker` 时只能假装成字符串。
+- `input`'s `kind` is six bare words (`text` / `number` / `bool` / `password` / `button` / `submit`); the forms are complete, but a number
+  is just `type="number"` handed to the browser: the native spinner's plus and minus buttons are only 12px high on most systems, cannot be hit, and on the page
+  amount to no plus or minus at all.
+- `picker` has no `kind`: it is always a row of options, one per line. When a number or a boolean borrows `picker` it can only pretend to be a string.
 
-于是「调一个数字」和「开关一个布尔」在页面里有两副面孔，挑哪副靠页面自己拍；而「我要这个数在什么范围里」这句话
-哪里都写不下。
+So "adjust a number" and "toggle a boolean" have two faces on a page, and which one you get is the page's own call; and "what range should this number be in" cannot be written down
+anywhere.
 
-## 决定
+## Decision
 
-### 一、两种节点，两种减词法
+### 1. Two nodes, two ways of cutting vocabulary
 
-这两个节点长得像，实际是两种完全不同的取舍，这一条是本 ADR 的主干：
+The two nodes look alike but are two quite different trade-offs, and this is the spine of the ADR:
 
 | | `input` | `picker` |
 |---|---|---|
-| 是什么 | **一个行为**（往格子里填一个值）的六种形式 | **三种不同的组件**（菜单、滑块、开关）共用一个名字 |
-| 省的是什么 | 记忆：学会一个行为，六种外形 | 词表：学会一个名字，三种组件 |
-| 代价 | 形式之间的差异只能靠外观与解析表达 | 每种组件自己的参数都得塞进 `kind` |
-| 判据 | 差别是「同一行为的另一种外形」 | 差别是「另一个组件」 |
+| What it is | **one behavior** (put a value in a cell) in six forms | **three different components** (menu, slider, switch) sharing one name |
+| What it saves | memory: learn one behavior, six appearances | vocabulary: learn one name, three components |
+| Cost | the difference between forms can only be expressed by appearance and parsing | each component's own parameters have to fit inside `kind` |
+| Criterion | the difference is "another appearance of the same behavior" | the difference is "another component" |
 
-于是两个节点都叫 `kind` 的字段，类型不同、回答的问题不同：`input` 的 `kind` 只回答「用哪种外形」，`picker` 的
-`kind` 连**域**一起回答——滑块要知道区间，菜单要知道词表，开关什么都不需要。
+So both nodes have a field called `kind`, of different types, answering different questions: `input`'s `kind` answers only "which appearance", while `picker`'s
+`kind` answers the **domain** as well — a slider needs to know its interval, a menu needs to know its vocabulary, a switch needs nothing.
 
-### 二、`input` 的 kind 是形式（`InputKind`）
+### 2. `input`'s kind is a form (`InputKind`)
 
-六个裸词，一个不少，与这条 ADR 之前逐字一致：`bool` / `number` / `text` / `password` / `button` / `submit`。
-里面没有 `min` / `max` / `step`——**区间不是一种形式**，它是「按格拖动」这个组件才有的东西，属于 `picker`。
+Six bare words, not one fewer, word for word as before this ADR: `bool` / `number` / `text` / `password` / `button` / `submit`.
+There is no `min` / `max` / `step` in it — **an interval is not a form**; it is something only the "drag along a track" component has, and it belongs to `picker`.
 
-只有一处行为改了，与形式无关：数字框空着（或写了解析不出的东西）打包 **`null`**，不再是 `0`。「没写」和「写成
-了 0」对人来说是两件事，而 `0` 是一个值。宿主按「空值 = 不设」接（ADR 0001 §3–4），所以字段第一次被画出来时
-不会替人做主。
+Only one behavior changed, and it is not about forms: an empty number box (or one holding something unparseable) packs **`null`**, no longer `0`. "Not written" and "written
+as 0" are two different things to a person, and `0` is a value. The host takes "empty value = not set" (ADR 0001 §3–4), so the field does not decide
+for the person the first time it is drawn.
 
-数字框还要多一条：**框里显示的是人的草稿，不是解析结果的拼写**。上一版把信号直接绑在元素的 `value` 上，于是
-每敲一个字都把解析值写回去：敲 `1`，框里回写成 `1.0`，光标落在末尾，再敲 `8` 得到 `1.08`。文本扛得住这个往返，
-数字扛不住。现在草稿是一份本地的 `RwSignal`，只在解析值与草稿对不上时才被外部写入替换（重置、别的写者），
-所以光标不动，`18` 就是 `18`。
+The number box needs one more rule: **what the box shows is the person's draft, not the spelling of the parse result**. The previous version bound the signal straight to the element's `value`, so
+every keystroke wrote the parsed value back: type `1`, the box writes back `1.0`, the cursor lands at the end, and typing `8` gives `1.08`. Text survives that round trip;
+a number does not. The draft is now a local `RwSignal`, replaced by an outside write only when the parsed value and the draft disagree (a reset, another writer),
+so the cursor does not move and `18` is `18`.
 
-数字框还有一只手势：框的两侧各一个按钮，左 `−` 右 `+`（2026-12-09）。原生 spinner 按不到，所以这不是样式问题而是
-能力问题——页面上此前没有任何可以「加一」的东西。点击是离散动作，立刻出（不像拖动那样等 `debounce`）；空框被按一次
-得到 `0 ± 1`，不是继续空着——空是「没写」，而按下按钮就是写了一个数，`null` 和 `0` 的区别在解析里已经在守，这里不能
-又混回去。
+The number box also has a gesture: one button on each side, `−` on the left and `+` on the right (2026-12-09). The native spinner cannot be hit, so this is not a styling problem but a
+capability one — before it there was nothing on the page that could "add one". A click is a discrete action and lands at once (unlike dragging, it does not wait for
+`debounce`); an empty box pressed once gives `0 ± 1` rather than staying empty — empty is "not written", and pressing a button writes a number; the difference between `null` and `0` is already guarded in the parse, and must not get
+mixed back here.
 
-**朝向不是 `input` 的变量。** `input` 绑的是「写」这个动作，而写只有一个方向：从左向右，读到哪里写到哪里。所以两个
-按钮的位置由数字线定死，没有 `dir` 字段——不是差别太小不值一个字段，是这里根本没有第二个值可取。**朝向属于 `picker`**，
-因为它做的是「列举」：一行按钮、一竖列表、倒着排，都是选择这个动作本身可以有的形状。
+**Orientation is not a variable of `input`.** `input` binds the act of "writing", and writing has one direction: left to right, write as far as you read. So the two
+buttons' positions are fixed by the number line, with no `dir` field — not because the difference is too small to be worth a field, but because there is no second value to take. **Orientation belongs to `picker`**,
+because what it does is "enumerate": a row of buttons, a vertical list, reversed order — all of them shapes the act of choosing itself can have.
 
-### 三、`picker` 的 kind 是组件（`PickerKind`）
+### 3. `picker`'s kind is a component (`PickerKind`)
 
 ```rust
 pub enum PickerKind {
-    Bare(PickerBare),        // Text（菜单）| Bool（开关）
+    Bare(PickerBare),        // Text (menu) | Bool (switch)
     Stated(PickerStated),    // Number { min, max, step? } | Text { candidates }
 }
 ```
 
-wire 上保留这个不对称，因为它承载信息：declares-nothing 的就是一个词，declares-something 的才是 map。
+The wire keeps that asymmetry because it carries information: what declares nothing is one word, what declares something is a map.
 
 ```yaml
-kind: bool                                       # 开关
-kind: text                                       # 菜单，选项行来自 options 槽
-kind: {type: number, min: 0, max: 64, step: 1}   # 滑块，按格走
-kind: {type: text, candidates: [solid, dashed]}  # 菜单，词表写死在帧里
+kind: bool                                       # switch
+kind: text                                       # menu; option rows come from the options slot
+kind: {type: number, min: 0, max: 64, step: 1}   # slider, steps along
+kind: {type: text, candidates: [solid, dashed]}  # menu with the vocabulary written into the frame
 ```
 
-- **`kind` 缺席 = 菜单**。加了这个字段不移动任何旧帧：ADR 0049 的三种形状（`expand` / `dir` / `multiple`）原样
-  生效，它们说的是菜单怎么摆，不是它是谁。
-- **`min` / `max` 不是 `Option`**。滑块必须交代它接受哪些数——上一版把界写在宿主的校验表里，于是页面上的字段不
-  知道界、浏览器帮不上忙，99.5 能进网络、能被存进状态，只在最后一步被丢掉。现在写不出「没有区间的滑块」。
-- **`step` 是 `Option`**：`None` 是连续（元素上写 `step="any"`，可以平滑拖），`Some(n)` 是按格走。HTML 拒绝
-  `step="0"`，所以声明成 `0` 的读回 `None`，而不是留给浏览器一个不起作用的属性。
-- **裸 `bool` 没有分支**：「不需要参数」体现为没有字段，而不是一个全空的 struct。而开关可以自报它的两个词——
-  `kind: {type: bool, labels: [关, 开]}`：数组本身就是配对，索引 `0` 是 `false`、`1` 是 `true`，写一个词写不下，
-  所以「说不全」在形状上就不存在。裸词 `bool` 仍然合法（不带词的开关），不对称也因此还在：裸词什么都不声明，
-  map 声明了东西。词只描述这两个值，不描述组件——所以它不是新组件，是同一个开关多说了两句话。
-- 菜单的封闭词表（`candidates`）是死声明、跟帧走；`options` 槽仍然给「从数据来」的选项行（ADR 0049 §顺带）。
-  两者共用同一个形状，但不合并两个来源：`candidates` 非空时它就是行（一个词一行，声明了词表就是说这些词），
-  空的才落到 `options` 槽。这条不是可选的细节——不画 `candidates` 等于一个帧能声明却没人读的字段。
+- **`kind` absent = menu.** Adding this field moves no old frame: ADR 0049's three shapes (`expand` / `dir` / `multiple`) take effect as they were,
+  because they say how a menu is laid out, not what it is.
+- **`min` / `max` are not `Option`.** A slider has to state which numbers it accepts — the previous version wrote the bounds into the host's validation table, so a field on the page did not
+  know its bounds, the browser could not help, and 99.5 could enter the network and be stored in state, only to be dropped at the last step. Now "a slider with no interval" cannot be written.
+- **`step` is `Option`**: `None` is continuous (write `step="any"` on the element, drag smoothly), `Some(n)` steps. HTML rejects
+  `step="0"`, so a declaration of `0` reads back as `None`, instead of leaving the browser an attribute that does nothing.
+- **Bare `bool` has no branch**: "needs no parameters" shows up as having no fields, not as an all-empty struct. And a switch can report its two words —
+  `kind: {type: bool, labels: [关, 开]}`: the array itself is the pairing, index `0` is `false` and `1` is `true`, and one word cannot be written,
+  so "cannot say it fully" does not exist in the shape. The bare word `bool` is still legal (a switch without words), and the asymmetry therefore remains: a bare word declares nothing,
+  a map declares something. The words describe these two values, not the component — so it is not a new component, it is the same switch saying two more words.
+- The menu's closed vocabulary (`candidates`) is a dead declaration that travels with the frame; the `options` slot still supplies option rows "from data" (ADR 0049 §incidental).
+  The two share one shape but the two sources are not merged: when `candidates` is non-empty it is the rows (one word per row; declaring the vocabulary means these words),
+  and only an empty one falls to the `options` slot. This is not an optional detail — not drawing `candidates` would mean a field a frame can declare and nobody reads.
 
-### 四、命名：`select` → `picker`
+### 4. Naming: `select` → `picker`
 
-`select` 这个名字在本仓里搜不出来：`selector` 有 224 处、分布在 52 个文件（字段的落点属性、探针选择器、CSS），
-而这个节点名只有 8 处。搜 `select` 等于搜 `selector`，改名不是为了好听，是为了让搜索可用。
+The name `select` cannot be searched for in this repo: `selector` has 224 occurrences across 52 files (a field's landing attribute, probe selectors, CSS),
+while this node name has only 8. Searching `select` equals searching `selector`; the rename is not for prettiness, it is to make search usable.
 
-选 `picker` 而不是 `control`：三个组件都成立「挑一个值」——滑块挑数、开关挑真假、菜单挑一个词，名字不偏袒其中
-任何一个；而 `control` 是这两者的**属名**（本 ADR 标题里那个「两种字段节点」），拿属名命名一个种，读起来分不清
-说的是哪一个。
+Choosing `picker` rather than `control`: all three components satisfy "pick one value" — a slider picks a number, a switch picks true or false, a menu picks a word — and the name favours none of
+them; `control` is the **genus name** of the two (the "two field nodes" in this ADR's title), and naming a species with the genus makes it unclear which one it
+means.
 
-改名一次到底，不留别名：`Select` / `SelectAttr` / `Accrete::select` / CSS 类 `.select` / wire `type: select` 全部
-换掉。旧帧 `type: select` 现在**解码失败**，这是想要的——留一个静默别名等于留一条没人维护的第二条路。
+The rename is done once, with no alias: `Select` / `SelectAttr` / `Accrete::select` / the CSS class `.select` / wire `type: select` all
+change. An old frame with `type: select` now **fails to decode**, which is intended — keeping a silent alias amounts to keeping a second road nobody maintains.
 
-## 还没做
+## Not done yet
 
-- 开关的两个词现在能写了（§三），但只有这两个：不给开关开 `dir`、不给它挂选项列表。开关是「两值里挑一个」，不是
-  菜单的窄版；要一排开关就放一排开关，不把它变成列表。
-- `color` 不并入 `picker`：它的值是 `L C H` 三元组，不是三种 kind 里的任何一种，域不同就仍是独立节点（ADR 0052）。
+- The switch's two words can be written now (§3), but only those two: no `dir` for the switch, no option list hung on it. A switch is "pick one of two values", not
+  a narrow version of a menu; for a row of switches, put a row of switches, do not turn it into a list.
+- `color` is not merged into `picker`: its value is an `L C H` triple, not any of the three kinds, and a different domain means it stays a separate node (ADR 0052).
 
-## 代价
+## Cost
 
-- wire 是破坏式的：`type: select` 不再解码，`input` 也不再接受带区间的 `kind`。示例、reflux 的 SDK 与 demo 同
-  一批改完。
-- 值从字符串变成数字/布尔这件事现在落在 `picker` 上：宿主的成员表要认三种类型，而不是一种「都是字符串」。
-- 菜单、滑块、开关三者的参数都在同一个 `kind` 里，读代码的人得记住「哪个分支对应哪个组件」——这是省词表的账，
-  记在 §一 的表格里。
-- 开关只有两态，和「从一组里挑」的语义只在上限为 2 时重合；别让人以为菜单的选项数量可以随手从 5 改成 2 而不改
-  `kind`。
-- 名字 `picker` 与 `color`（颜色选择器）在口语上重叠；但后者的域不是三种 kind 之一，仍是独立节点，这条重叠只在
-  人说「picker」时需要用上下文消解。
+- The wire is breaking: `type: select` no longer decodes, and `input` no longer accepts a `kind` carrying a range. Examples, reflux's SDK and demo change in
+  the same batch.
+- A value going from string to number/boolean now lands on `picker`: the host's member table has to know three types instead of one "everything is a string".
+- The menu's, slider's and switch's parameters all live in the same `kind`, so whoever reads the code has to remember which branch is which component — that is the vocabulary
+  bill, and it is recorded in §1's table.
+- A switch has only two states and overlaps with "pick from a group" only when the upper bound is 2; do not let anyone think a menu's option count can go from 5 to 2 without changing
+  `kind`.
+- The name `picker` overlaps in speech with `color` (a colour picker); the latter's domain is not one of the three kinds and it stays a separate node, so that overlap only needs
+  context to resolve when someone says "picker".

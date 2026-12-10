@@ -1,31 +1,87 @@
-# 0052 — 颜色字段：一块方片，一个三滑块的悬浮面板
+# 0052 — A colour field is a swatch with a three-slider floating panel
 
-状态：Accepted（已实现，2026-11-26）。真浏览器实测：行内 `oklch(0.62 0.18 250)` + 方片，悬停出面板（3 滑块 / 3 数字框），拖 L 到 0.90 后字面量、方片、数字框一起变，填 H=33 滑块跟随，stage 侧收到 `accent: 0.90 0.18 33`（loom 打包的 triple）。同日补测三条关闭/端点路径：无焦点时 Esc 关、点外部关、点面板内部不关（不冒泡到方片的开关），`H` 拖到 `max` 后仍是 `360`、字面量 `oklch(0.70 0.00 360)`，三条条的 `--bar` 分别是黑白渐变、`oklch(0.70 0.00 360)`→`oklch(0.70 0.40 360)`、13 个色标的色轮；`gate_settings` 13/13、`cargo test --workspace` 全绿。
+Status: **Accepted** (2026-11-26, implemented). Measured in a real browser: `oklch(0.62 0.18 250)`
+and a swatch inline, hover brings up the panel (3 sliders / 3 number boxes), dragging L to 0.90
+changes the literal, the swatch and the number box together, typing H=33 and the slider follows,
+stage receives `accent: 0.90 0.18 33` (the triple loom packs). Three close and endpoint paths
+measured the same day: Esc closes with no focus, a click outside closes, a click inside the panel
+does not (it does not bubble to the swatch's switch); `H` dragged to `max` is still `360` with the
+literal `oklch(0.70 0.00 360)`; the three bars' `--bar` are a black-to-white gradient,
+`oklch(0.70 0.00 360)`→`oklch(0.70 0.40 360)`, and a colour wheel of 13 stops; `gate_settings`
+13/13, `cargo test --workspace` green.
 
-## 问题
+## The problem
 
-ADR 0048 的 `disc` 是 `oklch` 平面上的一个盘，128×128。用下来的两个结论：
+ADR 0048's `disc` was a disc on the `oklch` plane, 128×128. Two conclusions from using it:
 
-- **太占地方。** 设置页十个颜色令牌一列排下来，盘本身把页面撑掉了半屏；而这一页里颜色最常见的样子是"看一眼现在是什么、偶尔改一下"，不是一直摊着让人点的操作面。
-- **第三根轴被钉死了。** 盘面只有两个自由度，亮度只能由页面用 `attrs.light` 写死（ADR 0048 自己把这条记成代价）。于是"把这个令牌调亮一点"不是一次操作，而是改一次页面。
+- **It takes too much room.** Ten colour tokens stacked in one column on the settings page, and
+  the disc alone pushed half the screen out of the way; and the shape colour takes most often on
+  this page is "see what it is now, change it occasionally", not an operation surface laid out to
+  be clicked.
+- **The third axis was pinned.** The disc face has two degrees of freedom only, so lightness could
+  only be fixed by the page with `attrs.light` (ADR 0048 recorded that as a price itself). So
+  "make this token a little brighter" was not an operation but a page edit.
 
-## 决定
+## The decision
 
-1. **改名 `disc` → `color`。** 名字说的是手势（ADR 0049 之后这个仓的惯例：控件之间只差手势），手势不再是盘。**值不变**——仍是 `"<L> <C> <H>"` 三元组，成员校验、宿主的 `oklch()` 合成、落盘全不动（ADR 0048 那条判据继续成立：控件换掉，值不变）。
-2. **行内形态**：一块 16px 的圆角方片（填 `oklch(L C H)`），右边是 `oklch(L C H)` 字面量——等宽字，可选中、可复制。高度就是一行文字。
-3. **悬浮 / 聚焦时弹出的是包含头部在内的整块面板**：头部就是同一块方片与字面量（不是"头留在原地、菜单从下面长出来"），下面三行 `L` / `C` / `H`，每行 = 滑块 + 数字输入框。滑块动，输入框跟着变；输入框填，滑块跟着走；头部方片与字面量实时跟。这是"整块浮起来"，不是菜单。
+1. **Rename `disc` → `color`.** The name says the gesture (the convention of this repo since ADR
+   0049: controls differ only in gesture), and the gesture is no longer a disc. **The value does
+   not change** — still the `"<L> <C> <H>"` triple; member validation, the host's `oklch()`
+   composition and persistence are all untouched (ADR 0048's criterion still holds: swap the
+   control, keep the value).
+2. **The inline form**: a 16px rounded swatch (filled with `oklch(L C H)`), with the
+   `oklch(L C H)` literal to its right — monospace, selectable, copyable. Its height is one line
+   of text.
+3. **Hover / focus brings up the whole panel, header included**: the header is that same swatch
+   and literal (not "the header stays put and a menu grows below it"), with three rows `L` / `C` /
+   `H` underneath, each row = a slider + a number input. Move the slider and the input follows;
+   type in the input and the slider follows; the header's swatch and literal follow live. This is
+   "the whole block floats up", not a menu.
 
-   滑块是一条长条，**条自己画出它改变的东西**：`L` 是黑白渐变；`C` 从「当前亮度与色相下的灰（C=0）」到上限 `0.4`；`H` 是整圈色轮，每 30° 一个色标——两端只写两种色相时，插值走 oklab，会从红直接穿到红，跳过中间那一圈。手柄是条内的一颗圆点，不是一道竖杠：条的颜色本身就是信息，竖杠会盖住它正在指示的那个位置。
+   A slider is a bar, and **the bar draws the thing it changes**: `L` is a black-to-white
+   gradient; `C` runs from "the grey at the current lightness and hue (C=0)" to the limit `0.4`;
+   `H` is the full colour wheel, a stop every 30° — with only two hues written at the ends,
+   interpolation goes through oklab and runs straight from red to red, skipping the circle in
+   between. The handle is a dot inside the bar, not a vertical bar: the bar's colour is itself
+   information, and a vertical bar would cover the very position it indicates.
 
-   **这三条渐变只写一次，在样式表里**（`.color-row[data-term="L"|"C"|"H"]`），行上只放三个数 `--l` / `--c` / `--h`。原因是这个面板有两个画的人：这里是渲染器的 `color` 字段（Rust 写属性），另一个是图表模块的序列菜单（纯 JS，同页同一份样式表，ADR 0051 §3）。渐变若各自在代码里拼，改了这边那边还是灰线——第二次实现不会自己跟上。
-4. **`attrs.light` 删除。** 亮度是第三根轴，面板放得下三根，所以它不再是页面的常量。`attrs` 只剩 `class` / `selector`。空值时面板从 `0.7 / 0 / 0` 起（灰），第一次改动才写出值。
-5. **拖动是连续值，用字段自己的时钟**：`emit`——与 `input` 同一个词、同一套窗口（ADR 0032 §8），缺省 `{debounce: 250}`。一次拖动是一串值，出口一个窗口一次，不是每次 `mouseup` 一个值。
-6. **悬浮只对指针成立**，所以点击与聚焦同样打开面板（ADR 0026 的教训：状态不能只活在 `:hover` 里）；`Escape` 与点外部关闭。两条关闭的腿都挂在 window 上（与 `panel` 同一个做法，`components/panel.rs`）：外面的一次点击可以落在任何地方，而 `Escape` 只送到有焦点的元素——悬浮打开的面板什么都不聚焦，监听挂在面板自己身上就永远收不到。面板内部的点击不冒泡到方片的开关，否则拖一次滑块就把面板解了钉，鼠标一离开就关。
-7. 写回的精度沿用现在的 `triple()`：`L`、`C` 两位小数，`H` 取整。输入框显示同一精度，但允许中途输入更多位（见代价最后一条）。**`H` 的两端都在**：`360` 保持 `360`，不回折成 `0`——回折会让滑块一拖到末端就跳回起点，而值经过 loom 回来时 `terms_of` 会再折一次，等于跳两遍；只有轮外的值（`400`、`-40`）才 wrap。
+   **These three gradients are written once, in the stylesheet** (`.color-row[data-term="L"|"C"|"H"]`),
+   and the row carries three numbers only, `--l` / `--c` / `--h`. The reason is that two hands
+   paint this panel: here it is the renderer's `color` field (Rust writing attributes), there it is
+   the chart module's series menu (plain JS, the same stylesheet on the same page, ADR 0051 §3).
+   Gradients assembled in code each time leave the other side a grey line when one side changes —
+   a second implementation does not follow along by itself.
+4. **`attrs.light` is deleted.** Lightness is the third axis and the panel has room for three, so
+   it is no longer a page constant. `attrs` keeps `class` / `selector` only. On an empty value the
+   panel starts at `0.7 / 0 / 0` (grey) and writes a value only on the first change.
+5. **A drag is a continuous value, on the field's own clock**: `emit` — the same word and the same
+   windows as `input` (ADR 0032 §8), absent `{debounce: 250}`. One drag is a string of values, one
+   at the exit per window, not one per `mouseup`.
+6. **Hover holds only for a pointer**, so a click and a focus open the panel as well (ADR 0026's
+   lesson: state must not live in `:hover` alone); `Escape` and a click outside close. Both
+   closing legs hang on window (the same approach as `panel`, `components/panel.rs`): an outside
+   click can land anywhere, and `Escape` is delivered only to the focused element — a panel opened
+   by hover focuses nothing, so a listener on the panel itself would never receive it. A click
+   inside the panel does not bubble to the swatch's switch; otherwise one slider drag unpins the
+   panel and it closes as soon as the pointer leaves.
+7. The write-back precision stays with today's `triple()`: `L` and `C` to two decimals, `H`
+   rounded. The input boxes show the same precision but allow more digits mid-typing (see the last
+   price below). **Both ends of `H` exist**: `360` stays `360` and does not wrap to `0` — wrapping
+   would make the slider jump back to its start the moment it reaches the end, and a value coming
+   back through the loom would be wrapped again by `terms_of`, which is two jumps; only values
+   outside the circle (`400`, `-40`) wrap.
 
-## 代价
+## What it costs
 
-- **一次改名加一次手势换代**：reflux 的 builder `h.disc(light=…)` 签名要改（`light` 没了，初值走 `source.default`），`examples/{zh,en}/demo_settings.py` 与 `tools/gate_settings.py`（它按角度与半径点盘）一起重写；`DESIGN.md`、`HANDOFF.md`、reflux ADR 0001 §9 三处提到盘的地方都要改。
-- **面板比盘大**——但只在悬浮或展开时大，收起时是一行。
-- **三个滑块各带一个输入框**，两向同步外加"填到一半"的中间态（`"0."` 不是一个数），这一层状态比盘多，是这一版真正的复杂度所在。
-- **字面量要能选中**，所以面板的指针事件只能挂在头部与滑块/输入框上，不能挂在整个面板上——挂上去就把选择吃掉了，而"复制一个能贴进 CSS 的字面量"正是这块方片存在的理由之一。
+- **One rename plus one generation of gestures**: reflux's builder signature `h.disc(light=…)` has
+  to change (`light` is gone, the initial value goes through `source.default`), and
+  `examples/{zh,en}/demo_settings.py` and `tools/gate_settings.py` (which clicks the disc by angle
+  and radius) are rewritten with it; `DESIGN.md`, `HANDOFF.md` and reflux ADR 0001 §9 each mention
+  the disc and all have to change.
+- **The panel is bigger than the disc** — but only while hovered or open; collapsed it is one line.
+- **Three sliders each with an input box**, synchronised both ways plus the mid-typing state
+  (`"0."` is not a number); this layer of state is more than the disc's, and it is where this
+  version's real complexity lives.
+- **The literal has to be selectable**, so the panel's pointer events can hang only on the header
+  and the sliders/inputs, not on the whole panel — hanging them there swallows selection, and
+  "copy a literal you can paste into CSS" is one of the reasons this swatch exists.

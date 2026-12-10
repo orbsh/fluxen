@@ -104,15 +104,15 @@ an ordering question (the object must exist before the module runs) and a global
 **Auto-boot on `#main` with a `__fluxenAutoMount` opt-out.** Works, and puts a flag in the contract whose only
 job is to undo the other half of the contract. `#fluxen` (§3) makes the two cases disjoint instead.
 
-## 7. 验证（2026-11-25，真浏览器五页）
+## 7. Verification (2026-11-25, five pages in a real browser)
 
 Every case below ran in a real browser against the built artifact. Five rather than one, because each exercises a
 different half of the decision:
 
-| 用例 | 通过条件 |
+| Case | Pass condition |
 |---|---|
-| `#fluxen` 默认路径 | 页面渲染出帧，没有任何 `mount` 调用 |
-| `mount(#app, {codec:'json'})` | 页面渲染出帧，`data-*` 都不在场 |
-| `policy: {dead: 0}` | 静默 7 秒，socket 一条上行都没有，也不自断 |
-| 坏 codec | `mount` 的 promise 被拒，原因写明是哪一个值 |
-| `transport` 按值传入 | 页面无 `__fluxenConn`，且能渲染 hook 推来的帧 |
+| the `#fluxen` default path | the page renders a frame, with no `mount` call anywhere |
+| `mount(#app, {codec:'json'})` | the page renders a frame; no `data-*` present |
+| `policy: {dead: 0}` | silent for 7 seconds; not one uplink on the socket, and it does not drop itself |
+| a bad codec | the `mount` promise is rejected, and the reason names which value |
+| `transport` passed by value | the page has no `__fluxenConn`, and it renders frames pushed by the hook |

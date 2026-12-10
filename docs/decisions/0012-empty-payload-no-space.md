@@ -1,91 +1,96 @@
-# ADR 0012: 空载荷的模块宿主不占位——尺寸随载荷生效
+# 0012 — A module host with an empty payload takes no space
 
-状态：已接受（2026-10-10 用户确认后实施）
-日期：2026-10-10
-仓库：fluxen
+Status: **Accepted** (2026-10-10, implemented after user confirmation).
+Date: 2026-10-10
+Repo: fluxen
 
-## 背景
+## Background
 
-ADR 0007 给 Canvas 的尺寸语义是"尺寸归 attrs"：宿主渲染节点时就把
-`SizeAttr` 的 `height/width` 写进容器内联样式，模块随后按容器尺寸建 canvas。
-Chart 同构，尺寸走 class（ADR 0009）。两者共用 `mount_module`。
+ADR 0007's size semantics for Canvas is "size belongs to attrs": when the host renders the
+node it writes `SizeAttr`'s `height/width` into the container's inline style, and the module
+then builds its canvas at the container's size. Chart has the same shape, with size through a class
+(ADR 0009). The two share `mount_module`.
 
-这条语义在"一个 box 里图文混排、内容流式到达"的形态下露出一个后果：行是在
-append 那一刻定型的，于是**模型还没到，它那块地已经被占了**。当时的
-product_intro 演示（2026-10-10 并入 `examples/walkthrough.py`）里表现为一个 box
-打开后，两段文字之间各自挂着一块 640×420 / 720×460 的
-空白（用户 2026-10-10：「box 固定了大小，我希望是动态的撑开」，选定"模型区
-一开始不占位、载荷到了才撑开"）。文字本身是动态的——流式打字时 bubble 一直
-在长——定死的只有带尺寸的模块宿主。
+In the shape of "text and images mixed in one box, content arriving as a stream", this semantics
+exposes a consequence: a row is fixed at the moment of append, so **the model has not arrived and its ground is
+already taken**. In the product_intro demo of the time (merged into `examples/walkthrough.py` on 2026-10-10) this showed as, after one box
+opened, a 640×420 and a 720×460 patch of blank hanging between the two paragraphs of text
+(user, 2026-10-10: "the box has a fixed size, I want it to grow dynamically", choosing "the model area
+takes no space at first and only unfolds when the payload arrives"). The text itself is dynamic — while a bubble keeps growing as typing
+streams — and the only fixed thing was the sized module host.
 
-ADR 0007 其实已经定义过这条语义的另一半：宿主的现有判据是"空槽/无载荷 =
-`{}`，空 map 是合法『尚无数据』"。本 ADR 把"尚无数据"从**载荷语义**延伸到
-**占位语义**，不新造概念。
+ADR 0007 had in fact already defined the other half of this semantics: the
+host's existing criterion is "empty slot / no payload =
+`{}`, an empty map is a legal 'no data yet'". This ADR extends "no data yet" from **payload
+semantics** to **space semantics**, without inventing a concept.
 
-## 决策
+## Decision
 
-**空的 data 区 = 不占位。** 走 `mount_module` 的模块宿主在载荷为空时不占据
-任何空间；载荷第一次变为非空时按节点尺寸撑开。
+**An empty data region = no space.** A module host going through
+`mount_module` occupies no space while its payload is empty; when the payload first becomes
+non-empty it unfolds to the node's size.
 
-1. **判据（"空"是什么）**：宿主为缺失/空槽合成的那个值——`Null` 或空 map
-   （`Value::Object` 且条目数为 0）。非空即"有数据"。节点的 inline default
-   非空时行为与今天逐字一致，**wire 形状零变化**（不加字段、不改 serde）。
-2. **不占位的形式**：容器内联样式置 `display: none`；有数据时写回
-   `SizeAttr::size_style()`。不借用 `hide` 类——`.f` 与 `.hide` 同 div 实测
-   互相压制（Pitfalls 已记），内联样式无此歧义。Chart 没有 SizeAttr，但隐藏
-   同样生效：**规则不按"尺寸从哪来"分叉**，canvas 与 chart 一条判据。
-3. **反应式，不重挂**：可见性与尺寸是**容器属性**的响应式绑定，不是 `layout` 根树
-   的写入（写根树会重渲整行、重挂行内每个模块宿主，§13 已实测）。模块
-   的挂载路径——NodeRef on_load → import → 契约检查 → mount，以及三态
-   `data-module-mounted` 护栏——一字不动。载荷到达时容器从隐藏转为可见、尺寸
-   就位，模块自己的 ResizeObserver → `resize()` 接手重画：import 不重跑、
-   GL 上下文不丢、已加载的资产不重下。
-4. **载荷反应性**：现有 payload 闭包是挂载时读一次（`get_untracked()`），需要
-   增加一个**受订阅的布尔派生**（空/非空）来驱动容器属性；这是本 ADR 唯一的
-   新机制，仍然零新词汇。
+1. **The criterion (what "empty" is)**: the value the host synthesizes for a missing/empty slot — `Null` or an empty map
+   (`Value::Object` with zero entries). Non-empty means "has data". When the node's inline default is
+   non-empty, behaviour is word for word as today, **zero change to the wire shape** (no field added, no serde change).
+2. **The form of taking no space**: the container's inline style is set to `display: none`; with data,
+   `SizeAttr::size_style()` is written back. Do not borrow the `hide` class — `.f` and `.hide` on the same div measurably
+   suppress each other (recorded in Pitfalls), and inline style has no such ambiguity. Chart has no SizeAttr, but hiding
+   works there too: **the rule does not fork on "where the size comes from"**, one criterion for canvas and chart.
+3. **Reactive, not remounted**: visibility and size are reactive bindings on the **container's
+   attributes**, not writes to the `layout` root tree (writing the root tree re-renders the whole row and remounts every module host
+   in it; measured, §13). The module's mount path — NodeRef on_load → import → contract check → mount, and the three-state
+   `data-module-mounted` guard — is untouched word for word. When the payload arrives the container goes from hidden to visible with its size
+   in place, and the module's own ResizeObserver → `resize()` takes over the redraw: import does not rerun, the
+   GL context is not lost, already-loaded assets are not re-downloaded.
+4. **Payload reactivity**: the existing payload closure reads once at mount (`get_untracked()`); a
+   **subscribed boolean derivation** (empty/non-empty) has to be added to drive the container attributes; that is this ADR's only
+   new mechanism, and still zero new vocabulary.
 
-## 明确不做的替代方案
+## The alternatives not taken
 
-- **"首次非空载荷才 mount"**：同样达到"不占位"，但要把载荷订阅提到 on_load
-  的异步块之外并让它驱动挂载，等于重构三态护栏（ADR 0007 实现期踩坑最多的
-  那一段）。而 resize 是模块契约里现成的一条腿，收益为零、风险不对等。
-- **给 attrs 加 `grow`/`defer` 开关**：现有词汇已经足够（空即无），加开关
-  等于把同一语义表达两遍——与"封闭词汇表"的取向相反。
-- **靠示例写法绕过（先 append 文字、载荷到了再 append 模型行）**：那就是退回
-  四个 box，正是本 ADR 要解决的问题。
+- **"Mount only on the first non-empty payload"**: it reaches "takes no space" as well, but it means lifting the payload subscription outside
+  on_load's async block and letting it drive mounting, which amounts to restructuring the three-state guard (the part ADR 0007 tripped over most
+  during implementation). And resize is a ready-made leg of the module contract, so the gain is zero and the risk not
+  commensurate.
+- **Add a `grow`/`defer` switch to attrs**: the existing vocabulary is enough (empty = none); a switch
+  would express the same semantics twice — against the "closed vocabulary" orientation.
+- **Work around it in how the example is written (append the text first, append the model row once the payload arrives)**: that is going back
+  to four boxes, which is exactly the problem this ADR is about.
 
-## 后果
+## Consequences
 
-- 该演示（现 `examples/walkthrough.py`，一个 box 里还接了图表、摘要与复核表）：
-  box 打开时只有第一段文字的位置；鞋载荷到达 → box 长出 640×420 → 第二段文字 →
-  泼溅载荷到达 → 再长 720×460。即"载荷到了才撑开"。
-- `examples/yaml/13.canvas.3dbrowser.yaml` 免费获得同一行为：两个 canvas 行
-  绑槽、载荷在同文件后续帧 set，现在从挂载起不占位，载荷到达才展开。
-- `00.radar.yaml`（chart 绑槽 `trend`）：图表宿主同样从空到有——行出现时图表
-  那块先不占位，`trend` 的 set 到达才撑开。这是判据在 Chart 上的直接推论，
-  不是特例；若将来要"图表先占位"，那是重新划判据，另立决定。
-- **退化尺寸下挂载**（唯一的风险点，已实测无碍）：模块在容器隐藏时挂载，
-  那时 client 尺寸为 0。3dbrowser 的 `resize` 齐备（canvas 1×1 → 640×420）；
-  splatviewer 的 `resize()` 虽是 no-op，但 GS3D 自己观察容器，实测 canvas
-  0×0 → 720×460。两个模块都能靠 resize 从退化尺寸恢复，不需要模块侧修复。
-- 想要"固定尺寸的空盒子"的生产者，做法是发一个非空载荷（例如
-  `{"assets": {}}`：map 有条目即非空），而不是加开关。
-- 文档漂移（一并记下，不改历史 ADR）：ADR 0007 决策 1 里 `Canvas.attrs` 仍写
-  着 `Option<ClassAttr>`，实现早已换成 `SizeAttr`（带 height/width）——0007
-  未随实现更新。
+- That demo (now `examples/walkthrough.py`; one box that also carries a chart, a summary and a review table):
+  when the box opens there is only the first paragraph's position; shoe payload arrives → the box grows to 640×420 → second paragraph →
+  splat payload arrives → another 720×460. That is "it unfolds only when the payload arrives".
+- `examples/yaml/13.canvas.3dbrowser.yaml` gets the same behaviour for free: two canvas rows
+  bound to slots, payloads set by later frames in the same file; now they take no space from the moment of mount and only unfold when the payload
+  arrives.
+- `00.radar.yaml` (chart bound to the slot `trend`): the chart host likewise goes from empty to filled — when the row appears the chart's
+  ground takes no space first, and the `set` of `trend` unfolds it. This is a direct corollary of the criterion on Chart,
+  not a special case; if "the chart should take space first" is ever wanted, that is redrawing the criterion and a separate decision.
+- **Mounting at a degenerate size** (the only risk point; measured, harmless): the module mounts while the container is hidden, and
+  client size is 0 at that moment. 3dbrowser's `resize` is complete (canvas 1×1 → 640×420);
+  splatviewer's `resize()` is a no-op, but GS3D observes the container itself, and measured canvas
+  0×0 → 720×460. Both modules recover from a degenerate size through resize, and need no module-side fix.
+- A producer who wants "an empty box of fixed size" does that by sending a non-empty payload (for example
+  `{"assets": {}}`: a map with entries is non-empty), not by adding a switch.
+- Documentation drift (recorded here; historical ADRs are not rewritten): ADR 0007 decision 1 still writes
+  `Canvas.attrs` as `Option<ClassAttr>`, while the implementation moved to `SizeAttr` (with height/width) long ago — 0007
+  was not updated with the implementation.
 
-## Update（2026-10-14）——挂载时机被 ADR 0015 取代
+## Update (2026-10-14) — the mount timing is superseded by ADR 0015
 
-用户 2026-10-14 立规则「js 的库要惰性加载」后，本 ADR 有两处被取代（机制、理由与实测
-见 ADR 0015）：
+After the user set the rule "js libraries must load lazily" on 2026-10-14, two places in this ADR were superseded (mechanism, reasoning and
+measurements in ADR 0015):
 
-- **决策 3** 里"模块的挂载路径——NodeRef on_load → import → 契约检查 → mount——一字
-  不动"不再成立：import + 契约检查 + mount 改由**首次非空载荷**触发，空载荷 = 零
-  import。本 ADR 的"不占位"因此从容器样式延伸到模块加载。
-- **"明确不做的替代方案"第 1 条**（"首次非空载荷才 mount"）被采纳。当时判它"收益为零、
-  风险不对等"——收益只算作"不占位"，而 resize 那条腿已经免费拿到。改判的正是这笔账：
-  收益换成了"库不下载"（three.js / G2 / wasm 的字节量），不再是零。
-- 决策 1 的判据（`Null` / 零条目 map = 尚无数据）与决策 2 的显示形态不变；挂载标记仍是
-  唯一状态源，语义收紧一条："pending"（在途）不再重发。
-- 本 ADR 当初的两条观测在新形态下重测一致：撑开仍不重挂（GL 上下文不丢），容器从退化
-  尺寸恢复仍靠模块自己的 ResizeObserver（载荷到达后 canvas 320×240 实测）。
+- **Decision 3**'s "the module's mount path — NodeRef on_load → import → contract check → mount — is untouched"
+  no longer holds: import + contract check + mount are triggered by **the first non-empty payload**, and an empty payload = zero
+  import. This ADR's "takes no space" therefore extends from the container style to module loading.
+- **"The alternatives not taken", item 1** ("mount only on the first non-empty payload") was adopted. At the time it was judged "zero gain,
+  risk not commensurate" — the gain counted only as "takes no space", and resize already delivered that leg for free. What was re-judged is exactly that account:
+  the gain became "the library is not downloaded" (the bytes of three.js / G2 / wasm), no longer zero.
+- Decision 1's criterion (`Null` / a zero-entry map = no data yet) and decision 2's display form do not change; the mount marker is still
+  the only state source, with one semantic tightened: "pending" (in flight) is not resent.
+- The two observations this ADR originally made re-measure the same under the new shape: unfolding still does not remount (the GL context is not lost), and
+  the container still recovers from a degenerate size through the module's own ResizeObserver (measured canvas 320×240 after the payload arrives).

@@ -1,54 +1,61 @@
-# ADR 0003: 下行消息增加 ev 操作通道
+# 0003 — A downlink message carries an `ev` operation channel
 
-状态：已接受
-日期：2026-09-25
-仓库：fluxen
+Status: **Accepted** (2026-09-25).
 
-> **2026-10-29 部分取代（ADR 0021 决策 6）**：信封——连同 `ev` 这个字段——归宿主。渲染器收的就是
-> 动作列表，没有消息级操作通道，也没有"不认识就跳过"的那条闸；宿主要分流自己的帧，就在自己的
-> 信封里分。本文余下部分描述的是 2026-09-25 到 2026-10-29 之间的形状。
+> **Superseded in part** (2026-10-29, ADR 0021 decision 6): the envelope — and with it the `ev`
+> field — belongs to the host. What the renderer receives is the action list; there is no
+> message-level operation channel and no "skip what you do not recognise" gate. A host that has
+> to sort its own frames sorts them in its own envelope. The rest of this document describes the
+> shape as it stood between 2026-09-25 and 2026-10-29.
 
-## 背景
+## Background
 
-`Message<Accrete>` 下行帧目前只有 `sender` / `content`。UI 的 `dispatch_msg`
-对所有到达的帧一律执行渲染操作（create 重绘 layout、set/join 写数据槽），
-没有"这条消息是给渲染器的还是给别的消费者的"这一维度。
+The `Message<Accrete>` downlink frame had only `sender` / `content`. The UI's `dispatch_msg`
+ran render operations on every frame that arrived (create redraws the layout, set/join writes a
+data slot), with no dimension for "is this message for the renderer or for another consumer".
 
-两个约束促使加一个顶层操作通道字段：
+Two constraints argued for a top-level operation channel field:
 
-1. 示例与广播消息需要固定归属一个操作类别。stage mirror 的 `/send`、
-   examples 里的模板，本质都是"发给渲染器"；将来 gateway 转发时混流
-   其他指令，渲染器不能照单全收。
-2. 前端扩展点尚未定形（插件、快捷键、通知之类的消费方式没想好），但
-   过滤机制可以先就位：不认识的操作通道一律不执行渲染，留日志即可。
+1. Example and broadcast messages need to belong to exactly one operation class. The stage
+   mirror's `/send` and the templates in examples are, in substance, "sent to the renderer";
+   once a gateway forwards other instructions into the same stream, the renderer cannot take
+   everything it is handed.
+2. The front-end extension points were not yet shaped (the way plugins, shortcuts and
+   notifications get consumed was not thought through), but the filter could be put in place
+   first: an unrecognised operation channel never renders, it only leaves a log.
 
-命名上选择 `ev`（与 `Influx.event` 区分：后者是数据槽名，如 `login`、
-`chat`，属于渲染操作内部的寻址；`ev` 是消息级的操作类别，两者不在同一层）。
-渲染操作类别的值定为 `draw`——比 `render`/`view` 短，且不与既有词汇冲突。
+The name chosen is `ev` (distinct from `Influx.event`: the latter is a data slot name, such as
+`login`, `chat`, and is addressing inside a render operation; `ev` is a message-level operation
+class, and the two are not on the same layer). The value for the render operation class is
+`draw` — shorter than `render`/`view`, and in conflict with no existing word.
 
-## 决策
+## The decision
 
-`Message<T>` 顶层新增必填字段 `ev: String`，与 `sender`/`content` 平级：
+`Message<T>` gains a required top-level field `ev: String`, a sibling of `sender`/`content`:
 
 ```rust
 pub struct Message<T> {
-    pub ev: String, // 操作通道："draw" = 渲染类；其余值渲染器忽略
+    pub ev: String, // the operation channel: "draw" = render; any other value is ignored
     pub sender: Session,
     pub created: Option<Created>,
     pub content: Vec<Content<T>>,
 }
 ```
 
-- UI `dispatch_msg` 先判 `ev`：非 `"draw"` 记 debug 日志后直接返回，
-  不触碰 layout/data/list 槽。
-- stage `parse_kdl_to_frame` 与一切生产消息的工具固定填 `ev: "draw"`。
-- `Influx.event` 语义不变（数据槽名）。
-- CBOR/JSON codec 无特判——serde 结构变更即线上格式变更，`ev` 为必填，
-  旧帧（无 ev）解码直接报错，错误信息透传到 UI 的 decode failed 日志。
+- The UI's `dispatch_msg` checks `ev` first: anything other than `"draw"` is logged at debug
+  and returns at once, touching no layout/data/list slot.
+- stage's `parse_kdl_to_frame` and every tool that produces a message fills `ev: "draw"`
+  unconditionally.
+- `Influx.event` keeps its meaning (a data slot name).
+- The CBOR/JSON codec has no special case — a serde struct change IS a wire change, `ev` is
+  required, and an old frame (no ev) fails to decode outright; the error reaches the UI's
+  decode failed log.
 
-## 后果
+## Consequences
 
-- wire 契约破坏性变更：Message 构造点（stage/proto.rs、content/tests、
-  将来 gateway）都要补 `ev`。当前无外部生产端依赖旧形状，改得起。
-- 渲染操作内部（create/set/join 的寻址与 merge 语义）完全不动。
-- 扩展通道从"改 Message 结构"变成"新增 ev 值 + 新消费者"，结构冻结。
+- Breaking change to the wire contract: every `Message` construction site (stage/proto.rs,
+  content/tests, a future gateway) has to add `ev`. No external producer depends on the old
+  shape today, so it is affordable.
+- Nothing inside a render operation (create/set/join addressing and merge semantics) moves.
+- An extension channel goes from "change the `Message` struct" to "add an `ev` value + a new
+  consumer"; the struct is frozen.

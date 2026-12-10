@@ -1,32 +1,51 @@
-# ADR 0001: UI 传输层默认 WebSocket，HTTP 作为扩展点
+# 0001 — UI transport is WebSocket by default, with HTTP kept as an extension point
 
-状态：已接受
-日期：2026-09-12
-仓库：fluxen
+Status: **Accepted** (2026-09-12).
 
-## 背景
+## Background
 
-fluxen 的 UI 与服务端之间需要一条通道：服务端下发布局命令（`content::Content` 的 Create/Set/Join/Tmpl），UI 上报用户事件（`content::Outflow`）。传输层抽象为 `transport::Transport` trait（`emit` 出、`on` 入，字节流级别），任何实现都可接入。
+fluxen needs a channel between the UI and the server: the server pushes layout commands
+(`content::Content`'s Create/Set/Join/Tmpl), the UI reports user events (`content::Outflow`). The
+transport is abstracted as the `transport::Transport` trait (`emit` out, `on` in, at the byte-stream
+level), and any implementation can plug in.
 
-用户可能不用 WebSocket 而用纯 HTTP：把事件映射为路径，store 发出的消息 POST 出去；服务端→UI 方向可以 SSE 持续接收，或用户操作触发时请求后端拿数据、转成 Accrete 格式放回。需要决定默认实现与取舍。
+A user may want plain HTTP instead of WebSocket: map an event to a path and POST what the store
+emits; the server→UI direction can take SSE continuously, or fetch the data from the backend when a
+user action triggers it and put it back in Accrete form. A default implementation and its trade-offs
+have to be decided.
 
-## 决策
+## Decision
 
-默认实现 WebSocket（`transport-ws` crate）；HTTP 不实现，只在 trait 层面保留扩展点。
+Implement WebSocket by default (the `transport-ws` crate); do not implement HTTP — keep only the
+extension point at the trait level.
 
-## 理由
+## Reasons
 
-下行方向决定了这个权衡。服务端对 UI 的推送（Create 设整棵布局、Set 写数据、Join 合并列表）是持续、双向、由服务端状态变化驱动的流。用 HTTP 承载它只有两条路：
+The downlink direction decides the trade-off. A server's pushes to the UI (Create sets the whole
+layout, Set writes data, Join merges a list) are a continuous, two-way stream driven by server state
+changes. Carrying that over HTTP leaves only two roads:
 
-1. SSE 下行 + POST 上行——两条独立通道，等于手工重组 WebSocket 已有的单连接双工，还要自己解决重连、消息顺序、codec 协商（ws 升级握手时一次带 `?codec=` 参数完成的事，HTTP 要拆到两个端点上各管一遍）。
-2. 纯轮询/请求响应——读模型场景可用（用户操作触发、拉一次数据转成 Accrete 放回 store），但对推送型命令不自然：要么丢实时性，要么退化为长轮询。
+1. SSE downlink + POST uplink — two independent channels, which is to reassemble by hand the single
+   full-duplex connection WebSocket already has, and to solve reconnection, message order and codec
+   negotiation oneself (what one `?codec=` parameter on the ws upgrade handshake does in one go, HTTP
+   splits across two endpoints and manages twice).
+2. Pure polling / request-response — usable for read-model cases (a user action triggers, fetch the
+   data once, turn it into Accrete and put it in the store), but unnatural for push-shaped commands:
+   either realtime is lost, or it degenerates into long polling.
 
-WebSocket 单连接同时覆盖两个方向，codec 协商和会话语义（`Message<T>` 的 sender）都在一条通道内成立。这就是它成为默认实现的原因。
+One WebSocket connection covers both directions, and codec negotiation and session semantics (the
+sender of `Message<T>`) all hold inside one channel. That is why it is the default.
 
-HTTP 的正确位置是「读模型扩展点」：请求/响应型的取数场景（POST 事件 → JSON 回包 → 转 Accrete 入 store）不需要持久连接，此时走 HTTP 反而更简单。`Transport` trait 的字节流级别抽象（`on` 返回流）允许 SSE 实现挂进来，但该实现等到真实需求出现再做。
+HTTP's correct place is the "read-model extension point": request/response fetches (POST an event → a
+JSON reply → turn it into Accrete and into the store) need no persistent connection, and HTTP is then
+simpler. The `Transport` trait's byte-stream-level abstraction (`on` returns a stream) lets an SSE
+implementation hang off it, but that implementation waits for a real need.
 
-## 后果
+## Consequences
 
-- `transport-ws` 是两个 UI crate 的默认依赖；替换传输只需在装配点（`mount()` / `STATUS`）换 `Rc<dyn Transport>` 实现。
-- SSE/HTTP 实现未来接入时，上行路径映射与下行 SSE 帧的拼接逻辑自担；trait 不变。
-- wasm 单线程约束下，`Transport` 的方法不要求 `Send`（`emit` 返回 boxed future，`on` 返回 `LocalBoxStream`）。
+- `transport-ws` is a default dependency of both UI crates; swapping transport means replacing the
+  `Rc<dyn Transport>` implementation at the assembly point (`mount()` / `STATUS`).
+- When an SSE/HTTP implementation lands later, the uplink path mapping and the downlink SSE frame
+  assembly are its own to carry; the trait does not change.
+- Under wasm's single-thread constraint, `Transport`'s methods do not require `Send` (`emit` returns
+  a boxed future, `on` returns a `LocalBoxStream`).

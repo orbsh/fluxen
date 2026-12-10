@@ -1,120 +1,135 @@
-# ADR 0010: Pages 组件——id 字典 + 事件包装形状统一
+# 0010 — The Pages component: an id dictionary and one event wrapper shape
 
-状态：已接受（2026-10-02 实施完毕，e2e 通过）。**节点名已并入 `tiles`**（ADR 0031 §4：`window` 说显示几行、`step` 说谁在推进）；下文按终态的 `tiles` 写。
-日期：2026-10-01
-仓库：fluxen
+Status: **Accepted** (2026-10-01; landed 2026-10-02, e2e passing). **The node name is merged into
+`tiles`** (ADR 0031 §4: `window` says how many rows show, `step` says who advances them); the text
+below is written against the terminal-state `tiles`.
 
-## 背景
+## Background
 
-标签页/频道导航的真实数据形态是两份互异的数据：菜单项（短标签 + id）
-与页面内容（整棵 Accrete 子树）。15.tabs.yaml 的初版把两者绑到同一个
-local 值上，被用户判为无实用价值——页内容不可能等于被点的 id。
+The real data shape of tab/channel navigation is two distinct pieces of data: menu items (short
+label + id) and page content (a whole Accrete subtree). The first draft of 15.tabs.yaml bound
+both to the same local value and the user judged it useless — page content can never equal the
+id that was clicked.
 
-正解模型（用户定稿 2026-10-01）：picker emit 一个事件对象（如
-`{"event":"channel::select","data":"2"}`）落槽；Pages 订阅该槽、按
-`path`（`/data`）提取键，在其内部以 id 为键维护字典（复用列表行
-`id` 的既有纪律——行身份在数据里），命中哪个键就显示哪个页面。
-查找发生在 Pages 私有状态里，不引入任何新的寻址语法：path 是静态的，
-提出来的字符串就是字典的键。
+The right model (fixed by the user 2026-10-01): the picker emits an event object (e.g.
+`{"event":"channel::select","data":"2"}`) into a slot; Pages subscribes to that slot, extracts a
+key by `path` (`/data`), and keeps a dictionary keyed by id inside itself (reusing the existing
+discipline of list row `id` — row identity lives in the data); whichever key matches is the page
+shown. The lookup happens in Pages' private state and introduces no new addressing syntax: the
+path is static and the string pulled out is the dictionary key.
 
-载荷形状的统一规则（同轮裁决，修订 ADR 0008 的 Local 分支）：
-**事件数据的形状由事件定义，不由落点决定**。上行帧的载荷历来是
-包装对象（`Outflow {event, id?, data}`）；若允许 local 落槽写裸值，
-同一个事件从 `kind: event` 改绑 `kind: local` 就得换形状，订阅方
-（path、Pages 键）跟着碎。所以 Local 与 Event 携带同一个包装对象，
-路由只决定它去哪。path 的存在意义由此坐实：载荷是结构，消费方按
-字段取件。
+The unifying rule for payload shape (same round of rulings, amending ADR 0008's Local branch):
+**the shape of event data is defined by the event, not by the destination**. The payload of an
+uplink frame has always been a wrapper object (`Outflow {event, id?, data}`); were a local
+destination allowed to write a bare value, the same event rebound from `kind: event` to
+`kind: local` would have to change shape, and subscribers (path, Pages keys) would break with
+it. So Local and Event carry the same wrapper object and the routing only decides where it
+goes. That is what makes path mean something: the payload is structure and the consumer takes
+it apart by field.
 
-`display` 选项来自真实需求：页面切换有"丢状态"与"保状态"两种语义——
-chat 页的滚动位置、表单草稿、canvas 的 GL 上下文，隐藏 DOM 全保，
-卸载重建全丢。
+The `display` option came from a real need: switching pages has two semantics, "lose state" and
+"keep state" — the chat page's scroll position, a form draft, a canvas's GL context; hiding the
+DOM keeps all of it, unmounting and rebuilding loses all of it.
 
-## 决策
+## Decision
 
-### 1. emit 载荷形状统一（修订 ADR 0008 §2）
+### 1. One emit payload shape (amends ADR 0008 §2)
 
-`Ctx::emit` 的 Local 分支不再写裸 payload，改写与上行同形的包装对象：
+`Ctx::emit`'s Local branch no longer writes a bare payload but the wrapper object, the same shape
+as the uplink:
 
 ```json
-{"event": "<事件名>", "id": "<发射节点 id，可缺>", "data": <载荷>}
+{"event": "<event name>", "id": "<emitting node id, optional>", "data": <payload>}
 ```
 
-事件名来源：`Event { event }` 用它的事件名；`Local` 变体增可选字段
-`event: Option<String>`，缺省 = 槽名（槽即频道）。这是本 ADR 唯一的
-wire 字段追加（`Local` 从 `{slot, path?}` 变 `{slot, path?, event?}`，
-path 仍是订阅侧字段、发射侧忽略）。Event/Field/Submit 行为不变。
-示例 picker 帧：`kind: local, slot: page` emit 出
-`{"event":"page","data":"2"}`；显式 `event: "channel::select"` 则
-`{"event":"channel::select","data":"2"}`。
+Where the event name comes from: `Event { event }` uses its event name; the `Local` variant gains
+an optional field `event: Option<String>`, absent = the slot name (the slot is the channel). This
+is the ADR's only wire field addition (`Local` goes from `{slot, path?}` to
+`{slot, path?, event?}`, and path is still a subscriber-side field, ignored on the emit side).
+Event/Field/Submit behaviour is unchanged. Example picker frame: `kind: local, slot: page` emits
+`{"event":"page","data":"2"}`; an explicit `event: "channel::select"` emits
+`{"event":"channel::select","data":"2"}`.
 
-订阅侧零新机制：`kind: local, slot: page, path: /data` 已是现成语义
-（tracked 读槽 + 静态指针提取），Pages/标题等读方直接用。
+No new mechanism on the subscriber side: `kind: local, slot: page, path: /data` is existing
+semantics (tracked slot read + static pointer extraction), used directly by Pages, titles and
+other readers.
 
-### 2. 新 Accrete 变体 Pages
+### 2. A new Accrete variant, Pages
 
 ```rust
 Tiles {
     id: Option<String>,
     attrs: Option<TilesAttr>,
-    source: Option<Source>,    // 页面行的来源：`list` 表，槽名即字典键
-    window: Option<Window>,    // 同时显示几行（`{size: 1}` 是"一页"）
-    step: Option<Step>,        // 谁在推进（`{slot: page}` 由另一个值槽推进）
+    source: Option<Source>,    // where page rows come from: the `list` table, the slot name is the dictionary key
+    window: Option<Window>,    // how many rows show at once (`{size: 1}` is "one page")
+    step: Option<Step>,        // who advances (`{slot: page}` is advanced by another value slot)
 }
 ```
 
-两个通道，一个方向一个（ADR 0039）：
+Two channels, one direction each (ADR 0039):
 
-- `source`（`list` 表）：页面行的来源。行 = 任意 Accrete 节点，`id` 即字典键
-  （复用 `tiles` 的键纪律：无 id 行退位置 `#{idx}`）。服务端用现有
-  `append`/`set` 逐页喂，`patch` 可只动一页的子树。
-- 选中的是谁：一个节点只有一个 `source`、一个 `sink`，所以这不是本节点的第二个键，
-  而是 `step: {slot: page}` 指向的另一个值槽——菜单把点击写进那个槽
-  （`sink: {dest: page, scope: local}`），这里 tracked 读它、按 `path` 提键；`path`
-  缺省 = 整值（提取的值转字符串作键；非字符串 = warn + 不切换）。
+- `source` (the `list` table): where page rows come from. A row = any Accrete node, its `id` is
+  the dictionary key (reusing `tiles`' key discipline: a row without an id falls back to the
+  positional key `#{idx}`). The server feeds pages one by one with the existing
+  `append`/`set`; `patch` can touch one page's subtree alone.
+- Which one is selected: a node has one `source` and one `sink`, so this is not the node's second
+  key but another value slot that `step: {slot: page}` points at — the menu writes its click
+  into that slot (`sink: {dest: page, scope: local}`), this node reads it tracked and extracts
+  the key by `path`; `path` absent = the whole value (the extracted value is turned into a
+  string as the key; not a string = warn + no switch).
 
-未命中键 = warn + 空白（对齐 miss-warn-drop）；信号未写入 = 空白。
+Missed key = warn + blank (aligned with miss-warn-drop); signal never written = blank.
 
-### 3. display 语义
+### 3. display semantics
 
-- `render`（默认）：只挂载命中行，其余不 mount。切页省内存；
-  子树状态（滚动/输入/GL）随卸载丢失。
-- `dom`：所有行常驻 DOM，未命中行容器加 class `hide`
-  （`display:none`）。状态全保——chat 页滚回原处、canvas 不重建；
-  代价是全部行的渲染与内存常驻，生产端自选。
+- `render` (default): mount only the matching row, the rest are not mounted at all. Switching
+  pages saves memory; subtree state (scroll/input/GL) is lost with the unmount.
+- `dom`: every row stays in the DOM, unmatched rows get the class `hide` on their container
+  (`display:none`). All state is kept — the chat page scrolls back to where it was, the canvas
+  is not rebuilt; the price is that every row's render and memory stay resident, chosen by the
+  producer.
 
-占满空间（实施期追加裁决 2026-10-02，同 `frame`/`tiles` 模式）：容器
-`f` + `col`（进 use_common_css 类型表，可被自身 attrs.horizontal 推翻），
-命中页包壳 `page f` 占满剩余空间；隐藏页不带 `f`——同 div 上 `.f` 与
-`.hide` 冲突（实测 display 被算回 flex），互斥直接做进 class 切换。
+Filling the space (an extra ruling during implementation, 2026-10-02, same `frame`/`tiles`
+pattern): the container is `f` + `col` (entering the use_common_css type table, overridable by
+its own attrs.horizontal), the matched page is wrapped in `page f` and takes the remaining
+space; a hidden page carries no `f` — `.f` and `.hide` on the same div conflict (measured:
+display computed back to flex), so the mutual exclusion is built into the class switch.
 
-字典在渲染层维护（`RwSignal<HashMap<String, Accrete>>` 派生自 `list` 表，非 wire 概念），与 Ctx 的三张表无关——`data` / `list` / `vals` 仍是这三张（`slot_for_data` / `slot_for_list` / `slot_for_value`），不再增多。
+The dictionary is maintained in the render layer (`RwSignal<HashMap<String, Accrete>>` derived
+from the `list` table, not a wire concept) and has nothing to do with the three tables on Ctx
+— `data` / `list` / `vals` are still those three (`slot_for_data` / `slot_for_list` /
+`slot_for_value`), and no more are added.
 
-### 4. 示例与验证
+### 4. Example and verification
 
-- 15.tabs.yaml 重写为诚实形态：菜单 = list 槽的短标签行；页面 =
-  另一批内容互异的行（首页=文本块、文档=表单、关于=chat 样例行）；
-  picker `sink: {dest: page, scope: local}`；`tiles` 是 `source: {slot: pages}` +
-  `window: {size: 1}` + `step: {slot: page}`；标题用同一路径
-  演示"同事件两处取件"。
-- 测试：emit 包装形状单测（Local 带/不带 event、id 透传）；Pages
-  键提取与未命中 warn 单测；display 两模式的 DOM 取证（dom 模式：
-  切走再切回，滚动位置探针存活）。
-- 三门槛 + e2e（stage 直驱）。
+- 15.tabs.yaml rewritten into the honest shape: the menu = rows of short labels in a list slot;
+  the pages = another batch of rows with distinct content (home = a text block, docs = a form,
+  about = sample chat rows); the picker `sink: {dest: page, scope: local}`; `tiles` is
+  `source: {slot: pages}` + `window: {size: 1}` + `step: {slot: page}`; the title uses the same
+  path to demonstrate "one event, two readers".
+- Tests: a unit test of the emit wrapper shape (Local with and without event, id passed
+  through); unit tests of Pages key extraction and the miss warn; DOM evidence for both
+  display modes (dom mode: switch away and back, the scroll-position probe survives).
+- The three gates + e2e (stage driving directly).
 
-### 5. 明确不做
+### 5. Explicitly not done
 
-- 路由/历史同步（地址栏）：仍是 ADR 0008 §5 的独立后置单元。
-- 键模板/动态 path：查找在 Pages 私有字典里，不需要寻址语法变复杂。
-- Pages 多信号源/优先级：一 value 一 picker，两键定死。
-- `tiles` 的定位/滚动 API（scroll-to 某行）：无真实需求前不加。
+- Routing/history sync (the address bar): still the separate later unit of ADR 0008 §5.
+- Key templates/dynamic path: the lookup is in Pages' private dictionary and the addressing
+  syntax needs no complication.
+- Multiple signal sources/priority for Pages: one value, one picker, two keys fixed.
+- `tiles`' positioning/scroll API (scroll-to a row): not added before there is a real need.
 
-## 后果
+## Consequences
 
-- ADR 0008 的 Local 落槽形状变为包装对象（wire 兼容注意：已发布的
-  14.local_routing 示例与 e2e 记录里 local 槽是裸值——本 ADR 落地时
-  同步改示例；旧 wire 帧 `kind: local` 的 decode 不受影响，变的是
-  运行时槽内容形状，订阅方 `path` 语义因此才有了稳定对象可指）。
-- `Local` 增可选 `event` 字段（追加式、向后兼容）。
-- 闭词汇表 +1 变体（pages），schema/serde 单一事实源自动跟。
-- "事件 → 槽 → 按键取件"成为组件间联动的全形：菜单/走马灯/详情面板
-  都是 Pages 的换皮或子集，不再有"同一文本既当菜单又当内容"的假示例。
+- ADR 0008's Local slot shape becomes the wrapper object (wire compatibility note: the
+  already-released 14.local_routing example and the e2e records have a bare value in the local
+  slot — the example changes in the same pass this ADR lands; decoding old `kind: local` wire
+  frames is unaffected, what changes is the runtime shape of the slot content, which is exactly
+  why the subscriber's `path` semantics only now has a stable object to point at).
+- `Local` gains an optional `event` field (additive, backward compatible).
+- The closed vocabulary gains one variant (pages); schema/serde follow automatically from the
+  single source of truth.
+- "Event → slot → take it apart by key" becomes the whole shape of inter-component wiring:
+  menus/carousels/detail panels are all re-skins or subsets of Pages, and there is no longer a
+  fake example where "the same text is both menu and content".
