@@ -14,7 +14,7 @@ That is also why the utility names are suffix-shaped rather than semantic: `gap-
 
 ## 2. Zero build is a requirement
 
-Tailwind is a compiler. It scans template strings at build time and emits the classes it finds. A renderer whose layout arrives over the wire has no template to scan: a combination the build never saw is a class that does not exist, and the page renders as if the rule had never been written.
+Tailwind's vocabulary is produced by a preprocessor: the build scans template strings and emits the classes it finds. A renderer whose layout arrives over the wire has no template to scan: a combination the build never saw is a class that does not exist, and the page renders as if the rule had never been written.
 
 `core.css` is one static file. The browser loads it; no Node, no PostCSS, no pipeline sits between the protocol and the pixels. Nothing is generated per deployment, so nothing can be missing from it.
 
@@ -34,7 +34,9 @@ Where engines still differ, the difference is declared rather than detected: `sc
 
 Dark mode, layer order and nesting are the same story, argued where they belong (§5, §6, §1).
 
-The common thread: variables, nesting, colour functions, theme pairs — each was a preprocessor's job and is now the platform's, at the cascade level where a host can override it. That is why one static file is enough.
+The common thread: variables, nesting, colour functions, theme pairs — each was a preprocessor's job and is now the platform's, at the cascade level where a host can override it. Every feature the platform added is meant to be used directly; a preprocessor today is paying a build step for work the browser already does.
+
+That is the sharpest way to state the position. A framework that still needs a preprocessor is not evidence that CSS is insufficient — CSS grew the feature. It is evidence that the framework has not moved off its workaround; and where the workaround was never needed, it is the chooser's failure too. The failure is never CSS's.
 
 ## 4. Thirteen knobs, not a palette
 
@@ -71,6 +73,6 @@ An unregistered custom property accepts anything: `--depth: hgih` inherits as a 
 | Situation | Tailwind | `core.css` |
 |---|---|---|
 | static pages, a design handed over as pixels, a team that owns the markup | the right tool | out of place |
-| server-driven UI, zero build, whitelabel hosts | heavy, and it needs a compiler | what it was built for |
+| server-driven UI, zero build, whitelabel hosts | heavy, and it needs a preprocessor | what it was built for |
 
 In one sentence: Tailwind is a brush for drawing a page; `core.css` is a typesetting engine for rendering a protocol.
