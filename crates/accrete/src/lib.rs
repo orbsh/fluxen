@@ -933,6 +933,56 @@ pub struct TilesAttr {
     pub header: Option<Header>,
 }
 
+/// A node editor over a list slot (ADR 0063). Rows are the items; a row's `id` is its path
+/// (`a/b`), and nesting is the path prefix — the list order is the sibling order. The tree owns no
+/// copy of the data: every structural gesture leaves as a path-based uplink on `sink`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "ops", derive(AccreteOps))]
+#[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+pub struct Tree {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attrs: Option<TreeAttr>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<Source>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sink: Option<Sink>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub children: Option<Vec<Accrete>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+pub struct TreeAttr {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub class: Option<Vec<String>>,
+    /// Which row template draws a row; absent falls back to the untagged template.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selector: Option<String>,
+    /// One level of indent; a CSS length, `1.25rem` when absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub indent: Option<String>,
+    /// Draw guide lines down the indents.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guides: Option<bool>,
+    /// Rows may be dragged onto another row (re-parent) or onto the background (root).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub draggable: Option<bool>,
+    /// Draw a delete control per row; a click emits `{op: "delete", path}`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deletable: Option<bool>,
+    /// A JSON Pointer into a row node's wire shape: a leaf's box reads it. A row with children
+    /// shows the fold of its descendants instead (ADR 0063, three-valued selection).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub check: Option<String>,
+    /// Initial closed paths; expansion is browser state and never goes on the wire.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collapsed: Option<Vec<String>>,
+}
+
 /// One field of a grid (ADR 0031 §4). `key` names the entry field this field projects — the
 /// `attrs.selector` of one of the entry's children — and it is also what a two-row header derives
 /// its group from: split on `/`, everything before the last one is the group and the rest is the leaf
@@ -1338,6 +1388,10 @@ pub enum Accrete {
     /// what advances it. `rack` and `pages` were the same node with different steppers.
     #[ui_acrete(has_id = "true")]
     tiles(Tiles),
+    /// A node editor over a list slot (ADR 0063): rows nest by their path, and every structural
+    /// gesture (move, delete, check) leaves as an uplink on `sink`.
+    #[ui_acrete(has_id = "true")]
+    tree(Tree),
     /// An entry — the item a `tiles` with `fields` projects (ADR 0031 §4). Rendered on its own it
     /// is a block of its fields; the grid is what turns it into a row.
     entry(Entry),

@@ -79,6 +79,8 @@
 
 - [x] 59 — 数字框画出了自己的手势（ADR 0050 §二，原「还没做」的第一条）：`kind: number` 的 `input` 现在渲染成 `.stepper > [.step −, input, .step +]`，原生 spinner 按不到的问题不再由浏览器承担。点击是离散动作、立刻发（`Emit::IMMEDIATE`），拖动那种等待窗口只属于连续手势；空框被按一次得到 `0 ± 1` 而不是仍为空——`null` 是「没写」，按钮写出的是一个数；锁定 loom 时按钮随字段一起禁用。没有朝向字段：减在左、加在右是常数级差别，`input.dir` 仍开着（ADR 0050「还没做」）。`stepped()` 有单测（数字加减 / 空框起算 / 整数不印 `.0`）；实测（真 Chromium + `stage serve`，`examples/yaml/17.controls.yaml` 新加 `seats`）：DOM 为 `<div class="stepper flex"><button class="step" type="button">−</button><input type="number" value="3"><button class="step" type="button">+</button></div>`，点 `+` 两次得 `5`、点 `−` 一次回到 `4` — 2026-12-09
 
+- [x] 64 — `tree`：节点编辑器而不是布局（ADR 0063）。行身份 = 路径（`a/b`），嵌套靠前缀派生、同级顺序 = list 顺序；结构操作全部走上行 `{op: move|delete|check}`，展开是浏览器状态不上行；行模板沿用 `tiles` 的 shell 机制；复选框三态（F/H/T），父行取子树折叠（九格查表：同值保持、不同则 H），点击只写 F/T；HTML5 拖拽（本地会话，不占 frame cargo），拖到自己子树被拒；删除控件由 `deletable` 声明；键盘 Enter/Space/←/→ 与上下移动焦点。`crates/ui_core/src/components/tree.rs` 含 5 个单测（真值表、折叠、拖拽拒绝），`cargo test -p ui-core` 87/0。**未做**：`accrete/tests/tree.rs` 的 wire 往返、示例帧与真 Chromium 走查 — 2026-12-10
+
 ## 审计（2026-12-01）
 
 全仓审计（门禁 + 缺陷扫描，四个只读审查员）后落地的东西，已全部关闭。逐条证据在 `~/.hermes/cache/scratch/fluxen-audit-20261201/`（`parent-findings.md`、`r1-protocol.md`、`r2-ui-core.md`）。

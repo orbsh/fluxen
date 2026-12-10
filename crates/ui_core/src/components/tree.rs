@@ -1,0 +1,610 @@
+//! `tree` — a node editor over a list slot (ADR 0063).
+//!
+//! Rows are the items of the list plane. A row's `id` is its path (`a/b`), so nesting is the path
+//! prefix and the list order is the sibling order: the tree derives structure and never stores it.
+//! Every structural gesture (drag, delete, check) leaves as one uplink on `sink`
+//! (`{op: "move" | "delete" | "check", ...}`); expansion is browser state and never goes on the
+//! wire. The frame cargo session (ADR 0034) is deliberately not reused: that cargo is a subtree
+//! crossing containers, while a row is a path moving inside one data set.
+
+use crate::Ctx;
+use crate::ctx::render_accrete;
+use crate::hooks::{use_common_css, use_source_id};
+use accrete::classify::Classify;
+use accrete::{Accrete, AccreteOps, Sink, Tree};
+use leptos::attr::any_attribute::AnyAttribute;
+use leptos::html::*;
+use leptos::prelude::*;
+use serde_json::{Value, json};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use wasm_bindgen::JsCast;
+
+/// One visible row: the node, its path, and how deep it sits.
+#[derive(Clone)]
+struct Row {
+    node: Arc<Accrete>,
+    path: String,
+    depth: usize,
+    has_children: bool,
+}
+
+/// The list's items in list order, nested by path. A row without an id cannot be placed and is
+/// dropped; the first row with a given path wins (identity is the data's, as everywhere else).
+fn rows(nodes: &[Arc<Accrete>]) -> Vec<Row> {
+    let mut paths: Vec<(String, Arc<Accrete>)> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    for node in nodes {
+        let Some(id) = node.get_id().as_deref() else {
+            continue;
+        };
+        let path = id.trim_matches('/');
+        if path.is_empty() || !seen.insert(path.to_string()) {
+            continue;
+        }
+        paths.push((path.to_string(), node.clone()));
+    }
+    let all: HashSet<String> = paths.iter().map(|(path, _)| path.clone()).collect();
+    paths
+        .iter()
+        .map(|(path, node)| Row {
+            node: node.clone(),
+            path: path.clone(),
+            depth: path.matches('/').count(),
+            has_children: all.iter().any(|other| {
+                other.len() > path.len()
+                    && other.starts_with(path.as_str())
+                    && other.as_bytes()[path.len()] == b'/'
+            }),
+        })
+        .collect()
+}
+
+/// A row is hidden when any of its ancestors is closed.
+fn hidden(path: &str, closed: &HashSet<String>) -> bool {
+    if closed.is_empty() {
+        return false;
+    }
+    let mut end = 0;
+    for segment in path.split('/') {
+        end += segment.len();
+        if closed.contains(&path[..end]) {
+            return true;
+        }
+        end += 1;
+    }
+    false
+}
+
+/// Which child template draws a row: `selector` picks one, an untagged template is the fallback.
+fn select<'a>(templates: &'a [Accrete], node: &Accrete) -> Option<&'a Accrete> {
+    let selector = node.get_selector();
+    let mut fallback = None;
+    for template in templates {
+        match (template.get_selector(), selector) {
+            (Some(want), Some(have)) if want == have => return Some(template),
+            (Some(_), _) => {}
+            (None, _) => fallback = Some(template),
+        }
+    }
+    fallback
+}
+
+/// Three-valued selection: `F` none, `H` some, `T` all (ADR 0063).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Check {
+    F,
+    H,
+    T,
+}
+
+/// How two selections combine: equal inputs keep their value, disagreement is `H`. A lookup table,
+/// because there are nine answers and no rule to derive them from.
+const CONSENSUS: [[Check; 3]; 3] = [
+    [Check::F, Check::H, Check::H],
+    [Check::H, Check::H, Check::H],
+    [Check::H, Check::H, Check::T],
+];
+
+impl Check {
+    fn index(self) -> usize {
+        match self {
+            Check::F => 0,
+            Check::H => 1,
+            Check::T => 2,
+        }
+    }
+
+    fn combine(self, other: Check) -> Check {
+        CONSENSUS[self.index()][other.index()]
+    }
+
+    fn wire(self) -> &'static str {
+        match self {
+            Check::F => "F",
+            Check::H => "H",
+            Check::T => "T",
+        }
+    }
+
+    fn from_checked(on: bool) -> Check {
+        if on { Check::T } else { Check::F }
+    }
+}
+
+/// A row's own value at the pointer; absent or non-boolean is `F`.
+fn own_state(node: &Accrete, pointer: &str) -> Check {
+    match node.get_at(pointer) {
+        Ok(Value::Bool(true)) => Check::T,
+        _ => Check::F,
+    }
+}
+
+fn parent_path(path: &str) -> Option<&str> {
+    path.rsplit_once('/').map(|(parent, _)| parent)
+}
+
+/// Every row's shown state: a leaf shows its own value, a row with children shows the fold of its
+/// descendants. The fold runs depth-descending, so a child is final before its parent adds it.
+fn show_states(rows: &[Row], pointer: &str) -> HashMap<String, Check> {
+    let own: HashMap<String, Check> = rows
+        .iter()
+        .map(|row| (row.path.clone(), own_state(row.node.as_ref(), pointer)))
+        .collect();
+    let mut derived: HashMap<String, Check> = HashMap::new();
+    let mut by_depth: Vec<&Row> = rows.iter().collect();
+    by_depth.sort_by_key(|row| std::cmp::Reverse(row.depth));
+    for row in by_depth {
+        let shown = derived.get(&row.path).copied().unwrap_or(own[&row.path]);
+        let Some(parent) = parent_path(&row.path) else {
+            continue;
+        };
+        if !own.contains_key(parent) {
+            continue;
+        }
+        let acc = derived.get(parent).copied().unwrap_or(shown);
+        derived.insert(parent.to_string(), acc.combine(shown));
+    }
+    own.into_iter()
+        .map(|(path, value)| {
+            let shown = derived.get(&path).copied().unwrap_or(value);
+            (path, shown)
+        })
+        .collect()
+}
+
+/// The new path when `from` is dropped on `target` (empty target = the root). `None` when the drop
+/// would be a no-op or would put a node inside its own subtree.
+fn re_parent(from: &str, target: &str) -> Option<String> {
+    if !target.is_empty() && (target == from || target.starts_with(&format!("{from}/"))) {
+        return None;
+    }
+    let leaf = from.rsplit('/').next().unwrap_or(from);
+    let to = if target.is_empty() {
+        leaf.to_string()
+    } else {
+        format!("{target}/{leaf}")
+    };
+    (to != from).then_some(to)
+}
+
+fn maybe(on: bool, attribute: AnyAttribute) -> AnyAttribute {
+    if on { attribute } else { ().into_any_attr() }
+}
+
+pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
+    let ctx = ctx.clone();
+    let attrs = accrete.attrs.clone().unwrap_or_default();
+    let mut css: Vec<&str> = vec!["tree"];
+    use_common_css(&mut css, &accrete);
+    let class = css.join(" ");
+
+    let Some(source) = use_source_id(&accrete).cloned() else {
+        return div().class(class).into_any();
+    };
+    let slot = ctx.slot_for_list(&source);
+    let templates: Vec<Accrete> = accrete.children.clone().unwrap_or_default();
+    let sink: Option<Sink> = accrete.sink.clone();
+    let tree_id = id.clone();
+
+    let collapsed: RwSignal<HashSet<String>> = ctx.owner.with(|| {
+        RwSignal::new(
+            attrs
+                .collapsed
+                .clone()
+                .unwrap_or_default()
+                .into_iter()
+                .collect(),
+        )
+    });
+    let dragging: RwSignal<Option<String>> = ctx.owner.with(|| RwSignal::new(None));
+
+    let indent = attrs
+        .indent
+        .clone()
+        .unwrap_or_else(|| "1.25rem".to_string());
+    let check = attrs.check.clone();
+    let draggable = attrs.draggable.unwrap_or(false);
+    let deletable = attrs.deletable.unwrap_or(false);
+    let guides = attrs.guides.unwrap_or(false);
+
+    let emit = {
+        let ctx = ctx.clone();
+        let sink = sink.clone();
+        let tree_id = tree_id.clone();
+        move |payload: Value| {
+            if let Some(sink) = sink.as_ref() {
+                ctx.emit(sink, Some(tree_id.clone()), payload);
+            }
+        }
+    };
+
+    let toggle = move |path: String| {
+        collapsed.update(|set| {
+            if !set.remove(&path) {
+                set.insert(path);
+            }
+        });
+    };
+
+    let rows_view = {
+        let ctx = ctx.clone();
+        let templates = templates.clone();
+        let indent = indent.clone();
+        let check = check.clone();
+        move || -> AnyView {
+            let nodes = slot.get();
+            let closed = collapsed.get();
+            let items = rows(nodes.as_slice());
+            let states = check
+                .as_deref()
+                .map(|pointer| show_states(&items, pointer))
+                .unwrap_or_default();
+            if items.is_empty() {
+                return div()
+                    .class("tree-rows tree-empty")
+                    .attr("role", "tree")
+                    .child("（没有节点）")
+                    .into_any();
+            }
+            let mut list: Vec<AnyView> = Vec::new();
+            for row in items {
+                if hidden(&row.path, &closed) {
+                    continue;
+                }
+                let open = !closed.contains(&row.path);
+                let mut row_css = vec!["tree-row"];
+                if guides && row.has_children {
+                    row_css.push("tree-guides");
+                }
+                let row_view = div()
+                    .class(row_css.join(" "))
+                    .attr("role", "treeitem")
+                    .attr("data-tree-row", "")
+                    .attr("tabindex", "0")
+                    .attr("aria-level", (row.depth + 1).to_string())
+                    .attr(
+                        "aria-expanded",
+                        row.has_children
+                            .then_some(if open { "true" } else { "false" }),
+                    )
+                    .style(format!("padding-left: calc({} * {})", indent, row.depth))
+                    .attr("draggable", draggable.then_some("true"));
+
+                let key_handler = {
+                    let path = row.path.clone();
+                    leptos::ev::on(
+                        leptos::ev::keydown,
+                        move |ev: web_sys::KeyboardEvent| match ev.key().as_str() {
+                            "Enter" | " " => {
+                                ev.prevent_default();
+                                collapsed.update(|set| {
+                                    if !set.remove(&path) {
+                                        set.insert(path.clone());
+                                    }
+                                });
+                            }
+                            "ArrowRight" => {
+                                let path = path.clone();
+                                collapsed.update(|set| {
+                                    set.remove(&path);
+                                });
+                            }
+                            "ArrowLeft" => {
+                                let path = path.clone();
+                                collapsed.update(|set| {
+                                    set.insert(path);
+                                });
+                            }
+                            "ArrowDown" => move_focus(&ev, true),
+                            "ArrowUp" => move_focus(&ev, false),
+                            _ => {}
+                        },
+                    )
+                };
+                let row_view = row_view.add_any_attr(key_handler.into_any_attr());
+
+                // Disclosure: the one control the container itself draws on the left.
+                let twisty: AnyView = if row.has_children {
+                    let path = row.path.clone();
+                    let toggle = toggle.clone();
+                    button()
+                        .attr("type", "button")
+                        .class("tree-twisty")
+                        .attr("aria-label", if open { "收起" } else { "展开" })
+                        .add_any_attr(
+                            leptos::ev::on(leptos::ev::click, move |ev: leptos::ev::MouseEvent| {
+                                ev.stop_propagation();
+                                toggle(path.clone());
+                            })
+                            .into_any_attr(),
+                        )
+                        .child(if open { "▾" } else { "▸" })
+                        .into_any()
+                } else {
+                    span().class("tree-twisty tree-twisty-empty").into_any()
+                };
+                let row_view = row_view.child(twisty);
+
+                // A checkbox is a projection of the row's own value (ADR 0063).
+                let checkbox = check.as_ref().map(|_| {
+                    let emit = emit.clone();
+                    let path = row.path.clone();
+                    let state = states.get(&row.path).copied().unwrap_or(Check::F);
+                    input()
+                        .attr("type", "checkbox")
+                        .class("tree-check")
+                        .prop("checked", state == Check::T)
+                        .prop("indeterminate", state == Check::H)
+                        .add_any_attr(
+                            leptos::ev::on(leptos::ev::change, move |ev: leptos::ev::Event| {
+                                ev.stop_propagation();
+                                let on = ev
+                                    .target()
+                                    .and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok())
+                                    .map(|el| el.checked())
+                                    .unwrap_or(false);
+                                let state = Check::from_checked(on);
+                                emit(json!({"op": "check", "path": path, "state": state.wire()}));
+                            })
+                            .into_any_attr(),
+                        )
+                        .into_any()
+                });
+                let row_view = row_view.child(checkbox);
+
+                // The row itself: the template is a shell whose children are replaced by the node.
+                let content = match select(&templates, row.node.as_ref()) {
+                    Some(template) => {
+                        let mut shell = template.clone();
+                        shell.set_children(vec![row.node.as_ref().clone()]);
+                        render_accrete(&ctx, &shell)
+                    }
+                    None => render_accrete(&ctx, row.node.as_ref()),
+                };
+                let row_view = row_view.child(div().class("tree-label").child(content));
+
+                let delete = deletable.then(|| {
+                    let emit = emit.clone();
+                    let path = row.path.clone();
+                    button()
+                        .attr("type", "button")
+                        .class("tree-delete")
+                        .attr("aria-label", "删除")
+                        .add_any_attr(
+                            leptos::ev::on(leptos::ev::click, move |ev: leptos::ev::MouseEvent| {
+                                ev.stop_propagation();
+                                emit(json!({"op": "delete", "path": path}));
+                            })
+                            .into_any_attr(),
+                        )
+                        .child("×")
+                        .into_any()
+                });
+                let row_view = row_view.child(delete);
+
+                // Drag: a row is a path, not a subtree — hence a local session, not `ctx.drag`.
+                let row_view = row_view.add_any_attr(maybe(draggable, {
+                    let path = row.path.clone();
+                    leptos::ev::on(leptos::ev::dragstart, move |ev: web_sys::DragEvent| {
+                        dragging.set(Some(path.clone()));
+                        if let Some(data) = ev.data_transfer() {
+                            let _ = data.set_data("text/plain", &path);
+                        }
+                        ev.stop_propagation();
+                    })
+                    .into_any_attr()
+                }));
+                let row_view = row_view.add_any_attr(maybe(
+                    draggable,
+                    leptos::ev::on(leptos::ev::dragend, move |_ev: web_sys::DragEvent| {
+                        dragging.set(None);
+                    })
+                    .into_any_attr(),
+                ));
+                let row_view = row_view.add_any_attr(maybe(
+                    draggable,
+                    leptos::ev::on(leptos::ev::dragover, move |ev: web_sys::DragEvent| {
+                        ev.prevent_default();
+                        ev.stop_propagation();
+                    })
+                    .into_any_attr(),
+                ));
+                let row_view = row_view.add_any_attr(maybe(draggable, {
+                    let path = row.path.clone();
+                    let emit = emit.clone();
+                    leptos::ev::on(leptos::ev::drop, move |ev: web_sys::DragEvent| {
+                        ev.prevent_default();
+                        ev.stop_propagation();
+                        let Some(from) = dragging.get_untracked() else {
+                            return;
+                        };
+                        dragging.set(None);
+                        if let Some(to) = re_parent(&from, &path) {
+                            emit(json!({"op": "move", "from": from, "to": to}));
+                        }
+                    })
+                    .into_any_attr()
+                }));
+
+                list.push(row_view.into_any());
+            }
+            let container = div().class("tree-rows").attr("role", "tree").child(list);
+            let container = container.add_any_attr(
+                leptos::ev::on(leptos::ev::dragover, move |ev: web_sys::DragEvent| {
+                    ev.prevent_default();
+                })
+                .into_any_attr(),
+            );
+            let emit = emit.clone();
+            container
+                .add_any_attr(
+                    leptos::ev::on(leptos::ev::drop, move |ev: web_sys::DragEvent| {
+                        ev.prevent_default();
+                        let Some(from) = dragging.get_untracked() else {
+                            return;
+                        };
+                        dragging.set(None);
+                        if let Some(to) = re_parent(&from, "") {
+                            emit(json!({"op": "move", "from": from, "to": to}));
+                        }
+                    })
+                    .into_any_attr(),
+                )
+                .into_any()
+        }
+    };
+
+    div()
+        .class(class)
+        .attr("data-tree", tree_id)
+        .child(rows_view())
+        .into_any()
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use super::*;
+
+    fn rows_of(items: &[(&str, bool)]) -> Vec<Row> {
+        let nodes: Vec<Arc<Accrete>> = items
+            .iter()
+            .map(|(path, on)| {
+                let wire = json!({
+                    "type": "text",
+                    "id": path,
+                    "source": { "default": on }
+                });
+                Arc::new(serde_json::from_value(wire).unwrap())
+            })
+            .collect();
+        rows(&nodes)
+    }
+
+    #[test]
+    fn the_table_is_the_one_written_down() {
+        use Check::{F, H, T};
+        let expected = [[F, H, H], [H, H, H], [H, H, T]];
+        for (index, row) in expected.iter().enumerate() {
+            for (other, want) in row.iter().enumerate() {
+                let left = [F, H, T][index];
+                let right = [F, H, T][other];
+                assert_eq!(left.combine(right), *want);
+                assert_eq!(right.combine(left), *want, "the table is symmetric");
+            }
+        }
+    }
+
+    #[test]
+    fn a_parent_shows_the_fold_of_its_children() {
+        let all = show_states(
+            &rows_of(&[("x", false), ("x/a", true), ("x/b", true)]),
+            "/source/default",
+        );
+        assert_eq!(all["x"], Check::T);
+
+        let mixed = show_states(
+            &rows_of(&[("x", false), ("x/a", true), ("x/b", false)]),
+            "/source/default",
+        );
+        assert_eq!(mixed["x"], Check::H);
+
+        let none = show_states(
+            &rows_of(&[("x", true), ("x/a", false), ("x/b", false)]),
+            "/source/default",
+        );
+        // The parent's own value does not participate: its box is what the subtree looks like.
+        assert_eq!(none["x"], Check::F);
+    }
+
+    #[test]
+    fn a_partial_child_makes_the_grandparent_partial() {
+        let states = show_states(
+            &rows_of(&[
+                ("x", false),
+                ("x/a", false),
+                ("x/a/1", true),
+                ("x/a/2", false),
+                ("x/b", true),
+            ]),
+            "/source/default",
+        );
+        assert_eq!(states["x/a"], Check::H);
+        assert_eq!(states["x"], Check::H);
+    }
+
+    #[test]
+    fn a_leaf_keeps_its_own_value() {
+        let states = show_states(&rows_of(&[("x/a", true)]), "/source/default");
+        assert_eq!(states["x/a"], Check::T);
+    }
+
+    #[test]
+    fn dropping_a_row_on_its_own_subtree_is_refused() {
+        assert_eq!(re_parent("a/b", "a"), None);
+        assert_eq!(re_parent("a/b", "a/b/c"), None);
+        assert_eq!(re_parent("a/b", "a/b"), None);
+        assert_eq!(re_parent("a/b", "d").as_deref(), Some("d/b"));
+        assert_eq!(re_parent("a/b", "").as_deref(), Some("b"));
+    }
+}
+
+/// Arrow navigation over the rows that are on screen: DOM order is the visible order.
+fn move_focus(ev: &web_sys::KeyboardEvent, down: bool) {
+    let Some(target) = ev.target().and_then(|t| t.dyn_into::<web_sys::Node>().ok()) else {
+        return;
+    };
+    let Some(element) = target.clone().dyn_into::<web_sys::Element>().ok() else {
+        return;
+    };
+    let Some(container) = element.closest(".tree-rows").ok().flatten() else {
+        return;
+    };
+    let Ok(rows) = container.query_selector_all("[data-tree-row]") else {
+        return;
+    };
+    let mut current = None;
+    for index in 0..rows.length() {
+        if let Some(item) = rows.item(index)
+            && item.is_same_node(Some(&target))
+        {
+            current = Some(index as i32);
+            break;
+        }
+    }
+    let Some(index) = current else {
+        return;
+    };
+    let next = if down { index + 1 } else { index - 1 };
+    if next < 0 || next >= rows.length() as i32 {
+        return;
+    }
+    if let Some(item) = rows.item(next as u32)
+        && let Ok(element) = item.dyn_into::<web_sys::HtmlElement>()
+    {
+        let _ = element.focus();
+        ev.prevent_default();
+    }
+}

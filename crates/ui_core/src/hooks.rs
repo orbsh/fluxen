@@ -12,7 +12,8 @@ where
     T: Classify + AccreteOps,
 {
     let t = accrete.get_type();
-    let mut v = t != "Tiles" && ["Box", "Frame", "Entry", "Text", "Tab", "Picker"].contains(&t);
+    let mut v =
+        t != "Tiles" && ["Box", "Frame", "Entry", "Text", "Tab", "Picker", "Tree"].contains(&t);
     if let Some(a) = accrete.borrow_attrs() {
         if a.is_horizontal() {
             v = false;
