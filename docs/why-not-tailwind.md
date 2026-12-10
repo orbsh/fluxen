@@ -18,31 +18,49 @@ Tailwind is a compiler. It scans template strings at build time and emits the cl
 
 `core.css` is one static file. The browser loads it; no Node, no PostCSS, no pipeline sits between the protocol and the pixels. Nothing is generated per deployment, so nothing can be missing from it.
 
-## 3. Thirteen knobs, not a palette
+## 3. Modern CSS is the precondition
+
+Zero build is only possible because the browser absorbed the jobs a build step and a runtime script used to do. Every feature below is here for one reason: to derive a value at runtime from a single source, instead of enumerating it at build time.
+
+Custom properties are the theming mechanism. A token is defined once and read everywhere; a preprocessor variable is substituted at build time, so a host could not override it afterwards. The thirteen knobs (§4) work because of this, not in spite of it.
+
+`color-mix()` and `oklch(from …)` derive the rest from them: surfaces, the hover wash, shadows and focus rings are computed, not listed. A skin is a few values, not a palette.
+
+`@property` gives the tokens that need one a type, so a bad value fails at the definition instead of propagating down the tree (§8).
+
+Geometry that a page would otherwise measure in JavaScript is now declarative: `subgrid` lends one track list to a header and its rows (§7), `aspect-ratio` keeps a swatch square, `100dvh` keeps the shell at the real viewport height when a mobile toolbar appears, and `max()` and `minmax()` size the focus ring and the tile tracks.
+
+Where engines still differ, the difference is declared rather than detected: `scrollbar-color` and `scrollbar-width` are the standard form, and an `@supports not selector(::-webkit-scrollbar)` block carries the WebKit form — one intent, two spellings, no feature-detection script.
+
+Dark mode, layer order and nesting are the same story, argued where they belong (§5, §6, §1).
+
+The common thread: variables, nesting, colour functions, theme pairs — each was a preprocessor's job and is now the platform's, at the cascade level where a host can override it. That is why one static file is enough.
+
+## 4. Thirteen knobs, not a palette
 
 Tailwind's freedom is the product: hundreds of scales, a colour for every step. For a whitelabel host that freedom is a liability — taking over the skin means overriding a vocabulary rather than a variable, and the result drifts from the original instead of replacing it.
 
 `core.css` exposes thirteen options in `@layer options`: `--primary`, `--secondary`, `--accent`, `--warn`, `--error`, `--disabled`, `--font-family`, `--font-size`, `--round`, `--input-round`, `--border-width`, `--border-style`, `--focus-width`. Everything else is derived from them: surfaces, the hover wash, borders and shadows are computed with `oklch()` and `color-mix()`. A host overrides a handful of values and the rest follows; it never chooses a colour per component.
 
-## 4. Dark mode is a token property, not a second class
+## 5. Dark mode is a token property, not a second class
 
 In Tailwind, dark mode is a variant: every declaration gets its `dark:` twin, and the protocol has to carry colour decisions it has no business knowing.
 
 Here `color-scheme: light dark` and `light-dark()` make each token a pair at the definition. Components name roles (`.box`, `.text.muted`, `.is-shadow`) and the browser flips them. No class per theme, and no colour is ever stated at the page level.
 
-## 5. Layer order ends the specificity war
+## 6. Layer order ends the specificity war
 
 Six layers, declared before the imports because order is decided by first appearance: `options` < `tokens` < `reset` < `components` < `utilities` < `custom`. A higher layer beats a lower one regardless of selector weight, so a utility needs no `!important` and no pile-up of classes to win.
 
 Components are wrapped in `:where()`, so their specificity starts at zero. A host's `custom.css` overrides a component with a plain selector; it does not have to out-specify it.
 
-## 6. Components, not pixels
+## 7. Components, not pixels
 
 Tailwind has no components. A tree with guide lines, a stepper, a switch, a numeric interval selector — each is dozens of nested elements and tool classes, written again by every team that needs one.
 
 The primitives here are the protocol's nouns. `.tree` draws its guides from `--depth`, `.stepper`, `.switch` and `.interval` are controls with structure, and `.tiles.cols` uses CSS subgrid: one track list declared once, so a header and every row line up without JavaScript measuring anything.
 
-## 7. Types where a bad value would otherwise leak
+## 8. Types where a bad value would otherwise leak
 
 An unregistered custom property accepts anything: `--depth: hgih` inherits as a string, `calc()` returns nonsense, `--leave-ms: 350` never transitions, and nothing complains.
 
