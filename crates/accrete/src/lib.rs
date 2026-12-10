@@ -177,6 +177,18 @@ pub enum PickerStated {
         /// colour is the state, so a control nobody has touched must not glow.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tint: Option<String>,
+        /// One click takes the value away and keeps it; the next click puts it back.
+        ///
+        /// Not the same gesture as clicking the notch already held (which is how every ladder clears,
+        /// and which asks you to aim at the notch you are on): `quick` makes the HEAD the toggle, so a
+        /// value can be dropped and restored without looking at the scale. That is what a filter wants
+        /// — out of the way in one click, back exactly where it was in another.
+        ///
+        /// The kept value is this control's own, never sent anywhere: it is the memory of a gesture,
+        /// not a second value. Toggling while a value is held overwrites it, so what comes back is
+        /// always the value that was just put away.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quick: Option<bool>,
     },
     /// A colour field — the whole `L C H` triple a colour member reads, packed as one string, so the
     /// picker and the value stay one thing and nothing downstream has to know a colour picker was

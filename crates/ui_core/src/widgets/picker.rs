@@ -35,11 +35,13 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             step,
             unit,
             tint,
+            quick,
         })) => {
             return match unit {
                 Some(unit) if !unit.trim().is_empty() => {
-                    interval_(accrete, ctx, min, max, step, unit, tint)
+                    interval_(accrete, ctx, min, max, step, unit, tint, quick)
                 }
+                // A slider has no head to click, so the quick toggle has nothing to hang on.
                 _ => slider_(accrete, ctx, min, max, step),
             };
         }
@@ -370,6 +372,7 @@ fn interval_(
     step: Option<f64>,
     unit: String,
     tint: Option<String>,
+    quick: Option<bool>,
 ) -> AnyView {
     let ctx = ctx.clone();
     let tag = accrete.tag.clone().filter(|t| !t.is_empty());
@@ -494,6 +497,12 @@ fn interval_(
         }
     });
 
+    // The quick toggle's memory: the value the head click put away. It is a gesture, not a second
+    // value — it is never sent anywhere, and toggling again overwrites it, so what comes back is
+    // always the value that was just dropped.
+    let quick = quick.unwrap_or(false);
+    let stash = RwSignal::new(None::<f64>);
+
     let make_head: Arc<dyn Fn() -> AnyView + Send + Sync> = {
         let notch = notch.clone();
         let write = write.clone();
@@ -507,10 +516,25 @@ fn interval_(
                     // the colour IS the state: a mark holding a value takes the tint, an empty one stays
                     // muted — a control nobody has touched must not glow
                     class:has=move || slot.get().is_some()
-                    title="click to clear"
+                    title=if quick { "click to put it away, click again to bring it back" } else { "click to clear" }
                     on:click=move |ev: web_sys::MouseEvent| {
                         ev.stop_propagation();
-                        if slot.get_untracked().is_some() {
+                        let now = slot.get_untracked();
+                        if quick {
+                            // The head is the toggle: a value goes away and is kept, an empty head
+                            // puts the kept one back. Clicking the notch already held still clears
+                            // without keeping anything — that gesture is the ladder's, not this one.
+                            match now {
+                                Some(v) => {
+                                    stash.set(Some(v));
+                                    write(None);
+                                }
+                                None => match stash.get_untracked() {
+                                    Some(v) => write(Some(v)),
+                                    None => open.set(false),
+                                },
+                            }
+                        } else if now.is_some() {
                             write(None);
                         } else {
                             open.set(false);
@@ -701,12 +725,33 @@ fn interval_(
 
     let chip = {
         let notch = notch.clone();
+        let write = write.clone();
         view! {
             <span
                 class="picker-chip"
                 // same rule as the card's head: the colour says whether the chip is holding a value
                 class:has=move || slot.get().is_some()
                 style="display: inline-flex; align-items: center; cursor: pointer;"
+                title=if quick { "click to put it away, click again to bring it back" } else { "click to clear" }
+                // The resting chip is the same button as the card's head (the card is what a hover
+                // opens; this is what the page shows before that), so `quick` answers a click here
+                // too — the button must not be live only while the pointer happens to be over it.
+                on:click=move |ev: web_sys::MouseEvent| {
+                    ev.stop_propagation();
+                    if !quick {
+                        return;
+                    }
+                    match slot.get_untracked() {
+                        Some(v) => {
+                            stash.set(Some(v));
+                            write(None);
+                        }
+                        None => match stash.get_untracked() {
+                            Some(v) => write(Some(v)),
+                            None => open.set(true),
+                        },
+                    }
+                }
             >
                 {move || notch(slot.get(), true)}
             </span>
