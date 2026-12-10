@@ -26,13 +26,21 @@ Six layers, declared before the imports because order is decided by first appear
 
 Components are wrapped in `:where()`, so their specificity starts at zero. A host's `custom.css` overrides a component with a plain selector; it does not have to out-specify it.
 
-## 5. Components, not pixels
+## 5. Traits compose; a look does not
+
+There is no `.card` in `core.css`. A card is `.box` with `.is-card` — the surface and its border — and its layout, spacing and emphasis are further classes on their own axes: `.flex`, `.grid`, `.tiles` for structure; `gap-*` and `pad-*` for space; `.is-shadow` for elevation; `.tone-*` and `.accent` for colour; `.is-*` for state. Each class is one property and one value; none of them carries a look the others have to defeat.
+
+Composition is the contract, not a convenience. A host that wants squarer cards replaces `--round` and the composition still holds; a page that wants no shadow omits `.is-shadow` and nothing else moves; a utility never has to beat a component bundle, because there is no bundle — it adds a trait and the layer order does the rest.
+
+This is also why the utility names are suffix-shaped rather than semantic: `gap-md` is only a gap, `pad-md` is only padding, `text-md` is only a font size. One prefix per dimension, so two classes read as one statement instead of a guess.
+
+## 6. Components, not pixels
 
 Tailwind has no components. A tree with guide lines, a stepper, a switch, a numeric interval selector — each is dozens of nested elements and tool classes, written again by every team that needs one.
 
 The primitives here are the protocol's nouns. `.tree` draws its guides from `--depth`, `.stepper`, `.switch` and `.interval` are controls with structure, and `.tiles.cols` uses CSS subgrid: one track list declared once, so a header and every row line up without JavaScript measuring anything.
 
-## 6. Types where a bad value would otherwise leak
+## 7. Types where a bad value would otherwise leak
 
 An unregistered custom property accepts anything: `--depth: hgih` inherits as a string, `calc()` returns nonsense, `--leave-ms: 350` never transitions, and nothing complains.
 
