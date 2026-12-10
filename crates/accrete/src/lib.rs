@@ -962,10 +962,10 @@ pub struct TreeAttr {
     /// Which row template draws a row; absent falls back to the untagged template.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selector: Option<String>,
-    /// One level of indent; a CSS length, `1.25rem` when absent.
+    /// One level of indent; a CSS length, `1rem` when absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub indent: Option<String>,
-    /// Draw guide lines down the indents.
+    /// Draw one guide line per level across the indent; `true` when absent (the IDE file-tree look).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guides: Option<bool>,
     /// Rows may be dragged onto another row (re-parent) or onto the background (root).
@@ -975,7 +975,8 @@ pub struct TreeAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deletable: Option<bool>,
     /// A JSON Pointer into a row node's wire shape: a leaf's box reads it. A row with children
-    /// shows the fold of its descendants instead (ADR 0063, three-valued selection).
+    /// shows the fold of its descendants instead (ADR 0063, three-valued selection). Absent = no
+    /// box at all.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub check: Option<String>,
     /// Initial closed paths; expansion is browser state and never goes on the wire.

@@ -827,14 +827,16 @@
     .tree-rows {
         display: flex;
         flex-direction: column;
-        gap: 2px;
     }
 
+    /* One row of an IDE file tree: the indent is an empty spacer whose width is
+       `depth × --tree-indent`, so the guide lines land on the levels; padding (not a gap) keeps
+       those lines unbroken from one row to the next. */
     .tree-row {
         display: flex;
         align-items: center;
         gap: 6px;
-        padding-block: 2px;
+        padding-block: 3px;
         border-radius: var(--round, 8px);
 
         &:hover {
@@ -844,9 +846,18 @@
         &:focus-visible {
             box-shadow: 0 0 0 2px var(--ring);
         }
+    }
+
+    .tree-indent {
+        flex: 0 0 auto;
+        align-self: stretch;
 
         &.tree-guides {
-            box-shadow: inset 1px 0 var(--border-color);
+            background-image: repeating-linear-gradient(
+                to right,
+                var(--border-color) 0 1px,
+                transparent 1px var(--tree-indent, 1rem)
+            );
         }
     }
 

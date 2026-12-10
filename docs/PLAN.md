@@ -81,6 +81,8 @@
 
 - [x] 64 — `tree`：节点编辑器而不是布局（ADR 0063）。行身份 = 路径（`a/b`），嵌套靠前缀派生、同级顺序 = list 顺序；结构操作全部走上行 `{op: move|delete|check}`，展开是浏览器状态不上行；行模板沿用 `tiles` 的 shell 机制；复选框三态（F/H/T），父行取子树折叠（九格查表：同值保持、不同则 H），点击只写 F/T；HTML5 拖拽（本地会话，不占 frame cargo），拖到自己子树被拒；删除控件由 `deletable` 声明；键盘 Enter/Space/←/→ 与上下移动焦点。`crates/ui_core/src/components/tree.rs` 含 5 个单测（真值表、折叠、拖拽拒绝），`cargo test -p ui-core` 87/0。**未做**：`accrete/tests/tree.rs` 的 wire 往返、示例帧与真 Chromium 走查 — 2026-12-10
 
+- [x] 65 — `tree` 的默认样式照 IDE 文件树：缩进改为 spacer（`--tree-indent`，每层一条竖线；行距用 `padding-block` 而不是 gap，连线跨行不断），`guides` 默认开；没有 `├─` 拐角（拐角要兄弟延续信息，VS Code/JetBrains 也只有竖线）；勾选框由 `check` 控制，缺席 = 不画框，不另设 `checkable`；一次点击只发一条 op，子树由上游写 — ADR 0063 — 2026-12-10
+
 ## 审计（2026-12-01）
 
 全仓审计（门禁 + 缺陷扫描，四个只读审查员）后落地的东西，已全部关闭。逐条证据在 `~/.hermes/cache/scratch/fluxen-audit-20261201/`（`parent-findings.md`、`r1-protocol.md`、`r2-ui-core.md`）。

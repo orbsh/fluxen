@@ -15,8 +15,8 @@ This adds one node, `tree`, as a sibling of `tiles`. It is the first of the "edi
   sink: { dest: org.ops }
   attrs:
     selector: row            # which child template draws a row
-    indent: 1.25rem          # one level
-    guides: true             # guide lines
+    indent: 1rem             # one level (default)
+    guides: true             # per-level guide lines (default true)
     draggable: true          # rows may be dragged
     deletable: true          # rows carry a delete control
     check: /bind/value/default   # optional tri-state checkbox, a pointer into a row's value
@@ -53,11 +53,19 @@ A yes/no box cannot describe a partly selected subtree, so the checkbox has thre
 
 Equal inputs keep their value and disagreement is `H`, so `H` absorbs. A leaf shows the value at `attrs.check`; a row with children shows the fold of its descendants, and its own stored value is not part of that fold — the box says what the subtree looks like, not what the row grants. The fold runs depth-descending once per draw.
 
-A click writes only `F` or `T`; `H` is derived and never persisted. Clicking a partial parent selects the whole subtree, clicking a full one clears it, and the producer writes the state down the subtree:
+A click writes only `F` or `T`; `H` is derived and never persisted. Clicking a partial parent selects the whole subtree, clicking a full one clears it. One click is one op, on the row that was clicked — the renderer never emits an op per row and never rewrites the list itself; the producer applies the state down the subtree:
 
 ```json
 {"op": "check", "path": "acme/old", "state": "T"}
 ```
+
+A tree without `attrs.check` draws no box at all. That is the whole switch: scenarios that select nothing (a pure outline, a read-only structure) leave the key out, and there is no separate `checkable`.
+
+## The default look is an IDE file tree
+
+The indent is a spacer, not padding: its width is `depth × indent`, and guide lines are drawn across it one per level, so the levels read as columns. Row spacing is the row's own `padding-block`, not a gap between rows, so guide lines run unbroken down a subtree. `guides: false` drops the lines and leaves plain indentation.
+
+There are no elbow connectors (`├─`, `└─`). An elbow says "this is the last child", which needs sibling-continuation state that a flat, path-derived row list does not carry — and the editors this copies (VS Code, JetBrains) draw vertical guides without elbows too. Rows keep their hover/focus treatment and the disclosure triangle; everything else is the template's.
 
 **Row templates work like `tiles`' `children`.** Each entry is a shell whose own `children` are replaced by exactly the row node; `selector` picks the template, and an unselected row falls back to the default template. The mechanism is copied, not the grid: the tree's children are stacked, not tiled.
 

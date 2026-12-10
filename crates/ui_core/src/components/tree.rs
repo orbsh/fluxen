@@ -219,14 +219,11 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
     });
     let dragging: RwSignal<Option<String>> = ctx.owner.with(|| RwSignal::new(None));
 
-    let indent = attrs
-        .indent
-        .clone()
-        .unwrap_or_else(|| "1.25rem".to_string());
+    let indent = attrs.indent.clone().unwrap_or_else(|| "1rem".to_string());
     let check = attrs.check.clone();
     let draggable = attrs.draggable.unwrap_or(false);
     let deletable = attrs.deletable.unwrap_or(false);
-    let guides = attrs.guides.unwrap_or(false);
+    let guides = attrs.guides.unwrap_or(true);
 
     let emit = {
         let ctx = ctx.clone();
@@ -250,7 +247,6 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
     let rows_view = {
         let ctx = ctx.clone();
         let templates = templates.clone();
-        let indent = indent.clone();
         let check = check.clone();
         move || -> AnyView {
             let nodes = slot.get();
@@ -273,12 +269,18 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
                     continue;
                 }
                 let open = !closed.contains(&row.path);
-                let mut row_css = vec!["tree-row"];
-                if guides && row.has_children {
-                    row_css.push("tree-guides");
+                // The indent is a spacer, not padding: guide lines are drawn per level across it,
+                // the way an IDE file tree draws them. Spacing is the row's own padding, so the
+                // lines run unbroken from one row to the next.
+                let mut indent_css = vec!["tree-indent"];
+                if guides {
+                    indent_css.push("tree-guides");
                 }
+                let spacer = div()
+                    .class(indent_css.join(" "))
+                    .style(format!("width: calc(var(--tree-indent) * {})", row.depth));
                 let row_view = div()
-                    .class(row_css.join(" "))
+                    .class("tree-row")
                     .attr("role", "treeitem")
                     .attr("data-tree-row", "")
                     .attr("tabindex", "0")
@@ -288,8 +290,8 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
                         row.has_children
                             .then_some(if open { "true" } else { "false" }),
                     )
-                    .style(format!("padding-left: calc({} * {})", indent, row.depth))
-                    .attr("draggable", draggable.then_some("true"));
+                    .attr("draggable", draggable.then_some("true"))
+                    .child(spacer);
 
                 let key_handler = {
                     let path = row.path.clone();
@@ -478,6 +480,7 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
     div()
         .class(class)
         .attr("data-tree", tree_id)
+        .attr("style", format!("--tree-indent: {indent}"))
         .child(rows_view())
         .into_any()
 }
