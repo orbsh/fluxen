@@ -44,6 +44,8 @@ Tailwind 的自由度就是它的产品：成百上千个阶梯，每一步都�
 
 `core.css` 在 `@layer options` 里只暴露十三个选项：`--primary`、`--secondary`、`--accent`、`--warn`、`--error`、`--disabled`、`--font-family`、`--font-size`、`--round`、`--input-round`、`--border-width`、`--border-style`、`--focus-width`。其余全部由它们推导：表面色、悬停水波、边框与阴影都由 `oklch()` 与 `color-mix()` 算出来。宿主覆写少数几个值，剩下的跟着变；它从不需要为某个组件单独挑颜色。
 
+这些旋钮同时是一套运行期 API，而不是构建期的主题。自定义属性可以由脚本写入，宿主的设置页能在页面运行时改 `--primary`，所有派生表面在下一帧跟着变——不需要重新编译，选择还能按设备存。编译进 CSS 的主题只能靠重建它来改。
+
 ## 5. 暗黑模式是令牌的属性，不是第二套类名
 
 在 Tailwind 里，暗黑模式是一个变体：每条声明都要配一条 `dark:` 孪生，协议也不得不携带它本不该关心的颜色决定。

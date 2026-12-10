@@ -44,6 +44,8 @@ Tailwind's freedom is the product: hundreds of scales, a colour for every step. 
 
 `core.css` exposes thirteen options in `@layer options`: `--primary`, `--secondary`, `--accent`, `--warn`, `--error`, `--disabled`, `--font-family`, `--font-size`, `--round`, `--input-round`, `--border-width`, `--border-style`, `--focus-width`. Everything else is derived from them: surfaces, the hover wash, borders and shadows are computed with `oklch()` and `color-mix()`. A host overrides a handful of values and the rest follows; it never chooses a colour per component.
 
+The knobs are also a runtime API, not a build-time theme. A custom property can be written by script, so a host's settings page changes `--primary` while the page is running and every derived surface follows on the next frame — no rebuild, and the choice can be per device. A theme compiled into CSS can only change by rebuilding it.
+
 ## 5. Dark mode is a token property, not a second class
 
 In Tailwind, dark mode is a variant: every declaration gets its `dark:` twin, and the protocol has to carry colour decisions it has no business knowing.
