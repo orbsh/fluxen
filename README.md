@@ -21,8 +21,8 @@ loom) is a documented contract, not folklore: [docs/external-integration.md](doc
 (English) · [中文](docs/external-integration.zh-CN.md). The rule it states: the renderer never adapts
 to a host — the host supplies a transport and a boot and speaks the renderer's wire.
 
-Styling is the renderer's own, and it is deliberately not Tailwind:
-[docs/why-not-tailwind.md](docs/why-not-tailwind.md) (English) · [中文](docs/why-not-tailwind.zh-CN.md).
+Styling is the renderer's own, and it is deliberately not Tailwind. The full argument — composition, zero build, thirteen knobs, layer order, typed tokens — lives in the wiki:
+[Flex UI's Styling Layer](https://github.com/orbsh/wiki/blob/main/flex-ui-styling-en.md) (English) · [中文](https://github.com/orbsh/wiki/blob/main/flex-ui-styling.md).
 
 ## Architecture at a glance
 
