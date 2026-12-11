@@ -441,6 +441,20 @@ fn interval_(
     // it follows the order the notches are laid in, not their values (a signed ladder's first notch
     // is -2 and its second -1, and both are "one more than the last").
     let hover = RwSignal::new(None::<usize>);
+    // What the head reads: the value in place, or — while the pointer is on a candidate — the value
+    // that candidate would commit. The head is the plain part the ladder replaces, so it has to say
+    // the number the hand is about to give, not the one it is about to leave. Lit notches alone say
+    // "how much" on a five-point scale; the readout says which number that is.
+    let ladder = Arc::new(values.clone());
+    let shown: Arc<dyn Fn() -> Option<f64> + Send + Sync> = {
+        let ladder = Arc::clone(&ladder);
+        Arc::new(move || {
+            hover
+                .get()
+                .and_then(|i| ladder.get(i).copied())
+                .or(slot.get())
+        })
+    };
     // The chip's rect, unrounded: a half pixel is a visible nudge on a 20px sign.
     let at = RwSignal::new(None::<(f64, f64, f64, f64)>);
     // Which side the rest of the ladder grows on. Reset per opening, then decided by measurement.
@@ -506,10 +520,11 @@ fn interval_(
     let make_head: Arc<dyn Fn() -> AnyView + Send + Sync> = {
         let notch = notch.clone();
         let write = write.clone();
+        let shown = Arc::clone(&shown);
         Arc::new(move || {
             // Cloned per call: the click handler owns its copy, or this closure could run once.
             let write = write.clone();
-            let n = notch(slot.get(), true);
+            let n = notch((shown)(), true);
             view! {
                 <span
                     class="notch head"
@@ -726,6 +741,7 @@ fn interval_(
     let chip = {
         let notch = notch.clone();
         let write = write.clone();
+        let shown = Arc::clone(&shown);
         view! {
             <span
                 class="picker-chip"
@@ -753,7 +769,7 @@ fn interval_(
                     }
                 }
             >
-                {move || notch(slot.get(), true)}
+                {move || notch((shown)(), true)}
             </span>
         }
     };
