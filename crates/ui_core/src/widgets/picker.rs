@@ -464,33 +464,54 @@ fn interval_(
     // beside the sign rather than in it. The sign has no room for a minus, and drawing it outside
     // means it never changes the notch's box: at the top of a bar there is no space above, and the
     // row must be cut off there rather than pushed down.
-    let notch: Arc<dyn Fn(Option<f64>, bool) -> AnyView + Send + Sync> = Arc::new({
-        let unit = unit.clone();
-        // `show` is the head's number. The candidates carry none: they are read by where they sit
-        // and by how many of them are lit, and a column of five digits under a chip that already
-        // says the value is the same fact said three times.
-        move |value: Option<f64>, show: bool| {
-            let glyph = if unit.trim_start().starts_with('<') {
-                view! { <span class="unit" inner_html=unit.clone()></span> }.into_any()
-            } else {
-                view! { <span class="unit"><img src=unit.clone() alt="" /></span> }.into_any()
-            };
-            let negative = value.is_some_and(|v| v < 0.0);
-            let number = value.map(|v| display_number(v.abs()));
-            let mark = number
-                .filter(|_| show)
-                .map(|n| view! { <b>{n}</b> }.into_any());
-            let sign = negative.then(|| view! { <i class="sign">"-"</i> }.into_any());
-            view! {
-                <span class="notch">
-                    {glyph}
-                    {mark}
-                    {sign}
-                </span>
+    // `show` is the head's number. The candidates carry none: they are read by where they sit
+    // and by how many of them are lit, and a column of five digits under a chip that already
+    // says the value is the same fact said three times.
+    //
+    // The value arrives as a GETTER, not as a number, and that is load-bearing: the head and the
+    // chip say the candidate the pointer is on, so their number changes while the hand moves. If
+    // that change rebuilt the box, the pointer could press one node and release on its
+    // replacement — and the click would land on an ancestor that has no handler. So the box is
+    // fixed and only its digits and its minus update in place.
+    let notch: Arc<dyn Fn(Arc<dyn Fn() -> Option<f64> + Send + Sync>, bool) -> AnyView + Send + Sync> =
+        Arc::new({
+            let unit = unit.clone();
+            move |read: Arc<dyn Fn() -> Option<f64> + Send + Sync>, show: bool| {
+                let glyph = if unit.trim_start().starts_with('<') {
+                    view! { <span class="unit" inner_html=unit.clone()></span> }.into_any()
+                } else {
+                    view! { <span class="unit"><img src=unit.clone() alt="" /></span> }.into_any()
+                };
+                if !show {
+                    // A candidate: the minus belongs to the number it was born with, and nothing
+                    // else about it ever changes.
+                    let negative = read().is_some_and(|v| v < 0.0);
+                    let sign = negative.then(|| view! { <i class="sign">"-"</i> }.into_any());
+                    return view! {
+                        <span class="notch">
+                            {glyph}
+                            {sign}
+                        </span>
+                    }
+                    .into_any();
+                }
+                let num = Arc::clone(&read);
+                let mask = Arc::clone(&read);
+                let sgn = Arc::clone(&read);
+                view! {
+                    <span class="notch">
+                        {glyph}
+                        <b style:display=move || if mask().is_some() { "inline" } else { "none" }>
+                            {move || num().map(|v| display_number(v.abs())).unwrap_or_default()}
+                        </b>
+                        <i class="sign" style:display=move || {
+                            if sgn().is_some_and(|v| v < 0.0) { "inline" } else { "none" }
+                        }>"-"</i>
+                    </span>
+                }
+                .into_any()
             }
-            .into_any()
-        }
-    });
+        });
 
     let write: Arc<dyn Fn(Option<f64>) + Send + Sync> = Arc::new({
         let ctx = ctx.clone();
@@ -508,6 +529,9 @@ fn interval_(
                 field_changed(&ctx, ctx.loom.as_ref(), name, emit);
             }
             open.set(false);
+            // The pointer is no longer over a candidate either: a preview left standing after the
+            // card closes would have the chip announce a number nobody is pointing at.
+            hover.set(None);
         }
     });
 
@@ -524,7 +548,11 @@ fn interval_(
         Arc::new(move || {
             // Cloned per call: the click handler owns its copy, or this closure could run once.
             let write = write.clone();
-            let n = notch((shown)(), true);
+            // Tracked on purpose: the picks beside this head decide once, when the card is built,
+            // whether they are the chosen one (`on`), so the card has to be rebuilt when the value
+            // moves — otherwise pressing the number already held sets it again instead of clearing.
+            let _ = slot.get();
+            let n = notch(Arc::clone(&shown), true);
             view! {
                 <span
                     class="notch head"
@@ -579,7 +607,7 @@ fn interval_(
                 .copied()
                 .enumerate()
                 .map(|(i, v)| {
-                    let n = notch(Some(v), false);
+                    let n = notch(Arc::new(move || Some(v)), false);
                     let write = write.clone();
                     let on = Some(v) == current;
                     view! {
@@ -722,7 +750,10 @@ fn interval_(
         flip.set((reversed && sideways, reversed && !sideways));
         open.set(true);
     };
-    let close = move |_ev: web_sys::MouseEvent| open.set(false);
+    let close = move |_ev: web_sys::MouseEvent| {
+        open.set(false);
+        hover.set(None);
+    };
     let toggle = move |_ev: web_sys::MouseEvent| {
         if open.get_untracked() {
             open.set(false);
@@ -769,7 +800,7 @@ fn interval_(
                     }
                 }
             >
-                {move || notch((shown)(), true)}
+                {notch(Arc::clone(&shown), true)}
             </span>
         }
     };
