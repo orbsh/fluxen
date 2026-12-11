@@ -442,9 +442,11 @@ fn interval_(
     // is -2 and its second -1, and both are "one more than the last").
     let hover = RwSignal::new(None::<usize>);
     // What the head reads: the value in place, or — while the pointer is on a candidate — the value
-    // that candidate would commit. The head is the plain part the ladder replaces, so it has to say
-    // the number the hand is about to give, not the one it is about to leave. Lit notches alone say
-    // "how much" on a five-point scale; the readout says which number that is.
+    // that candidate would commit. Both are self-consistent (the readout moves with the state either
+    // way); this one wins for two reasons. A person scores the thing itself, not an adjustment to the
+    // previous score — and most score once, so "the previous score" would spend the prime spot on a
+    // zero that first time. Lit notches already say how much on a five-point scale; the number earns
+    // its place where the eye cannot count them (a hundred candidates).
     let ladder = Arc::new(values.clone());
     let shown: Arc<dyn Fn() -> Option<f64> + Send + Sync> = {
         let ladder = Arc::clone(&ladder);
