@@ -1,5 +1,10 @@
 //! `tree` — a node editor over a list slot (ADR 0063).
 //!
+//! Rows come from `children` (a static tree: a row's `id` is its path) or from a `source` (a list
+//! slot); `items` are the row templates; `attrs.mode` decides who owns the rows when both exist —
+//! `replace` (the default) lets the source win, `append` keeps the static roots and puts the
+//! source's after them.
+//!
 //! Rows are the items of the list plane. A row's `id` is its path (`a/b`), so nesting is the path
 //! prefix and the list order is the sibling order: the tree derives structure and never stores it.
 //! Every structural gesture (drag, delete, check) leaves as one uplink on `sink`
@@ -11,7 +16,7 @@ use crate::Ctx;
 use crate::ctx::render_accrete;
 use crate::hooks::{use_common_css, use_source_id};
 use accrete::classify::Classify;
-use accrete::{Accrete, AccreteOps, Sink, Tree};
+use accrete::{Accrete, AccreteOps, Merge, Sink, Tree};
 use leptos::attr::any_attribute::AnyAttribute;
 use leptos::html::*;
 use leptos::prelude::*;
@@ -199,11 +204,38 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
     use_common_css(&mut css, &accrete);
     let class = css.join(" ");
 
-    let Some(source) = use_source_id(&accrete).cloned() else {
-        return div().class(class).into_any();
+    let source = use_source_id(&accrete).cloned();
+    let mode = accrete.attrs.as_ref().and_then(|a| a.mode).unwrap_or_default();
+    // Templates come from `items`; `children` are the static roots, written as the tree they are
+    // (a row's `id` is its path). With a source, `mode` decides who owns the rows.
+    let templates: Vec<Accrete> = accrete.items.clone().unwrap_or_default();
+    let static_roots: Arc<Vec<Arc<Accrete>>> = Arc::new(
+        accrete
+            .children
+            .clone()
+            .unwrap_or_default()
+            .into_iter()
+            .map(Arc::new)
+            .collect(),
+    );
+    let slot = source.as_deref().map(|name| ctx.slot_for_list(name));
+    let roots: Memo<Arc<Vec<Arc<Accrete>>>> = {
+        let slot = slot.clone();
+        let static_roots = Arc::clone(&static_roots);
+        Memo::new(move |_| match &slot {
+            Some(slot) => {
+                let nodes = slot.get();
+                if mode == Merge::Append {
+                    let mut merged: Vec<Arc<Accrete>> = (*static_roots).clone();
+                    merged.extend(nodes.iter().cloned());
+                    Arc::new(merged)
+                } else {
+                    nodes
+                }
+            }
+            None => Arc::clone(&static_roots),
+        })
     };
-    let slot = ctx.slot_for_list(&source);
-    let templates: Vec<Accrete> = accrete.children.clone().unwrap_or_default();
     let sink: Option<Sink> = accrete.sink.clone();
     let tree_id = id.clone();
 
@@ -248,8 +280,9 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
         let ctx = ctx.clone();
         let templates = templates.clone();
         let check = check.clone();
+        let roots = roots.clone();
         move || -> AnyView {
-            let nodes = slot.get();
+            let nodes = roots.get();
             let closed = collapsed.get();
             let items = rows(nodes.as_slice());
             let states = check

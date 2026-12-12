@@ -23,7 +23,7 @@ data:
   - type: tiles
     attrs: {}
     source: {slot: chat}
-    children:
+    items:
     - type: frame
       attrs:
         class:

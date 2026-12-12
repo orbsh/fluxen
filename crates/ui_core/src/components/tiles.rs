@@ -1,4 +1,9 @@
-//! `tiles` — one container for a slot's items, cut into blocks (ADR 0031 §4).
+//! `tiles` — one container for a list of items, cut into blocks (ADR 0031 §4).
+//!
+//! The items come from `children` (static, written where the node is written) or from a `source`
+//! (a list slot); `items` are the row templates (ADR 0020); `attrs.mode` says who owns the list when
+//! both exist — `replace` (the default) lets the source win, `append` keeps the static items and
+//! puts the source's after them.
 //!
 //! Two axes, not two components: `window` says how many items are on stage at once (absent lays
 //! every one out, `{size: 1}` gives the area to a single item, `{size: N}` is a moving window of N
@@ -14,7 +19,7 @@ use crate::Ctx;
 use crate::ctx::render_accrete;
 use crate::hooks::{self, use_common_css, use_source_id};
 use accrete::classify::Classify;
-use accrete::{Accrete, AccreteOps, Align, Dir, Field, Header, Scope, Source, Step, Tiles, Wrap};
+use accrete::{Accrete, AccreteOps, Align, Dir, Field, Header, Merge, Scope, Source, Step, Tiles, Wrap};
 use leptos::html::*;
 use leptos::leptos_dom::helpers::set_interval_with_handle;
 use leptos::prelude::*;
@@ -25,8 +30,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// The layout a tile is drawn with: templates indexed by `selector`, plus the default for items
-/// whose own selector matches none (ADR 0020). The mechanism is unchanged — only the field it
-/// arrives on is (`children`, not `item`).
+/// whose own selector matches none (ADR 0020). The templates arrive on `items`; the items being
+/// drawn arrive on `children` or from the source.
 #[derive(Debug, Clone, Default)]
 struct Layout {
     default: Option<Accrete>,
@@ -419,29 +424,37 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         Some(decls.join(" "))
     };
 
-    let layout: Layout = accrete.children.clone().unwrap_or_default().into();
-    // A source means the slot owns the items and the children are item templates (`Layout`). No
-    // source means the children ARE the items — a table written once still has rows. That is the
-    // same "static today, dynamic tomorrow" rule `frame` follows (ADR 0027): the author does not
-    // have to predict whether a data source will arrive, and adding one later costs a binding.
+    // Templates come from `items`; `children` are the static items (ADR 0020). With no source the
+    // static items are the list — a table written once still has rows. With one, `mode` says who
+    // wins: `replace` (the default) lets the slot own the list, `append` keeps the static items and
+    // puts the slot's after them.
+    let layout: Layout = accrete.items.clone().unwrap_or_default().into();
     let source = use_source_id(&accrete).cloned();
-    let static_items: Vec<Arc<Accrete>> = if source.is_none() {
+    let mode = accrete.attrs.as_ref().and_then(|a| a.mode).unwrap_or_default();
+    let static_items: Arc<Vec<Arc<Accrete>>> = Arc::new(
         accrete
             .children
             .clone()
             .unwrap_or_default()
             .into_iter()
             .map(Arc::new)
-            .collect()
-    } else {
-        Vec::new()
-    };
+            .collect(),
+    );
     let slot = source.as_deref().map(|name| ctx.slot_for_list(name));
     let items: Memo<Arc<Vec<Arc<Accrete>>>> = {
         let slot = slot.clone();
-        let static_items = Arc::new(static_items);
+        let static_items = Arc::clone(&static_items);
         Memo::new(move |_| match &slot {
-            Some(slot) => slot.get(),
+            Some(slot) => {
+                let rows = slot.get();
+                if mode == Merge::Append {
+                    let mut merged: Vec<Arc<Accrete>> = (*static_items).clone();
+                    merged.extend(rows.iter().cloned());
+                    Arc::new(merged)
+                } else {
+                    rows
+                }
+            }
             None => Arc::clone(&static_items),
         })
     };

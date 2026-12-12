@@ -34,7 +34,7 @@ data:
       - gap
       - scrolly
     source: {slot: chat}
-    children:
+    items:
     - type: frame
       attrs:
         class:
