@@ -420,21 +420,37 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     };
 
     let layout: Layout = accrete.children.clone().unwrap_or_default().into();
-    // No slot = nothing to tile. A list channel without an address has no items, not one.
-    let Some(source) = use_source_id(&accrete).cloned() else {
-        return div()
-            .id(id.as_str())
-            .class(css.as_str())
-            .style(style.unwrap_or_default())
-            .into_any();
+    // A source means the slot owns the items and the children are item templates (`Layout`). No
+    // source means the children ARE the items — a table written once still has rows. That is the
+    // same "static today, dynamic tomorrow" rule `frame` follows (ADR 0027): the author does not
+    // have to predict whether a data source will arrive, and adding one later costs a binding.
+    let source = use_source_id(&accrete).cloned();
+    let static_items: Vec<Arc<Accrete>> = if source.is_none() {
+        accrete
+            .children
+            .clone()
+            .unwrap_or_default()
+            .into_iter()
+            .map(Arc::new)
+            .collect()
+    } else {
+        Vec::new()
     };
-    let slot = ctx.slot_for_list(&source);
+    let slot = source.as_deref().map(|name| ctx.slot_for_list(name));
+    let items: Memo<Arc<Vec<Arc<Accrete>>>> = {
+        let slot = slot.clone();
+        let static_items = Arc::new(static_items);
+        Memo::new(move |_| match &slot {
+            Some(slot) => slot.get(),
+            None => Arc::clone(&static_items),
+        })
+    };
 
     // Where the arrival positions live. A storage, not a signal: who minted which key is not
     // something anything subscribes to, and it has to outlive every render pass that reads it.
     let born = StoredValue::new(HashMap::<usize, String>::new());
     let keys: Memo<Arc<Vec<String>>> = Memo::new(move |_| {
-        let rows = slot.get();
+        let rows = items.get();
         let mut ks = Vec::new();
         born.update_value(|m| ks = tile_keys(&rows[..], m));
         Arc::new(ks)
@@ -581,8 +597,8 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     let follows = window.is_none();
 
     (move || -> AnyView {
-        // Subscribing to this one slot: writes to other keys do not re-run the container.
-        let _rows = slot.get();
+        // Subscribing to the item channel: a static table subscribes to nothing and renders once.
+        let _rows = items.get();
         let ks = keys.get();
         // Every item stays in the list; the window only decides which of them are ON it, so a
         // paged table keeps the state of the pages around it (that is why `pages` kept every row
@@ -610,7 +626,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                     // else. The lookup is a table read (key → position), not a scan.
                     let memo = Memo::new(move |_| {
                         let pos = *index.get().get(&k2)?;
-                        slot.get().get(pos).cloned()
+                        items.get().get(pos).cloned()
                     });
                     let rctx = lcx.clone();
                     let name = key;
