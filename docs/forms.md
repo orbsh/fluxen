@@ -116,10 +116,12 @@ and the outer loom does not know what the button is for. Turn any one of them of
 keeps working. That is what the framework's `Combobox` cannot do, and what "several behaviours, one control"
 buys here.
 
-One limit worth knowing: a suggestion list that floats *anchored* to the input cannot follow a slot today —
-`place: anchor` reads only its local toggle, and a `shown` channel on it is ignored with a warning. Slot-driven
-presence is `place: inline` (a list under the input) or `place: viewport` (an overlay). The anchor case is the
-one shape of this composition that still needs its own cell.
+The list floats anchored to the input: `panel` with `place: anchor` and `shown` is the cell that follows a
+slot while staying beside its trigger (ADR 0030). Opening is a write — the producer's, or a sink in the page —
+and every way out clears the slot: Esc, a click outside, and a press on the trigger. The body stays mounted
+while hidden, so the rows keep their scroll between openings. A press on the trigger while the float is
+closed does nothing on purpose: the page cannot conjure a value out of an empty slot, and a local "open
+anyway" bit would be the second state this cell exists to avoid.
 
 ## Where a value comes from
 

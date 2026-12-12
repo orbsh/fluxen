@@ -4,7 +4,8 @@
 //!
 //! ```text
 //!   place: inline                         takes layout, pushes the content below down (formerly fold)
-//!   place: anchor                         floats beside the trigger, the page does not move (formerly popup)
+//!   place: anchor                         floats beside the trigger, a local switch (formerly popup)
+//!   place: anchor + shown                 floats beside the trigger, follows that slot (autocomplete)
 //!   place: viewport + shown               covers the viewport, follows that slot (formerly layer)
 //!   place: viewport                       covers the viewport, a local switch (drawer)
 //! ```
@@ -13,10 +14,11 @@
 //! and a rewrite measured no gain. So the three implementations moved into this file as they were, as private functions beside `drawer_`:
 //!
 //! ```text
-//!   inline_   place: inline              —— one grid row: icon + header + body
-//!   anchor_   place: anchor              —— relatively positioned trigger + absolutely positioned float
-//!   overlay_  place: viewport + shown    —— inline geometry + "a non-empty slot means shown"
-//!   drawer_   place: viewport            —— edge-flush sidebar + mask click / Esc
+//!   inline_       place: inline            —— one grid row: icon + header + body
+//!   anchor_       place: anchor            —— relatively positioned trigger + absolutely positioned float
+//!   anchor_shown_ place: anchor + shown    —— the same float, a non-empty slot means open
+//!   overlay_      place: viewport + shown  —— inline geometry + "a non-empty slot means shown"
+//!   drawer_       place: viewport          —— edge-flush sidebar + mask click / Esc
 //! ```
 //!
 //! Function names take the words of the axes (inline / anchor / overlay), not the retired node names (fold / popup / layer):
@@ -43,17 +45,13 @@ use wasm_bindgen::JsCast;
 pub fn panel_(accrete: Panel, ctx: &Ctx, id: String) -> AnyView {
     let attrs = accrete.attrs.clone().unwrap_or_default();
     // The second axis is the channel's presence, not a separate enum (ADR 0030 §5): a panel that
-    // declares `shown` follows that slot wherever that is meaningful; without it, a local switch
-    // decides. `inline` reads only `shown.default` (its initial open state) and `anchor` reads
-    // nothing — a float is always a local switch, so a channel there is a frame error worth saying.
+    // declares `shown` follows that slot; without it, a local switch decides. `inline` reads only
+    // `shown.default` (its initial open state) — it is always in the flow, so there is no state to
+    // follow; the other two places read the slot.
     match (attrs.place, accrete.shown.is_some()) {
         (PanelPlace::Inline, _) => inline_(accrete, ctx, id, attrs),
-        (PanelPlace::Anchor, has_shown) => {
-            if has_shown {
-                tracing::warn!("panel {id}: anchor 不读 shown（浮层只认本地开关）");
-            }
-            anchor_(accrete, ctx, id, attrs)
-        }
+        (PanelPlace::Anchor, true) => anchor_shown_(accrete, ctx, id, attrs),
+        (PanelPlace::Anchor, false) => anchor_(accrete, ctx, id, attrs),
         (PanelPlace::Viewport, true) => overlay_(accrete, ctx, id, attrs),
         (PanelPlace::Viewport, false) => drawer_(accrete, ctx, id, attrs),
     }
@@ -205,6 +203,156 @@ fn anchor_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
             div()
                 .class("flex trigger")
                 .on(click, move |_| show.update(|s| *s = !*s))
+                .child(trigger_view),
+        )
+        .child(body_view)
+        .into_any()
+}
+
+/// Clear the slot that decides a panel's existence: the local assignment, or the node in a data slot.
+/// One function because "closing is emptying" is one rule for every `shown` cell (ADR 0012).
+fn clear_shown(ctx: &Ctx, local: &Option<String>, data: &Option<String>) {
+    if let Some(slot) = local {
+        ctx.slot_for_value(slot).set(None);
+    } else if let Some(src) = data {
+        ctx.slot_for_data(src).set(None);
+    }
+}
+
+/// Is the panel's area there? One rule, read from whichever plane the channel names.
+fn shown_now(
+    ctx: &Ctx,
+    local: &Option<String>,
+    data: &Option<String>,
+    inline: &Option<Value>,
+    path: &Option<String>,
+) -> bool {
+    !payload_is_empty(&read_payload(ctx, local, data, inline, path))
+}
+
+/// `place: anchor` with `shown`: the float whose existence follows a slot — the autocomplete popup.
+///
+/// The geometry is `anchor_`'s (the trigger stays in the flow, the body is absolutely positioned beside
+/// it, and `.open` on the root is the only switch `core.css` reads). What changes is who holds the
+/// switch: a non-empty bound slot means the float is there, so **opening is a write** (the producer's, or
+/// a sink in the page) and **closing clears the slot** — Esc, a click outside, or a press on the trigger.
+/// Clearing rather than hiding keeps ADR 0012's one state: with the slot empty the next write is
+/// necessarily a new value, so a same-value short circuit cannot block a reopen. A press on the trigger
+/// while the float is closed does nothing on purpose — the page cannot conjure a value out of an empty
+/// slot, and a local "open anyway" bit is the second state this cell exists to avoid.
+///
+/// The body stays mounted while hidden (`.popup > .body` is `display: none`), so a suggestion list keeps
+/// its rows and its scroll between openings instead of rebuilding on each one.
+fn anchor_shown_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
+    let ctx = ctx.clone();
+    let mut css = vec!["popup", "flex"];
+    use_common_css(&mut css, &accrete);
+    let base = css.join(" ");
+    let style = attrs.direction_style();
+    let dismiss = attrs.dismiss.unwrap_or(true);
+
+    let (local_slot, data_source, inline, path) = bind_slot(accrete.shown.as_ref());
+    let subs = accrete.children.clone().unwrap_or_default();
+    let trigger = subs.first().cloned();
+    let body = subs.get(1).cloned();
+    let root = NodeRef::<Div>::new();
+
+    // The two legs of closing, hung on window for the same reason `anchor_` hangs them there: the float
+    // is an overlay, so a click may land anywhere outside it. Both clear the slot; the trigger's own
+    // press closes too, and a press inside the subtree does not count as "outside".
+    {
+        let (c, l, d, i, p) = (
+            ctx.clone(),
+            local_slot.clone(),
+            data_source.clone(),
+            inline.clone(),
+            path.clone(),
+        );
+        let on_key = window_event_listener(keydown, move |ev| {
+            if ev.key() == "Escape" && shown_now(&c, &l, &d, &i, &p) {
+                clear_shown(&c, &l, &d);
+            }
+        });
+        let (c, l, d, i, p) = (
+            ctx.clone(),
+            local_slot.clone(),
+            data_source.clone(),
+            inline.clone(),
+            path.clone(),
+        );
+        let on_click = window_event_listener(click, move |ev| {
+            if !dismiss || !shown_now(&c, &l, &d, &i, &p) {
+                return;
+            }
+            let inside = root
+                .get_untracked()
+                .zip(ev.target().and_then(|t| t.dyn_into::<web_sys::Node>().ok()))
+                .map(|(el, target)| el.contains(Some(&target)))
+                .unwrap_or(false);
+            if !inside {
+                clear_shown(&c, &l, &d);
+            }
+        });
+        on_cleanup(move || {
+            on_key.remove();
+            on_click.remove();
+        });
+    }
+
+    let trigger_view = {
+        let ctx = ctx.clone();
+        move || match &trigger {
+            Some(t) => render_accrete(&ctx, t),
+            None => ().into_any(),
+        }
+    };
+    let body_view = {
+        let ctx = ctx.clone();
+        move || match &body {
+            Some(b) => div()
+                .class("flex body")
+                .child(render_accrete(&ctx, b))
+                .into_any(),
+            None => ().into_any(),
+        }
+    };
+
+    // The switch, read from the slot: `.open` on the root is all `core.css` needs. A press on the trigger
+    // closes an open float and does nothing to a closed one (opening is a write, and only the page can).
+    let open_class = {
+        let (c, l, d, i, p) = (
+            ctx.clone(),
+            local_slot.clone(),
+            data_source.clone(),
+            inline.clone(),
+            path.clone(),
+        );
+        move || {
+            if shown_now(&c, &l, &d, &i, &p) {
+                format!("{base} open")
+            } else {
+                base.clone()
+            }
+        }
+    };
+    let press = {
+        let (c, l, d, i, p) = (ctx, local_slot, data_source, inline, path);
+        move |_| {
+            if shown_now(&c, &l, &d, &i, &p) {
+                clear_shown(&c, &l, &d);
+            }
+        }
+    };
+
+    div()
+        .id(id)
+        .class(open_class)
+        .style(style)
+        .node_ref(root)
+        .child(
+            div()
+                .class("flex trigger")
+                .on(click, press)
                 .child(trigger_view),
         )
         .child(body_view)

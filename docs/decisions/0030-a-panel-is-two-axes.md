@@ -20,21 +20,24 @@ cannot hear the button that should open it.
   the page down), and the only cure is a warning every author must be told about; a channel that is
   absent cannot be misused.
 
-Those are four cells. Three existed; the fourth — `viewport` with a local switch — is the drawer,
-and it is now spelled. A frame says `panel` and `place`, plus `shown` when something else decides;
-which of the four it gets is a consequence, not a vocabulary choice. `inline` and `anchor` are
-always local switches: `inline` reads `shown.default` for its initial state and `anchor` reads
-nothing (a float that appears because a slot changed is a different component's job).
+Those are five cells. Three existed; the fourth — `viewport` with a local switch — is the drawer,
+and it is now spelled; the fifth — `anchor` with `shown` — landed on 2026-12-12, when a composed
+autocomplete needed a float whose existence the producer decides. A frame says `panel` and `place`,
+plus `shown` when something else decides; which cell it gets is a consequence, not a vocabulary
+choice. `inline` is in the flow, so it has no state to follow and reads only `shown.default` (its
+initial open state). The two floats both read the channel when it is declared: `anchor` keeps the
+trigger in place and lets the slot decide whether the body is there, `viewport` covers the page.
 
 ## The read channel is called `shown`
 
-The modal cell reads one address: while the slot holds anything the panel exists, and dismissing
+The slot-driven cells read one address: while the slot holds anything the panel exists, and
+closing (`dismiss` for the modal, Esc / a click outside / a press on the trigger for the float)
 clears it. That address is not the body — the body is `children`, a bound `frame` of its own when
 the content is data — so it is not named `source`. `source` means "the value this node draws"; here
 the value is the panel's own existence, and a page that wants both binds the same slot twice with
 two words: `panel(shown: s) > frame(source: s)`. One address per node, and composition for the
-second. A local toggle ignores the channel, `viewport` + `bound` clears it to close, and `anchor`
-warns when it is set (a float has no slot-driven cell).
+second. A local switch ignores the channel; both slot-driven cells clear it to close, and neither
+invents a second masked state.
 
 ## The three names are gone from the vocabulary
 
