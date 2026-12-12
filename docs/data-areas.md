@@ -85,12 +85,13 @@ Children are not drawn — the module owns its own render loop and input events.
 
 ## loom — a field aggregator, not a content container
 
-`loom` has no `source` and no `items`. Its children are written statically and walked once at mount (`collect`).
+`loom` has no `items`. Its children are written statically and walked once at mount (`collect`); a `source` fills the values of those fields but never their structure (ADR 0064).
 
 - Fields are named by their own `tag`; a field is an `input` or a `picker` with a `tag`. The loom's own `tag` names *this loom* inside its parent, which is what makes nesting a single key instead of a flattened object (`outer > inner(tag: mention) > input(tag: q)` packs `mention`, not `q`).
 - Initial values belong to the field nodes: `source.default`, packed into the shape the field's own `kind` names — a number field packs a number or `null` (unset, not zero), a switch packs `false`, anything else packs `""`. The loom does not override them; it collects them.
-- `refresh` publishes the packed object at mount, so an outer loom can pack an inner one before anything is typed in it.
-- It cannot dispatch a slot's tree into its children. Content is not data-driven here: a loom is where a group of fields is packed and sent (`sink`, `attrs.submit`), not an area that displays one.
+- `loom.source` is an **object slot**, distributed by `tag` at every level: a field takes `object[field.tag]`, a nested loom takes `object[loom.tag]` and distributes that sub-object the same way. A slot value wins over `source.default`, so the same field carries a prefill (the slot, written before the form is used) and a live value (the slot, written while it is on screen). With no source declared, no effect is created and nothing is subscribed.
+- `refresh` publishes the packed object at mount, so an outer loom can pack an inner one before anything is typed in it — and again after each distribution.
+- It cannot dispatch a slot's tree into its children. Structure is not data-driven here: a frame replaces content, a loom fills values. The uplink is `sink` + `attrs.submit`; the source is a downlink only.
 
 ## Choosing
 

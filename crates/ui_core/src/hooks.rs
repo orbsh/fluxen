@@ -229,6 +229,12 @@ pub struct LoomState {
     /// The parent's signal this loom's own packed object lands in (keyed by
     /// its `tag`, or its `id`). None for a top-level loom.
     pub mirror: Option<RwSignal<Value>>,
+    /// This loom's own key in its parent's packed object (its `tag`), when it has one. A `source`
+    /// object is cut by these keys on the way down (ADR 0064).
+    pub key: Option<String>,
+    /// The object slot this loom declared itself. `None` means it takes the nearest one above it,
+    /// or nothing at all.
+    pub source: Option<crate::ctx::ValueSlot>,
 }
 
 impl LoomState {
@@ -569,6 +575,8 @@ mod tests {
                     id: None,
                     parent,
                     mirror: None,
+                    key: None,
+                    source: None,
                 })
             };
             let outer = loom(Some(1), Some("out"), None);

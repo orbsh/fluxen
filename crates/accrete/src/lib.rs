@@ -769,6 +769,12 @@ pub struct Loom {
     pub attrs: Option<LoomAttr>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sink: Option<Sink>,
+    /// An object slot whose values fill this loom's fields, one level at a time (ADR 0064): a field
+    /// takes the value under its own `tag`, a nested loom takes the sub-object under its `tag`. It
+    /// carries values, never structure — `children` stay the static shape they are. Absent = the
+    /// fields keep their `source.default` and the loom writes nothing back to any slot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<Source>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub children: Option<Vec<Accrete>>,
 }

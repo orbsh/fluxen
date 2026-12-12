@@ -83,12 +83,13 @@ children 不参与绘制——模块拥有自己的渲染循环与输入事件�
 
 ## loom——字段聚合器，不是内容容器
 
-`loom` 没有 `source`，也没有 `items`。它的 children 静态写死，挂载时被 `collect` 走一遍。
+`loom` 没有 `items`。它的 children 静态写死，挂载时被 `collect` 走一遍；`source` 只填这些字段的**值**，从不改它们的关系（ADR 0064）。
 
 - 字段由自己的 `tag` 命名；字段是带 `tag` 的 `input` 或 `picker`。loom 自己的 `tag` 命名的是"这个 loom 在父级里的名字"，所以嵌套打包成一个 key 而不是摊平的对象（`outer > inner(tag: mention) > input(tag: q)` 打包出 `mention`，不是 `q`）。
 - 初值属于字段节点：字段自身的 `source.default`，按字段 `kind` 打包——数字字段打包数字或 `null`（未设置，不是零），开关打包 `false`，其余打包 `""`。loom 不覆盖它们，只收集。
-- `refresh` 在挂载时发布打包对象，所以外层 loom 在什么都没输入时也能打包内层。
-- 它不能把 slot 的树分派进 children。这里的内容不是数据驱动的：loom 是一组字段被打包外发的地方（`sink`、`attrs.submit`），不是显示内容的地方。
+- `loom.source` 是一个**对象槽**，按 `tag` 逐层分发：字段取 `object[field.tag]`，嵌套 loom 取 `object[loom.tag]` 再按同一规则分发子对象。槽里的值压过 `source.default`，所以同一个字段既承载预填（表单使用前写的槽）也承载活值（表单在屏幕上时写的槽）。没有声明 source 时不创建 effect、不订阅信号。
+- `refresh` 在挂载时发布打包对象，所以外层 loom 在什么都没输入时也能打包内层——每次分发之后同样再发布一次。
+- 它不能把 slot 的树分派进 children。这里结构不是数据驱动的：frame 替换内容，loom 填充值。上行是 `sink` + `attrs.submit`，source 只是下行。
 
 ## 怎么选
 

@@ -106,6 +106,52 @@ fn collect(node: &Accrete, out: &mut Vec<Field>) {
     }
 }
 
+/// One loom's share of a source object (ADR 0064): the loom that declared the source takes the
+/// object whole; a nested loom takes the sub-object under its own `tag`.
+fn share(state: &LoomState, value: &Value) -> Option<Value> {
+    if state.source.is_some() {
+        return Some(value.clone());
+    }
+    let key = state.key.as_deref()?;
+    value.get(key).cloned()
+}
+
+/// Push an object into a loom's fields, key by key: a field takes the value under its own `tag`, a
+/// nested loom takes the sub-object under its `tag` and pushes it down in turn.
+fn distribute(state: &Arc<LoomState>, value: &Value) {
+    let Some(map) = value.as_object() else {
+        return;
+    };
+    for field in &state.fields {
+        if let Some(v) = map.get(&field.name) {
+            field.sig.set(v.clone());
+        }
+    }
+    for child in state.children.get_value() {
+        // A loom that declared its own source reads that address, not this object.
+        if child.source.is_some() {
+            continue;
+        }
+        if let Some(sub) = share(&child, value) {
+            distribute(&child, &sub);
+        }
+    }
+    refresh(state);
+}
+
+/// The nearest loom above this one that declared a `source`: a nested loom reads the same address
+/// its enclosing loom reads, cut by tags on the way down (ADR 0064).
+fn inherited_source(state: &Arc<LoomState>) -> Option<crate::ctx::ValueSlot> {
+    let mut cur = state.parent.clone();
+    while let Some(s) = cur {
+        if let Some(slot) = s.source {
+            return Some(slot);
+        }
+        cur = s.parent.clone();
+    }
+    None
+}
+
 /// A loom packs a group of fields into one object and sends it (ADR 0032).
 /// It owns two things: where the packed object goes (`sink`) and when it leaves
 /// (`attrs.submit`). Fields are named by their own `tag`; the loom's `id` is
@@ -133,6 +179,12 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
 
     let attrs = accrete.attrs.clone().unwrap_or_default();
     let sends = attrs.sends;
+    // ADR 0064: the object slot this loom declared (values, not structure).
+    let declared = accrete
+        .source
+        .as_ref()
+        .and_then(|b| b.slot.as_ref())
+        .map(|name| ctx.slot_for_value(name));
     let state = Arc::new(LoomState {
         fields,
         modes: attrs.submit.clone(),
@@ -145,6 +197,8 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
         id: node_id,
         parent: parent.clone(),
         mirror,
+        key: loom_key(&accrete.tag),
+        source: declared,
     });
     // A nested loom joins its parent's list, so a reset can travel down the tree a pack travels up.
     if let Some(p) = &parent {
@@ -161,6 +215,23 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
     // Publish the initial object: an outer loom must be able to pack this one
     // before anything was typed in it.
     refresh(&state);
+
+    // ADR 0064: fill from the object slot, at mount and whenever it is written. No source anywhere
+    // above = no effect and no subscription — the fields keep their defaults, nothing is paid for.
+    if let Some(slot) = state.source.or_else(|| inherited_source(&state)) {
+        let filled = Arc::clone(&state);
+        ctx.owner.with(|| {
+            Effect::new(move |_| {
+                let Some(value) = slot.get() else {
+                    return;
+                };
+                let Some(mine) = share(&filled, &value) else {
+                    return;
+                };
+                distribute(&filled, &mine);
+            });
+        });
+    }
 
     // Inject and clone down: fields and nested looms read their loom from
     // the ctx they were rendered with, so ownership does not depend on timing.
