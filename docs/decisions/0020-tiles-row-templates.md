@@ -1,43 +1,46 @@
 # 0020 — Tiles row templates
 
-Status: **Accepted** (2026-10-28), written down after the fact (existing code behaviour, documented; this ADR changes no code). **The node name has changed from `rack` to `tiles`, and the template field from `item` to `children`** (ADR 0031 §4: `window` says how many rows are shown, `step` says who advances); `fold`, `pages` and `table` do not exist either.
+Status: **Accepted** (2026-10-28), **revised 2026-12-12**: the template field moved from `children` to `items`, `children` became the static items, and `attrs.mode` (`replace` | `append`) was added. The node name is `tiles` (ADR 0031 §4); `rack`, `pages`, `table` and `fold` do not exist.
 
 ## Context
 
 `tiles`' row template is the repo's only mechanism for "one layout reused by every row", and it was undocumented — it existed only in `crates/ui_core/src/components/tiles.rs` and the example yaml. ADR 0019 (grab/dock) treats it as a key premise (a template cannot carry a row's data), so it is recorded on its own here, lest the next person guess: is it "a kind of template", "a shell that may carry a skeleton", or "rows inserted into a slot"?
 
-By the code as it stands, the answer is half of the second: **a shell, and only a shell**.
+By the code as it stands, the answer is the second: **a shell, and only a shell**.
 
-## The decision (the mechanism, section by section, as the code stands)
+## The decision (the mechanism, section by section)
 
-1. **Shape**: `tiles.children: Option<Vec<Accrete>>` — a list of **ordinary nodes**, not a special type. It has nothing to do with the root variant `template` (`Accrete::template { name, data }`, ADR 0006's pure slot substitution); the two "templates" must not be confused.
+1. **Shape**: two fields, two jobs. `tiles.items: Option<Vec<Accrete>>` — the **row templates**: a list of ordinary nodes, not a special type. `tiles.children: Option<Vec<Accrete>>` — the **static items**: one node per item, drawn as it is. Neither is the root variant `template` (`Accrete::template { name, data }`, ADR 0006's pure slot substitution); the two "templates" must not be confused.
 
-2. **Loading** (`impl From<Vec<Accrete>> for ItemContainer`): walk the list; a node with `attrs.selector` goes into the index (the key is that selector); a node without a selector is the **default**, and with several defaults **the later overrides the earlier** (the earlier one is dropped, no error). Empty or field absent = no template.
+2. **Loading the templates** (`impl From<Vec<Accrete>> for Layout`): walk `items`; a node with `attrs.selector` goes into the index (the key is that selector); a node without a selector is the **default**, and with several defaults **the later overrides the earlier** (the earlier one is dropped, no error). Empty or field absent = no template.
 
-3. **Choosing** (`ItemContainer::select`): the row node looks itself up with its **own** `attrs.selector` (`Classify::get_selector` → `attrs.selector`); a miss falls back to the default; no default either → **no template**, the row node goes straight to `render_accrete`.
+3. **Choosing** (`Layout::select`): the row node looks itself up with its **own** `attrs.selector` (`Classify::get_selector` → `attrs.selector`); a miss falls back to the default; no default either → **no template**, the row node goes straight to `render_accrete`.
 
-4. **Substitution**: the matched template is **cloned** first (`select` returns a clone, one per row, so rows share no mutable state), then `template.set_children(vec![row])`, then the template is rendered. So everything on the template **except `children`** is kept — the type, `attrs` (class/selector), and that type's own non-children fields (e.g. `window`/`step`) — while `children` is replaced whole by **exactly one** row node.
+4. **Substitution**: the matched template is **cloned** first (`select` returns a clone, one per row, so rows share no mutable state), then `template.set_children(vec![row])`, then the template is rendered. So everything on the template **except `children`** is kept — the type, `attrs` (class/selector), and that type's own non-children fields — while `children` is replaced whole by **exactly one** row node.
 
-5. **Depth lives in the row, not the template**: a row node may be a subtree of any depth; several things in one row (text, grab, an icon) must sit **inside the row node** (the row is itself a `frame`). The template layer carries no internal layout structure.
+5. **Depth lives in the row, not the template**: a row node may be a subtree of any depth; several things in one row (text, an icon, a nested table) must sit **inside the row node**. The template layer carries no internal layout structure.
 
-6. **Row identity belongs to the row**: `tiles`' keyed diff uses the row node's `id` (falling back to `#{idx}`), independent of the template — an `id` on the template does not become row identity, and a template exists only once in the template array, so it should not carry identity anyway.
+6. **Row identity belongs to the row**: the keyed diff uses the row node's `id`, falling back to a position-born `#{idx}` that sticks to the item's identity — independent of the template. An `id` on the template does not become row identity.
 
-7. **Pitfall: a leaf type as a template silently swallows the row**. `set_children` is generated by the macro from the struct's fields (`accrete_macro/src/ops.rs`): only a type with a `children` field really writes `self.children = Some(...)`; `text`/`input`/`button`/`image`/`path` have no such field, and for them the method is a **no-op**. So a leaf type used as a template renders as "the shell appears, the inside is blank", with no error and no warning. A template must be a container with `children`.
+7. **Pitfall: a leaf type as a template silently swallows the row**. `set_children` is generated by the macro from the struct's fields (`accrete_macro/src/ops.rs`): only a type with a `children` field really writes `self.children = Some(...)`; `text`/`input`/`button`/`image`/`path` have no such field, and for them the method is a **no-op**. A leaf template renders as "the shell appears, the inside is blank", with no error and no warning. A template must be a container with `children`.
 
-8. **No other container works this way**: `fold`'s fold header, `pages`' id dictionary (ADR 0010) and the `table` family each had their own row structure at the time; none of `fold`/`pages`/`table` exists today (ADR 0030, 0031 §4), and row structure is only the `tiles` + `entry` path.
+8. **The two lists, and `mode`**: with no `source`, `children` are the list — a table written once still has rows. With a `source`, `attrs.mode` decides: `replace` (absent, the default) means the slot's items are the list and `children` take no part; `append` keeps the static items first and the slot's after them, in that order.
 
-Example: the `tiles` in `examples/yaml/01.chat_layout.yaml` has two templates — a `frame` with `selector: ask` (right-aligned, accent) and a default `frame` without a selector (left-aligned); a row node's own selector decides which bubble it lands in.
+9. **The merge is derived while rendering, never written into the slot.** `tiles` folds `children` and the slot into one memo and reads keys, `window` and `step` off that memo. Nothing is preloaded into the slot. A renderer that seeded the slot with `children` would have to carry a "this part was mine" mark across every later write, every redraw and every replay — and it cannot: a second writer (or the page replacing the list) cannot tell preloaded rows from real ones, and each redraw appends the static rows again. Reading both sources at render time has no state to reconstruct, and a static item's key is stable because it is born from the item's own identity, not from an insertion.
+
+Example: the `tiles` in `examples/yaml/01.chat_layout.yaml` has two templates on `items` — a `frame` with `selector: ask` (right-aligned, accent) and a default `frame` without a selector (left-aligned); a row node's own selector decides which bubble it lands in.
 
 ## Consequences
 
-- "A template can carry its own layout" does not hold: a fixed heading inside the shell with rows following it is out of reach — the shell's `children` is replaced whole. The answer is either to carry that layer on the row node itself, or to put the fixed part in a sibling node of `tiles`.
+- A fixed part inside the shell is reachable now, and it is the **other field**: `children` is content, `items` is the shell. Showing both at once is `mode: append`; replacing one with the other is the default. No marker syntax is needed, because the fields already say which is which.
 - A template mistaken for a leaf type gives no feedback; this is where a gate is most needed: assert that every row template's type has a `children` field (the macro's information is known at compile time, and at runtime `borrow_children()` returning `Some` is the same test).
 - Reuse stops at the shell: each row's internal structure travels with the row. For a feed where every row differs anyway there is no extra cost; for a column of identical simple rows it is a little fatter than the ideal shape.
+- The list is one list at render time, two lists on the wire. A reader of the slot sees only the source's rows; a producer that needs the whole list on the data plane writes the static rows into the slot itself rather than expecting the renderer to preload them.
 
 ## The alternatives, explicitly not done
 
 Criteria, not a record of history (no trade-off was written down at the time):
 
 - **Leave a placeholder in the template and fill the row into it**: that reinvents an addressing syntax for "where the row goes" (which placeholder, may there be several slots, how a slot is told apart from a `source` slot), whereas the rule today is one line — the template's `children` is the row. One syntax less, one convention more.
-- **A template may carry `children` and rows append after them**: the shell could have fixed content of its own, but "which parts are fixed and which are rows" loses its criterion at once: either everything is an append (and the template is a pure shell), or markers are needed (back to the previous point).
+- **One list for both roles** (static content and rows sharing `children`): rejected while the template lived on `children`, because "which parts are fixed and which are rows" loses its criterion at once — either everything is an append, or markers are needed. The revision is not a reversal of that judgement but its consequence: the roles became two fields, so the criterion is the field, and `mode` says only what happens when both are present.
 - **Define a dedicated type for a row template**: a new accrete variant serving only `tiles`, whose only content is "any container" — which copies every container type once.

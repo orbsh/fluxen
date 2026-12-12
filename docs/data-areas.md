@@ -1,14 +1,24 @@
 # Data areas: what a container draws, and from where
 
-A node can be given content two ways: `children`, written where the node is written, and a `source`, an address whose value arrives from outside. Five containers do different things with those two, and the differences are not arbitrary — each one answers "what happens before any data arrives" differently. This document is the map; the authorities are the doc comments in `crates/ui_core/src/components/`.
+A node can hold content in four places: `children` (static content or static items), `items` (row templates), a `source` (an address whose value arrives from outside), and `source.default` (a literal for value-bearing nodes). The containers differ in which of those they take and what happens when a source arrives. This document is the map; the authorities are the doc comments in `crates/ui_core/src/components/` and ADR 0020.
 
-## The two inputs
+## The four inputs
 
-    children          nodes written at the call site
+    children          nodes written at the call site: content, or the items themselves
+    items             row templates (`Layout`): a shell per `selector`, one default (ADR 0020)
     source            {slot: "a.b"} — an address; the world writes the value
     source.default    a literal, for nodes whose source is data rather than a tree
 
-`source.default` matters for `addon`, `loom`'s fields, and value-bearing nodes (`text`, `image`). It is *not* the same as children: a default is a value of the node's own kind, children are a subtree.
+`items` exists only on `tiles` and `tree` — the two containers that draw a list of rows. `source.default` matters for `addon`, `loom`'s fields, and value-bearing nodes (`text`, `image`); it is a value of the node's own kind, not a subtree.
+
+## mode — who owns the area when both are present
+
+`frame`, `tiles` and `tree` all carry `attrs.mode`:
+
+    replace (absent)   a source with content owns the area; the static side takes no part
+    append             the static side first, the source's content after it, in that order
+
+`replace` is what every container did before there was a choice. The merge is computed while rendering, never by writing the static side into the slot: the slot is the data plane, and a renderer that preloaded it could not tell its own rows from the world's on the next write or replay (ADR 0020 §9).
 
 ## frame — children are the default content
 
@@ -17,6 +27,7 @@ A node can be given content two ways: `children`, written where the node is writ
     bind.value.slot   slot has a value → draw the tree in the slot (with one fade in and out),
                       slot empty → draw children (the default content)
     no source         draw children
+    attrs.mode        `append` draws the bound tree AND the children; absent means the rule above
 
 And it states why there is only one such component:
 
@@ -26,17 +37,19 @@ And it states why there is only one such component:
 
 A local value that is not a tree logs a warning and falls through to the far side (`both`) or to the children.
 
-## tiles — children are the items, or their templates
+## tiles — children are the items, items are the templates
 
 `tiles` is a list container: `fields` projects each item into cells, `header` names the columns, `window`/`step` decide how many items are on stage and what advances them.
 
-Two sources of items, one list:
+One list, three inputs:
 
-    source present    the slot owns the items; `children` are item templates (`Layout`), indexed
-                      by `selector`, with one default template for items that match none
-    no source         the children ARE the items — one child, one item
+    children          the static items — one child, one item
+    items             the row templates: a shell per `selector`, indexed; one default for rows
+                      that match none
+    source            a list slot; `mode` decides whether it replaces the static items or
+                      follows them
 
-Until 2026-12-12 the second row did not exist: a `tiles` without an address drew nothing ("a list channel without an address has no items, not one"). That made a static table impossible without a slot, which is the same prediction the `frame` comment rejects. Now a table written once has rows:
+With no source the static items are the list, so a table written once has rows:
 
 ```python
 h.tiles(
@@ -48,18 +61,19 @@ h.tiles(
 )
 ```
 
-Details that hold in both modes:
+Details that hold in every combination:
 
 - Every item has a key: the item's own `id`, or a position-born `#n` that sticks to the item's identity (`tile_keys`). Selection, removal and stepping address keys, never positions.
 - `fields[].key` matches a cell by its `selector`; a cell whose children are all `entry` nodes becomes nested rows (`entry_rows`, one level deeper per nesting).
 - `window`/`step` are built on keys, so they work on static items too: a fixed list can be paged or rotated.
 - `--tile-fields` carries the track list (`fields[].width`, `align` positions the cell inside it), so the header and the body cannot drift apart.
+- A template is a container: its `children` is replaced whole by the row. A leaf type as a template renders an empty shell with no warning (ADR 0020 §7).
 
-Adding a source later turns the same node into a live list; the children become templates at that point, which is why a static table writes plain cells and a live one writes selector-marked cells.
+Adding a source later does not reshape the node: the static items stay, the templates stay in `items`, and `mode` says whether the slot replaces them (`replace`) or follows them (`append`). A row that needs a selector-marked cell is a live row; a static table can write plain cells.
 
-## tree — the same shape, still slot-only
+## tree — the same shape
 
-`tree` also returns an empty div without a source (`use_source_id` → `None` → empty), and its children are row templates. It is the same "no address, no items" choice `tiles` just lost, for the same reason it was wrong there: a static tree is a legitimate page. The change is not made yet; this paragraph is the record that it is a choice, not a law.
+`tree` takes the same three inputs: `children` are the static roots (a row's `id` is its path, `a/b`, so nesting is the prefix), `items` are the row templates, and `source` is the list slot the rows may come from. Without a source the static roots are the tree; with one, `mode` decides between replacing and appending. Every structural gesture leaves as one uplink on `sink` (`{op: "move" | "delete" | "check", ...}`).
 
 ## addon — another interface, not another data area
 
@@ -71,7 +85,7 @@ Children are not drawn — the module owns its own render loop and input events.
 
 ## loom — a field aggregator, not a content container
 
-`loom` has no `source`. Its children are written statically and walked once at mount (`collect`).
+`loom` has no `source` and no `items`. Its children are written statically and walked once at mount (`collect`).
 
 - Fields are named by their own `tag`; a field is an `input` or a `picker` with a `tag`. The loom's own `tag` names *this loom* inside its parent, which is what makes nesting a single key instead of a flattened object (`outer > inner(tag: mention) > input(tag: q)` packs `mention`, not `q`).
 - Initial values belong to the field nodes: `source.default`, packed into the shape the field's own `kind` names — a number field packs a number or `null` (unset, not zero), a switch packs `false`, anything else packs `""`. The loom does not override them; it collects them.
@@ -81,7 +95,7 @@ Children are not drawn — the module owns its own render loop and input events.
 ## Choosing
 
     structural layout, maybe later a bound subtree    frame
-    a list of items, static or from a slot            tiles
-    a tree of items, from a slot                      tree (no static mode yet)
+    a list of items, static, templated or from a slot tiles
+    a tree of rows, static or from a slot             tree
     its own render loop (chart, 3D, editor)           addon
     fields to pack and send                           loom

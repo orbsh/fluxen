@@ -1,14 +1,24 @@
 # 数据区：容器画什么，从哪里来
 
-一个节点获得内容有两条路：`children`，写在节点书写处；`source`，一个地址，值从外部到达。五个容器对这两者的处理不同，而且这些差异不是任意的——每一个都在回答"数据到达之前画什么"。这份文档是那张地图；权威是 `crates/ui_core/src/components/` 里的文档注释。
+一个节点放内容有四个位置：`children`（静态内容或静态行）、`items`（行模板）、`source`（一个地址，值从外部到达）、`source.default`（带值节点的字面初值）。各容器的区别在于它接受其中哪几个，以及 source 到达时怎么处理。这份文档是那张地图；权威是 `crates/ui_core/src/components/` 里的文档注释与 ADR 0020。
 
-## 两个输入
+## 四个输入
 
-    children          书写处直接给出的节点
+    children          书写处直接给出的节点：内容，或者 item 本身
+    items             行模板（`Layout`）：按 `selector` 一壳一份，外加一个默认（ADR 0020）
     source            {slot: "a.b"}——一个地址，世界往那里写值
     source.default    字面初值，用于 source 是"数据"而非"树"的节点
 
-`source.default` 对 `addon`、`loom` 的字段、以及带值的节点（`text`、`image`）有意义。它不等于 children：default 是节点自己 kind 的值，children 是一棵子树。
+`items` 只出现在 `tiles` 与 `tree` 上——只有这两个容器画行列表。`source.default` 对 `addon`、`loom` 的字段、以及带值的节点（`text`、`image`）有意义；它是节点自己 kind 的值，不是一棵子树。
+
+## mode——两者都在时谁拥有这块区域
+
+`frame`、`tiles`、`tree` 都带 `attrs.mode`：
+
+    replace（缺省）  有内容的 source 拥有这块区域，静态那侧不参与
+    append           静态那侧在前，source 的内容接在后面，顺序如此
+
+`replace` 是所有容器在有选择之前的行为。合并发生在渲染期，绝不通过把静态侧写进 slot 实现：slot 是数据平面，预置过的渲染器在下一次写入或重放时分不清哪些行是自己放的（ADR 0020 §9）。
 
 ## frame——children 就是默认内容
 
@@ -17,6 +27,7 @@
     bind.value.slot   slot 有值 → 画 slot 里的树（带一次淡入淡出），
                       slot 为空 → 画 children（默认内容）
     没有 source        画 children
+    attrs.mode        `append` 时画绑定树外加 children；缺省就是上面两条
 
 也写明了为什么只有一个这样的组件：
 
@@ -26,17 +37,17 @@
 
 本地值不是树时会打一条 warning，然后落到远侧（`both`）或 children。
 
-## tiles——children 就是 items，或者它们的模板
+## tiles——children 是 items，items 是模板
 
 `tiles` 是列表容器：`fields` 把每个 item 投影成单元格，`header` 给列命名，`window`/`step` 决定台上放几个 item、由谁推进。
 
-一个列表，两个来源：
+一张列表，三个输入：
 
-    有 source    slot 拥有 items；`children` 是 item 模板（`Layout`），按 `selector` 索引，
-                 另有一个默认模板给匹配不上的 item
-    无 source    children 就是 items——一个 child 一个 item
+    children          静态 items——一个 child 一个 item
+    items             行模板：按 `selector` 索引的壳，另有一个默认给匹配不上的行
+    source            列表 slot；由 `mode` 决定它替换静态 items 还是接在它们后面
 
-2026-12-12 之前第二行不存在：没有地址的 `tiles` 什么都不画（"a list channel without an address has no items, not one"）。这让静态表格必须借助 slot，而 `frame` 的注释恰好把这种"预判"判为错误。现在一次写好的表格有行：
+没有 source 时静态 items 就是列表，所以一次写好的表格有行：
 
 ```python
 h.tiles(
@@ -48,18 +59,19 @@ h.tiles(
 )
 ```
 
-两种模式下都成立的细节：
+任何组合下都成立的细节：
 
 - 每个 item 都有 key：item 自己的 `id`，或者按位置出生、之后跟着 item 身份的 `#n`（`tile_keys`）。选择、移除、步进都寻址 key，从不寻址位置。
 - `fields[].key` 按单元格的 `selector` 匹配；某个单元格的孩子全是 `entry` 时，它变成更深一层的行（`entry_rows`，每嵌套一层深一行）。
 - `window`/`step` 建在 key 上，所以对静态 items 同样有效：固定列表也能分页或轮播。
 - `--tile-fields` 承载轨道表（`fields[].width`，`align` 决定格子在轨道里的位置），表头与表体因此不会漂开。
+- 模板必须是容器：它的 `children` 会被行整段替换。叶子类型当模板会画出空壳且不警告（ADR 0020 §7）。
 
-之后再加 source，同一个节点就变成活列表；那一刻 children 转为模板——所以静态表格写素格子，活的表格写带 selector 的格子。
+之后再加 source 不会改变节点的形状：静态 items 留着，模板留在 `items`，`mode` 说明 slot 是替换它们（`replace`）还是接在后面（`append`）。需要带 selector 格子的行是活行；静态表格写素格子即可。
 
-## tree——同样的形状，仍然只认 slot
+## tree——同样的形状
 
-`tree` 在没有 source 时也返回空 div（`use_source_id` → `None` → 空），它的 children 是行模板。这正是 `tiles` 刚刚取消的那个"没有地址就没有 item"的选择，理由也一样：静态树是合法的页面。这个改动还没做；这一段是记录——它是一个选择，不是定律。
+`tree` 接受同样的三个输入：`children` 是静态根（行的 `id` 就是它的路径 `a/b`，嵌套就是前缀），`items` 是行模板，`source` 是行可能来自的列表 slot。没有 source 时静态根就是这棵树；有 source 时由 `mode` 决定替换还是追加。所有结构操作都以一条 uplink 离开（`sink` 上的 `{op: "move" | "delete" | "check", ...}`）。
 
 ## addon——另一种接口，不是另一种数据区
 
@@ -71,7 +83,7 @@ children 不参与绘制——模块拥有自己的渲染循环与输入事件�
 
 ## loom——字段聚合器，不是内容容器
 
-`loom` 没有 `source`。它的 children 静态写死，挂载时被 `collect` 走一遍。
+`loom` 没有 `source`，也没有 `items`。它的 children 静态写死，挂载时被 `collect` 走一遍。
 
 - 字段由自己的 `tag` 命名；字段是带 `tag` 的 `input` 或 `picker`。loom 自己的 `tag` 命名的是"这个 loom 在父级里的名字"，所以嵌套打包成一个 key 而不是摊平的对象（`outer > inner(tag: mention) > input(tag: q)` 打包出 `mention`，不是 `q`）。
 - 初值属于字段节点：字段自身的 `source.default`，按字段 `kind` 打包——数字字段打包数字或 `null`（未设置，不是零），开关打包 `false`，其余打包 `""`。loom 不覆盖它们，只收集。
@@ -80,8 +92,8 @@ children 不参与绘制——模块拥有自己的渲染循环与输入事件�
 
 ## 怎么选
 
-    结构布局，之后可能绑子树    frame
-    item 列表，静态或来自 slot   tiles
-    item 树，来自 slot           tree（还没有静态模式）
-    自有渲染循环（图表、3D、编辑器）  addon
-    要打包外发的字段              loom
+    结构布局，之后可能绑子树        frame
+    item 列表：静态、模板化或来自 slot   tiles
+    行树：静态或来自 slot            tree
+    自有渲染循环（图表、3D、编辑器）   addon
+    要打包外发的字段                loom
