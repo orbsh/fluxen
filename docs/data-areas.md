@@ -94,6 +94,8 @@ Children are not drawn — the module owns its own render loop and input events.
 - `refresh` publishes the packed object at mount, so an outer loom can pack an inner one before anything is typed in it — and again after each distribution.
 - It cannot dispatch a slot's tree into its children. Structure is not data-driven here: a frame replaces content, a loom fills values. The uplink is `sink` + `attrs.submit`; the source is a downlink only.
 
+The field side — what a field can be, where its value comes from, and what leaves: `docs/forms.md`.
+
 ## Choosing
 
     structural layout, maybe later a bound subtree    frame

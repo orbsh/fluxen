@@ -28,6 +28,10 @@ json-render solves an adjacent problem and is deliberately not the render layer 
 document, in its coordinates, its operations, its writes, and its address shape:
 [docs/why-not-json-render.md](docs/why-not-json-render.md) (English) · [中文](docs/why-not-json-render.zh-CN.md).
 
+Forms are a `loom` around tagged fields — one field several controls, a value that can arrive by tag while
+the form is on screen, and one exit per submission:
+[docs/forms.md](docs/forms.md) (English) · [中文](docs/forms.zh-CN.md).
+
 ## Architecture at a glance
 
 Fluxen is the render layer of a three-layer stack: a reSKILL application runs on Reflux, Reflux produces frames, and Fluxen draws them. The renderer knows nothing about either layer above it; it owns the vocabulary, the drawing, and the determinism, not the event bus, the gateway, or the transport.
