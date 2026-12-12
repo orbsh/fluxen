@@ -7,6 +7,9 @@ the map of that node pair: what a field can be, where its value comes from, and 
 
 ## One field, several modes
 
+This section is about a single node's `kind` — appearance and domain. The composition story, where one
+*control* is several behaviours assembled from parts, is the next section.
+
 Both nodes have a `kind`, and the two `kind`s answer different questions (ADR 0050). The distinction is the
 whole design:
 
@@ -61,6 +64,62 @@ What all of it packs follows one rule — **the field's kind shapes the empty va
     number (either node)   a number, or null when nothing was written
     bool   (either node)   false
     everything else        ""
+
+## Several behaviours, one control
+
+A text box that pops suggestions while you type and submits on Enter or a button is one component in most
+frameworks: a `Combobox` whose props switch parts off, or a mega-component with a mode for each of the five
+things it might be. The parts are not separable, because the framework's unit of behaviour is the component.
+
+Here the unit of behaviour is the loom, and a loom is small on purpose: it gathers the fields it claims,
+packs them, sends, and owns `submit` / `sends` / `reset`. That is the whole of it — so a control with
+several behaviours is several looms, and the behaviours stay separable:
+
+    loom  tag: q   submit: [enter, button]  sink: chat.send   ← the exit: what the person meant
+      loom  tag: value  submit: [change]  sink: chat.suggest   ← the live read: what they type
+        input  tag: q  kind: text  emit: {debounce: 250}       ← how a keystroke reaches the loom
+        picker tag: pick  options: {slot: chat.rows}           ← the rows arrive from a slot
+      button                                                   ← draws only inside a [button] loom
+
+What each piece contributes, and why nothing new is needed:
+
+- **Typing leaves on a pause.** The loom says `submit: [change]`; the *field* says how a keystroke reaches it —
+  `emit: {debounce: 250}` is what an absent `emit` means, and `{throttle: ms}` is the other arm (keep moving
+  while they type). The keystroke itself is never delayed: it writes the field's own signal, so the display is
+  instant and only the frame waits.
+- **Suggestions come back on a slot.** The producer answers by writing two slots of the page: the rows
+  (`picker`'s `options`) and the presence of the list. Nothing about a suggestion is a special protocol —
+  it is a write, and the picker draws what it was given.
+- **Enter climbs to the owning loom.** `submit` handling walks up from the field's own loom to the nearest
+  one that declares the mode, so the inner loom (which only declared `change`) lets the outer one answer
+  Enter. The same walk is why a `button` is not a party to anything: it finds the nearest `[button]` loom,
+  asks it to submit, and draws nothing at all when there is none.
+- **Modes combine.** One loom may declare `[enter, button]`; there is no "one loom, one trigger" rule. A loom
+  that says nothing is `[enter]`.
+
+Two things a loom cannot do, and both are visible rather than hidden:
+
+**One exit per loom.** A loom has one `sink` and one `id`, and the frame carries `{id, data}` with no "why".
+So "live to the suggestion endpoint, submit to the send endpoint" is two looms — not one loom with two
+destinations. Where the two sends would be indistinguishable, the composition would be guessing on the
+producer's behalf at the far end of the wire.
+
+**A nested loom is one key.** The outer object holds the inner loom's packed object under the inner loom's
+`tag` (ADR 0032 §4), which is what makes nesting worth anything. So the submit payload of the sketch above
+is `{q: {q: "…", pick: …}}`: name the inner loom for the composite, not for the field, and the wrapper reads
+as the thing that submitted. A nested loom with no `tag` contributes nothing at all — it renders, but the
+parent neither packs it nor descends into it.
+
+The loop is closed with three nodes that already exist — `input`, `picker`, `panel` — and no node knows the
+others' job: the input does not know about suggestions, the picker does not know it is a menu for a search,
+and the outer loom does not know what the button is for. Turn any one of them off by deleting it; the rest
+keeps working. That is what the framework's `Combobox` cannot do, and what "several behaviours, one control"
+buys here.
+
+One limit worth knowing: a suggestion list that floats *anchored* to the input cannot follow a slot today —
+`place: anchor` reads only its local toggle, and a `shown` channel on it is ignored with a warning. Slot-driven
+presence is `place: inline` (a list under the input) or `place: viewport` (an overlay). The anchor case is the
+one shape of this composition that still needs its own cell.
 
 ## Where a value comes from
 
