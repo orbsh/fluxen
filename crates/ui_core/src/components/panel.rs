@@ -60,8 +60,8 @@ pub fn panel_(accrete: Panel, ctx: &Ctx, id: String) -> AnyView {
 /// `place: inline`: a collapsible area that takes layout (always a local switch).
 ///
 /// One grid row (icon / header / body in columns 3/4), the whole row clickable. The `children` are all body — this cell has no trigger
-/// and body split, so opening is just putting the body into the grid; which is why `attrs.replace_header` has no header to swap here (it governed
-/// the header of `item`, retired along with `fold`). The initial open state reads the boolean of `source.default`.
+/// and body split, so opening is just putting the body into the grid. The initial open state reads the boolean of `shown.default`
+/// (there is no state to follow: the row is in the flow either way).
 fn inline_(accrete: Panel, ctx: &Ctx, id: String, _attrs: PanelAttr) -> AnyView {
     let ctx = ctx.clone();
     let mut css = vec!["grid"];
@@ -238,8 +238,10 @@ fn shown_now(
 /// a sink in the page) and **closing clears the slot** — Esc, a click outside, or a press on the trigger.
 /// Clearing rather than hiding keeps ADR 0012's one state: with the slot empty the next write is
 /// necessarily a new value, so a same-value short circuit cannot block a reopen. A press on the trigger
-/// while the float is closed does nothing on purpose — the page cannot conjure a value out of an empty
-/// slot, and a local "open anyway" bit is the second state this cell exists to avoid.
+/// closes an open float — unless it lands in something being edited, since this cell's usual trigger is
+/// the text box the suggestions are for. A press while the float is closed does nothing on purpose: the
+/// page cannot conjure a value out of an empty slot, and a local "open anyway" bit is the second state
+/// this cell exists to avoid.
 ///
 /// The body stays mounted while hidden (`.popup > .body` is `display: none`), so a suggestion list keeps
 /// its rows and its scroll between openings instead of rebuilding on each one.
@@ -337,8 +339,18 @@ fn anchor_shown_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> Any
     };
     let press = {
         let (c, l, d, i, p) = (ctx, local_slot, data_source, inline, path);
-        move |_| {
-            if shown_now(&c, &l, &d, &i, &p) {
+        move |ev: web_sys::MouseEvent| {
+            // A press that lands in something being edited is aiming the caret, not closing the float:
+            // this cell's usual trigger is the text box whose suggestions the float exists for.
+            let editing = ev
+                .target()
+                .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                .map(|el| {
+                    let tag = el.tag_name();
+                    tag == "INPUT" || tag == "TEXTAREA" || tag == "SELECT"
+                })
+                .unwrap_or(false);
+            if !editing && shown_now(&c, &l, &d, &i, &p) {
                 clear_shown(&c, &l, &d);
             }
         }

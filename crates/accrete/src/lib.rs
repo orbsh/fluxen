@@ -538,9 +538,6 @@ pub struct PanelAttr {
     /// row is the switch.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dismiss: Option<bool>,
-    /// `inline` only: the first child is the header and toggles the body (the old `fold` shape).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub replace_header: Option<bool>,
     /// `viewport` only: the body's width. Absent = whatever the class says.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub width: Option<String>,
@@ -556,10 +553,11 @@ fn is_default_place(p: &PanelPlace) -> bool {
 
 /// A panel: one "appear/disappear content area". `attrs.place` says where it goes (inline / hugging
 /// the trigger / hugging the viewport); `shown` says who decides it appears — declared, the panel
-/// follows that slot (non-empty = on screen), absent, a local switch does. The four cells on these
-/// two axes are the old `fold`, `popup`, `layer`, plus the one they did not cover — hugging the
-/// viewport with a local switch (the drawer). No second enum: the presence of the channel is the
-/// axis, so "inline + bound" is not a combination anyone has to warn about (ADR 0030).
+/// follows that slot (non-empty = on screen), absent, a local switch does. The five cells on these
+/// two axes are the old `fold`, `popup`, `layer`, the one they did not cover — hugging the viewport
+/// with a local switch (the drawer) — and (2026-12-12) the anchor that follows a slot, which is how a
+/// composed autocomplete floats its list. No second enum: the presence of the channel is the axis, so
+/// "inline + bound" is not a combination anyone has to warn about (ADR 0030).
 ///
 /// `children[0]` is the trigger, `children[1]` is the floating content (a slot-driven panel may omit
 /// the trigger: it appears because the slot is non-empty, nobody has to click). With no content
@@ -573,10 +571,11 @@ pub struct Panel {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<PanelAttr>,
-    /// While this slot holds anything, the panel exists; empty means absent (ADR 0012). Read by the
-    /// modal cell (a local toggle ignores it) and by `inline` for its initial open state. Named
-    /// `shown`, not `source`: this says whether the area is *there*, not what it holds — the body is
-    /// the `children`, a bound frame of its own when the content is data (ADR 0030).
+    /// While this slot holds anything, the panel exists; empty means absent (ADR 0012). Read by both
+    /// floats when it is declared, and by `inline` for its initial open state (it is always in the
+    /// flow, so there is no state to follow). A local switch ignores it. Named `shown`, not `source`:
+    /// this says whether the area is *there*, not what it holds — the body is the `children`, a bound
+    /// frame of its own when the content is data (ADR 0030).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shown: Option<Source>,
     #[serde(skip_serializing_if = "Option::is_none")]
