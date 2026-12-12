@@ -3,20 +3,20 @@
 //! The frame has one name only, `panel`, and two axes say what it is (ADR 0030):
 //!
 //! ```text
-//!   place: inline    takes layout, pushes the content below down when opened    state: toggle   (formerly fold)
-//!   place: anchor    floats beside the trigger, the page does not move    state: toggle   (formerly popup)
-//!   place: viewport  covers the viewport (mask + flush to an edge or centered)    state: bound    (formerly layer)
-//!   place: viewport  as above, shown/hidden by a local switch    state: toggle   (drawer)
+//!   place: inline                         takes layout, pushes the content below down (formerly fold)
+//!   place: anchor                         floats beside the trigger, the page does not move (formerly popup)
+//!   place: viewport + shown               covers the viewport, follows that slot (formerly layer)
+//!   place: viewport                       covers the viewport, a local switch (drawer)
 //! ```
 //!
 //! This used to be three files (`fold.rs` / `popup.rs` / `layer.rs`), each shape with its own geometry and state machine,
 //! and a rewrite measured no gain. So the three implementations moved into this file as they were, as private functions beside `drawer_`:
 //!
 //! ```text
-//!   inline_   place: inline   state: toggle   —— one grid row: icon + header + body
-//!   anchor_   place: anchor   state: toggle   —— relatively positioned trigger + absolutely positioned float
-//!   overlay_  place: viewport state: bound    —— inline geometry + "a non-empty bound slot means shown"
-//!   drawer_   place: viewport state: toggle   —— edge-flush sidebar + mask click / Esc
+//!   inline_   place: inline              —— one grid row: icon + header + body
+//!   anchor_   place: anchor              —— relatively positioned trigger + absolutely positioned float
+//!   overlay_  place: viewport + shown    —— inline geometry + "a non-empty slot means shown"
+//!   drawer_   place: viewport            —— edge-flush sidebar + mask click / Esc
 //! ```
 //!
 //! Function names take the words of the axes (inline / anchor / overlay), not the retired node names (fold / popup / layer):
@@ -24,7 +24,7 @@
 //! `.panel-trigger` …) are unchanged: those are words of the page stylesheet, not words of the model.
 //!
 //! The child convention splits by `place`: an `inline` panel's `children` are all body (the whole row is the switch); in the other three cells
-//! `children[0]` is the trigger and `children[1]` is the body (`state: bound` may omit the trigger, since shown/hidden
+//! `children[0]` is the trigger and `children[1]` is the body (a `shown` panel may omit the trigger, since shown/hidden
 //! is decided by the slot). A missing body is a frame error, not "half a panel can be rendered".
 
 use crate::Ctx;
@@ -32,7 +32,7 @@ use crate::components::addon::{HIDDEN_STYLE, payload_is_empty};
 use crate::ctx::{render_accrete, render_children};
 use crate::hooks::{extract, use_common_css};
 use crate::rough;
-use accrete::{AccreteOps, Direction, Panel, PanelAttr, PanelPlace, PanelState, Source};
+use accrete::{AccreteOps, Direction, Panel, PanelAttr, PanelPlace, Source};
 use leptos::ev::{click, keydown};
 use leptos::html::*;
 use leptos::leptos_dom::helpers::window_event_listener;
@@ -42,31 +42,24 @@ use wasm_bindgen::JsCast;
 
 pub fn panel_(accrete: Panel, ctx: &Ctx, id: String) -> AnyView {
     let attrs = accrete.attrs.clone().unwrap_or_default();
-    match (attrs.place, attrs.state) {
-        (PanelPlace::Inline, state) => {
-            if state == PanelState::Bound {
-                tracing::warn!(
-                    "panel {id}: inline + bound 没有意义 —— 撑开布局的容器没有\"空即无\"这条规则，按 toggle 画"
-                );
-            }
-            inline_(accrete, ctx, id, attrs)
-        }
-        // A float hugging the trigger: shown/hidden is local state to begin with, so the bound cell has no corresponding implementation.
-        (PanelPlace::Anchor, state) => {
-            if state == PanelState::Bound {
-                tracing::warn!("panel {id}: anchor + bound 按 toggle 画（浮层只认本地开关）");
-            }
-            if accrete.shown.is_some() {
+    // The second axis is the channel's presence, not a separate enum (ADR 0030 §5): a panel that
+    // declares `shown` follows that slot wherever that is meaningful; without it, a local switch
+    // decides. `inline` reads only `shown.default` (its initial open state) and `anchor` reads
+    // nothing — a float is always a local switch, so a channel there is a frame error worth saying.
+    match (attrs.place, accrete.shown.is_some()) {
+        (PanelPlace::Inline, _) => inline_(accrete, ctx, id, attrs),
+        (PanelPlace::Anchor, has_shown) => {
+            if has_shown {
                 tracing::warn!("panel {id}: anchor 不读 shown（浮层只认本地开关）");
             }
             anchor_(accrete, ctx, id, attrs)
         }
-        (PanelPlace::Viewport, PanelState::Bound) => overlay_(accrete, ctx, id, attrs),
-        (PanelPlace::Viewport, PanelState::Toggle) => drawer_(accrete, ctx, id, attrs),
+        (PanelPlace::Viewport, true) => overlay_(accrete, ctx, id, attrs),
+        (PanelPlace::Viewport, false) => drawer_(accrete, ctx, id, attrs),
     }
 }
 
-/// `place: inline` + `state: toggle`: a collapsible area that takes layout.
+/// `place: inline`: a collapsible area that takes layout (always a local switch).
 ///
 /// One grid row (icon / header / body in columns 3/4), the whole row clickable. The `children` are all body — this cell has no trigger
 /// and body split, so opening is just putting the body into the grid; which is why `attrs.replace_header` has no header to swap here (it governed
@@ -119,7 +112,7 @@ fn inline_(accrete: Panel, ctx: &Ctx, id: String, _attrs: PanelAttr) -> AnyView 
     .into_any()
 }
 
-/// `place: anchor` + `state: toggle`: a float hugging the trigger (ADR 0026).
+/// `place: anchor`: a float hugging the trigger, always a local switch (ADR 0026).
 ///
 /// Showing/hiding used to be CSS `:hover` (`.popup:hover > .body` in `core.css`) — a state only pointer
 /// devices have: a touch screen has no hover, so the float simply would not open. Now the state is the local signal `show`: a trigger click
@@ -218,7 +211,7 @@ fn anchor_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
         .into_any()
 }
 
-/// `place: viewport` + `state: bound`: the modal layer (ADR 0014).
+/// `place: viewport` with `shown`: the modal layer (ADR 0014).
 ///
 /// Shown/hidden has one rule only: **a non-empty bound slot means shown** (ADR 0012's "empty means absent"). When `dismiss` clicks the layer itself
 /// (the blurred area, not the modal content) it **clears the bound slot** — clearing is closing, and no second masked state is invented; with the slot empty,
@@ -340,7 +333,7 @@ fn overlay_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView 
         .into_any()
 }
 
-/// Flush to the viewport + local toggle: the drawer.
+/// Flush to the viewport, no `shown`: the drawer (a local switch).
 ///
 /// `children[0]` is the trigger, `children[1]` is the sidebar body (missing one draws nothing). The body flushes to the edge
 /// `direction` names (default L), and the width comes from `attrs.width` or the class. There are two ways to close it, the same set of

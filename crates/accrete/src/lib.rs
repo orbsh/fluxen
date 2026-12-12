@@ -516,21 +516,6 @@ pub enum PanelPlace {
     Viewport,
 }
 
-/// Who decides whether a panel is on screen — the second axis.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "lowercase")]
-pub enum PanelState {
-    /// A local toggle: the trigger opens it, a click on the mask / Esc / outside closes it. Nothing
-    /// about it reaches the sender.
-    #[default]
-    Toggle,
-    /// The panel follows its binding: non-empty means on screen (ADR 0012's "empty is absent"),
-    /// and dismissing clears that slot — one state, not two. Named `bound`, not `source`: the
-    /// channel `source` says where a VALUE comes from, this says who decides the panel is there.
-    Bound,
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
@@ -542,9 +527,6 @@ pub struct PanelAttr {
     /// Where it sits. Absent = `inline`.
     #[serde(default, skip_serializing_if = "is_default_place")]
     pub place: PanelPlace,
-    /// Who decides. Absent = `toggle`.
-    #[serde(default, skip_serializing_if = "is_default_state")]
-    pub state: PanelState,
     /// `viewport` only: which edge the body hugs. Absent = `L` — the left edge of the viewport
     /// (`Direction` is the same enum `popup` positions with).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -572,16 +554,16 @@ fn is_default_place(p: &PanelPlace) -> bool {
     *p == PanelPlace::Inline
 }
 
-fn is_default_state(s: &PanelState) -> bool {
-    *s == PanelState::Toggle
-}
-
-/// A panel: one "appear/disappear content area". `attrs.place` says where it goes (inline / hugging the trigger / hugging the viewport),
-/// `attrs.state` says who decides it appears (local toggle / following the bound slot). The four cells on these two axes are the old
-/// `fold`, `popup`, `layer`, plus the one cell they did not cover — hugging the viewport + local toggle (the drawer).
+/// A panel: one "appear/disappear content area". `attrs.place` says where it goes (inline / hugging
+/// the trigger / hugging the viewport); `shown` says who decides it appears — declared, the panel
+/// follows that slot (non-empty = on screen), absent, a local switch does. The four cells on these
+/// two axes are the old `fold`, `popup`, `layer`, plus the one they did not cover — hugging the
+/// viewport with a local switch (the drawer). No second enum: the presence of the channel is the
+/// axis, so "inline + bound" is not a combination anyone has to warn about (ADR 0030).
 ///
-/// `children[0]` is the trigger, `children[1]` is the floating content (with `state: bound` the trigger may be omitted: the panel's
-/// appearance is decided by the slot, nobody has to click). With no content nothing is drawn at all — omitting a child is a frame error.
+/// `children[0]` is the trigger, `children[1]` is the floating content (a slot-driven panel may omit
+/// the trigger: it appears because the slot is non-empty, nobody has to click). With no content
+/// nothing is drawn at all — omitting a child is a frame error.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]

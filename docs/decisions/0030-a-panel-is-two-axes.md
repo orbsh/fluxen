@@ -13,17 +13,22 @@ cannot hear the button that should open it.
 
 - **Place** — `inline` (opening it pushes the page down), `anchor` (over the trigger, the page
   does not move), `viewport` (over everything, at a named edge, with a mask).
-- **State** — `toggle` (a local switch: the trigger opens, a click outside / Esc closes) or
-  `bound` (the panel follows a slot: non-empty means on screen, ADR-0012's "empty is
-  absent", and dismissing clears that slot).
+- **Who decides** — a local switch (the trigger opens it, a click outside / Esc closes it), or the
+  panel follows a slot: non-empty means on screen (ADR-0012's "empty is absent") and dismissing
+  clears that slot. On the wire this axis is the presence of the `shown` channel, not a second
+  enum: an enum can spell a combination that cannot work (a panel that follows a slot *and* pushes
+  the page down), and the only cure is a warning every author must be told about; a channel that is
+  absent cannot be misused.
 
-Those are four cells. Three existed; the fourth — `viewport` + `toggle` — is the drawer, and it is
-now spelled. A frame says `panel` and two attributes; which of the four it gets is a consequence,
-not a vocabulary choice.
+Those are four cells. Three existed; the fourth — `viewport` with a local switch — is the drawer,
+and it is now spelled. A frame says `panel` and `place`, plus `shown` when something else decides;
+which of the four it gets is a consequence, not a vocabulary choice. `inline` and `anchor` are
+always local switches: `inline` reads `shown.default` for its initial state and `anchor` reads
+nothing (a float that appears because a slot changed is a different component's job).
 
 ## The read channel is called `shown`
 
-The `bound` cell reads one address: while the slot holds anything the panel exists, and dismissing
+The modal cell reads one address: while the slot holds anything the panel exists, and dismissing
 clears it. That address is not the body — the body is `children`, a bound `frame` of its own when
 the content is data — so it is not named `source`. `source` means "the value this node draws"; here
 the value is the panel's own existence, and a page that wants both binds the same slot twice with
