@@ -238,6 +238,9 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
     };
     let sink: Option<Sink> = accrete.sink.clone();
     let tree_id = id.clone();
+    // The tree's `id` addresses it in CSS as a class token; the same string is its DOM id, so a
+    // reserved id is reachable with `getElementById` (frame, tiles and panel already do this).
+    let dom_id = (!tree_id.is_empty()).then(|| tree_id.clone());
 
     let collapsed: RwSignal<HashSet<String>> = ctx.owner.with(|| {
         RwSignal::new(
@@ -510,12 +513,15 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
         }
     };
 
-    div()
+    let view = div()
         .class(class)
         .attr("data-tree", tree_id)
         .attr("style", format!("--tree-indent: {indent}"))
-        .child(rows_view())
-        .into_any()
+        .child(rows_view());
+    match dom_id {
+        Some(id) => view.id(id).into_any(),
+        None => view.into_any(),
+    }
 }
 
 #[cfg(test)]

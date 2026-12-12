@@ -159,6 +159,9 @@ fn inherited_source(state: &Arc<LoomState>) -> Option<crate::ctx::ValueSlot> {
 pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
     let ctx = ctx.clone();
     let node_id = node_id(&accrete);
+    // An `id` is a class token for CSS and a DOM id for addressing (tiles and panel do both);
+    // a reserved id (`reflux:*`) is read back with `getElementById`.
+    let dom_id = node_id.clone();
     let mut css = vec!["case", "flex"];
     if let Some(id) = &accrete.id {
         css.push(id.as_str());
@@ -194,7 +197,7 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
         remaining: RwSignal::new(sends.filter(|n| *n >= 0).unwrap_or(-1)),
         children: StoredValue::new(Vec::new()),
         sink: accrete.get_sink().cloned(),
-        id: node_id,
+        id: node_id.clone(),
         parent: parent.clone(),
         mirror,
         key: loom_key(&accrete.tag),
@@ -251,11 +254,14 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
         accrete.attrs.as_ref().and_then(|a| a.class.as_ref()),
         accrete.id.as_deref(),
     );
-    div()
+    let view = div()
         .class(css.as_str())
         .child(children)
-        .child(layer)
-        .into_any()
+        .child(layer);
+    match dom_id {
+        Some(id) => view.id(id).into_any(),
+        None => view.into_any(),
+    }
 }
 
 #[cfg(test)]
@@ -374,7 +380,7 @@ mod tests {
         // `object[its tag]` and distributes that sub-object the same way. What the object does not
         // name is left alone — the field keeps its default.
         use crate::hooks::Field;
-        use leptos::prelude::{Get, Owner, RwSignal, Set, UpdateValue};
+        use leptos::prelude::{Get, Owner, RwSignal, UpdateValue};
         use std::sync::Arc;
 
         let owner = Owner::new();
