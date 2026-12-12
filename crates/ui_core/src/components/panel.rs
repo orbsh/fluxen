@@ -30,7 +30,7 @@
 use crate::Ctx;
 use crate::components::addon::{HIDDEN_STYLE, payload_is_empty};
 use crate::ctx::{render_accrete, render_children};
-use crate::hooks::{extract, use_common_css, use_default};
+use crate::hooks::{extract, use_common_css};
 use crate::rough;
 use accrete::{AccreteOps, Direction, Panel, PanelAttr, PanelPlace, PanelState, Source};
 use leptos::ev::{click, keydown};
@@ -56,6 +56,9 @@ pub fn panel_(accrete: Panel, ctx: &Ctx, id: String) -> AnyView {
             if state == PanelState::Bound {
                 tracing::warn!("panel {id}: anchor + bound 按 toggle 画（浮层只认本地开关）");
             }
+            if accrete.shown.is_some() {
+                tracing::warn!("panel {id}: anchor 不读 shown（浮层只认本地开关）");
+            }
             anchor_(accrete, ctx, id, attrs)
         }
         (PanelPlace::Viewport, PanelState::Bound) => overlay_(accrete, ctx, id, attrs),
@@ -76,7 +79,10 @@ fn inline_(accrete: Panel, ctx: &Ctx, id: String, _attrs: PanelAttr) -> AnyView 
     let css = css.join(" ");
 
     let show = RwSignal::new(
-        use_default(&accrete)
+        accrete
+            .shown
+            .as_ref()
+            .and_then(|b| b.default.clone())
             .and_then(|x| x.as_bool())
             .unwrap_or_default(),
     );
@@ -229,7 +235,7 @@ fn overlay_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView 
     use_common_css(&mut css, &accrete);
     let css = css.join(" ");
 
-    let (local_slot, data_source, inline, path) = bind_slot(accrete.source.as_ref());
+    let (local_slot, data_source, inline, path) = bind_slot(accrete.shown.as_ref());
     // Position: given `right`/`top` or the like it hugs that corner of the page (the former `float` was this), with nothing given it fills
     // the viewport and centers — both are "layers", only the geometry differs.
     let shown_style = attrs
@@ -436,7 +442,7 @@ fn drawer_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
 const LAYER_STYLE: &str = "position: fixed; inset: 0; height: 100vh; z-index: 100; \
                            display: flex; align-items: center; justify-content: center;";
 
-/// `source` → (local slot name, data slot name, inline default), decided by `scope` (ADR 0031 §1).
+/// `shown` → (local slot name, data slot name, inline default), decided by `scope` (ADR 0031 §1).
 /// `both` gives both addresses: the local assignment wins while it exists, the far side is
 /// the fallback.
 fn bind_slot(

@@ -591,8 +591,12 @@ pub struct Panel {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<PanelAttr>,
+    /// While this slot holds anything, the panel exists; empty means absent (ADR 0012). Read by the
+    /// modal cell (a local toggle ignores it) and by `inline` for its initial open state. Named
+    /// `shown`, not `source`: this says whether the area is *there*, not what it holds — the body is
+    /// the `children`, a bound frame of its own when the content is data (ADR 0030).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
+    pub shown: Option<Source>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub children: Option<Vec<Accrete>>,
 }

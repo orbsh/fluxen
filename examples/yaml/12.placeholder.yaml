@@ -10,7 +10,6 @@ data:
     - is-border
     - primary
     direction: U
-  source: {slot: cart}
   children:
   - type: stamp
     name: cart

@@ -21,6 +21,16 @@ Those are four cells. Three existed; the fourth — `viewport` + `toggle` — is
 now spelled. A frame says `panel` and two attributes; which of the four it gets is a consequence,
 not a vocabulary choice.
 
+## The read channel is called `shown`
+
+The `bound` cell reads one address: while the slot holds anything the panel exists, and dismissing
+clears it. That address is not the body — the body is `children`, a bound `frame` of its own when
+the content is data — so it is not named `source`. `source` means "the value this node draws"; here
+the value is the panel's own existence, and a page that wants both binds the same slot twice with
+two words: `panel(shown: s) > frame(source: s)`. One address per node, and composition for the
+second. A local toggle ignores the channel, `viewport` + `bound` clears it to close, and `anchor`
+warns when it is set (a float has no slot-driven cell).
+
 ## The three names are gone from the vocabulary
 
 `fold`, `popup` and `layer` are no longer node types: a frame cannot write them, and the tests that

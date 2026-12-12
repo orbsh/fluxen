@@ -18,7 +18,7 @@
       place: viewport
       state: bound
       dismiss: true
-    source: {slot: login_modal, scope: local}
+    shown: {slot: login_modal, scope: local}
     children:
     - type: loom
       sink: {dest: login}
