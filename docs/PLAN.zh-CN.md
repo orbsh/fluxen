@@ -123,9 +123,11 @@
 - [x] 探针从协议里拿走：`content` 不再导出 `__ping__` / `__pong__` / `is_transport_frame`，`LiveWs` 也不再发探针——存活是宿主的会话（用各自的事件名说），框架只留页面自己声明的死窗与退避；`policy` 的 `heartbeat` 随之删除，`dead` 缺省不设窗 — ADR 0044（修订）— 2026-12-09
 - [x] 一个区域一个实例、一条通道：`mount()` 返回该实例的上行句柄（`{ send }`），`window` 上不再有 `fluxen`；印章表搬到 `Ctx`；选项镜像与墨线写在该实例的挂载元素上（`core.css` 的 `[data-*]`）；`mount` 仍可一页多开、各连自己的后端 — docs/why-not-json-render.md §5 — 2026-12-09
 - [x] 传输是一个运行时钩子：`{ emit(bytes), subscribe(push) }`，挂载前读一次（`window.fluxenTransport`，或作为 `mount` 的 `transport` 选项按值传）、只搬字节（codec 仍归 Rust）、形状不对即挂载报错且不静默回退、心跳与重连归钩子（没有 `close`：socket 是钩子的，不是我们的）；默认路径仍是内置的 `LiveWs`，reflux/prism 不装钩子 — ADR 0040，ADR 0045 §2 — 2026-11-25
+- [x] `anchor` + `shown`：面板的第五格——跟着槽出现、同时留在触发器旁边的浮层（自动补全）——打开是一次写入，Esc / 点外面 / 按触发器清空槽，落在 input/textarea/select 里的按压不关它，body 隐藏时仍挂着所以列表保住滚动位置 — ADR 0030、docs/forms.md「一个控件，几种行为」— 2026-12-12；浏览器实测（写入即开、body 在触发器下方 0,0、Esc 关闭、按输入框不关），ui-core 88 例
 
 ## 已修 — 这条路付过的代价
 
+- [x] picker 的行从来没到过：`row_views` 读的是 `source`（picker 的**值**通道）而不是 `options`，于是 `options: {slot: rows}` 加上 append 进列表的行什么都不画，值槽还被当成装行的槽来读 — 2026-12-12 修（`ba2be7e`）；验证：探针 append 两行即画两个选项，组合式自动补全示例也能看到行
 - [x] 聊天流的 tile 撑不满列：`tiles` 是 `dir-col wrap`，换行后的**行**按内容算宽，`ac-start` 让它不吃剩余宽度，于是 `as-stretch` 的 tile 撑的是那一行——730px 的列里挂出一张 98px 的图卡（两份都没写错，叠起来是错的）— 2026-11-26 修：聊天流的 `tiles` 改 `ac-stretch`（`00.main` / `01.chat_layout` / `01.default_layout`），实测图卡 120→710px、画布 98→688px，两个序列的柱并排出现（ADR 0024 补记）
 - [x] 图表模块四件事一起坏：内置图例一直画着（`legend: true` 从未显式关过）、切回平面直角坐标不重绘（`options()` 是 patch，删掉 `coordinate` 节点等于没改）、两个序列都画成柱时叠成一根（分组与堆叠是层的 `transform`，每序列一个 child 里没有那个通道）、折线只有直段 — 2026-11-26 修（ADR 0053）；实测：坐标三轮切换三个不同画面且第三轮与初始逐像素相同，分组/堆叠画布哈希互异且切回一致，平滑与折角同像素数不同几何，`legend:false` 的 A/B 让画布顶部那块墨整块消失（9 行起密集色块 → 16 行起一条 6px 竖线）
 - [x] 镜像构建死在 truck 场景那步，`curl: (23)`：`crates/ui_leptos/assets/` 自 `c57e5b8` 起整棵被 gitignore，干净检出里没有 `splatviewer/` 目录，`curl -o` 写不进去（同类坑 3dbrowser 那步已修过、这步漏了）；顺带补 `assets/modules/splatviewer/index.js` 的拷贝，原先镜像里只有场景、`/assets/splatviewer/index.js` 是 404 — 2026-11-26 修；实测：`git archive HEAD` 出的干净树 + 改好的 Dockerfile，`docker build` 全程通过（`cargo build -p stage` 48s、`trunk build` 出 dist），镜像 `0cbc86d`；CI 上 27 次全红（`0b5caae` 之后）应随之转绿
