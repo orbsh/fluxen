@@ -1043,7 +1043,10 @@
         }
 
         /* A child entry is one step down per level: the indent is the whole of "grouped", and the
-           depth arrives as a custom property from the renderer's recursion. */
+           depth arrives as a custom property from the renderer's recursion.
+           A cell is not a container — it is one column of a grid whose tracks are the table's —
+           so the indent is this column's padding-left rather than a nested spacer. The tree
+           carries a spacer instead because its rows have no column structure. */
         & > .tiles-row.tiles-child > .tiles-cell:first-child {
             padding-left: calc(var(--depth, 1) * 1.25em);
             border-bottom-style: dotted;
@@ -1227,6 +1230,9 @@
         padding: 0.3rem;
     }
 
+    /* The typography escape: a prose block's measure is horizontal and its rhythm comes
+       from the flow, so this one pads the sides much wider than the ends on purpose.
+       Everywhere else a container pads four sides equally (`.box`, `.is-card`). */
     .pad-wide {
         padding: 1em 4em 1em 4em;
     }
