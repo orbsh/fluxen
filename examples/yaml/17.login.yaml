@@ -16,7 +16,6 @@
     id: login_layer
     attrs:
       place: viewport
-      state: bound
       dismiss: true
     shown: {slot: login_modal, scope: local}
     children:

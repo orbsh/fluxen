@@ -90,11 +90,10 @@ data:
         - type: panel
           attrs:
             place: viewport
-            state: bound
             bottom: 0.2rem
             left: 1rem
             class: [--cart, box, is-border, is-shadow, primary]
-          source: {slot: cart}
+          shown: {slot: cart}
           children:
           - type: stamp
             name: cart

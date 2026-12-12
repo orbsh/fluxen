@@ -1,0 +1,50 @@
+# One control, several behaviours (docs/forms.md §"Several behaviours, one control").
+#
+# A search box that pops suggestions while typing and sends on Enter or a button. Most frameworks ship
+# this as one component with a prop per part; here it is parts, because the unit of behaviour is the loom:
+#
+#   outer loom   submit: [enter, button]   the exit — what the person meant
+#   inner loom   submit: [change]          the live read — what they are typing, debounced
+#   input        emit: {debounce: 250}     how a keystroke reaches that loom
+#   panel        place: anchor + shown     the list floats under the input, its existence is a slot
+#   picker       options: {slot: ...}      the rows are whatever the producer wrote there
+#
+# Nothing above knows about the others: no `combobox` node, no mode prop. Delete the picker and it is a
+# search box; delete the inner loom and it is a form that submits.
+- action: append
+  slot: chat
+  data:
+    type: frame
+    attrs: {class: [box, pad-sm, gap]}
+    children:
+    - type: loom
+      tag: q
+      sink: {dest: compose.send}
+      attrs: {submit: [enter, button]}
+      children:
+      - type: loom
+        tag: value
+        sink: {dest: compose.suggest}
+        attrs: {submit: [change]}
+        children:
+        - type: panel
+          id: compose_menu
+          attrs:
+            place: anchor
+            dismiss: true
+            direction: D
+          shown: {slot: compose.menu, scope: remote}
+          children:
+          - type: input
+            tag: q
+            emit: {debounce: 250}
+            placeholder: {default: 搜索}
+          - type: frame
+            attrs: {class: [box, is-border, round, is-shadow, pad-sm]}
+            children:
+            - type: picker
+              tag: pick
+              options: {slot: compose.rows, scope: remote}
+              source: {default: ""}
+      - type: button
+        source: {default: 发送}
