@@ -37,9 +37,13 @@ whole form or a whole static page. The questions that come with it:
 
 3. **`loom` packs and sends; it does not distribute into other components.** `loom.source` fills the
    loom's *own* fields — the form's data, which is the loom's job (ADR 0064) — and stops at its own
-   boundary. A loom that also wrote into a nested `picker.options` or a sibling text would be an
-   ambient scope with extra steps, and the object it carries would have to reach nodes that never
-   asked for it.
+   boundary. Inside that boundary it does change what the form shows: a field is one signal per
+   `tag`, and the `input`/`picker` that named the tag renders from it, so a distributed value lands in
+   front of the user exactly like typing would. What it does not touch is anything it did not collect:
+   no field's `source` slot, no `source.default`, no `picker.options`, no sibling `text`, no
+   `panel.shown`, and no nested loom that declared a `source` of its own. A loom that wrote there too
+   would be an ambient scope with extra steps, and the object it carries would have to reach nodes
+   that never asked for it.
 
 4. **`shown` stays a channel.** The read half could be folded into a scope, but the write half cannot:
    dismissing a modal has to clear something. "The slot is empty, so the panel is absent" is one
