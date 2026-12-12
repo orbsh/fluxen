@@ -1,7 +1,7 @@
 use crate::Ctx;
 use crate::ctx::render_accrete;
 use crate::hooks::{
-    field_changed, locked, use_common_css, use_source_list, use_source_untracked, value_of,
+    bind_list, field_changed, locked, use_common_css, use_source_untracked, value_of,
 };
 use crate::rough;
 use crate::widgets::color::color_;
@@ -967,8 +967,12 @@ fn row_views(
         }
         _ => Arc::new(Vec::new()),
     };
+    // The rows channel is `options`, not the value channel: `source` says which value the picker
+    // holds (ADR 0031 §1), `options` is the named second value that names the rows (ADR 0050 §three).
+    // Reading `source` here was a bug: a page wrote rows into the slot it declared in `options` and
+    // nothing ever arrived.
     let option = if spelled.is_empty() {
-        use_source_list(ctx, accrete).unwrap_or_default()
+        bind_list(ctx, accrete.options.as_ref()).unwrap_or_default()
     } else {
         spelled
     };
