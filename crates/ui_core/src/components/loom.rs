@@ -182,7 +182,8 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
 
     let attrs = accrete.attrs.clone().unwrap_or_default();
     let sends = attrs.sends;
-    // ADR 0064: the object slot this loom declared (values, not structure).
+    // ADR 0064: the object slot this loom declared (values, not structure, value plane only —
+    // ADR 0066: a server's record arrives as a node, not here).
     let declared = accrete
         .source
         .as_ref()

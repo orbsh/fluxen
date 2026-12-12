@@ -762,6 +762,10 @@ pub struct Loom {
     /// takes the value under its own `tag`, a nested loom takes the sub-object under its `tag`. It
     /// carries values, never structure — `children` stay the static shape they are. Absent = the
     /// fields keep their `source.default` and the loom writes nothing back to any slot.
+    ///
+    /// The slot is read from the value plane (`vals`), which the page writes with a `scope: local`
+    /// sink; a record that arrives from a server comes as a node, not here (ADR 0066), so `scope` on
+    /// this channel has no remote half.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
     #[serde(skip_serializing_if = "Option::is_none")]
