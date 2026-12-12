@@ -549,8 +549,11 @@ pub struct PanelAttr {
     /// (`Direction` is the same enum `popup` positions with).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub direction: Option<Direction>,
-    /// Closes on a click outside the body — the mask for `viewport`, "anywhere else" for the rest.
-    /// A panel without it can only be closed by its trigger (a loom that must not lose its work).
+    /// Closes on a click outside the body — the mask for `viewport`, "anywhere else" for `anchor`.
+    /// Absent = `true` for `anchor` and the drawer (viewport + toggle), `false` for the modal
+    /// (viewport + bound, which clears its slot instead of hiding). A panel without it can only be
+    /// closed by its trigger (a loom that must not lose its work). `inline` has no outside: the whole
+    /// row is the switch.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dismiss: Option<bool>,
     /// `inline` only: the first child is the header and toggles the body (the old `fold` shape).

@@ -128,6 +128,9 @@ fn anchor_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
     let subs = accrete.children.clone().unwrap_or_default();
     let trigger = subs.first().cloned();
     let body = subs.get(1).cloned();
+    // A click outside closes it, as a float should — unless the panel says it must not (a float that
+    // holds unsent work is one). Esc stays: the keyboard is not "outside", it is a way out.
+    let dismiss = attrs.dismiss.unwrap_or(true);
 
     let show = RwSignal::new(false);
     let root = NodeRef::<Div>::new();
@@ -142,7 +145,7 @@ fn anchor_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
             }
         });
         let on_click = window_event_listener(click, move |ev| {
-            if !show.get_untracked() {
+            if !dismiss || !show.get_untracked() {
                 return;
             }
             // A click inside its own subtree (trigger included) does not count as outside; the trigger itself flips the state.
