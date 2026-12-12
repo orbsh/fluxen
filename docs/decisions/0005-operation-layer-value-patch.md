@@ -2,6 +2,8 @@
 
 Status: **Accepted** (2026-09-29).
 
+**See also:** `docs/addressing.md` — the address shape a `Patch` carries (a plane, then a pointer), against json-render's one document.
+
 ## Background
 
 The downlink `Content` has four actions today (create/tmpl/set/join), and updates rest on join +

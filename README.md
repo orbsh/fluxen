@@ -24,6 +24,9 @@ to a host — the host supplies a transport and a boot and speaks the renderer's
 Styling is the renderer's own, and it is deliberately not Tailwind:
 [docs/why-not-tailwind.md](docs/why-not-tailwind.md) (English) · [中文](docs/why-not-tailwind.zh-CN.md).
 
+Changing one value has an address shape of its own — a plane and a pointer, where json-render keeps a
+single document: [docs/addressing.md](docs/addressing.md) (English) · [中文](docs/addressing.zh-CN.md).
+
 ## Architecture at a glance
 
 Fluxen is the render layer of a three-layer stack: a reSKILL application runs on Reflux, Reflux produces frames, and Fluxen draws them. The renderer knows nothing about either layer above it; it owns the vocabulary, the drawing, and the determinism, not the event bus, the gateway, or the transport.

@@ -4,6 +4,8 @@
 日期：2026-09-29
 仓库：fluxen
 
+**参见：** `docs/addressing.md` —— `Patch` 携带的地址形状（先面、后指针），对照 json-render 的单一文档。
+
 ## 背景
 
 下行 `Content` 现有四个动作（create/tmpl/set/join），更新机制依赖 join +
