@@ -215,9 +215,12 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
             kids.update_value(|kids| kids.retain(|k| !std::sync::Arc::ptr_eq(k, &me)));
         });
     }
-    // Publish the initial object: an outer loom must be able to pack this one
-    // before anything was typed in it.
-    refresh(&state);
+    // Publish the initial object: an outer loom must be able to pack this one before anything was
+    // typed in it. Nothing to publish to (no `tag`, so no mirror) = nothing to do — an inert loom
+    // costs no packing, which is what "no sink, no source, no cost" has to mean.
+    if state.mirror.is_some() {
+        refresh(&state);
+    }
 
     // ADR 0064: fill from the object slot, at mount and whenever it is written. No source anywhere
     // above = no effect and no subscription — the fields keep their defaults, nothing is paid for.
