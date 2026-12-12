@@ -24,8 +24,9 @@ to a host — the host supplies a transport and a boot and speaks the renderer's
 Styling is the renderer's own, and it is deliberately not Tailwind:
 [docs/why-not-tailwind.md](docs/why-not-tailwind.md) (English) · [中文](docs/why-not-tailwind.zh-CN.md).
 
-Changing one value has an address shape of its own — a plane and a pointer, where json-render keeps a
-single document: [docs/addressing.md](docs/addressing.md) (English) · [中文](docs/addressing.zh-CN.md).
+json-render solves an adjacent problem and is deliberately not the render layer — a frame is not a
+document, in its coordinates, its operations, its writes, and its address shape:
+[docs/why-not-json-render.md](docs/why-not-json-render.md) (English) · [中文](docs/why-not-json-render.zh-CN.md).
 
 ## Architecture at a glance
 

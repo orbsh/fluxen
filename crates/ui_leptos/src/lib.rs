@@ -437,7 +437,7 @@ fn boot(
     // The UnmountHandle returned by mount_to unmounts the view when dropped — `let _ =` tears the UI down as soon as it mounts
     // (the symptom is exactly "ws works but the UI is blank"). It must be forgotten to live for the whole app lifetime.
     // The instance's root, kept before `mount_to` consumes the element: the config mirror and the pen write
-    // their attributes and custom properties here, not on the document (ADR 0062 §5).
+    // their attributes and custom properties here, not on the document (docs/why-not-json-render.md §5).
     let region = el.clone();
     let cell = handle_cell.clone();
     leptos::mount::mount_to(el, move || {
@@ -456,7 +456,7 @@ fn boot(
             ctx.hooks.create = Some(create_observer(id));
         }
         ctx.set_config_slot(boot.config.clone());
-        // Mirror options onto THIS instance's root (ADR 0038 §3 as amended by ADR 0062 §5): `skin` is sent down
+        // Mirror options onto THIS instance's root (ADR 0038 §3 as amended by docs/why-not-json-render.md §5): `skin` is sent down
         // when the producer builds the page, and CSS looks at `[data-<name>]` in the region's subtree. One line of
         // assembly; a host swapping the boot does the same one line, with its own element.
         ctx.mirror_config(region.clone().unchecked_into());
@@ -498,7 +498,7 @@ fn report(message: &str) {
 /// `open` hook.
 ///
 /// It is the same leg the canvas module gets as `host.send` — both land on `Ctx::send`, and an instance
-/// has exactly one uplink. It is returned rather than published on `window` (ADR 0062 §5): a page may
+/// has exactly one uplink. It is returned rather than published on `window` (docs/why-not-json-render.md §5): a page may
 /// mount several regions, each on its own backend, and a page-wide handle silently belonged to whichever
 /// mount ran last. `hello`/`nav` are the page's own conversation — the page holds the handle it was given.
 ///

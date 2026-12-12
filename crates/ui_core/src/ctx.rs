@@ -15,7 +15,7 @@ use wasm_bindgen::closure::Closure;
 /// Table of registered stamp definitions (ADR 0037: a definition is a node tree, a value is a whole-value replacement).
 ///
 /// It lives on `Ctx`, not in a process static: a stamp is vocabulary of *this* drawing, and a page may hold
-/// several instances (one per region, ADR 0062 §5) whose producers register the same name independently.
+/// several instances (one per region, docs/why-not-json-render.md §5) whose producers register the same name independently.
 pub type StampTable = std::sync::Arc<RwLock<accrete::template::Templates>>;
 
 /// Globally shared state container: owns layout, data, lists, and transport send/receive.
@@ -106,7 +106,7 @@ pub struct Ctx {
     pub loom: Option<Arc<LoomState>>,
     /// The host's seams (ADR 0047): empty until a page names one.
     pub hooks: Hooks,
-    /// Stamps registered by *this* instance's producer (ADR 0037, ADR 0062 §5). Cloned handles share one
+    /// Stamps registered by *this* instance's producer (ADR 0037, docs/why-not-json-render.md §5). Cloned handles share one
     /// table, so a subtree's `Ctx` sees what the instance registered and nothing from another instance.
     pub tmpl: StampTable,
     /// Slot values written since the last drain, one entry per name — the newest (ADR 0047 §4). A map
@@ -416,7 +416,7 @@ impl Ctx {
         }
     }
 
-    /// Mirror the option slot onto **this instance's root element** as `data-<member>` (ADR 0038 §3, ADR 0062 §5):
+    /// Mirror the option slot onto **this instance's root element** as `data-<member>` (ADR 0038 §3, docs/why-not-json-render.md §5):
     /// one effect for the slot, one attribute per scalar member of the effective value. A member that goes away
     /// takes its attribute with it, and an attribute this never wrote is never touched.
     ///
@@ -1566,7 +1566,7 @@ mod slots_seam_tests {
         });
     }
 
-    /// ADR 0062 §5: a page may hold several instances (one per region). Stamps are the drawing's
+    /// docs/why-not-json-render.md §5: a page may hold several instances (one per region). Stamps are the drawing's
     /// vocabulary, so a name registered by one region's producer must mean nothing to another region —
     /// with the table on `Ctx`, the other instance's node stays a stamp instead of borrowing the first's.
     #[test]

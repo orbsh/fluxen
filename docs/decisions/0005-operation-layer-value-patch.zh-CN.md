@@ -4,7 +4,7 @@
 日期：2026-09-29
 仓库：fluxen
 
-**参见：** `docs/addressing.md` —— `Patch` 携带的地址形状（先面、后指针），对照 json-render 的单一文档。
+**参见：** `docs/why-not-json-render.md` —— `Patch` 携带的地址形状（先面、后指针），对照 json-render 的单一文档。
 
 ## 背景
 

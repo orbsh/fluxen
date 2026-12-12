@@ -2,7 +2,7 @@
 
 Status: **Accepted** (2026-09-29).
 
-**See also:** `docs/addressing.md` — the address shape a `Patch` carries (a plane, then a pointer), against json-render's one document.
+**See also:** `docs/why-not-json-render.md` — the address shape a `Patch` carries (a plane, then a pointer), against json-render's one document.
 
 ## Background
 

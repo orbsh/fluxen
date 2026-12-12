@@ -38,7 +38,7 @@
 生产者事件的词汇，而每一个宿主都得知道它们——`stage` 长出一个回答分支，解码路径长出一个过滤器，
 `content` 导出了那两个常量并附一个 `is_transport_frame` 扫描。存活不是这个框架的线上事务：那个
 socket 上的对话属于宿主，所以一个需要生命证明的页面**用它自己的事件**说，它的宿主用它自己的事件、
-在自己的命名空间里作答（reflux 说 `reflux:hello`，prism 说 `location`——ADR 0062 §5）。框架不导出
+在自己的命名空间里作答（reflux 说 `reflux:hello`，prism 说 `location`——docs/why-not-json-render.md §5）。框架不导出
 这样的名字，也不过滤任何一个。
 
 整条策略是挂载选项里的一个对象——`mount(el, { policy: … })`，ADR 0045——不是每个地方一个旋钮，

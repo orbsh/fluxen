@@ -29,7 +29,7 @@ Decisions live in `docs/decisions/` (ADR 0003 … 0053); this file is the index 
 - [x] 21 — component libraries loaded on demand: host import timing, module evaluation, mermaid preload — ADR 0015 — 2026-10-14
 - [x] 22 — editor component: Monaco goes through the module channel, save goes through the uplink — ADR 0016 — 2026-10-15
 - [x] 23 — `append`'s destination parameter position — ADR 0005 — 2026-10-16
-- [x] 24 — page-level uplink handle: the entry reads `data-path` / `data-codec`, sends out `window.fluxen.send` — 2026-10-19 (that window global was replaced by `mount()`'s return value on 2026-12-09, ADR 0062 §5)
+- [x] 24 — page-level uplink handle: the entry reads `data-path` / `data-codec`, sends out `window.fluxen.send` — 2026-10-19 (that window global was replaced by `mount()`'s return value on 2026-12-09, docs/why-not-json-render.md §5)
 - [x] 25 — renderer release artifact: a UI bundle a page can reference directly (tag `v*` → release asset) — 2026-10-20
 - [x] 26 — Addon module options and the forcegraph variant — ADR 0017 — 2026-10-23
 - [x] 27 — delete `inject`: op / consuming arm / same-value guard / tests / example frames / wire doc lines — ADR 0031 §2, 0038 §1 — 2026-11-24
@@ -121,7 +121,7 @@ What landed after a full-repo audit (gates + defect sweep, four read-only review
 - [x] the on-wire slot word is `slot` — ADR 0022
 - [x] the uplink target is called `dest` — ADR 0023
 - [x] probe removed from the protocol: `content` no longer exports `__ping__` / `__pong__` / `is_transport_frame`, `LiveWs` no longer sends probes — liveness is the host's session (said with its own event names), the framework keeps only the dead window and backoff the page declares; `policy`'s `heartbeat` is deleted with it, `dead` sets no window by default — ADR 0044 (revised) — 2026-12-09
-- [x] one region, one instance, one channel: `mount()` returns that instance's uplink handle (`{ send }`), `window` no longer has `fluxen`; the stamp table moves to `Ctx`; option mirroring and the ink line are written on that instance's mount element (`core.css`'s `[data-*]`); `mount` can still open several per page, each to its own backend — ADR 0062 §5 — 2026-12-09
+- [x] one region, one instance, one channel: `mount()` returns that instance's uplink handle (`{ send }`), `window` no longer has `fluxen`; the stamp table moves to `Ctx`; option mirroring and the ink line are written on that instance's mount element (`core.css`'s `[data-*]`); `mount` can still open several per page, each to its own backend — docs/why-not-json-render.md §5 — 2026-12-09
 - [x] transport is a runtime hook: `{ emit(bytes), subscribe(push) }`, read once before mount (`window.fluxenTransport`, or passed by value as `mount`'s `transport` option), moves bytes only (codec stays in Rust), a wrong shape is a mount error with no silent fallback, heartbeat and reconnect belong to the hook (no `close`: the socket is the hook's, not ours); the default path is still the built-in `LiveWs`, reflux/prism install no hook — ADR 0040, ADR 0045 §2 — 2026-11-25
 
 ## Fixed — what this road cost

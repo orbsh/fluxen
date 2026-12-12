@@ -44,7 +44,7 @@ vocabulary that exists to carry the producer's events, and every host had to kno
 answer branch, the decode paths grew a filter, and `content` exported the two constants with an
 `is_transport_frame` scan. Liveness is not a wire concern of this framework: the conversation on that socket
 belongs to the host, so a page that needs proof of life says so **in its own event**, and its host answers with
-its own event, in its own namespace (reflux says `reflux:hello`, prism says `location` — ADR 0062 §5). The
+its own event, in its own namespace (reflux says `reflux:hello`, prism says `location` — docs/why-not-json-render.md §5). The
 framework exports no such name and filters none.
 
 The whole policy is one object in the mount options — `mount(el, { policy: … })`, ADR 0045 — not one knob per
