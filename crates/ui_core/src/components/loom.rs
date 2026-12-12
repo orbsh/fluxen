@@ -343,4 +343,71 @@ mod tests {
         let node = picker(Some(PickerKind::Bare(PickerBare::Text)));
         assert_eq!(field_default(&node), Value::String(String::new()));
     }
+
+    /// A loom state with the parts a distribution touches: its fields, its own key in the parent,
+    /// and the parent link (ADR 0064).
+    fn loom_state(
+        fields: Vec<crate::hooks::Field>,
+        key: Option<&str>,
+        parent: Option<std::sync::Arc<crate::hooks::LoomState>>,
+    ) -> std::sync::Arc<crate::hooks::LoomState> {
+        use leptos::prelude::{RwSignal, StoredValue};
+        std::sync::Arc::new(crate::hooks::LoomState {
+            fields,
+            modes: Default::default(),
+            reset: Default::default(),
+            sends: None,
+            remaining: RwSignal::new(-1),
+            children: StoredValue::new(Vec::new()),
+            sink: None,
+            id: None,
+            parent,
+            mirror: None,
+            key: key.map(str::to_string),
+            source: None,
+        })
+    }
+
+    #[test]
+    fn a_source_object_fills_fields_by_tag_and_descends_by_loom_tag() {
+        // The rule at every level (ADR 0064): a field takes `object[tag]`, a nested loom takes
+        // `object[its tag]` and distributes that sub-object the same way. What the object does not
+        // name is left alone — the field keeps its default.
+        use crate::hooks::Field;
+        use leptos::prelude::{Get, Owner, RwSignal, Set, UpdateValue};
+        use std::sync::Arc;
+
+        let owner = Owner::new();
+        owner.with(|| {
+            let q = RwSignal::new(Value::String(String::new()));
+            let note = RwSignal::new(Value::String("kept".into()));
+            let city = RwSignal::new(Value::String(String::new()));
+            let outer = loom_state(
+                vec![
+                    Field::new("q".into(), q, Value::String(String::new())),
+                    Field::new("note".into(), note, Value::String("kept".into())),
+                ],
+                None,
+                None,
+            );
+            let inner = loom_state(
+                vec![Field::new(
+                    "city".into(),
+                    city,
+                    Value::String(String::new()),
+                )],
+                Some("addr"),
+                Some(Arc::clone(&outer)),
+            );
+            outer
+                .children
+                .update_value(|kids| kids.push(Arc::clone(&inner)));
+
+            super::distribute(&outer, &json!({"q": "hello", "addr": {"city": "Hangzhou"}}));
+
+            assert_eq!(q.get(), json!("hello"), "a field takes the value under its own tag");
+            assert_eq!(note.get(), json!("kept"), "a key the object does not name keeps its value");
+            assert_eq!(city.get(), json!("Hangzhou"), "a nested loom takes the sub-object under its tag");
+        });
+    }
 }
