@@ -27,7 +27,8 @@ A node can hold content in four places: `children` (static content or static ite
     bind.value.slot   slot has a value → draw the tree in the slot (with one fade in and out),
                       slot empty → draw children (the default content)
     no source         draw children
-    attrs.mode        `append` draws the bound tree AND the children; absent means the rule above
+    attrs.mode        `append` draws the children and then the bound tree — the order every
+                      container uses; absent means the rule above
 
 And it states why there is only one such component:
 

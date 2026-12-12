@@ -11,8 +11,9 @@
 //!   bind.value.slot   slot has a value → draw the tree in the slot (with one fade in and out),
 //!                     slot empty → draw children (the default content)
 //!   no source         draw children
-//!   attrs.mode        `append` adds a third case: the bound tree AND the children, in that order
-//!                     (ADR 0020); `replace` (absent) is the rule above.
+//!   attrs.mode        `append` adds a third case: the children first, then the bound tree — the
+//!                     same order every container uses (ADR 0020); `replace` (absent) is the rule
+//!                     above.
 //!
 //! ADR 0034 pulls both ends of dragging in here too: `attrs.draggable` is the source, `attrs.accept` + `sink`
 //! is the drop target. There is only one reason — the cargo is a subtree, and an attribute cannot hold a subtree; the emit must happen on the
@@ -262,8 +263,9 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     let drag = move |ctx: &Ctx| drag_attrs(ctx, &cargo, &draggable, &accept, &sink, &id, over);
 
     let children = accrete.children.clone().unwrap_or_default();
-    // `append` keeps the children and draws them after the bound tree (ADR 0020); `replace` — the
-    // default — lets the bound tree own the area, which is what this component always did.
+    // `append` keeps the children in front and draws the bound tree after them (ADR 0020, one order
+    // for every container); `replace` — the default — lets the bound tree own the area, which is
+    // what this component always did.
     let mode = attrs.mode.unwrap_or_default();
     // The DOM id is the marker contract: a reserved-id node (`reflux:path` and
     // friends) is read back with `getElementById`, and `placeholder` carried the
@@ -309,17 +311,21 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
         };
         match resolve_frame_source(scope, local, data) {
             Some(data) => {
+                // `append`: the children stay in front and the bound tree comes after them — one
+                // order across every container, so "append" means the same thing in a frame, a
+                // tiles and a tree (ADR 0020).
+                let static_side = if mode == Merge::Append {
+                    render_children(&inner_ctx, &children).into_any()
+                } else {
+                    ().into_any()
+                };
                 let view = div()
                     .attr("class", format!("{} is-fade-in-and-out", base))
                     .attr("draggable", drag_flag)
                     .style(style.clone())
                     .add_any_attr(drag(&inner_ctx))
+                    .child(static_side)
                     .child(render_accrete(&inner_ctx, &data))
-                    .child(if mode == Merge::Append {
-                        render_children(&inner_ctx, &children).into_any()
-                    } else {
-                        ().into_any()
-                    })
                     .child(sketch(&inner_ctx));
                 match dom_id.clone() {
                     Some(id) => view.id(id).into_any(),

@@ -27,7 +27,7 @@
     bind.value.slot   slot 有值 → 画 slot 里的树（带一次淡入淡出），
                       slot 为空 → 画 children（默认内容）
     没有 source        画 children
-    attrs.mode        `append` 时画绑定树外加 children；缺省就是上面两条
+    attrs.mode        `append` 时先画 children、再画绑定树（所有容器都是这个顺序）；缺省就是上面两条
 
 也写明了为什么只有一个这样的组件：
 
