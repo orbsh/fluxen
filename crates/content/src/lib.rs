@@ -27,7 +27,7 @@ pub enum Content<T> {
     Tmpl(InfluxTmpl),
 
     #[serde(rename = "set")]
-    Set(Influx<T>),
+    Set(SetOp),
 
     /// Append a row to the list slot `slot` (ADR 0005, ex-join minus its
     /// merge role). Row identity lives in the data (`data.id`); the renderer
@@ -53,15 +53,30 @@ pub enum Content<T> {
     #[serde(rename = "patch")]
     Patch(PatchOp),
 
-    /// DROP a slot: the name leaves the renderer's table. A slot's life is the drawing that asked
-    /// for it — the SDK names its slots, so it is the one that can say when one is dead, and the
-    /// renderer needs no inference about which names a tree still means to use.
-    #[serde(rename = "drop")]
-    Drop(DropOp),
-
     #[serde(rename = "empty")]
     #[default]
     Empty,
+}
+
+/// One slot written whole (ADR 0005, ADR 0067). The payload's shape names the table, so the action
+/// needs no kind of its own:
+///
+/// ```text
+/// data: {type: …}      one accrete node into the data table
+/// data: [{type: …}]    the rows of a list slot, `[]` included
+/// data: null / absent  the name leaves every table, so whatever the drawing declares as its
+///                      default shows again
+/// ```
+///
+/// The third form is what `drop` used to be: an empty slot and a slot nobody wrote are one state,
+/// because the drawing fills both with its default content.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SetOp {
+    /// `create` addresses the layout root with `slot: ""` (the same convention `patch` uses);
+    /// `set` names a slot — which table it lands in is the payload's business.
+    pub slot: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<Value>,
 }
 
 /// Which table a name lives in. A name can exist in more than one domain at once (`list`, `data`,
@@ -72,14 +87,6 @@ pub enum SlotKind {
     List,
     Data,
     Value,
-}
-
-/// One slot leaving the renderer's table. The name is the SDK's own — it created the slot — so no
-/// other party has to be able to derive it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct DropOp {
-    pub slot: String,
-    pub kind: SlotKind,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -205,8 +212,8 @@ pub struct InfluxTmpl {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct Influx<T> {
-    /// `create` addresses the layout root with `slot: ""` (the same convention
-    /// `patch` uses); `set` names a data slot.
+    /// `create` addresses the layout root with `slot: ""` (the same convention `set` and `patch`
+    /// use). The root is a single node, so `T` stays a node here.
     pub slot: String,
     pub data: T,
 }

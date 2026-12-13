@@ -876,7 +876,7 @@ pub enum Wrap {
 }
 
 /// One container for a slot's items, cut into blocks (ADR 0031 §4): `rack` and `pages` were this
-/// node with different steppers. `children` are the static items; `items` are the row templates.
+/// node with different steppers. `children` are the default items; `items` are the row templates.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
@@ -888,27 +888,14 @@ pub struct Tiles {
     pub attrs: Option<TilesAttr>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
-    /// The static items, one node per item: shown when there is no source, and before the source's
-    /// items when `attrs.mode` is `append`.
+    /// The default items, one node per item: the list while the source's slot has never been
+    /// written (ADR 0067 — one owner).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub children: Option<Vec<Accrete>>,
     /// Row templates (ADR 0020): a shell per `selector`, plus one default for rows that match none.
     /// A row is cloned into the shell, which replaces the shell's own children.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub items: Option<Vec<Accrete>>,
-}
-
-/// How a source's items and a node's own static content combine (ADR 0020, revised 2026-12-12).
-/// `replace` is what every container did before there was a choice: a source with items owns the
-/// area and the static content steps aside. `append` keeps the static content and adds the source's
-/// items after it — a page that starts with rows and grows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "lowercase")]
-pub enum Merge {
-    #[default]
-    Replace,
-    Append,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -947,10 +934,6 @@ pub struct TilesAttr {
     /// Absent = no header row. The cells carry `selector`, so the frame styles its own header.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub header: Option<Header>,
-    /// How the source's items and `children` combine (ADR 0020). Absent = `replace`: the source
-    /// owns the list. `append` keeps `children` and adds the source's items after them.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub mode: Option<Merge>,
 }
 
 /// A node editor over a list slot (ADR 0063). Rows are the items; a row's `id` is its path
@@ -969,8 +952,8 @@ pub struct Tree {
     pub source: Option<Source>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sink: Option<Sink>,
-    /// The static roots: a row's `id` is its path (`a/b`), so a static tree is written as the tree
-    /// it is. Shown when there is no source, and before the source's roots when `mode` is `append`.
+    /// The default roots: a row's `id` is its path (`a/b`), so a static tree is written as the tree
+    /// it is. The tree while the source's slot has never been written (ADR 0067).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub children: Option<Vec<Accrete>>,
     /// Row templates, one per `selector` plus a default (ADR 0020).
@@ -1007,9 +990,6 @@ pub struct TreeAttr {
     /// Initial closed paths; expansion is browser state and never goes on the wire.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub collapsed: Option<Vec<String>>,
-    /// How the source's roots and `children` combine (ADR 0020). Absent = `replace`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub mode: Option<Merge>,
 }
 
 /// One field of a grid (ADR 0031 §4). `key` names the entry field this field projects — the
@@ -1336,10 +1316,6 @@ pub struct FrameAttr {
     /// a drop that cannot emit is a frame error at load.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accept: Option<Accept>,
-    /// How a bound tree and `children` combine (ADR 0020). Absent = `replace`: the bound tree owns
-    /// the area. `append` draws the bound tree first and `children` after it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub mode: Option<Merge>,
 }
 
 /// The tag of a draggable box's cargo (ADR 0034). Absent = untagged: a target that

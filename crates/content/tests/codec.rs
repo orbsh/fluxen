@@ -10,7 +10,7 @@
 )]
 
 use content::codec::{ActiveCodec, CodecType};
-use content::{AppendOp, Content, Influx, MoveOp, PatchKind, PatchOp, RemoveOp};
+use content::{AppendOp, Content, Influx, MoveOp, PatchKind, PatchOp, RemoveOp, SetOp};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -66,12 +66,9 @@ fn cbor_roundtrip_preserves_the_action_list() {
 fn action_wire_names_are_lowercase() {
     let cases = [
         (
-            Content::Set(Influx {
+            Content::Set(SetOp {
                 slot: "e".into(),
-                data: Payload {
-                    n: 1,
-                    s: "x".into(),
-                },
+                data: Some(json!({ "n": 1, "s": "x" })),
             }),
             "set",
         ),

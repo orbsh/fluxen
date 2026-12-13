@@ -65,6 +65,9 @@ pub fn parse_yaml_to_frame(
         if let Some(msg) = retired_template_body(&v) {
             return Err(crate::error::ParseError { msg });
         }
+        if let Some(msg) = container_source_default(&v) {
+            return Err(crate::error::ParseError { msg });
+        }
     }
     let content = match items {
         ContentItems::One(c) => vec![c],
@@ -277,15 +280,71 @@ fn retired_template_body(v: &serde_yaml::Value) -> Option<String> {
     }
 }
 
+/// A container's default content is its `children` (ADR 0067), so a `source.default` on one is
+/// refused at load: it was never read, and a silently ignored default reads as one that works.
+///
+/// A `set` / `append` / `tmpl` payload is not a drawing: a node there may carry a value default on
+/// purpose — that is how a module's data rides in a slot (ADR 0059) — so the walk stops at those.
+fn container_source_default(v: &serde_yaml::Value) -> Option<String> {
+    const CONTAINERS: &[&str] = &["frame", "tiles", "tree"];
+    const PAYLOADS: &[&str] = &["set", "append", "tmpl"];
+    match v {
+        serde_yaml::Value::Mapping(m) => {
+            let action = m.get("action").and_then(|a| a.as_str());
+            if action.is_some_and(|a| PAYLOADS.contains(&a)) {
+                return None;
+            }
+            let kind = m.get("type").and_then(|t| t.as_str());
+            let defaulted = m
+                .get("source")
+                .and_then(|s| s.get("default"))
+                .is_some_and(|d| !d.is_null());
+            if let Some(kind) = kind {
+                if CONTAINERS.contains(&kind) && defaulted {
+                    return Some(format!(
+                        "node `{kind}` has `source.default` — a container's default content is its \
+                         `children`, because a value is not a subtree (ADR 0067)"
+                    ));
+                }
+            }
+            m.iter().find_map(|(_, val)| container_source_default(val))
+        }
+        serde_yaml::Value::Sequence(s) => s.iter().find_map(container_source_default),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        dead_end_drop, header_without_fields, illegal_channel, retired_header_rows, retired_stage,
-        retired_template_body, stepper_without_window,
+        container_source_default, dead_end_drop, header_without_fields, illegal_channel,
+        retired_header_rows, retired_stage, retired_template_body, stepper_without_window,
     };
 
     fn y(src: &str) -> serde_yaml::Value {
         serde_yaml::from_str(src).expect("yaml")
+    }
+
+    #[test]
+    fn a_container_defaults_its_children_not_a_value() {
+        let bad = y("type: tiles\nsource: {slot: rows, default: 3}\nchildren: []\n");
+        let msg = container_source_default(&bad).expect("source.default on a container");
+        assert!(msg.contains("children"), "{msg}");
+
+        // No `default`: a container's source is an address only.
+        let ok = y("type: tiles\nsource: {slot: rows}\nchildren: [{type: text}]\n");
+        assert!(container_source_default(&ok).is_none());
+
+        // A value-bearing node keeps its literal — this is the one node class that defaults a value.
+        let text = y("type: text\nsource: {default: hi}\n");
+        assert!(container_source_default(&text).is_none());
+
+        // A slot payload is not a drawing: the frame that carries a module's data holds it in
+        // `source.default` on purpose (ADR 0059).
+        let payload = y(
+            "action: set\nslot: graph\ndata:\n  type: frame\n  source: {default: {nodes: []}}\n",
+        );
+        assert!(container_source_default(&payload).is_none());
     }
 
     #[test]

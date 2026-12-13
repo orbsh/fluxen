@@ -1,9 +1,8 @@
 //! `tiles` — one container for a list of items, cut into blocks (ADR 0031 §4).
 //!
-//! The items come from `children` (static, written where the node is written) or from a `source`
-//! (a list slot); `items` are the row templates (ADR 0020); `attrs.mode` says who owns the list when
-//! both exist — `replace` (the default) lets the source win, `append` keeps the static items and
-//! puts the source's after them.
+//! The items come from `children` (the drawing's own default items) or from a `source` (a list
+//! slot); `items` are the row templates (ADR 0020). The default draws until the world writes the
+//! slot, and from that write on the slot's rows are the list — one owner, no merge policy (ADR 0067).
 //!
 //! Two axes, not two components: `window` says how many items are on stage at once (absent lays
 //! every one out, `{size: 1}` gives the area to a single item, `{size: N}` is a moving window of N
@@ -19,7 +18,7 @@ use crate::Ctx;
 use crate::ctx::render_accrete;
 use crate::hooks::{self, use_common_css, use_source_id};
 use accrete::classify::Classify;
-use accrete::{Accrete, AccreteOps, Align, Dir, Field, Header, Merge, Scope, Source, Step, Tiles, Wrap};
+use accrete::{Accrete, AccreteOps, Align, Dir, Field, Header, Scope, Source, Step, Tiles, Wrap};
 use leptos::html::*;
 use leptos::leptos_dom::helpers::set_interval_with_handle;
 use leptos::prelude::*;
@@ -424,14 +423,12 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         Some(decls.join(" "))
     };
 
-    // Templates come from `items`; `children` are the static items (ADR 0020). With no source the
-    // static items are the list — a table written once still has rows. With one, `mode` says who
-    // wins: `replace` (the default) lets the slot own the list, `append` keeps the static items and
-    // puts the slot's after them.
+    // Templates come from `items`; `children` are the default items (ADR 0020, ADR 0067). With no
+    // source — or before the world's first write to it — the default items are the list, so a table
+    // written once still has rows. Once the slot holds a value its rows are the list, empty included.
     let layout: Layout = accrete.items.clone().unwrap_or_default().into();
     let source = use_source_id(&accrete).cloned();
-    let mode = accrete.attrs.as_ref().and_then(|a| a.mode).unwrap_or_default();
-    let static_items: Arc<Vec<Arc<Accrete>>> = Arc::new(
+    let default_items: Arc<Vec<Arc<Accrete>>> = Arc::new(
         accrete
             .children
             .clone()
@@ -443,19 +440,19 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     let slot = source.as_deref().map(|name| ctx.slot_for_list(name));
     let items: Memo<Arc<Vec<Arc<Accrete>>>> = {
         let slot = slot.clone();
-        let static_items = Arc::clone(&static_items);
+        let default_items = Arc::clone(&default_items);
         Memo::new(move |_| match &slot {
+            // Empty and never-written are one state: the drawing's default items are the list
+            // (ADR 0067 — no `Option`, no second kind of emptiness).
             Some(slot) => {
                 let rows = slot.get();
-                if mode == Merge::Append {
-                    let mut merged: Vec<Arc<Accrete>> = (*static_items).clone();
-                    merged.extend(rows.iter().cloned());
-                    Arc::new(merged)
+                if rows.is_empty() {
+                    Arc::clone(&default_items)
                 } else {
                     rows
                 }
             }
-            None => Arc::clone(&static_items),
+            None => Arc::clone(&default_items),
         })
     };
 

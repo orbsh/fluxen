@@ -9,5 +9,5 @@ data:
       - box
       - is-border
       - is-shadow
-    source: {slot: test-data, default: 123}
+    source: {slot: test-data}
 

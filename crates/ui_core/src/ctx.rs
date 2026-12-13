@@ -2,7 +2,7 @@ use crate::hooks::LoomState;
 use crate::render::dispatch;
 use accrete::{Accrete, AccreteOps};
 use content::codec::ActiveCodec;
-use content::{Content, PatchKind, SlotKind};
+use content::{Content, PatchKind};
 use leptos::prelude::*;
 use serde_json::{Map, Value, to_value};
 use std::collections::HashMap;
@@ -31,7 +31,8 @@ pub type StampTable = std::sync::Arc<RwLock<accrete::template::Templates>>;
 /// each other. Nested looms shadow the outer one.
 /// per-key signal slot: the outer map holds only handles (the outer map is written only when the key set changes),
 /// values are published through the inner signal — an update to one key does not notify subscribers of other keys.
-/// List slot: one shared, immutable snapshot.
+/// List slot: one shared, immutable snapshot. Empty and never-written are one state — the drawing
+/// fills both with its default content (ADR 0067).
 ///
 /// The outer `Arc` lets a render closure hold the whole list without copying it; the inner `Arc<Accrete>` makes "add one row" need only a
 /// pointer instead of deep-copying every existing row — that once made every append an O(rows) deep copy, slower the more messages there were
@@ -318,6 +319,8 @@ impl Ctx {
 
     /// Get (or create on first use) the list slot of a source. The outer map is read untracked:
     /// subscribing to this slot is enough, and a change in the key set should not disturb the reader.
+    /// A fresh slot is an empty list — not a flag — because empty and never-written draw the same
+    /// default content (ADR 0067).
     pub fn slot_for_list(&self, source: &str) -> ListSlot {
         if let Some(s) = self.list.get_untracked().get(source).copied() {
             return s;
@@ -606,11 +609,79 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                 }
             }
             Content::Set(x) => {
-                let mut d = x.data.clone();
+                // One action, three forms, decided by the payload's shape (ADR 0067):
+                // a node → the data slot, an array → the list slot, nothing at all → the name ends.
+                // Empty and never-written are one state, so the third form is what `drop` used to be.
+                let Some(value) = x.data.as_ref().filter(|v| !v.is_null()) else {
+                    ctx.list.update(|m| {
+                        m.remove(&x.slot);
+                    });
+                    ctx.data.update(|m| {
+                        m.remove(&x.slot);
+                    });
+                    ctx.vals.update(|m| {
+                        m.remove(&x.slot);
+                    });
+                    continue;
+                };
                 let env = ctx
                     .tmpl
                     .read()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
+                if value.is_array() {
+                    let nodes: Vec<Accrete> = match serde_json::from_value(value.clone()) {
+                        Ok(v) => v,
+                        Err(e) => {
+                            tracing::warn!("set rejected: slot {:?} rows do not decode: {e}", x.slot);
+                            continue;
+                        }
+                    };
+                    let rows: Vec<std::sync::Arc<Accrete>> = nodes
+                        .into_iter()
+                        .map(|mut d| {
+                            for w in d.expand(&env) {
+                                tracing::warn!("{w}");
+                            }
+                            std::sync::Arc::new(d)
+                        })
+                        .collect();
+                    // Duplicate row ids are refused at the boundary, the same rule `append` follows:
+                    // two rows with one identity would reach the keyed diff and fight over a key.
+                    let mut seen = std::collections::HashSet::with_capacity(rows.len());
+                    let mut duplicate = None;
+                    for row in &rows {
+                        if let Some(id) = row.get_id().clone().filter(|s| !s.is_empty())
+                            && !seen.insert(id.clone())
+                        {
+                            duplicate = Some(id);
+                            break;
+                        }
+                    }
+                    if let Some(id) = duplicate {
+                        tracing::warn!(
+                            "set rejected: slot {:?} would carry two rows with id {:?}",
+                            x.slot,
+                            id
+                        );
+                        continue;
+                    }
+                    if let Some(path) = slots::note_rows(&x.slot, &rows, true) {
+                        tracing::error!(
+                            "slot cycle {} — the rows would render themselves; set dropped",
+                            path.join(" -> ")
+                        );
+                        continue;
+                    }
+                    ctx.slot_for_list(&x.slot).set(Arc::new(rows));
+                    continue;
+                }
+                let mut d: Accrete = match serde_json::from_value(value.clone()) {
+                    Ok(d) => d,
+                    Err(e) => {
+                        tracing::warn!("set rejected: slot {:?} does not decode: {e}", x.slot);
+                        continue;
+                    }
+                };
                 for w in d.expand(&env) {
                     tracing::warn!("{w}");
                 }
@@ -639,8 +710,7 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                 // untracked read: dispatch_msg runs inside the Effect that consumes frames,
                 // and a tracked read would make the Effect subscribe to slots it writes → self-exciting loop.
                 let slot = ctx.slot_for_list(&x.slot);
-                let cur = slot.get_untracked();
-                let mut list = std::sync::Arc::unwrap_or_clone(cur);
+                let mut list = std::sync::Arc::unwrap_or_clone(slot.get_untracked());
                 // Row identity lives in the data (ADR 0005: `data.id`); an empty-string id = a positional row
                 // (no identity, may be appended repeatedly), matching the DSL's no-id convention
                 let id = d.get_id().clone().filter(|s| !s.is_empty());
@@ -682,8 +752,7 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
             }
             Content::Remove(x) => {
                 let slot = ctx.slot_for_list(&x.slot);
-                let cur = slot.get_untracked();
-                let mut list = std::sync::Arc::unwrap_or_clone(cur);
+                let mut list = std::sync::Arc::unwrap_or_clone(slot.get_untracked());
                 let before = list.len();
                 list.retain(|i| i.get_id().as_deref() != Some(x.id.as_str()));
                 if list.len() != before {
@@ -694,8 +763,7 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
             }
             Content::Move(x) => {
                 let slot = ctx.slot_for_list(&x.slot);
-                let cur = slot.get_untracked();
-                let mut list = std::sync::Arc::unwrap_or_clone(cur);
+                let mut list = std::sync::Arc::unwrap_or_clone(slot.get_untracked());
                 // The row has to be there: `move` reorders, it never inserts (ADR 0005). A miss is
                 // refused and counted, the same boundary `append` draws against a duplicate id.
                 let Some(from) = list
@@ -729,21 +797,6 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                 // out and puts it back, and a focused element that leaves the document is blurred.
                 resume(typing);
             }
-            Content::Drop(x) => {
-                // The name leaves the table; a later reader of that name finds none and creates a
-                // fresh signal, which is exactly the empty state a new drawing wants.
-                match x.kind {
-                    SlotKind::List => ctx.list.update(|m| {
-                        m.remove(&x.slot);
-                    }),
-                    SlotKind::Data => ctx.data.update(|m| {
-                        m.remove(&x.slot);
-                    }),
-                    SlotKind::Value => ctx.vals.update(|m| {
-                        m.remove(&x.slot);
-                    }),
-                };
-            }
             Content::Patch(x) => {
                 // Plane routing (ADR 0005): "" = the layout root; an id set = a list row;
                 // anything else = a named data slot.
@@ -759,8 +812,7 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                     r
                 } else if let Some(id) = &x.id {
                     let slot = ctx.slot_for_list(&x.slot);
-                    let cur = slot.get_untracked();
-                    let mut list = std::sync::Arc::unwrap_or_clone(cur);
+                    let mut list = std::sync::Arc::unwrap_or_clone(slot.get_untracked());
                     let r = match list
                         .iter_mut()
                         .find(|i| i.get_id().as_deref() == Some(id.as_str()))
@@ -953,36 +1005,61 @@ mod slots {
                 // Reads nothing: this value cannot be part of a cycle, and the graph is untouched.
                 return None;
             }
-            let refs = &*refs;
-            REFS.with(|r| {
-                let mut graph = r.borrow_mut();
-                let previous = graph.get(slot).cloned();
-                if replacing {
-                    graph.insert(slot.to_string(), refs.clone());
-                } else {
-                    graph
-                        .entry(slot.to_string())
-                        .or_default()
-                        .extend(refs.iter().cloned());
-                }
-                let mut path = vec![slot.to_string()];
-                let mut seen = HashSet::from([slot.to_string()]);
-                if walk(&graph, slot, slot, &mut path, &mut seen) {
-                    // Roll the edit back: a refused write must not leave an edge behind, or a later
-                    // valid write is refused as a cycle the data does not contain (M13).
-                    match previous {
-                        Some(previous) => {
-                            graph.insert(slot.to_string(), previous);
-                        }
-                        None => {
-                            graph.remove(slot);
-                        }
+            record(slot, &refs, replacing)
+        })
+    }
+
+    /// The same check for a list written whole (`rows`, ADR 0067): every row's references land in
+    /// one set, and the write replaces what the slot referenced before.
+    pub fn note_rows(
+        slot: &str,
+        rows: &[std::sync::Arc<Accrete>],
+        replacing: bool,
+    ) -> Option<Vec<String>> {
+        SCRATCH.with(|s| {
+            let mut refs = s.borrow_mut();
+            refs.clear();
+            for row in rows {
+                collect(row, &mut refs);
+            }
+            if refs.is_empty() {
+                return None;
+            }
+            record(slot, &refs, replacing)
+        })
+    }
+
+    /// The one place the graph is written: the slot's reference set becomes `refs` (or gains them),
+    /// and the cycle that would close is returned and rolled back.
+    fn record(slot: &str, refs: &HashSet<String>, replacing: bool) -> Option<Vec<String>> {
+        REFS.with(|r| {
+            let mut graph = r.borrow_mut();
+            let previous = graph.get(slot).cloned();
+            if replacing {
+                graph.insert(slot.to_string(), refs.clone());
+            } else {
+                graph
+                    .entry(slot.to_string())
+                    .or_default()
+                    .extend(refs.iter().cloned());
+            }
+            let mut path = vec![slot.to_string()];
+            let mut seen = HashSet::from([slot.to_string()]);
+            if walk(&graph, slot, slot, &mut path, &mut seen) {
+                // Roll the edit back: a refused write must not leave an edge behind, or a later
+                // valid write is refused as a cycle the data does not contain (M13).
+                match previous {
+                    Some(previous) => {
+                        graph.insert(slot.to_string(), previous);
                     }
-                    Some(path)
-                } else {
-                    None
+                    None => {
+                        graph.remove(slot);
+                    }
                 }
-            })
+                Some(path)
+            } else {
+                None
+            }
         })
     }
 
@@ -1158,7 +1235,7 @@ mod slots_seam_tests {
     };
     use accrete::{Accrete, AccreteOps};
     use content::codec::ActiveCodec;
-    use content::{Content, DropOp, Influx, PatchKind, PatchOp, SlotKind};
+    use content::{Content, PatchKind, PatchOp, SetOp};
     use leptos::prelude::*;
     use serde_json::Value;
     use std::collections::HashMap;
@@ -1178,6 +1255,19 @@ mod slots_seam_tests {
     fn text_node() -> Accrete {
         serde_json::from_value(serde_json::json!({"type":"text","source":{"default":"hi"}}))
             .unwrap()
+    }
+
+    /// A `set` carrying one node or a list of them: the wire is JSON, so a node goes through its own
+    /// shape (ADR 0067).
+    fn set(slot: &str, data: serde_json::Value) -> Content<Accrete> {
+        Content::Set(SetOp {
+            slot: slot.to_string(),
+            data: Some(data),
+        })
+    }
+
+    fn set_node(slot: &str, node: Accrete) -> Content<Accrete> {
+        set(slot, serde_json::to_value(node).unwrap())
     }
 
     /// A remote `set` lands in a data slot; the host's slots observer must hear it after the drain
@@ -1213,13 +1303,7 @@ mod slots_seam_tests {
                 tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
-            dispatch_msg(
-                &[Content::Set(Influx {
-                    slot: "chat".to_string(),
-                    data: text_node(),
-                })],
-                &ctx,
-            );
+            dispatch_msg(&[set_node("chat", text_node())], &ctx);
             ctx.drain_slots();
             let names = seen.lock().unwrap();
             assert_eq!(
@@ -1279,10 +1363,11 @@ mod slots_seam_tests {
         });
     }
 
-    /// A slot's life is the drawing that asked for it: `drop` takes the name out of the table, so a
-    /// redrawn page does not keep one slot per navigation for the life of the session.
+    /// A slot's life is the drawing that asked for it: the empty form of `set` takes the name out of
+    /// every table, so a redrawn page does not keep one slot per navigation for the life of the
+    /// session — and the drawing's default shows again, because empty is empty (ADR 0067).
     #[test]
-    fn a_drop_ends_a_slots_life() {
+    fn an_empty_set_ends_a_slots_life() {
         let owner = Owner::new();
         owner.with(|| {
             let ctx = Ctx {
@@ -1303,14 +1388,14 @@ mod slots_seam_tests {
                 tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
-            let slot = ctx.slot_for_list("rows");
-            slot.set(Arc::new(vec![Arc::new(text_node())]));
-            assert_eq!(slot.get_untracked().len(), 1, "the row is there");
+            ctx.slot_for_list("rows")
+                .set(Arc::new(vec![Arc::new(text_node())]));
+            assert_eq!(ctx.slot_for_list("rows").get_untracked().len(), 1);
 
             dispatch_msg(
-                &[Content::Drop(DropOp {
+                &[Content::Set(SetOp {
                     slot: "rows".to_string(),
-                    kind: SlotKind::List,
+                    data: None,
                 })],
                 &ctx,
             );
@@ -1320,7 +1405,104 @@ mod slots_seam_tests {
             );
             assert!(
                 ctx.slot_for_list("rows").get_untracked().is_empty(),
-                "a reader after the drop starts empty"
+                "a reader after the empty set finds nothing"
+            );
+        });
+    }
+
+    /// `set` writes a list whole — the array shape is the list slot — and `[]` clears it. Clearing is
+    /// the same state as never written, so the drawing's default items come back (ADR 0067).
+    #[test]
+    fn set_writes_a_list_whole() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = Ctx {
+                transport: LeptosTransport {
+                    inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(StubTransport)),
+                    frame: RwSignal::new(Vec::new()),
+                },
+                codec: ActiveCodec::Json,
+                layout: RwSignal::new(Accrete::text(Default::default())),
+                data: RwSignal::new(HashMap::new()),
+                list: RwSignal::new(HashMap::new()),
+                vals: RwSignal::new(HashMap::new()),
+                config: RwSignal::new(None),
+                drag: RwSignal::new(None),
+                owner: Owner::current().unwrap(),
+                loom: None,
+                hooks: Hooks::default(),
+                tmpl: Default::default(),
+                pending: RwSignal::new(HashMap::new()),
+            };
+            dispatch_msg(
+                &[set(
+                    "rows",
+                    serde_json::json!([
+                        {"type": "text", "source": {"default": "a"}},
+                        {"type": "text", "source": {"default": "b"}},
+                    ]),
+                )],
+                &ctx,
+            );
+            assert_eq!(
+                ctx.slot_for_list("rows").get_untracked().len(),
+                2,
+                "an array payload lands in the list table, whole"
+            );
+
+            dispatch_msg(&[set("rows", serde_json::json!([]))], &ctx);
+            assert!(
+                ctx.slot_for_list("rows").get_untracked().is_empty(),
+                "`[]` is the clear, and it reads as empty"
+            );
+        });
+    }
+
+    /// Two rows with one id are refused at the boundary — the same rule `append` follows — and the
+    /// list keeps what it had.
+    #[test]
+    fn set_refuses_a_duplicate_id() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = Ctx {
+                transport: LeptosTransport {
+                    inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(StubTransport)),
+                    frame: RwSignal::new(Vec::new()),
+                },
+                codec: ActiveCodec::Json,
+                layout: RwSignal::new(Accrete::text(Default::default())),
+                data: RwSignal::new(HashMap::new()),
+                list: RwSignal::new(HashMap::new()),
+                vals: RwSignal::new(HashMap::new()),
+                config: RwSignal::new(None),
+                drag: RwSignal::new(None),
+                owner: Owner::current().unwrap(),
+                loom: None,
+                hooks: Hooks::default(),
+                tmpl: Default::default(),
+                pending: RwSignal::new(HashMap::new()),
+            };
+            dispatch_msg(
+                &[set(
+                    "rows",
+                    serde_json::json!([{"type": "text", "id": "one"}]),
+                )],
+                &ctx,
+            );
+            dispatch_msg(
+                &[set(
+                    "rows",
+                    serde_json::json!([
+                        {"type": "text", "id": "a"},
+                        {"type": "text", "id": "a"},
+                    ]),
+                )],
+                &ctx,
+            );
+            assert_eq!(
+                ctx.slot_for_list("rows").get_untracked().len(),
+                1,
+                "the refused frame must not have landed"
             );
         });
     }
@@ -1357,13 +1539,7 @@ mod slots_seam_tests {
                 pending: RwSignal::new(HashMap::new()),
             };
             // Land a node, then isolate the patch's own notification.
-            dispatch_msg(
-                &[Content::Set(Influx {
-                    slot: "chat".to_string(),
-                    data: text_node(),
-                })],
-                &ctx,
-            );
+            dispatch_msg(&[set_node("chat", text_node())], &ctx);
             ctx.drain_slots();
             seen.lock().unwrap().clear();
 
@@ -1473,13 +1649,7 @@ mod slots_seam_tests {
                 )
                 .unwrap()
             };
-            dispatch_msg(
-                &[Content::Set(Influx {
-                    slot: "m13b_p".into(),
-                    data: node("m13b_q"),
-                })],
-                &ctx,
-            );
+            dispatch_msg(&[set_node("m13b_p", node("m13b_q"))], &ctx);
             // Patch m13b_p's source slot to itself: p -> p is a cycle; the write must be refused.
             dispatch_msg(
                 &[Content::Patch(PatchOp {
@@ -1536,13 +1706,10 @@ mod slots_seam_tests {
                 )
                 .unwrap();
             dispatch_msg(
-                &[Content::Set(Influx {
-                    slot: "m12".into(),
-                    data: serde_json::from_value(
-                        serde_json::json!({"type": "tiles", "children": []}),
-                    )
-                    .unwrap(),
-                })],
+                &[set(
+                    "m12",
+                    serde_json::json!({"type": "tiles", "children": []}),
+                )],
                 &ctx,
             );
             // Append a stamp node to the tiles' children; it must be expanded, not left as a stamp.
@@ -1608,14 +1775,13 @@ mod slots_seam_tests {
         let second = ctx();
         second.owner.with(|| {
             dispatch_msg(
-                &[Content::Set(Influx {
-                    slot: "iso".into(),
-                    data: serde_json::from_value(serde_json::json!({
+                &[set(
+                    "iso",
+                    serde_json::json!({
                         "type": "tiles",
                         "children": [{"type": "stamp", "name": "shared_name", "data": {}}]
-                    }))
-                    .unwrap(),
-                })],
+                    }),
+                )],
                 &second,
             );
         });
