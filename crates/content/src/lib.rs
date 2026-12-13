@@ -111,9 +111,13 @@ pub struct AppendOp<T> {
     pub data: Vec<T>,
 }
 
-/// `data: {…}` is one row, `data: [{…}, …]` is a batch. `Many` is tried first: with a permissive `T`
-/// (a bare `Value`) an array would otherwise satisfy `One` and become a single row.
-fn one_or_many<'de, D, T>(d: D) -> Result<Vec<T>, D::Error>
+/// The wire's one-or-many shape: `{…}` is one item, `[{…}, …]` is several. Two things use it today —
+/// `append`'s `data` (one row or a batch) and the YAML carrier's frame (one action or an array) — so
+/// both spellings live here, once, instead of one per call site.
+///
+/// `Many` is tried first: with a permissive `T` (a bare `Value`) an array would otherwise satisfy
+/// `One` and become a single item.
+pub fn one_or_many<'de, D, T>(d: D) -> Result<Vec<T>, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: Deserialize<'de>,
@@ -130,9 +134,9 @@ where
     })
 }
 
-/// One row goes on the wire as itself, so a single append keeps the frame it always had; two or more
-/// go as an array.
-fn many_as_one<S, T>(rows: &[T], s: S) -> Result<S::Ok, S::Error>
+/// The other direction: one item goes on the wire as itself, so a single append (or a single-action
+/// file) keeps the shape it always had; two or more go as an array.
+pub fn many_as_one<S, T>(rows: &[T], s: S) -> Result<S::Ok, S::Error>
 where
     S: serde::Serializer,
     T: Serialize,

@@ -25,16 +25,13 @@ pub fn parse_yaml_to_frame(
 ) -> Result<Vec<content::Content<accrete::Accrete>>, crate::error::ParseError> {
     // serde_yaml deserializes straight into the typed Content<Accrete> — the
     // current accrete shape (children + tagged bind), NOT fluxora's retired
-    // `sub:` form. One item or an array, mirroring the wire's OneOrMany.
-    // A deserialize shim, never stored: one item or an array of them.
-    #[allow(clippy::large_enum_variant)]
+    // `sub:` form. One item or an array is the wire's one-or-many shape, spelled
+    // once in `content`, so a single-action file and a single append agree.
     #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum ContentItems {
-        One(content::Content<accrete::Accrete>),
-        Many(Vec<content::Content<accrete::Accrete>>),
-    }
-    let items: ContentItems =
+    struct ContentItems(
+        #[serde(deserialize_with = "content::one_or_many")] Vec<content::Content<accrete::Accrete>>,
+    );
+    let ContentItems(items) =
         serde_yaml::from_str(src).map_err(|e| crate::error::ParseError { msg: e.to_string() })?;
     // serde ignores unknown fields, so fluxora's retired `sub:` would be
     // silently DROPPED (empty subtree, no error) — refuse it explicitly.
@@ -69,10 +66,7 @@ pub fn parse_yaml_to_frame(
             return Err(crate::error::ParseError { msg });
         }
     }
-    let content = match items {
-        ContentItems::One(c) => vec![c],
-        ContentItems::Many(v) => v,
-    };
+    let content = items;
     if content.is_empty() {
         return Err(crate::error::ParseError {
             msg: "yaml document has no content items".into(),
