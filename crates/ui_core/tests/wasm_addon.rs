@@ -157,11 +157,11 @@ async fn the_host_unmounts_a_module_whose_layout_was_replaced() {
                 if flip.get() == 0 {
                     addon_(node.clone(), &ctx, "cv".to_string()).into_any()
                 } else {
-                    view! { <p>"replaced"</p> }.into_any()
+                    leptos::html::p().child("replaced").into_any()
                 }
             }
         };
-        view! { <div>{inner}</div> }.into_any()
+        leptos::html::div().child(inner).into_any()
     });
 
     settle(250).await;

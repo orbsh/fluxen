@@ -480,38 +480,52 @@ fn interval_(
             let unit = unit.clone();
             move |read: Arc<dyn Fn() -> Option<f64> + Send + Sync>, show: bool| {
                 let glyph = if unit.trim_start().starts_with('<') {
-                    view! { <span class="unit" inner_html=unit.clone()></span> }.into_any()
+                    span().class("unit").inner_html(unit.clone()).into_any()
                 } else {
-                    view! { <span class="unit"><img src=unit.clone() alt="" /></span> }.into_any()
+                    span()
+                        .class("unit")
+                        .child(img().attr("src", unit.clone()).attr("alt", ""))
+                        .into_any()
                 };
                 if !show {
                     // A candidate: the minus belongs to the number it was born with, and nothing
                     // else about it ever changes.
                     let negative = read().is_some_and(|v| v < 0.0);
-                    let sign = negative.then(|| view! { <i class="sign">"-"</i> }.into_any());
-                    return view! {
-                        <span class="notch">
-                            {glyph}
-                            {sign}
-                        </span>
-                    }
-                    .into_any();
+                    let sign = negative.then(|| i().class("sign").child("-").into_any());
+                    return span().class("notch").child(glyph).child(sign).into_any();
                 }
                 let num = Arc::clone(&read);
                 let mask = Arc::clone(&read);
                 let sgn = Arc::clone(&read);
-                view! {
-                    <span class="notch">
-                        {glyph}
-                        <b style:display=move || if mask().is_some() { "inline" } else { "none" }>
-                            {move || num().map(|v| display_number(v.abs())).unwrap_or_default()}
-                        </b>
-                        <i class="sign" style:display=move || {
-                            if sgn().is_some_and(|v| v < 0.0) { "inline" } else { "none" }
-                        }>"-"</i>
-                    </span>
-                }
-                .into_any()
+                span()
+                    .class("notch")
+                    .child(glyph)
+                    .child(
+                        b()
+                            .style((
+                                "display",
+                                move || if mask().is_some() { "inline" } else { "none" },
+                            ))
+                            .child(move || {
+                                num().map(|v| display_number(v.abs())).unwrap_or_default()
+                            }),
+                    )
+                    .child(
+                        i()
+                            .class("sign")
+                            .style((
+                                "display",
+                                move || {
+                                    if sgn().is_some_and(|v| v < 0.0) {
+                                        "inline"
+                                    } else {
+                                        "none"
+                                    }
+                                },
+                            ))
+                            .child("-"),
+                    )
+                    .into_any()
             }
         });
 
@@ -555,41 +569,44 @@ fn interval_(
             // moves — otherwise pressing the number already held sets it again instead of clearing.
             let _ = slot.get();
             let n = notch(Arc::clone(&shown), true);
-            view! {
-                <span
-                    class="notch head"
-                    // the colour IS the state: a mark holding a value takes the tint, an empty one stays
-                    // muted — a control nobody has touched must not glow
-                    class:has=move || slot.get().is_some()
-                    title=if quick { "click to put it away, click again to bring it back" } else { "click to clear" }
-                    on:click=move |ev: web_sys::MouseEvent| {
-                        ev.stop_propagation();
-                        let now = slot.get_untracked();
-                        if quick {
-                            // The head is the toggle: a value goes away and is kept, an empty head
-                            // puts the kept one back. Clicking the notch already held still clears
-                            // without keeping anything — that gesture is the ladder's, not this one.
-                            match now {
-                                Some(v) => {
-                                    stash.set(Some(v));
-                                    write(None);
-                                }
-                                None => match stash.get_untracked() {
-                                    Some(v) => write(Some(v)),
-                                    None => open.set(false),
-                                },
+            span()
+                .class("notch head")
+                // the colour IS the state: a mark holding a value takes the tint, an empty one stays
+                // muted — a control nobody has touched must not glow
+                .class(("has", move || slot.get().is_some()))
+                .attr(
+                    "title",
+                    if quick {
+                        "click to put it away, click again to bring it back"
+                    } else {
+                        "click to clear"
+                    },
+                )
+                .on(ev::click, move |ev: web_sys::MouseEvent| {
+                    ev.stop_propagation();
+                    let now = slot.get_untracked();
+                    if quick {
+                        // The head is the toggle: a value goes away and is kept, an empty head
+                        // puts the kept one back. Clicking the notch already held still clears
+                        // without keeping anything — that gesture is the ladder's, not this one.
+                        match now {
+                            Some(v) => {
+                                stash.set(Some(v));
+                                write(None);
                             }
-                        } else if now.is_some() {
-                            write(None);
-                        } else {
-                            open.set(false);
+                            None => match stash.get_untracked() {
+                                Some(v) => write(Some(v)),
+                                None => open.set(false),
+                            },
                         }
+                    } else if now.is_some() {
+                        write(None);
+                    } else {
+                        open.set(false);
                     }
-                >
-                    {n}
-                </span>
-            }
-            .into_any()
+                })
+                .child(n)
+                .into_any()
         })
     };
 
@@ -612,32 +629,24 @@ fn interval_(
                     let n = notch(Arc::new(move || Some(v)), false);
                     let write = write.clone();
                     let on = Some(v) == current;
-                    view! {
-                        <span
-                            class="notch pick"
-                            class:lit=move || i < hover.get().map_or(resting, |h| h + 1)
-                            title=display_number(v)
-                            on:mouseenter=move |_: web_sys::MouseEvent| hover.set(Some(i))
-                            on:click=move |ev: web_sys::MouseEvent| {
-                                ev.stop_propagation();
-                                // The same number again is the way back to no choice at all.
-                                write(if on { None } else { Some(v) });
-                            }
-                        >
-                            {n}
-                        </span>
-                    }
-                    .into_any()
+                    span()
+                        .class("notch pick")
+                        .class(("lit", move || i < hover.get().map_or(resting, |h| h + 1)))
+                        .attr("title", display_number(v))
+                        .on(ev::mouseenter, move |_: web_sys::MouseEvent| hover.set(Some(i)))
+                        .on(ev::click, move |ev: web_sys::MouseEvent| {
+                            ev.stop_propagation();
+                            // The same number again is the way back to no choice at all.
+                            write(if on { None } else { Some(v) });
+                        })
+                        .child(n)
+                        .into_any()
                 })
                 .collect::<Vec<_>>();
-            view! {
-                <span
-                    class="picker-ladder"
-                    on:mouseleave=move |_: web_sys::MouseEvent| hover.set(None)
-                >
-                    {picks}
-                </span>
-            }
+            span()
+                .class("picker-ladder")
+                .on(ev::mouseleave, move |_: web_sys::MouseEvent| hover.set(None))
+                .child(picks)
         }
     };
 
@@ -684,16 +693,16 @@ fn interval_(
                 vec![body.into_any(), head.into_any()]
             };
             Some(
-                view! {
-                    <div
-                        class=if sideways { "picker-card row" } else { "picker-card col" }
-                        style=style
-                        node_ref=card_ref
-                    >
-                        {kids}
-                    </div>
-                }
-                .into_any(),
+                div()
+                    .class(if sideways {
+                        "picker-card row"
+                    } else {
+                        "picker-card col"
+                    })
+                    .style(style)
+                    .node_ref(card_ref)
+                    .child(kids)
+                    .into_any(),
             )
         }
     };
@@ -775,36 +784,39 @@ fn interval_(
         let notch = notch.clone();
         let write = write.clone();
         let shown = Arc::clone(&shown);
-        view! {
-            <span
-                class="picker-chip"
-                // same rule as the card's head: the colour says whether the chip is holding a value
-                class:has=move || slot.get().is_some()
-                style="display: inline-flex; align-items: center; cursor: pointer;"
-                title=if quick { "click to put it away, click again to bring it back" } else { "click to clear" }
-                // The resting chip is the same button as the card's head (the card is what a hover
-                // opens; this is what the page shows before that), so `quick` answers a click here
-                // too — the button must not be live only while the pointer happens to be over it.
-                on:click=move |ev: web_sys::MouseEvent| {
-                    ev.stop_propagation();
-                    if !quick {
-                        return;
-                    }
-                    match slot.get_untracked() {
-                        Some(v) => {
-                            stash.set(Some(v));
-                            write(None);
-                        }
-                        None => match stash.get_untracked() {
-                            Some(v) => write(Some(v)),
-                            None => open.set(true),
-                        },
-                    }
+        span()
+            .class("picker-chip")
+            // same rule as the card's head: the colour says whether the chip is holding a value
+            .class(("has", move || slot.get().is_some()))
+            .style("display: inline-flex; align-items: center; cursor: pointer;")
+            .attr(
+                "title",
+                if quick {
+                    "click to put it away, click again to bring it back"
+                } else {
+                    "click to clear"
+                },
+            )
+            // The resting chip is the same button as the card's head (the card is what a hover
+            // opens; this is what the page shows before that), so `quick` answers a click here
+            // too — the button must not be live only while the pointer happens to be over it.
+            .on(ev::click, move |ev: web_sys::MouseEvent| {
+                ev.stop_propagation();
+                if !quick {
+                    return;
                 }
-            >
-                {notch(Arc::clone(&shown), true)}
-            </span>
-        }
+                match slot.get_untracked() {
+                    Some(v) => {
+                        stash.set(Some(v));
+                        write(None);
+                    }
+                    None => match stash.get_untracked() {
+                        Some(v) => write(Some(v)),
+                        None => open.set(true),
+                    },
+                }
+            })
+            .child(notch(Arc::clone(&shown), true))
     };
 
     // The tint rides as a custom property on the control's root: one declaration reaches the chip

@@ -30,7 +30,7 @@ fn leptos_mounts_a_view_into_a_container() {
     doc.body().unwrap().append_child(&container).unwrap();
 
     let _handle = leptos::mount::mount_to(container.clone(), || {
-        leptos::view! { <p id="probe">"mounted"</p> }
+        leptos::html::p().attr("id", "probe").child("mounted")
     });
 
     let html = container.inner_html();
