@@ -20,7 +20,7 @@ fn frame(position: i64) -> Value {
     let actions: Vec<Content<Value>> = vec![Content::Append(AppendOp {
         slot: "rows".into(),
         position,
-        data: json!({"id": "r1"}),
+        data: vec![json!({"id": "r1"})],
     })];
     serde_json::to_value(&actions).unwrap()
 }

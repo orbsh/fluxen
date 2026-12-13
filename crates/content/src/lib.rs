@@ -90,6 +90,7 @@ pub enum SlotKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(bound(serialize = "T: Serialize", deserialize = "T: Deserialize<'de>"))]
 pub struct AppendOp<T> {
     /// The list slot this row lands in — named `slot`, not `event`: the wire has
     /// exactly one meaning per word, and an *event* is the uplink's name
@@ -102,7 +103,44 @@ pub struct AppendOp<T> {
     /// an insert anchored at the head has the opposite sign.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub position: i64,
-    pub data: T,
+    /// One row, or several of them (`data: {…}` / `data: [{…}, …]`). The verb says *add*, the shape
+    /// says *how many* (ADR 0067, amended 2026-12-13): a batch lands contiguously, in wire order,
+    /// starting at `position`. It is one write — the list is copied and diffed once, not once per row
+    /// — which is what makes a producer's own batching (or the server's) worth doing.
+    #[serde(deserialize_with = "one_or_many", serialize_with = "many_as_one")]
+    pub data: Vec<T>,
+}
+
+/// `data: {…}` is one row, `data: [{…}, …]` is a batch. `Many` is tried first: with a permissive `T`
+/// (a bare `Value`) an array would otherwise satisfy `One` and become a single row.
+fn one_or_many<'de, D, T>(d: D) -> Result<Vec<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum OneOrMany<T> {
+        Many(Vec<T>),
+        One(T),
+    }
+    Ok(match OneOrMany::deserialize(d)? {
+        OneOrMany::Many(v) => v,
+        OneOrMany::One(t) => vec![t],
+    })
+}
+
+/// One row goes on the wire as itself, so a single append keeps the frame it always had; two or more
+/// go as an array.
+fn many_as_one<S, T>(rows: &[T], s: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+    T: Serialize,
+{
+    match rows {
+        [one] => one.serialize(s),
+        many => many.serialize(s),
+    }
 }
 
 /// Absent means 0 (the end): when the position carries no information the field is not written into the frame — `position: 0` is redundant with the default.

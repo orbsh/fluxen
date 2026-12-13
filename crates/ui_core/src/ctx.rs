@@ -699,35 +699,52 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                 ctx.set(&x.slot, d);
             }
             Content::Append(x) => {
-                let mut d = x.data.clone();
+                // One write for one row or for a batch: the verb says add, the shape says how many
+                // (ADR 0067). A batch lands contiguously, in wire order, from the same landing spot.
                 let env = ctx
                     .tmpl
                     .read()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
-                for w in d.expand(&env) {
-                    tracing::warn!("{w}");
+                let mut rows: Vec<Accrete> = Vec::with_capacity(x.data.len());
+                for mut d in x.data.clone() {
+                    for w in d.expand(&env) {
+                        tracing::warn!("{w}");
+                    }
+                    rows.push(d);
+                }
+                if rows.is_empty() {
+                    // A producer that batched nothing has nothing to add: not an error, and no
+                    // position to judge (`append` of nothing lands nowhere).
+                    continue;
                 }
                 // untracked read: dispatch_msg runs inside the Effect that consumes frames,
                 // and a tracked read would make the Effect subscribe to slots it writes → self-exciting loop.
                 let slot = ctx.slot_for_list(&x.slot);
                 let mut list = std::sync::Arc::unwrap_or_clone(slot.get_untracked());
                 // Row identity lives in the data (ADR 0005: `data.id`); an empty-string id = a positional row
-                // (no identity, may be appended repeatedly), matching the DSL's no-id convention
-                let id = d.get_id().clone().filter(|s| !s.is_empty());
-                if let Some(id) = &id {
-                    // Row id uniqueness is guarded at the boundary (ADR 0005): a duplicate append is refused,
-                    // so keyed render identity is not left for downstream to fight over.
-                    if list
-                        .iter()
-                        .any(|i| i.get_id().as_deref() == Some(id.as_str()))
+                // (no identity, may be appended repeatedly), matching the DSL's no-id convention.
+                // Uniqueness is guarded at the boundary for the batch too: a duplicate against the list, or
+                // two of one id inside the batch, keyed the diff the same way it would for two appends.
+                let mut seen = std::collections::HashSet::with_capacity(rows.len());
+                let mut duplicate = None;
+                for row in &rows {
+                    if let Some(id) = row.get_id().clone().filter(|s| !s.is_empty())
+                        && (list
+                            .iter()
+                            .any(|i| i.get_id().as_deref() == Some(id.as_str()))
+                            || !seen.insert(id.clone()))
                     {
-                        tracing::warn!(
-                            "append rejected: event {:?} already has row id {:?}",
-                            x.slot,
-                            id
-                        );
-                        continue;
+                        duplicate = Some(id);
+                        break;
                     }
+                }
+                if let Some(id) = duplicate {
+                    tracing::warn!(
+                        "append rejected: event {:?} would carry two rows with id {:?}",
+                        x.slot,
+                        id
+                    );
+                    continue;
                 }
                 // Landing spot: 0 = the end; a positive number counts inward from the end (+1 = before the last one); a negative one counts inward from the head
                 // (-1 = the head). Out of range is refused and counted — clamping would put the row where the caller did not ask.
@@ -740,15 +757,17 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                     );
                     continue;
                 };
-                if let Some(path) = slots::note(&x.slot, &d, false) {
+                let rows: Vec<std::sync::Arc<Accrete>> =
+                    rows.into_iter().map(std::sync::Arc::new).collect();
+                if let Some(path) = slots::note_rows(&x.slot, &rows, false) {
                     tracing::error!(
-                        "slot cycle {} — the row would render itself; append dropped",
+                        "slot cycle {} — the rows would render themselves; append dropped",
                         path.join(" -> ")
                     );
                     continue;
                 }
-                list.insert(spot, std::sync::Arc::new(d));
-                slot.set(Arc::new(list));
+                list.splice(spot..spot, rows);
+                slot.set(std::sync::Arc::new(list));
             }
             Content::Remove(x) => {
                 let slot = ctx.slot_for_list(&x.slot);
@@ -1235,9 +1254,9 @@ mod slots_seam_tests {
     };
     use accrete::{Accrete, AccreteOps};
     use content::codec::ActiveCodec;
-    use content::{Content, PatchKind, PatchOp, SetOp};
+    use content::{AppendOp, Content, PatchKind, PatchOp, SetOp};
     use leptos::prelude::*;
-    use serde_json::Value;
+    use serde_json::{Value, json};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
     use transport::Transport;
@@ -1268,6 +1287,27 @@ mod slots_seam_tests {
 
     fn set_node(slot: &str, node: Accrete) -> Content<Accrete> {
         set(slot, serde_json::to_value(node).unwrap())
+    }
+
+    /// An `append` carrying one row or a batch: the verb says *add*, the payload's shape says how
+    /// many (ADR 0067).
+    fn append(slot: &str, position: i64, rows: Vec<serde_json::Value>) -> Content<Accrete> {
+        Content::Append(AppendOp {
+            slot: slot.to_string(),
+            position,
+            data: rows
+                .into_iter()
+                .map(|r| serde_json::from_value(r).unwrap())
+                .collect(),
+        })
+    }
+
+    fn ids(ctx: &Ctx, slot: &str) -> Vec<String> {
+        ctx.slot_for_list(slot)
+            .get_untracked()
+            .iter()
+            .map(|r| r.get_id().clone().unwrap_or_default())
+            .collect()
     }
 
     /// A remote `set` lands in a data slot; the host's slots observer must hear it after the drain
@@ -1504,6 +1544,133 @@ mod slots_seam_tests {
                 1,
                 "the refused frame must not have landed"
             );
+        });
+    }
+
+    /// A batch append is one write: the rows land contiguously, in wire order, from one landing spot
+    /// — and `-1` still means the head for the batch as a whole (ADR 0067).
+    #[test]
+    fn append_takes_a_batch() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = Ctx {
+                transport: LeptosTransport {
+                    inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(StubTransport)),
+                    frame: RwSignal::new(Vec::new()),
+                },
+                codec: ActiveCodec::Json,
+                layout: RwSignal::new(Accrete::text(Default::default())),
+                data: RwSignal::new(HashMap::new()),
+                list: RwSignal::new(HashMap::new()),
+                vals: RwSignal::new(HashMap::new()),
+                config: RwSignal::new(None),
+                drag: RwSignal::new(None),
+                owner: Owner::current().unwrap(),
+                loom: None,
+                hooks: Hooks::default(),
+                tmpl: Default::default(),
+                pending: RwSignal::new(HashMap::new()),
+            };
+            dispatch_msg(
+                &[append("chat", 0, vec![json!({"type": "text", "id": "h1"})])],
+                &ctx,
+            );
+            dispatch_msg(
+                &[append(
+                    "chat",
+                    0,
+                    vec![
+                        json!({"type": "text", "id": "h2"}),
+                        json!({"type": "text", "id": "h3"}),
+                    ],
+                )],
+                &ctx,
+            );
+            assert_eq!(
+                ids(&ctx, "chat"),
+                ["h1", "h2", "h3"],
+                "the batch keeps its wire order after the rows already there"
+            );
+
+            dispatch_msg(
+                &[append(
+                    "chat",
+                    -1,
+                    vec![
+                        json!({"type": "text", "id": "n1"}),
+                        json!({"type": "text", "id": "n2"}),
+                    ],
+                )],
+                &ctx,
+            );
+            assert_eq!(
+                ids(&ctx, "chat"),
+                ["n1", "n2", "h1", "h2", "h3"],
+                "one landing spot for the batch: -1 is the head, and the rest follow in order"
+            );
+        });
+    }
+
+    /// A batch is refused as a unit: two rows with one id — inside the batch or against the list —
+    /// leave the list untouched, and an empty batch is a no-op rather than an error.
+    #[test]
+    fn append_refuses_a_duplicate_in_a_batch() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = Ctx {
+                transport: LeptosTransport {
+                    inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(StubTransport)),
+                    frame: RwSignal::new(Vec::new()),
+                },
+                codec: ActiveCodec::Json,
+                layout: RwSignal::new(Accrete::text(Default::default())),
+                data: RwSignal::new(HashMap::new()),
+                list: RwSignal::new(HashMap::new()),
+                vals: RwSignal::new(HashMap::new()),
+                config: RwSignal::new(None),
+                drag: RwSignal::new(None),
+                owner: Owner::current().unwrap(),
+                loom: None,
+                hooks: Hooks::default(),
+                tmpl: Default::default(),
+                pending: RwSignal::new(HashMap::new()),
+            };
+            dispatch_msg(
+                &[append("chat", 0, vec![json!({"type": "text", "id": "h1"})])],
+                &ctx,
+            );
+            dispatch_msg(
+                &[append(
+                    "chat",
+                    0,
+                    vec![
+                        json!({"type": "text", "id": "h2"}),
+                        json!({"type": "text", "id": "h2"}),
+                    ],
+                )],
+                &ctx,
+            );
+            assert_eq!(ids(&ctx, "chat"), ["h1"], "two of one id in a batch: refused whole");
+
+            dispatch_msg(
+                &[append(
+                    "chat",
+                    0,
+                    vec![
+                        json!({"type": "text", "id": "h3"}),
+                        json!({"type": "text", "id": "h1"}),
+                    ],
+                )],
+                &ctx,
+            );
+            assert_eq!(
+                ids(&ctx, "chat"),
+                ["h1"],
+                "one id the list already holds refuses the whole batch, not just that row"
+            );
+
+            dispatch_msg(&[append("chat", 0, vec![])], &ctx);
+            assert_eq!(ids(&ctx, "chat"), ["h1"], "nothing batched is nothing added");
         });
     }
 

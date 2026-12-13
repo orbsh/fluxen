@@ -27,10 +27,10 @@ fn sample() -> Frame<Payload> {
     vec![Content::Append(AppendOp {
         slot: "chat".into(),
         position: 0,
-        data: Payload {
+        data: vec![Payload {
             n: 7,
             s: "hi".into(),
-        },
+        }],
     })]
 }
 
@@ -76,10 +76,10 @@ fn action_wire_names_are_lowercase() {
             Content::Append(AppendOp {
                 slot: "e".into(),
                 position: 0,
-                data: Payload {
+                data: vec![Payload {
                     n: 1,
                     s: "x".into(),
-                },
+                }],
             }),
             "append",
         ),

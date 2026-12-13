@@ -40,7 +40,7 @@ fn the_example_definition_registers_and_instantiates() {
     let Content::Append(op) = frame.into_iter().next().expect("one item") else {
         panic!("01.segment.render.yaml is one `append`")
     };
-    let mut node: accrete::Accrete = op.data;
+    let mut node: accrete::Accrete = op.data.into_iter().next().expect("one row");
     assert_eq!(node.get_type(), "Accrete :: stamp");
 
     let warns = node.expand(&env);
