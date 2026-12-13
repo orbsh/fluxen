@@ -18,7 +18,7 @@ The three content containers take one rule:
     the slot has a value → draw it — the world owns the area
     the slot has none    → draw children — the drawing's default
 
-There is no `attrs.mode` and no merge policy. A container is used **statically** (children, no source, nothing pushed) or **dynamically** (an empty container and every row arriving as an action). Mixing the two is allowed and has no reason: one dataset spread over both halves gives the server two update paths, and neither side sees the whole list.
+There is no `attrs.mode` and no merge policy. A container is used **statically** (children, no source, nothing pushed) or **dynamically** (an empty container and every row arriving as an action). Mixing the two is expressible, and it is a trade: two write paths in the producer (insert into the layout, push into the slot) and two reads, because an analysis of the whole dataset merges both sources. That is worth paying when the data is mostly static and only occasionally updated. The renderer still keeps one owner per area, so the world's first write takes the area and a later update is the whole list — the chat shape is the payload's, not the merge's: history in one `append` batch (or one `set`), each new message appended after it.
 
 The default is read while rendering and never written into the slot: the slot is the data plane, and a renderer that preloaded its own rows could not tell them from the world's on the next write or a replay (ADR 0020 §9). There is also only one kind of empty — an empty slot and a slot nobody wrote are the same state, because the default fills both.
 
@@ -32,7 +32,7 @@ The default is read while rendering and never written into the slot: the slot is
 
 Row-level writing is the actions' own business:
 
-    append    one row; `position` picks the landing spot
+    append    one row or a batch (`data: {…}` / `data: [{…}]`); `position` is one landing spot for the batch, and the rows keep their wire order from it
     remove    one row, by its id
     move      one row, by its id, to another position — the node is not rebuilt
     patch     one value inside a row (or any node), by JSON Pointer; `id` anchors the row

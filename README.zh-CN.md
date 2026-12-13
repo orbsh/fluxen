@@ -37,7 +37,7 @@ Fluxen 是三层栈的渲染层：reSKILL 应用跑在 Reflux 上，Reflux 产�
       data: null / 缺省     名字离开所有表，容器的 `children` 重新画出来
 
   一个 list 槽一行一个节点；空槽与没人写过的槽是同一个状态，因为这张图用默认内容填满两者。`data` 内行 id 重复，或某行的子树闭合了槽循环，告警并拒绝该帧。
-- `append`：往列表槽加一行。`position` 选择落点：`0`（缺省，线上不写）是末尾，`+n` 从尾部往里数，`-n` 从头部数；越界拒绝，绝不夹取。id 已存在同样拒绝。
+- `append`：加一行，或者一批（`data: {…}` / `data: [{…}, …]`——动词说**加**，形状说**加几个**）。`position` 为整批选落点：`0`（缺省，线上不写）是末尾，`+n` 从尾部往里数，`-n` 从头部数；越界拒绝，绝不夹取。id 重复——撞列表里的，或批内自撞——整条拒绝。一批是一次写：一次列表拷贝、一次 diff，所以服务端可以自行攒批提吞吐，不必改变线上形状。
 - `remove`：按 `data.id` 删掉一行；行不在则拒绝并告警。
 - `move`：把已有行放到另一个位置，不重建它——焦点、动画和滚动位置都还在。`position` 用 `append` 的词汇，在把该行拿出去之后的列表上计数。
 - `patch`：按 JSON Pointer（RFC 6901）改节点线上形状里的一个值，`op` 是 `"replace"` 或 `"append"`（字符串拼接、数组增长，用于 token 流）。三个平面：`slot: ""` 是布局根，带 `id` 是那一行，其余是具名数据槽。
@@ -46,7 +46,7 @@ Fluxen 是三层栈的渲染层：reSKILL 应用跑在 Reflux 上，Reflux 产�
 
 `Source` 和 `Sink` 是绑定的两个方向：`Source { slot?, scope?, path?, default? }` 读一个值（作用域有 `remote` / `local` / `both`），`Sink { dest?, scope?, path? }` 指定一次交互去哪里。`loom` 把带 `tag` 的字段打成一个对象，并管理提交时机（`enter` / `button` / `change`）、发送次数、重置行为和实例 `id`；字段自己没有网络出口。读通道的 `path` 为 `/` 时把对象按成员合并进已有的值。
 
-容器的内容区只有一个所有者（ADR 0067）：槽有值 → 画它；槽没有 → 画 `children`，即这张图自己的默认内容。没有合并策略：容器要么静态用（写 children、什么都不推），要么动态用（空容器，每一行都以动作到达），不混着用——一份数据只有一个家。`source.default` 属于带值的节点；写在布局里的 `frame`、`tiles`、`tree` 上会被拒。
+容器的内容区只有一个所有者（ADR 0067）：槽有值 → 画它；槽没有 → 画 `children`，即这张图自己的默认内容。没有合并策略。静态用（写 children、什么都不推）与动态用（空容器，每一行都以动作到达）都支持；混着用是一笔交易，生产者付两份写入路径和两份读取，在数据大体静态、一次更新换掉整张列表时值得付。`source.default` 属于带值的节点；写在布局里的 `frame`、`tiles`、`tree` 上会被拒。
 
 组件用 padding（`pad-*` / `gap-*`）撑开自己，不用 margin；线框遵循同一条规则，画在 padding box 上。页面用 `mount(el, options)` 挂载渲染器，可以传入 `transport`、`query`，以及四个钩子接缝（`open` / `close`、`create`、`slots`、`dests`）。`stage` 是开发网关：WebSocket 镜像、把双向帧流以 YAML 打印的控制台 REPL、静态/代理服务器、协议校验，以及为热重建代理到 `trunk serve`。
 
