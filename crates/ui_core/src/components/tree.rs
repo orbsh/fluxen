@@ -19,18 +19,33 @@ use accrete::{Accrete, AccreteOps, Sink, Tree};
 use leptos::attr::any_attribute::AnyAttribute;
 use leptos::html::*;
 use leptos::prelude::*;
+use leptos::tachys::reactive_graph::OwnedView;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wasm_bindgen::JsCast;
 
 /// One visible row: the node, its path, and how deep it sits.
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 struct Row {
     node: Arc<Accrete>,
     path: String,
     depth: usize,
     has_children: bool,
+    /// Is the row's subtree on screen? Read from the container's `collapsed` set rather than from the
+    /// data, so a row is redrawn when its own twisty is clicked and not when a neighbour's is.
+    open: bool,
+    /// What the row's checkbox shows. Filled from the table's states; `F` where there is no `check`.
+    state: Check,
+}
+
+/// One pass over the nodes: the rows in drawing order, the same rows by path, and the check states.
+/// A slot write rebuilds it; a fold does not — a fold only decides which of these rows are drawn.
+#[derive(PartialEq)]
+struct Table {
+    items: Vec<Row>,
+    by_path: HashMap<String, Row>,
+    states: HashMap<String, Check>,
 }
 
 /// The list's items in list order, nested by path. A row without an id cannot be placed and is
@@ -60,6 +75,9 @@ fn rows(nodes: &[Arc<Accrete>]) -> Vec<Row> {
                     && other.starts_with(path.as_str())
                     && other.as_bytes()[path.len()] == b'/'
             }),
+            // Filled in where the row is drawn: openness belongs to the container, not the data.
+            open: true,
+            state: Check::F,
         })
         .collect()
 }
@@ -72,7 +90,9 @@ fn hidden(path: &str, closed: &HashSet<String>) -> bool {
     let mut end = 0;
     for segment in path.split('/') {
         end += segment.len();
-        if closed.contains(&path[..end]) {
+        // A closed node hides what is under it, never itself: `end < path.len()` is what keeps the
+        // twisty's own row on screen after it is clicked.
+        if end < path.len() && closed.contains(&path[..end]) {
             return true;
         }
         end += 1;
@@ -272,215 +292,284 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
         });
     };
 
-    let rows_view = {
+    // The tree as a table: the rows in drawing order, the same rows keyed by path, and the check
+    // states one pass over them gives. A slot write rebuilds this; folding does not — it only
+    // decides which of these rows are on screen.
+    let check_slot = check.clone();
+    let table: Memo<Arc<Table>> = Memo::new(move |_| {
+        let nodes = roots.get();
+        let items = rows(nodes.as_slice());
+        let states = check_slot
+            .as_deref()
+            .map(|pointer| show_states(&items, pointer))
+            .unwrap_or_default();
+        let by_path: HashMap<String, Row> = items
+            .iter()
+            .map(|row| (row.path.clone(), row.clone()))
+            .collect();
+        Arc::new(Table {
+            items,
+            by_path,
+            states,
+        })
+    });
+
+    // One row, drawn. Everything the drawing contributes — the twisty, the checkbox, the drag and
+    // the delete button — is decided here, so the keyed list can ask for exactly one row.
+    let build_row: Arc<dyn Fn(Row) -> AnyView + Send + Sync> = {
         let ctx = ctx.clone();
         let templates = templates.clone();
         let check = check.clone();
-        let roots = roots.clone();
+        let toggle = toggle.clone();
+        let emit = emit.clone();
+        Arc::new(move |row: Row| -> AnyView {
+            let open = row.open;
+            // The indent is a spacer, not padding: guide lines are drawn per level across it,
+            // the way an IDE file tree draws them. Spacing is the row's own padding, so the
+            // lines run unbroken from one row to the next.
+            let mut indent_css = vec!["tree-indent"];
+            if guides {
+                indent_css.push("tree-guides");
+            }
+            let spacer = div()
+                .class(indent_css.join(" "))
+                .style(format!("width: calc(var(--tree-indent) * {})", row.depth));
+            let row_view = div()
+                .class("tree-row")
+                .attr("role", "treeitem")
+                .attr("data-tree-row", "")
+                .attr("tabindex", "0")
+                .attr("aria-level", (row.depth + 1).to_string())
+                .attr(
+                    "aria-expanded",
+                    row.has_children
+                        .then_some(if open { "true" } else { "false" }),
+                )
+                .attr("draggable", draggable.then_some("true"))
+                .child(spacer);
+
+            let key_handler = {
+                let path = row.path.clone();
+                leptos::ev::on(
+                    leptos::ev::keydown,
+                    move |ev: web_sys::KeyboardEvent| match ev.key().as_str() {
+                        "Enter" | " " => {
+                            ev.prevent_default();
+                            collapsed.update(|set| {
+                                if !set.remove(&path) {
+                                    set.insert(path.clone());
+                                }
+                            });
+                        }
+                        "ArrowRight" => {
+                            let path = path.clone();
+                            collapsed.update(|set| {
+                                set.remove(&path);
+                            });
+                        }
+                        "ArrowLeft" => {
+                            let path = path.clone();
+                            collapsed.update(|set| {
+                                set.insert(path);
+                            });
+                        }
+                        "ArrowDown" => move_focus(&ev, true),
+                        "ArrowUp" => move_focus(&ev, false),
+                        _ => {}
+                    },
+                )
+            };
+            let row_view = row_view.add_any_attr(key_handler.into_any_attr());
+
+            // Disclosure: the one control the container itself draws on the left.
+            let twisty: AnyView = if row.has_children {
+                let path = row.path.clone();
+                let toggle = toggle.clone();
+                button()
+                    .attr("type", "button")
+                    .class("tree-twisty")
+                    .attr("aria-label", if open { "收起" } else { "展开" })
+                    .add_any_attr(
+                        leptos::ev::on(leptos::ev::click, move |ev: leptos::ev::MouseEvent| {
+                            ev.stop_propagation();
+                            toggle(path.clone());
+                        })
+                        .into_any_attr(),
+                    )
+                    .child(if open { "▾" } else { "▸" })
+                    .into_any()
+            } else {
+                span().class("tree-twisty tree-twisty-empty").into_any()
+            };
+            let row_view = row_view.child(twisty);
+
+            // A checkbox is a projection of the row's own value (ADR 0063).
+            let checkbox = check.as_ref().map(|_| {
+                let emit = emit.clone();
+                let path = row.path.clone();
+                let state = row.state;
+                input()
+                    .attr("type", "checkbox")
+                    .class("tree-check")
+                    .prop("checked", state == Check::T)
+                    .prop("indeterminate", state == Check::H)
+                    .add_any_attr(
+                        leptos::ev::on(leptos::ev::change, move |ev: leptos::ev::Event| {
+                            ev.stop_propagation();
+                            let on = ev
+                                .target()
+                                .and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok())
+                                .map(|el| el.checked())
+                                .unwrap_or(false);
+                            let state = Check::from_checked(on);
+                            emit(json!({"op": "check", "path": path, "state": state.wire()}));
+                        })
+                        .into_any_attr(),
+                    )
+                    .into_any()
+            });
+            let row_view = row_view.child(checkbox);
+
+            // The row itself: the template is a shell whose children are replaced by the node.
+            let content = match select(&templates, row.node.as_ref()) {
+                Some(template) => {
+                    let mut shell = template.clone();
+                    shell.set_children(vec![row.node.as_ref().clone()]);
+                    render_accrete(&ctx, &shell)
+                }
+                None => render_accrete(&ctx, row.node.as_ref()),
+            };
+            let row_view = row_view.child(div().class("tree-label").child(content));
+
+            let delete = deletable.then(|| {
+                let emit = emit.clone();
+                let path = row.path.clone();
+                button()
+                    .attr("type", "button")
+                    .class("tree-delete")
+                    .attr("aria-label", "删除")
+                    .add_any_attr(
+                        leptos::ev::on(leptos::ev::click, move |ev: leptos::ev::MouseEvent| {
+                            ev.stop_propagation();
+                            emit(json!({"op": "delete", "path": path}));
+                        })
+                        .into_any_attr(),
+                    )
+                    .child("×")
+                    .into_any()
+            });
+            let row_view = row_view.child(delete);
+
+            // Drag: a row is a path, not a subtree — hence a local session, not `ctx.drag`.
+            let row_view = row_view.add_any_attr(maybe(draggable, {
+                let path = row.path.clone();
+                leptos::ev::on(leptos::ev::dragstart, move |ev: web_sys::DragEvent| {
+                    dragging.set(Some(path.clone()));
+                    if let Some(data) = ev.data_transfer() {
+                        let _ = data.set_data("text/plain", &path);
+                    }
+                    ev.stop_propagation();
+                })
+                .into_any_attr()
+            }));
+            let row_view = row_view.add_any_attr(maybe(
+                draggable,
+                leptos::ev::on(leptos::ev::dragend, move |_ev: web_sys::DragEvent| {
+                    dragging.set(None);
+                })
+                .into_any_attr(),
+            ));
+            let row_view = row_view.add_any_attr(maybe(
+                draggable,
+                leptos::ev::on(leptos::ev::dragover, move |ev: web_sys::DragEvent| {
+                    ev.prevent_default();
+                    ev.stop_propagation();
+                })
+                .into_any_attr(),
+            ));
+            let row_view = row_view.add_any_attr(maybe(draggable, {
+                let path = row.path.clone();
+                let emit = emit.clone();
+                leptos::ev::on(leptos::ev::drop, move |ev: web_sys::DragEvent| {
+                    ev.prevent_default();
+                    ev.stop_propagation();
+                    let Some(from) = dragging.get_untracked() else {
+                        return;
+                    };
+                    dragging.set(None);
+                    if let Some(to) = re_parent(&from, &path) {
+                        emit(json!({"op": "move", "from": from, "to": to}));
+                    }
+                })
+                .into_any_attr()
+            }));
+
+            row_view.into_any()
+        })
+    };
+
+    let rows_view = {
+        let table = table.clone();
+        let build = Arc::clone(&build_row);
+        let parent_owner = ctx.owner.clone();
         move || -> AnyView {
-            let nodes = roots.get();
+            // Cloned per pass: the keyed closure owns these, and a closure that hands its captures
+            // to an inner one can only run once.
+            let parent = parent_owner.clone();
+            let table_now = table.clone();
+            let build_now = Arc::clone(&build);
+            let t = table.get();
             let closed = collapsed.get();
-            let items = rows(nodes.as_slice());
-            let states = check
-                .as_deref()
-                .map(|pointer| show_states(&items, pointer))
-                .unwrap_or_default();
-            if items.is_empty() {
+            if t.items.is_empty() {
                 return div()
                     .class("tree-rows tree-empty")
                     .attr("role", "tree")
                     .child("（没有节点）")
                     .into_any();
             }
-            let mut list: Vec<AnyView> = Vec::new();
-            for row in items {
-                if hidden(&row.path, &closed) {
-                    continue;
-                }
-                let open = !closed.contains(&row.path);
-                // The indent is a spacer, not padding: guide lines are drawn per level across it,
-                // the way an IDE file tree draws them. Spacing is the row's own padding, so the
-                // lines run unbroken from one row to the next.
-                let mut indent_css = vec!["tree-indent"];
-                if guides {
-                    indent_css.push("tree-guides");
-                }
-                let spacer = div()
-                    .class(indent_css.join(" "))
-                    .style(format!("width: calc(var(--tree-indent) * {})", row.depth));
-                let row_view = div()
-                    .class("tree-row")
-                    .attr("role", "treeitem")
-                    .attr("data-tree-row", "")
-                    .attr("tabindex", "0")
-                    .attr("aria-level", (row.depth + 1).to_string())
-                    .attr(
-                        "aria-expanded",
-                        row.has_children
-                            .then_some(if open { "true" } else { "false" }),
+            let visible: Vec<String> = t
+                .items
+                .iter()
+                .filter(|row| !hidden(&row.path, &closed))
+                .map(|row| row.path.clone())
+                .collect();
+            // Keyed: folding inserts and removes rows and the rest keep the nodes they had — with
+            // their focus and the scroll position. A row whose content changed is redrawn by its
+            // own memo, under the same key (ADR 0068).
+            let children = leptos::tachys::view::keyed::keyed(
+                visible,
+                |path: &String| path.clone(),
+                move |_index: usize, path: String| {
+                    let owner = parent.with(Owner::new);
+                    let table = table_now.clone();
+                    let build = Arc::clone(&build_now);
+                    let view = owner.with(|| {
+                        let key = path.clone();
+                        let memo = Memo::new(move |_| {
+                            let t = table.get();
+                            let mut row = t.by_path.get(&key)?.clone();
+                            row.open = !collapsed.get().contains(&key);
+                            row.state = t.states.get(&key).copied().unwrap_or(Check::F);
+                            Some(row)
+                        });
+                        (move || -> AnyView {
+                            match memo.get() {
+                                Some(row) => build(row),
+                                None => div().into_any(),
+                            }
+                        })
+                        .into_any()
+                    });
+                    (
+                        move |_index: usize| {},
+                        OwnedView::new_with_owner(view, owner),
                     )
-                    .attr("draggable", draggable.then_some("true"))
-                    .child(spacer);
-
-                let key_handler = {
-                    let path = row.path.clone();
-                    leptos::ev::on(
-                        leptos::ev::keydown,
-                        move |ev: web_sys::KeyboardEvent| match ev.key().as_str() {
-                            "Enter" | " " => {
-                                ev.prevent_default();
-                                collapsed.update(|set| {
-                                    if !set.remove(&path) {
-                                        set.insert(path.clone());
-                                    }
-                                });
-                            }
-                            "ArrowRight" => {
-                                let path = path.clone();
-                                collapsed.update(|set| {
-                                    set.remove(&path);
-                                });
-                            }
-                            "ArrowLeft" => {
-                                let path = path.clone();
-                                collapsed.update(|set| {
-                                    set.insert(path);
-                                });
-                            }
-                            "ArrowDown" => move_focus(&ev, true),
-                            "ArrowUp" => move_focus(&ev, false),
-                            _ => {}
-                        },
-                    )
-                };
-                let row_view = row_view.add_any_attr(key_handler.into_any_attr());
-
-                // Disclosure: the one control the container itself draws on the left.
-                let twisty: AnyView = if row.has_children {
-                    let path = row.path.clone();
-                    let toggle = toggle.clone();
-                    button()
-                        .attr("type", "button")
-                        .class("tree-twisty")
-                        .attr("aria-label", if open { "收起" } else { "展开" })
-                        .add_any_attr(
-                            leptos::ev::on(leptos::ev::click, move |ev: leptos::ev::MouseEvent| {
-                                ev.stop_propagation();
-                                toggle(path.clone());
-                            })
-                            .into_any_attr(),
-                        )
-                        .child(if open { "▾" } else { "▸" })
-                        .into_any()
-                } else {
-                    span().class("tree-twisty tree-twisty-empty").into_any()
-                };
-                let row_view = row_view.child(twisty);
-
-                // A checkbox is a projection of the row's own value (ADR 0063).
-                let checkbox = check.as_ref().map(|_| {
-                    let emit = emit.clone();
-                    let path = row.path.clone();
-                    let state = states.get(&row.path).copied().unwrap_or(Check::F);
-                    input()
-                        .attr("type", "checkbox")
-                        .class("tree-check")
-                        .prop("checked", state == Check::T)
-                        .prop("indeterminate", state == Check::H)
-                        .add_any_attr(
-                            leptos::ev::on(leptos::ev::change, move |ev: leptos::ev::Event| {
-                                ev.stop_propagation();
-                                let on = ev
-                                    .target()
-                                    .and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok())
-                                    .map(|el| el.checked())
-                                    .unwrap_or(false);
-                                let state = Check::from_checked(on);
-                                emit(json!({"op": "check", "path": path, "state": state.wire()}));
-                            })
-                            .into_any_attr(),
-                        )
-                        .into_any()
-                });
-                let row_view = row_view.child(checkbox);
-
-                // The row itself: the template is a shell whose children are replaced by the node.
-                let content = match select(&templates, row.node.as_ref()) {
-                    Some(template) => {
-                        let mut shell = template.clone();
-                        shell.set_children(vec![row.node.as_ref().clone()]);
-                        render_accrete(&ctx, &shell)
-                    }
-                    None => render_accrete(&ctx, row.node.as_ref()),
-                };
-                let row_view = row_view.child(div().class("tree-label").child(content));
-
-                let delete = deletable.then(|| {
-                    let emit = emit.clone();
-                    let path = row.path.clone();
-                    button()
-                        .attr("type", "button")
-                        .class("tree-delete")
-                        .attr("aria-label", "删除")
-                        .add_any_attr(
-                            leptos::ev::on(leptos::ev::click, move |ev: leptos::ev::MouseEvent| {
-                                ev.stop_propagation();
-                                emit(json!({"op": "delete", "path": path}));
-                            })
-                            .into_any_attr(),
-                        )
-                        .child("×")
-                        .into_any()
-                });
-                let row_view = row_view.child(delete);
-
-                // Drag: a row is a path, not a subtree — hence a local session, not `ctx.drag`.
-                let row_view = row_view.add_any_attr(maybe(draggable, {
-                    let path = row.path.clone();
-                    leptos::ev::on(leptos::ev::dragstart, move |ev: web_sys::DragEvent| {
-                        dragging.set(Some(path.clone()));
-                        if let Some(data) = ev.data_transfer() {
-                            let _ = data.set_data("text/plain", &path);
-                        }
-                        ev.stop_propagation();
-                    })
-                    .into_any_attr()
-                }));
-                let row_view = row_view.add_any_attr(maybe(
-                    draggable,
-                    leptos::ev::on(leptos::ev::dragend, move |_ev: web_sys::DragEvent| {
-                        dragging.set(None);
-                    })
-                    .into_any_attr(),
-                ));
-                let row_view = row_view.add_any_attr(maybe(
-                    draggable,
-                    leptos::ev::on(leptos::ev::dragover, move |ev: web_sys::DragEvent| {
-                        ev.prevent_default();
-                        ev.stop_propagation();
-                    })
-                    .into_any_attr(),
-                ));
-                let row_view = row_view.add_any_attr(maybe(draggable, {
-                    let path = row.path.clone();
-                    let emit = emit.clone();
-                    leptos::ev::on(leptos::ev::drop, move |ev: web_sys::DragEvent| {
-                        ev.prevent_default();
-                        ev.stop_propagation();
-                        let Some(from) = dragging.get_untracked() else {
-                            return;
-                        };
-                        dragging.set(None);
-                        if let Some(to) = re_parent(&from, &path) {
-                            emit(json!({"op": "move", "from": from, "to": to}));
-                        }
-                    })
-                    .into_any_attr()
-                }));
-
-                list.push(row_view.into_any());
-            }
-            let container = div().class("tree-rows").attr("role", "tree").child(list);
+                },
+            );
+            let container = div()
+                .class("tree-rows")
+                .attr("role", "tree")
+                .child(children);
             let container = container.add_any_attr(
                 leptos::ev::on(leptos::ev::dragover, move |ev: web_sys::DragEvent| {
                     ev.prevent_default();
@@ -510,7 +599,9 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
         .class(class)
         .attr("data-tree", tree_id)
         .attr("style", format!("--tree-indent: {indent}"))
-        .child(rows_view());
+        // The closure, not its result: `rows_view()` would draw once and never read `roots` or
+        // `collapsed` again, which is a tree that cannot fold and never shows a written slot.
+        .child(rows_view);
     match dom_id {
         Some(id) => view.id(id).into_any(),
         None => view.into_any(),
@@ -594,6 +685,19 @@ mod tests {
     fn a_leaf_keeps_its_own_value() {
         let states = show_states(&rows_of(&[("x/a", true)]), "/source/default");
         assert_eq!(states["x/a"], Check::T);
+    }
+
+    #[test]
+    fn a_closed_row_hides_its_children_and_not_itself() {
+        let closed: HashSet<String> = ["x".to_string()].into_iter().collect();
+        assert!(!hidden("x", &closed), "the row whose twisty was clicked stays");
+        assert!(hidden("x/a", &closed), "what is under it goes");
+        assert!(hidden("x/a/1", &closed), "and what is under that");
+        assert!(!hidden("y", &closed), "a sibling is untouched");
+        assert!(
+            !hidden("xa", &closed),
+            "a prefix that is not a path segment does not match"
+        );
     }
 
     #[test]
