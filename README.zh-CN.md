@@ -46,7 +46,7 @@ Fluxen 是三层栈的渲染层：reSKILL 应用跑在 Reflux 上，Reflux 产�
 
 `Source` 和 `Sink` 是绑定的两个方向：`Source { slot?, scope?, path?, default? }` 读一个值（作用域有 `remote` / `local` / `both`），`Sink { dest?, scope?, path? }` 指定一次交互去哪里。`loom` 把带 `tag` 的字段打成一个对象，并管理提交时机（`enter` / `button` / `change`）、发送次数、重置行为和实例 `id`；字段自己没有网络出口。读通道的 `path` 为 `/` 时把对象按成员合并进已有的值。
 
-容器的默认值不是合并策略（ADR 0067），关系由动词承担。`frame` 绑 data 槽，槽空时读它的默认值——值没有增量语义，覆盖是唯一的关系。`tiles` 与 `tree` 绑 list 槽，在首次渲染把 `children` 铸成行：`append` 接在它们后面，整表 `set` 换掉它们，必须只装世界的行的容器由世界写一次 `set`。列表的默认值属于铸它的那张图——第二个容器绑已铸的名字时画槽并告警。`source.default` 属于带值的节点；写在布局里的 `frame`、`tiles`、`tree` 上会被拒。
+容器的默认值不是合并策略（ADR 0067），关系由动词承担。`frame` 绑 data 槽，槽空时读它的默认值——值没有增量语义，覆盖是唯一的关系。`tiles` 与 `tree` 绑 list 槽，在首次渲染把 `children` 铸成行：`append` 接在它们后面，整表 `set` 换掉它们，必须只装世界的行的容器由世界写一次 `set`。列表的默认值属于铸它的那张图——第二个容器绑已铸的名字时画槽并告警——所以共享或动态的列表不写 `children`：它是真实存在的行，不是空态，同一张列表的两个视图差别在 `items`。`source.default` 属于带值的节点；写在布局里的 `frame`、`tiles`、`tree` 上会被拒。
 
 组件用 padding（`pad-*` / `gap-*`）撑开自己，不用 margin；线框遵循同一条规则，画在 padding box 上。页面用 `mount(el, options)` 挂载渲染器，可以传入 `transport`、`query`，以及四个钩子接缝（`open` / `close`、`create`、`slots`、`dests`）。`stage` 是开发网关：WebSocket 镜像、把双向帧流以 YAML 打印的控制台 REPL、静态/代理服务器、协议校验，以及为热重建代理到 `trunk serve`。
 

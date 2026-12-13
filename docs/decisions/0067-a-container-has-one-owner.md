@@ -50,7 +50,9 @@ Applied to a list, "the slot draws while it holds rows" means the world's **firs
        set (whole table) or set []        → cast without the drawing's rows
        set with no data                   → entry dropped, uncast; the next draw casts again
 
-5. **One caster per slot name.** A slot name is a public address and the world may write it from anywhere, but a list's *default* comes from a drawing, so the first container to cast a name is its source. A second container binding the same name draws the slot and its own `children` are ignored, with a warning recorded where "who wrote this name" is already recorded (`reflux dests`, `/status`). This is not a new rule — it is "first writer defines the shape" applied to the default.
+5. **`children` belong to one drawing.** A slot name is a public address and the world may write it from anywhere, but a list's default is the drawing's own rows — so a container that draws a shared or dynamic list declares none. Two drawings of one list are two views of one table, differing in `items`, not two sets of starting rows. The first container to cast a name is its source; a second one binding a cast name draws the slot and its own `children` are ignored, with a warning recorded where "who wrote this name" is already recorded (`reflux dests`, `/status`). That warning is a guard against a mistaken layout, not a routing rule.
+
+   `children` are rows that exist, not a placeholder for "no rows yet". A container that would show an empty state when the list is empty has nothing to put there: a cast slot with zero rows draws nothing, and an empty state is its own node (or its own slot) — never a member of the list. Writing a prompt as a row is how a layout ends up with "drop a file here" sitting above the files.
 
 6. **Cast rows belong to the slot.** A redraw with the same `children` does not cast a second time — that is what lets state survive a page turn. A changed layout does not retro-edit rows already cast: the default is a fact of the moment it was cast, not a value computed per frame. To re-author the rows, `set` them.
 

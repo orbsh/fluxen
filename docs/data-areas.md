@@ -23,7 +23,9 @@ The three content containers no longer carry a merge policy: `attrs.mode` is gon
 
 Two shapes of use fall out of that, and they are the same shape after the first draw: **static** (children, no source, nothing pushed) and **dynamic** (an empty container, every row arriving as an action). The mixed shape — a default with rows appended after it — works because the default was cast once and became ordinary rows, addressable by `remove`, `move` and an id-carrying `patch` like any other. A container that must end up with only the world's rows is written whole with `set`, which casts without the drawing's rows: there is nothing to copy by hand.
 
-A list slot carries one bit: cast or not. `None` = uncast, so the drawing's `children` speak at the next draw; `Some(rows)` = cast, rows possibly empty. `set []` writes it empty — the area is the world's and draws nothing; the empty form of `set` (no `data`) drops the entry, so the area is uncast again and the next draw casts. One caster per slot name: a list's default belongs to the drawing that cast it, so a second container binding a cast name draws the slot and warns (recorded where "who wrote this name" already is — `reflux dests`, `/status`).
+A list slot carries one bit: cast or not. `None` = uncast, so the drawing's `children` speak at the next draw; `Some(rows)` = cast, rows possibly empty. `set []` writes it empty — the area is the world's and draws nothing; the empty form of `set` (no `data`) drops the entry, so the area is uncast again and the next draw casts.
+
+`children` belong to one drawing: a container that draws a shared or dynamic list declares none — two views of one list differ in `items`, not in starting rows — and a second container on a cast name draws the slot and warns (recorded where "who wrote this name" already is — `reflux dests`, `/status`). And they are rows that exist, not an empty state: a cast slot with zero rows draws nothing, so "no rows yet" is its own node, never a member of the list.
 
 ## Writing a slot
 
