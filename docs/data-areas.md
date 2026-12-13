@@ -9,7 +9,7 @@ A node can hold content in four places: `children` (the drawing's own content �
     source            {slot: "a.b"} — an address; the world writes the value
     source.default    a literal, for nodes whose source is data rather than a tree
 
-`items` exists only on `tiles` and `tree` — the two containers that draw a list of rows. `source.default` matters for `addon`, `loom`'s fields, and value-bearing nodes (`text`, `image`); it is a value of the node's own kind, not a subtree — and on a container it is refused, because a container's default is its `children`.
+`items` exists only on `tiles` and `tree` — the two containers that draw a list of rows. `source.default` matters for `addon`, `loom`'s fields, and value-bearing nodes (`text`, `image`); it is a value of the node's own kind, not a subtree — and on a container **in a layout** it is refused, because a container's default is its `children`.
 
 ## One owner (ADR 0067)
 
@@ -18,24 +18,30 @@ The three content containers take one rule:
     the slot has a value → draw it — the world owns the area
     the slot has none    → draw children — the drawing's default
 
-There is no `attrs.mode` and no merge policy. A container is used **statically** (children, no source, nothing pushed) or **dynamically** (an empty container and every row arriving as an action), never both: mixing them means the producer has to know which rows are not its own — which it cannot see on the data plane — and the server ends up writing two update paths.
+There is no `attrs.mode` and no merge policy. A container is used **statically** (children, no source, nothing pushed) or **dynamically** (an empty container and every row arriving as an action). Mixing the two is allowed and has no reason: one dataset spread over both halves gives the server two update paths, and neither side sees the whole list.
 
-The default is read while rendering and never written into the slot: the slot is the data plane, and a renderer that preloaded its own rows could not tell them from the world's on the next write or a replay (ADR 0020 §9). So what separates "the default still draws" from "the world has taken over" is the slot's own state — for a list slot, `None` (never written) versus `Some([])` (written and empty).
+The default is read while rendering and never written into the slot: the slot is the data plane, and a renderer that preloaded its own rows could not tell them from the world's on the next write or a replay (ADR 0020 §9). There is also only one kind of empty — an empty slot and a slot nobody wrote are the same state, because the default fills both.
 
-## Writing a list
+## Writing a slot
 
-    rows      replace the rows of a list slot whole; data: [] is the clear
+`set` is the whole-slot write, and the payload's shape says what it means (ADR 0067):
+
+    data: {type: …}      one node → the data table
+    data: [{type: …}]    the rows of a list slot, written whole; `[]` is the clear
+    data: null / absent  the name leaves every table, so the default draws again
+
+Row-level writing is the actions' own business:
+
     append    one row; `position` picks the landing spot
     remove    one row, by its id
     move      one row, by its id, to another position — the node is not rebuilt
     patch     one value inside a row (or any node), by JSON Pointer; `id` anchors the row
-    drop      the name leaves the table, so the default draws again
 
 Details that hold for all of them:
 
-- Every row is an Accrete node; a row's identity is its own `id` (`""` = a positional row). `rows` refuses a frame whose data carries a duplicate id, `append` refuses an id already in the list, `remove`/`move` refuse an id that is not there — the error stops at the boundary instead of reaching the keyed diff.
+- Every row is an Accrete node; a row's identity is its own `id` (`""` = a positional row). `set` refuses a frame whose data carries a duplicate id, `append` refuses an id already in the list, `remove`/`move` refuse an id that is not there — the error stops at the boundary instead of reaching the keyed diff.
 - `position` counts from an anchor end: `0` = the end (an append), a positive number counts in from the tail, a negative one from the head; out of range is refused, never clamped (ADR 0005).
-- `rows []` and `drop` are inverses: the first leaves the area empty with the world owning it, the second takes the slot away so the default draws again.
+- An empty list draws the default items again: that is what "the world has no data here" means. A container meant to hold only the world's rows is written empty in the layout, not emptied later.
 
 ## frame — children are the default content
 

@@ -1,6 +1,6 @@
 # 0058 — A slot's life ends with the drawing it belongs to
 
-Status: **Accepted** (2026-12-08).
+Status: **Accepted** (2026-12-08). **Form superseded 2026-12-13** by ADR 0067: `drop` is the empty form of `set` (a payload that says nothing), and the renderer no longer carries a `kind` per name. The rule this ADR states — a slot's life is the drawing that asked for it, so the name must be able to end — stands.
 Date: 2026-12-08
 Repo: fluxen
 

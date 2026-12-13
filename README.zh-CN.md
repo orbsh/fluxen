@@ -9,7 +9,7 @@ AI 原生 UI 渲染库：Accrete DSL + Leptos 渲染 + 操作协议（create/set
 ## 迁入内容
 
 - **Accrete DSL**（`accrete` / `accrete_macro`）：闭合类型 enum，`#[serde(tag = "type")]`，Bind 系统，面向 AI 生成的 JsonSchema 校验
-- **操作协议**（ADR 0005，取代原流式合并）：create/set/rows/append/move/remove/drop/patch/tmpl/empty 动作；`rows` 整体替换一张列表的行（`[]` 即清空，ADR 0067）；`move` 把已在列表里的行挪位、行本身不重建；`drop` 去掉一个槽名；`patch` 以 JSON Pointer 寻址任意节点的线上形状；`tmpl` 注册 stamp 定义——一棵节点树，`"$name"` 整值在实例化时填进去（ADR 0037）
+- **操作协议**（ADR 0005，取代原流式合并）：create/set/append/move/remove/patch/tmpl/empty 动作；`set` 整槽写——一个节点、一张列表的行、或什么都不写（名字就此结束，ADR 0067）；`move` 把已在列表里的行挪位、行本身不重建；`patch` 以 JSON Pointer 寻址任意节点的线上形状；`tmpl` 注册 stamp 定义——一棵节点树，`"$name"` 整值在实例化时填进去（ADR 0037）
 - **编码**（`codec`）：`ActiveCodec` 枚举分发（Json/CBOR），URL 参数握手定版，`encode_ws()` 辅助函数
 
 ## 定位
@@ -27,22 +27,26 @@ Fluxen 是三层栈的渲染层：reSKILL 应用跑在 Reflux 上，Reflux 产�
 - `codec`：JSON 与 CBOR 编解码，收到的每一帧按首字节识别，所以网关可以自由混用；`codec` 也承载页面自己发出去的编码。
 - `assets/modules/*`：Addon 渲染器（g2chart、editor、diagram、3dbrowser、splatviewer、forcegraph）。它们按需加载，且只在载荷非空时加载，不编进核心包。
 
-一帧**就是**动作数组——JSON 或 CBOR 数组，外面没有信封。动作有十个：
+一帧**就是**动作数组——JSON 或 CBOR 数组，外面没有信封。动作有八个：
 
 - `create`：替换唯一的布局根（`slot: ""`）——整页重建。
-- `set`：替换一个具名数据槽。载荷是一个 accrete 节点；绑在那个槽上的节点（`source: {slot: "notice"}`）把它画出来。
-- `rows`：整体替换一个列表槽的行。`data: []` 就是**清空**——带着默认内容的容器这样变空，整张表格也这样一帧写完（ADR 0067）。`data` 内 id 重复则拒绝该帧。
+- `set`：写一个槽。载荷的形状决定落在哪张表、是什么意思（ADR 0067）：
+
+      data: {type: …}      一个节点 → data 表；绑在那个槽上的节点把它画出来
+      data: [{type: …}]    一个 list 槽的行，整表写；`[]` 就是清空
+      data: null / 缺省     名字离开所有表，容器的 `children` 重新画出来
+
+  一个 list 槽一行一个节点；空槽与没人写过的槽是同一个状态，因为这张图用默认内容填满两者。`data` 内行 id 重复，或某行的子树闭合了槽循环，告警并拒绝该帧。
 - `append`：往列表槽加一行。`position` 选择落点：`0`（缺省，线上不写）是末尾，`+n` 从尾部往里数，`-n` 从头部数；越界拒绝，绝不夹取。id 已存在同样拒绝。
 - `remove`：按 `data.id` 删掉一行；行不在则拒绝并告警。
 - `move`：把已有行放到另一个位置，不重建它——焦点、动画和滚动位置都还在。`position` 用 `append` 的词汇，在把该行拿出去之后的列表上计数。
 - `patch`：按 JSON Pointer（RFC 6901）改节点线上形状里的一个值，`op` 是 `"replace"` 或 `"append"`（字符串拼接、数组增长，用于 token 流）。三个平面：`slot: ""` 是布局根，带 `id` 是那一行，其余是具名数据槽。
-- `drop`：从渲染器的表里去掉一个槽的**名字**（`kind`：`list`、`data`、`value`）。`remove` 结束一行，`drop` 结束一个槽——落在容器的槽上，它还会把默认内容带回来。
 - `tmpl`：注册一个 stamp 定义——一棵带 `$name` 洞的节点树，实例化时整值填入（ADR 0037）。
 - `empty`：空操作。
 
 `Source` 和 `Sink` 是绑定的两个方向：`Source { slot?, scope?, path?, default? }` 读一个值（作用域有 `remote` / `local` / `both`），`Sink { dest?, scope?, path? }` 指定一次交互去哪里。`loom` 把带 `tag` 的字段打成一个对象，并管理提交时机（`enter` / `button` / `change`）、发送次数、重置行为和实例 `id`；字段自己没有网络出口。读通道的 `path` 为 `/` 时把对象按成员合并进已有的值。
 
-容器的内容区只有一个所有者（ADR 0067）：槽有值 → 画它；槽没有 → 画 `children`，即这张图自己的默认内容。没有合并策略：容器要么静态用（写 children、什么都不推），要么动态用（空容器，每一行都以动作到达），不混着用。`source.default` 属于带值的节点；在 `frame`、`tiles`、`tree` 上写它会被拒。
+容器的内容区只有一个所有者（ADR 0067）：槽有值 → 画它；槽没有 → 画 `children`，即这张图自己的默认内容。没有合并策略：容器要么静态用（写 children、什么都不推），要么动态用（空容器，每一行都以动作到达），不混着用——一份数据只有一个家。`source.default` 属于带值的节点；写在布局里的 `frame`、`tiles`、`tree` 上会被拒。
 
 组件用 padding（`pad-*` / `gap-*`）撑开自己，不用 margin；线框遵循同一条规则，画在 padding box 上。页面用 `mount(el, options)` 挂载渲染器，可以传入 `transport`、`query`，以及四个钩子接缝（`open` / `close`、`create`、`slots`、`dests`）。`stage` 是开发网关：WebSocket 镜像、把双向帧流以 YAML 打印的控制台 REPL、静态/代理服务器、协议校验，以及为热重建代理到 `trunk serve`。
 

@@ -2,7 +2,7 @@
 
 Status: **Accepted** (2026-12-13).
 
-**See also:** ADR 0020 — the container's two fields (`children`, `items`); ADR 0005 — the action vocabulary; ADR 0066 — values arrive through slots; `docs/data-areas.md` — the map of what a container draws and from where.
+**See also:** ADR 0020 — the container's two fields (`children`, `items`); ADR 0005 — the action vocabulary; ADR 0058 — a slot's life, now the empty form of `set`; ADR 0066 — values arrive through slots; `docs/data-areas.md` — the map of what a container draws and from where.
 
 ## Context
 
@@ -18,53 +18,54 @@ So the question is not "which merge policy" but "when the world writes, who owns
 
 1. **No merge policy.** `Merge` and `attrs.mode` are deleted from `accrete` and from the three containers (`frame`, `tiles`, `tree`). The area has one rule:
 
-       the slot has a value → draw it
-       the slot has none  → draw children (the default content)
+       the slot holds a value → draw it
+       the slot holds none  → draw children (the default content)
 
-2. **`children` is the container's default content** — the container-side counterpart of `source.default`. A node's default is written where that node's kind lives: a value node defaults a value in `source.default`, a container defaults content in `children`. `source.default` on a container is refused by the protocol check instead of being silently ignored (it was never read: `resolve_frame_source` reads the slot only).
+2. **`children` is the container's default content** — the container-side counterpart of `source.default`. A node's default is written where that node's kind lives: a value node defaults a value in `source.default`, a container defaults content in `children`. A `source.default` on a container **in a layout** is refused by the protocol check instead of being silently ignored (it was never read: `resolve_frame_source` reads the slot only). A `set` / `append` / `tmpl` payload is not a drawing: a container there may carry a value default on purpose, which is how a module's data rides in a slot (ADR 0059).
 
-3. **The list becomes writable whole: `rows`.** A new action replaces the rows of a list slot in one write — `{action: "rows", slot, data: [node, …]}` — and `data: []` is the clear, the verb the vocabulary was missing (`append` grows a row at a time, `remove` drops a row by an id, and nothing could end the block). Duplicate ids inside `data`, or a row whose subtree closes a slot cycle, refuse the frame at the boundary with a warn — the same boundary `append` draws.
+3. **`set` is one action with three forms, decided by the payload's shape.** No second action, no kind field:
 
-4. **The slot's two states are two states.** `ListSlot` becomes `Option<Arc<Vec<Arc<Accrete>>>>`: `None` = never written (the default draws), `Some([])` = written and empty (nothing draws). `drop` returns the name to unwritten, so the default comes back — `rows []` and `drop` are inverses, and there is no third state to explain.
+       data: {type: …}      one node → the data table
+       data: [{type: …}]    the rows of a list slot, `[]` included
+       data: null / absent  the name leaves every table, so the default draws again
 
-5. **A container is used statically or dynamically, never mixed.** This is a deliberate limitation, argued under Reasons; it is what removes the flag rather than replacing it with a smarter one.
+   `rows` (a list written whole) and `drop` (a name ending) are not separate actions: the first is `set` landing in the list table, the second is the empty form of the same verb. `SlotKind` goes with `drop` — a name is a name, and ending it ends it.
+
+4. **There is one kind of empty.** `ListSlot` stays a plain shared snapshot; `[]`, `null` and "nobody wrote it" are one state, because the drawing fills all three with its default. No flag distinguishes them, and no second empty state has to be explained. A consequence, stated plainly: **clearing a container that carries defaults brings those defaults back.** That is what "the world has no data here" means, not a gap to patch — a container that should end up with only the world's rows is declared empty in the layout (decision 5).
+
+5. **A container is used statically or dynamically, never mixed.** This is the consequence of one home per dataset (Reasons), not a prohibition the renderer enforces: splitting a dataset across `children` and the slot is expressible, and nothing refuses it.
 
 ## Reasons
 
-- **One owner, one address space.** Every row the world sees, it can name: after the first write the list is the slot's rows, and `append` / `remove` / `move` / `patch` cover all of them. Static rows are not a second class of row — they are the drawing's own content, and when data takes over they are gone rather than half present.
-- **Both cases are still zero-configuration.** A table written once has rows: no source, no flag, no state. A dynamic one starts as an empty container and every row arrives as an op.
-- **The mixed case is not a use case — it is two update paths on the server.** If the default block stays visible while the world appends beside it, the producer has to know which rows are not its own, which it cannot see on the data plane, and the server writes two update paths: its rows, and the layout's. Used statically nothing is pushed; used dynamically the container starts empty. That choice *is* the ownership decision, so it belongs to the producer, and the producer states it by writing or by not writing.
-- **A whole-list write is what makes "dynamic only" real.** Without it a dynamic container can only grow: clearing meant knowing every row's id, or `drop`ping the name — which hands ownership back to the default, the opposite of what was wanted.
-- **The vocabulary stays closed and auditable.** One variant, one semantics, no union-shaped payload, which is ADR 0005's own criterion for the action set.
+- **One dataset, one home.** A container's content comes from the drawing or from the world. The rendering side supports either. A producer that spreads one dataset over both — half written into `children` as the initial block, the rest sent through the slot — ends up with two partial views of the same thing: the server keeps two update paths (its rows, and the layout's), and neither side sees the whole list. Splitting it that way is **allowed** — nothing stops it — and there is **no reason** to do it. The two coherent shapes are: everything static, written into `children`, where it reads like the layout it is; or everything dynamic, an empty container and every row arriving as an op, where "send an empty container and then push the data" is the tedious half and the reason a static layout writes its data into `children` instead. That choice *is* the ownership decision, so it belongs to the producer, and the producer states it by writing or by not writing.
+- **One empty state.** Two kinds of emptiness would mean a bit carried across every write and every replay, plus a rule explaining what differs — with no user-visible difference beyond "the default comes back or does not". "The default draws whenever there is no data" is the smaller rule and the one an author expects.
+- **`set` by payload shape.** The shape is the intent: one node and a list of them cannot be confused in this vocabulary, because a data slot always holds one node and a list slot always holds rows. A `kind` field would restate what the payload already says, and a separate `rows` action would be a second name for the same verb (ADR 0005's own objection to near-synonyms in the action set).
+- **The vocabulary stays closed and auditable.** Nine actions, each with one meaning; no union-shaped payload carrying a discriminator for something the payload already knows.
 
-## The retired alternative: `attrs.mode` (replace | append)
+## The retired alternatives
 
-What it was: a field on `frame`, `tiles` and `tree` that said whether the static side takes part once a source is bound — `replace` (absent) let the slot own the area, `append` drew `children` first and the slot's content after it (ADR 0020, revised 2026-12-12; the rule was also written into `docs/data-areas.md`).
+**`attrs.mode` (replace | append).** A field on `frame`, `tiles` and `tree` that said whether the static side takes part once a source is bound — `replace` (absent) let the slot own the area, `append` drew `children` first and the slot's content after it (ADR 0020, revised 2026-12-12; the rule was also written into `docs/data-areas.md`). It was a second composition mechanism next to the action vocabulary, and the two disagreed about what a row is; the two defects in Context are consequences, not bugs to patch. `replace` survives as the rule, unnamed. What survives from its surrounding decision: the merge is computed while rendering and never written into the slot (ADR 0020 §9), which is why `children` is a fallback rather than a seed.
 
-Why it went: it is a second composition mechanism next to the action vocabulary, and the two disagree about what a row is. The two defects in Context are consequences, not bugs to patch: `append` cannot be repaired without either giving the layout tree an id-addressable row space (a second address space for one list) or preloading the static rows into the slot (see the first item under Why not). `replace` cannot be repaired at all — its behaviour is now the rule, unnamed.
-
-What survives from it: the merge is computed while rendering and never written into the slot (ADR 0020 §9). That is why `children` is a fallback rather than a seed — a renderer that preloaded its own rows would be a third writer to the data plane, and could not tell its rows from the world's on the next write, the next redraw or a replay.
-
-Where the policy is recorded now: this ADR. ADR 0020 keeps the two fields and the row templates and points here for the ownership rule.
+**`rows` and `drop` as their own actions.** `rows` (this ADR's first draft) replaced a list's rows whole; `drop` (ADR 0058) ended a name and carried a `kind`. Both are spellings of `set`: an array payload already says "rows", and an empty payload already says "end this name". Folded in rather than kept, because three verbs for one write is how a vocabulary starts needing a table to explain itself.
 
 ## Why not
 
 - **Seed `children` into the slot at mount.** The renderer becomes a writer to the data plane: two nodes reading one slot would each seed their own `children` into it, a replay would replay the world's rows on top of a seed it cannot distinguish, and every redraw would re-add the static rows (ADR 0020 §9).
 - **Put the default in `source.default` and drop `children`.** A default under the binding leaves the container's body as a literal: `patch` can no longer address into it (`/children/…` disappears), no structural tool sees it, and it makes a subtree a value. `children` stays where content is written.
 - **Address the static rows too (a local tombstone set).** Removal would become overlay state that must survive redraws and be replayed, a move across the seam has no storage at all, and the two provenances would be permanent — a second address space for one list, which is the defect rather than its fix.
-- **A `kind` on `set` instead of a new action.** A list's payload is an array and a data slot's is one node, so one tag would carry a union-shaped payload; `drop`'s `kind` exists for a different reason (one name can live in several tables, so the name cannot say), whereas here the action already names the table. A closed vocabulary prefers a distinct variant.
-- **Keep `append` for the "fixed part + dynamic part" shape.** The fixed part is content, not a row: it belongs in a sibling node — `frame(children: [header, tiles(source: rows)])` — where it takes no key, no template and no window/step.
+- **Keep a `kind` on `set`.** One tag would carry a union-shaped payload (object or array) *and* restate what the payload already says. `drop`'s `kind` existed for a different reason — one name can live in several tables, so the name could not say — and with one kind of empty that reason expired with it.
+- **Keep `append` mode for the "fixed part + dynamic part" shape.** The fixed part is content, not a row: it belongs in a sibling node — `frame(children: [header, tiles(source: rows)])` — where it takes no key, no template and no window/step.
 
 ## Consequences
 
 - A wire field disappears; a node that still carries `mode` fails to decode (the node types deny unknown fields) instead of being ignored.
-- `tiles` and `tree` build their items memo from one source; `frame`'s render has two branches instead of three.
-- `ListSlot` changes shape everywhere it is read (`ctx`, `tiles`, `tree`, `hooks`, `addon`), and `rows` joins the dispatch.
+- `tiles` and `tree` build their items memo from one source, empty included; `frame`'s render has two branches instead of three.
+- `content::Content` loses `Rows` and `Drop` and gains `SetOp` (a `Value` payload); `SlotKind` / `DropOp` are deleted. Dispatch routes `set` by payload shape and refuses a malformed payload with a warn.
+- ADR 0058's mechanism is now the empty form of `set`; the rule it states — a slot's life is the drawing that asked for it — stands unchanged.
 - README, `docs/data-areas.md`, ADR 0020 and the PLAN move with it.
-- The producer's rule of thumb: a static layout pushes nothing; a dynamic one starts empty and writes rows. Preset rows the world means to keep are written by the world — one `rows` write, after which they are addressable like any other row.
+- The producer's rule of thumb: a static layout pushes nothing; a dynamic one starts empty and writes rows. Preset rows the world means to keep are written by the world — one `set` carrying the whole list, after which they are addressable like any other row.
 
 ## Follow-ups
 
-- The protocol check refuses `source.default` on the three containers.
-- The schema export (`stage -- schema`) carries `rows`.
-- reflux's client gains the matching verb; the SDK is where a producer's "empty container, then push" is spelled.
+- The protocol check refuses `source.default` on the three containers in a layout.
+- reflux's client gains `set`'s list and empty forms; the SDK is where a producer's "empty container, then push" is spelled.

@@ -35,8 +35,8 @@ crate 里，因为它是调试**工具**而不是示例。核心不依赖这两�
 
 ## 2. 线上格式
 
-下行，一帧**就是**动作列表——`create` / `set` / `append` / `move` / `remove` / `drop` / `patch` / `tmpl` / `empty`
-九个动作按序组成的数组。渲染器这一侧没有信封（ADR 0021 决策 6）：`content` 只剩动作与
+下行，一帧**就是**动作列表——`create` / `set` / `append` / `move` / `remove` / `patch` / `tmpl` / `empty`
+八个动作按序组成的数组；整槽写由 `set` 的三种载荷形态承担（ADR 0067）。渲染器这一侧没有信封（ADR 0021 决策 6）：`content` 只剩动作与
 `Outflow`；宿主只有在「帧不止一类」时才需要信封——prism 有（`connected`、`init.error`、
 `echo.result`），`stage` 与 reflux 各只有一个动词，所以都没有。
 

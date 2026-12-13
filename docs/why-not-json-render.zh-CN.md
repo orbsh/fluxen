@@ -25,7 +25,7 @@ fluxen 的表**按它装的东西命名**（`data` 装展示节点、`list` 装�
 
 RFC 6902 的六个操作是针对 JSON 文档的增删改（`add` / `replace` / `remove` / `move` / `copy` / `test`）：它能说「这个位置的值变了」，说不出「这一行挪了位置但节点不许重建」「这个槽名随着它那张画一起死了」。后两句都不是文档的结构，是 UI 的生命周期。
 
-accrete 的八个动作（`crates/content/src/lib.rs` 的 `Content`，`empty` 是缺省空臂）命名的是那套生命周期：`create`（换根）、`set`（换槽）、`patch`（改槽或行里的一个值，`op: replace | append`——打字机就是这样只送新增字符）、`append` / `remove` / `move`（按键的行级增删与重排）、`tmpl`（注册过的印章 + 变量）、`drop`（槽名离开渲染器的表，`kind` 指明去敲 `data` / `list` / `vals` 哪一张）。渲染器因此不需要从文档差异里推断意图：意图写在动词里。收益是具体的、可测的——重排只有一条 `move`，keyed 列表复用行节点，焦点与滚动位置由渲染器接住（ADR 0005 的实测）。
+accrete 的八个动作（`crates/content/src/lib.rs` 的 `Content`，`empty` 是缺省空臂）命名的是那套生命周期：`create`（换根）、`set`（写一个槽——一个节点、一张列表的行，或者什么都不写，由载荷形状说出来，ADR 0067）、`patch`（改槽或行里的一个值，`op: replace | append`——打字机就是这样只送新增字符）、`append` / `remove` / `move`（按键的行级增删与重排）、`tmpl`（注册过的印章 + 变量）。渲染器因此不需要从文档差异里推断意图：意图写在动词里。收益是具体的、可测的——重排只有一条 `move`，keyed 列表复用行节点，焦点与滚动位置由渲染器接住（ADR 0005 的实测）。
 
 ## 3. 写不是绑定：一次提交，而且它属于哪次调用是显式的
 

@@ -40,8 +40,9 @@ Above it nothing knows where bytes come from; below it nothing knows Accrete.
 
 ## 2. The wire
 
-Downstream, a frame **is** the action list — the nine actions (`create` / `set` / `append` /
-`move` / `remove` / `drop` / `patch` / `tmpl` / `empty`) as an ordered array. There is no envelope on this
+Downstream, a frame **is** the action list — the eight actions (`create` / `set` / `append` /
+`move` / `remove` / `patch` / `tmpl` / `empty`) as an ordered array; `set` carries the whole-slot
+write in three payload shapes of its own (ADR 0067). There is no envelope on this
 side (ADR 0021 decision 6). `content` keeps only the actions and `Outflow`, and a host keeps an
 envelope only when it has more than one kind of frame to categorise — prism does (`connected`,
 `init.error`, `echo.result`); `stage` and reflux have a single verb each, so neither has one.
