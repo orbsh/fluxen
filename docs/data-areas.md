@@ -13,21 +13,25 @@ A node can hold content in four places: `children` (the drawing's own content �
 
 ## One owner (ADR 0067)
 
-The three content containers take one rule:
+The three content containers no longer carry a merge policy: `attrs.mode` is gone, and the relation between a drawing's default and the world's rows is carried by the verb, not by a field. A default's semantics follow the slot's kind (ADR 0067):
 
-    the slot has a value → draw it — the world owns the area
-    the slot has none    → draw children — the drawing's default
+    data slot (frame)     the slot has a node → draw it; the slot has none → read source.default
+                          the default is read while rendering and never written into the slot — a
+                          value has no increments, so overriding it is the only relation (ADR 0020 §9)
+    list slot (tiles,     at the container's first draw, children are cast into the slot as rows; from
+    tree)                 then on the slot is the list — append adds after them, set replaces them
 
-There is no `attrs.mode` and no merge policy. A container is used **statically** (children, no source, nothing pushed) or **dynamically** (an empty container and every row arriving as an action). Mixing the two is expressible, and it is a trade: two write paths in the producer (insert into the layout, push into the slot) and two reads, because an analysis of the whole dataset merges both sources. That is worth paying when the data is mostly static and only occasionally updated. The renderer still keeps one owner per area, so the world's first write takes the area and a later update is the whole list — the chat shape is the payload's, not the merge's: history in one `append` batch (or one `set`), each new message appended after it.
+Two shapes of use fall out of that, and they are the same shape after the first draw: **static** (children, no source, nothing pushed) and **dynamic** (an empty container, every row arriving as an action). The mixed shape — a default with rows appended after it — works because the default was cast once and became ordinary rows, addressable by `remove`, `move` and an id-carrying `patch` like any other. A container that must end up with only the world's rows is written whole with `set`, which casts without the drawing's rows: there is nothing to copy by hand.
 
-The default is read while rendering and never written into the slot: the slot is the data plane, and a renderer that preloaded its own rows could not tell them from the world's on the next write or a replay (ADR 0020 §9). There is also only one kind of empty — an empty slot and a slot nobody wrote are the same state, because the default fills both.
+A list slot carries one bit: cast or not. `None` = uncast, so the drawing's `children` speak at the next draw; `Some(rows)` = cast, rows possibly empty. `set []` writes it empty — the area is the world's and draws nothing; the empty form of `set` (no `data`) drops the entry, so the area is uncast again and the next draw casts. One caster per slot name: a list's default belongs to the drawing that cast it, so a second container binding a cast name draws the slot and warns (recorded where "who wrote this name" already is — `reflux dests`, `/status`).
 
 ## Writing a slot
 
 `set` is the whole-slot write, and the payload's shape says what it means (ADR 0067):
 
     data: {type: …}      one node → the data table
-    data: [{type: …}]    the rows of a list slot, written whole; `[]` is the clear
+    data: [{type: …}]    the rows of a list slot, written whole; `[]` writes it empty and takes
+                         the area (the cast default does not return)
     data: null / absent  the name leaves every table, so the default draws again
 
 Row-level writing is the actions' own business:
@@ -39,9 +43,9 @@ Row-level writing is the actions' own business:
 
 Details that hold for all of them:
 
-- Every row is an Accrete node; a row's identity is its own `id` (`""` = a positional row). `set` refuses a frame whose data carries a duplicate id, `append` refuses an id already in the list, `remove`/`move` refuse an id that is not there — the error stops at the boundary instead of reaching the keyed diff.
+- Every row is an Accrete node; a row's identity is its own `id` (`""` = a positional row). `set` refuses a frame whose data carries a duplicate id, `append` refuses an id already in the list — the rows cast from the drawing included, since after the first draw they are the list's own — and `remove`/`move` refuse an id that is not there: the error stops at the boundary instead of reaching the keyed diff.
 - `position` counts from an anchor end: `0` = the end (an append), a positive number counts in from the tail, a negative one from the head; out of range is refused, never clamped (ADR 0005).
-- An empty list draws the default items again: that is what "the world has no data here" means. A container meant to hold only the world's rows is written empty in the layout, not emptied later.
+- A list slot that is cast and empty draws nothing: the default items do not come back, because they were cast as rows and a whole-table `set` replaced them. Only the empty form of `set` (no `data`) returns the area to the drawing, which casts again at its next draw.
 
 ## frame — children are the default content
 
@@ -68,9 +72,10 @@ One list, three inputs:
     children          the default items — one child, one item
     items             the row templates: a shell per `selector`, indexed; one default for rows
                       that match none
-    source            a list slot; once the world writes it, its rows are the list
+    source            a list slot; the drawing casts its default items into it at the first draw,
+                      and from then on the slot is the list
 
-With no source — and until the world's first write — the default items are the list, so a table written once has rows:
+With no source the default items are the list — a table written once has rows. With a source, those same rows are cast into the slot at the first draw, so an `append` that arrives after (or even before) that draw extends the table instead of replacing it:
 
 ```python
 h.tiles(
@@ -90,11 +95,11 @@ Details that hold in every combination:
 - `--tile-fields` carries the track list (`fields[].width`, `align` positions the cell inside it), so the header and the body cannot drift apart.
 - A template is a container: its `children` is replaced whole by the row. A leaf type as a template renders an empty shell with no warning (ADR 0020 §7).
 
-Adding a source later does not reshape the node: the templates stay in `items`, and the default items stay as the fallback. A dynamic table is the other shape — no `children`, and `rows`/`append` fill it from the first frame on. A row that needs a selector-marked cell is a live row; a static table can write plain cells.
+Adding a source later does not reshape the node: the templates stay in `items`, and the default items are cast at the first draw after the binding — from then on `append` extends the list and a whole-table `set` replaces it. A table that must hold only the world's rows is written once with `set`, or declared without `children`, which casts nothing. A row that needs a selector-marked cell is a live row; a static table can write plain cells.
 
 ## tree — the same shape
 
-`tree` takes the same three inputs: `children` are the default roots (a row's `id` is its path, `a/b`, so nesting is the prefix), `items` are the row templates, and `source` is the list slot the rows come from once it is written. Every structural gesture leaves as one uplink on `sink` (`{op: "move" | "delete" | "check", ...}`).
+`tree` takes the same three inputs: `children` are the default roots (a row's `id` is its path, `a/b`, so nesting is the prefix), `items` are the row templates, and `source` is the list slot the rows come from — `children` are cast into it at the first draw, and the world's rows follow. Every structural gesture leaves as one uplink on `sink` (`{op: "move" | "delete" | "check", ...}`).
 
 ## addon — another interface, not another data area
 

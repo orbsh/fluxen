@@ -33,10 +33,10 @@ Fluxen 是三层栈的渲染层：reSKILL 应用跑在 Reflux 上，Reflux 产�
 - `set`：写一个槽。载荷的形状决定落在哪张表、是什么意思（ADR 0067）：
 
       data: {type: …}      一个节点 → data 表；绑在那个槽上的节点把它画出来
-      data: [{type: …}]    一个 list 槽的行，整表写；`[]` 就是清空
+      data: [{type: …}]    一个 list 槽的行，整表写；`[]` 写成空的并接管这块区域
       data: null / 缺省     名字离开所有表，容器的 `children` 重新画出来
 
-  一个 list 槽一行一个节点；空槽与没人写过的槽是同一个状态，因为这张图用默认内容填满两者。`data` 内行 id 重复，或某行的子树闭合了槽循环，告警并拒绝该帧。
+  一个 list 槽一行一个节点。`tiles` 与 `tree` 在首次渲染把 `children` 铸进去，所以 `append` 是延长这张图的行、不是替换它们；此后只有一张表、一个键空间——`remove`、`move`、带 id 的 `patch` 和别的行一样够得着铸出来的行。`data` 内行 id 重复，或某行的子树闭合了槽循环，告警并拒绝该帧。
 - `append`：加一行，或者一批（`data: {…}` / `data: [{…}, …]`——动词说**加**，形状说**加几个**）。`position` 为整批选落点：`0`（缺省，线上不写）是末尾，`+n` 从尾部往里数，`-n` 从头部数；越界拒绝，绝不夹取。id 重复——撞列表里的，或批内自撞——整条拒绝。一批是一次写：一次列表拷贝、一次 diff，所以服务端可以自行攒批提吞吐，不必改变线上形状。
 - `remove`：按 `data.id` 删掉一行；行不在则拒绝并告警。
 - `move`：把已有行放到另一个位置，不重建它——焦点、动画和滚动位置都还在。`position` 用 `append` 的词汇，在把该行拿出去之后的列表上计数。
@@ -46,7 +46,7 @@ Fluxen 是三层栈的渲染层：reSKILL 应用跑在 Reflux 上，Reflux 产�
 
 `Source` 和 `Sink` 是绑定的两个方向：`Source { slot?, scope?, path?, default? }` 读一个值（作用域有 `remote` / `local` / `both`），`Sink { dest?, scope?, path? }` 指定一次交互去哪里。`loom` 把带 `tag` 的字段打成一个对象，并管理提交时机（`enter` / `button` / `change`）、发送次数、重置行为和实例 `id`；字段自己没有网络出口。读通道的 `path` 为 `/` 时把对象按成员合并进已有的值。
 
-容器的内容区只有一个所有者（ADR 0067）：槽有值 → 画它；槽没有 → 画 `children`，即这张图自己的默认内容。没有合并策略。静态用（写 children、什么都不推）与动态用（空容器，每一行都以动作到达）都支持；混着用是一笔交易，生产者付两份写入路径和两份读取，在数据大体静态、一次更新换掉整张列表时值得付。`source.default` 属于带值的节点；写在布局里的 `frame`、`tiles`、`tree` 上会被拒。
+容器的默认值不是合并策略（ADR 0067），关系由动词承担。`frame` 绑 data 槽，槽空时读它的默认值——值没有增量语义，覆盖是唯一的关系。`tiles` 与 `tree` 绑 list 槽，在首次渲染把 `children` 铸成行：`append` 接在它们后面，整表 `set` 换掉它们，必须只装世界的行的容器由世界写一次 `set`。列表的默认值属于铸它的那张图——第二个容器绑已铸的名字时画槽并告警。`source.default` 属于带值的节点；写在布局里的 `frame`、`tiles`、`tree` 上会被拒。
 
 组件用 padding（`pad-*` / `gap-*`）撑开自己，不用 margin；线框遵循同一条规则，画在 padding box 上。页面用 `mount(el, options)` 挂载渲染器，可以传入 `transport`、`query`，以及四个钩子接缝（`open` / `close`、`create`、`slots`、`dests`）。`stage` 是开发网关：WebSocket 镜像、把双向帧流以 YAML 打印的控制台 REPL、静态/代理服务器、协议校验，以及为热重建代理到 `trunk serve`。
 

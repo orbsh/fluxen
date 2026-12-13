@@ -1,8 +1,8 @@
 # 0067 — A container's area has one owner
 
-Status: **Accepted** (2026-12-13).
+Status: **Accepted** (2026-12-13; revised the same day — a list's default is cast into the slot at its first draw, not read beside it).
 
-**See also:** ADR 0020 — the container's two fields (`children`, `items`); ADR 0005 — the action vocabulary; ADR 0058 — a slot's life, now the empty form of `set`; ADR 0066 — values arrive through slots; `docs/data-areas.md` — the map of what a container draws and from where.
+**See also:** ADR 0020 — the container's two fields (`children`, `items`) and §9, which this revises; ADR 0005 — the action vocabulary; ADR 0058 — a slot's life, now the empty form of `set`; ADR 0066 — values arrive through slots; `docs/data-areas.md` — the map of what a container draws and from where.
 
 ## Context
 
@@ -12,63 +12,86 @@ A container that draws content takes it from two places: `children`, written sta
 2. **The duplicate-id guard only sees the slot.** `append` refuses an id already in the slot, but a static row with that id is invisible to the guard, and `tile_keys` does not dedupe (`positions` gives a duplicate key to the first hit). Two rows with one identity reach the keyed diff — a defect the flag created, not an implementation slip.
 3. **It is decided at authoring time and paid at runtime.** The layout author has to predict whether this block will later be filled. `replace` makes the static side die on the world's first write; `append` makes it immortal and untouchable. Neither is a prediction an author can make, because the answer is the producer's runtime behaviour.
 
-So the question is not "which merge policy" but "when the world writes, who owns the area — and is that a property of the layout at all".
+The flag is gone (decision 1). Its first replacement was a single rule for every slot — the slot draws while it holds something, `children` draw while it holds nothing. That rule is right for a value and wrong for a list, and the difference is not a matter of taste:
+
+    a value has no increments — the only relation the world can have to a default is to override it
+    a list has increments    — and the natural relation is to add after the default
+
+Applied to a list, "the slot draws while it holds rows" means the world's **first** append takes the whole area: appending one row silently deletes the default rows. Mixed updating then only works by copying `children` into the slot first, by hand, which is exactly the work a renderer should not be making an author do.
 
 ## The decision
 
-1. **No merge policy.** `Merge` and `attrs.mode` are deleted from `accrete` and from the three containers (`frame`, `tiles`, `tree`). The area has one rule:
+1. **No merge policy.** `Merge` and `attrs.mode` are deleted from `accrete` and from the three containers (`frame`, `tiles`, `tree`). Nothing replaces it on the node: the relation between a drawing's default and the world's rows is carried by the **verb**, not by a field.
 
-       the slot holds a value → draw it
-       the slot holds none  → draw children (the default content)
+2. **A default's semantics follow the slot's kind.**
 
-2. **`children` is the container's default content** — the container-side counterpart of `source.default`. A node's default is written where that node's kind lives: a value node defaults a value in `source.default`, a container defaults content in `children`. A `source.default` on a container **in a layout** is refused by the protocol check instead of being silently ignored (it was never read: `resolve_frame_source` reads the slot only). A `set` / `append` / `tmpl` payload is not a drawing: a container there may carry a value default on purpose, which is how a module's data rides in a slot (ADR 0059).
+       single value   the default is read while rendering (`source.default`) and never written into the slot.
+       list           at the container's first draw, `children` are cast into the slot as rows — `Arc`
+                      clones, no deep copy — and from then on the slot *is* the list.
+
+   Both slots end up with one home. A value reaches it by never having a second one; a list reaches it by handing its default over once. `set []` writes that home empty, so a cast list draws nothing; the empty form of `set` drops the entry, which makes the area uncast, and the next draw casts again.
+
+   In the component set this is `tiles` and `tree` (list slots) casting, and `frame` (a data slot) reading its default: `frame`'s area holds one tree, so its default has nothing to be extended by.
 
 3. **`set` is one action with three forms, decided by the payload's shape.** No second action, no kind field:
 
        data: {type: …}      one node → the data table
-       data: [{type: …}]    the rows of a list slot, `[]` included
+       data: [{type: …}]    the rows of a list slot, `[]` included — a whole-table write
        data: null / absent  the name leaves every table, so the default draws again
 
-   `rows` (a list written whole) and `drop` (a name ending) are not separate actions: the first is `set` landing in the list table, the second is the empty form of the same verb. `SlotKind` goes with `drop` — a name is a name, and ending it ends it.
+   A whole-table `set` **takes the area**: the slot is cast without the drawing's rows, so a container that should end up with only the world's rows needs no special layout — it is written once and the default is not in it. `rows` (a list written whole) and `drop` (a name ending) are not separate actions: the first is `set` landing in the list table, the second is the empty form of the same verb. `SlotKind` goes with `drop` — a name is a name, and ending it ends it.
 
-   `append` follows the same principle at its own scale: the verb says *add*, the shape says *how many* — `data: {type: …}` is one row, `data: [{type: …}, …]` is a batch. A batch lands contiguously, in wire order, from one landing spot, and it is one write: the list is copied and diffed once instead of once per row. That is what makes batching worth doing — a producer's own batching, or a server's — and it is why a dataset with several arriving groups (history, then notices) needs no whole-table `set` between them. An empty batch adds nothing and is not an error.
+   `append` follows the same principle at its own scale: the verb says *add*, the shape says *how many* — `data: {type: …}` is one row, `data: [{type: …}, …]` is a batch. A batch lands contiguously, in wire order, from one landing spot, and it is one write: the list is copied and diffed once instead of once per row. An empty batch adds nothing and is not an error.
 
-4. **There is one kind of empty.** `ListSlot` stays a plain shared snapshot; `[]`, `null` and "nobody wrote it" are one state, because the drawing fills all three with its default. No flag distinguishes them, and no second empty state has to be explained. A consequence, stated plainly: **clearing a container that carries defaults brings those defaults back.** That is what "the world has no data here" means, not a gap to patch — a container that should end up with only the world's rows is declared empty in the layout (decision 5).
+4. **A list slot carries one bit: cast or not.** `None` is "not cast" — nothing has spoken for the area, so the drawing's `children` will. `Some(rows)` is "cast", rows possibly empty. There is no third state, and no flag says who wrote what: after the cast there is one table and one key space.
 
-5. **A container is used statically or dynamically, never mixed.** This is the consequence of one home per dataset (Reasons), not a prohibition the renderer enforces: splitting a dataset across `children` and the slot is expressible, and nothing refuses it.
+       slot absent                        → first draw casts children, then draws the slot
+       append arrives before the draw     → first draw splices the cast rows at the front, then draws
+       set (whole table) or set []        → cast without the drawing's rows
+       set with no data                   → entry dropped, uncast; the next draw casts again
+
+5. **One caster per slot name.** A slot name is a public address and the world may write it from anywhere, but a list's *default* comes from a drawing, so the first container to cast a name is its source. A second container binding the same name draws the slot and its own `children` are ignored, with a warning recorded where "who wrote this name" is already recorded (`reflux dests`, `/status`). This is not a new rule — it is "first writer defines the shape" applied to the default.
+
+6. **Cast rows belong to the slot.** A redraw with the same `children` does not cast a second time — that is what lets state survive a page turn. A changed layout does not retro-edit rows already cast: the default is a fact of the moment it was cast, not a value computed per frame. To re-author the rows, `set` them.
 
 ## Reasons
 
-- **One dataset, one home — and what mixing costs.** A container's content comes from the drawing or from the world, and the two are never merged for you (decision 1). Splitting one dataset across both is expressible, and it is a trade rather than an error: the initial block goes into `children` when the layout is written, later rows are pushed through the slot. The producer then pays in two write paths — one inserts into the layout, one pushes into the slot — and in two read paths, because every analysis that needs the whole dataset has to merge the two sources into a single view. Where the data is mostly static and only occasionally updated, paying that can be the deliberate choice. What the decision narrows to is smaller than "never mix": the renderer keeps one owner per area, so the world's first write takes the area and a later update is the whole list rather than its tail. A dataset with two natural streams fits either side of that line — a chat: the history and the messages arriving now. The history can be the layout's own, in `children`, and then an update is one `set` carrying the whole list; or the history can be pushed first (`set` with the array, or one `append` carrying the batch) and each new message appended after it. What does not exist is static history plus appended messages: the first write takes the area, history included.
-- **One empty state.** Two kinds of emptiness would mean a bit carried across every write and every replay, plus a rule explaining what differs — with no user-visible difference beyond "the default comes back or does not". "The default draws whenever there is no data" is the smaller rule and the one an author expects.
-- **`set` by payload shape, and `append` by cardinality.** The shape is the intent: one node and a list of them cannot be confused in this vocabulary, because a data slot always holds one node and a list slot always holds rows. A `kind` field would restate what the payload already says, and a separate `rows` action would be a second name for the same verb (ADR 0005's own objection to near-synonyms in the action set). `append` keeps the verb's meaning and takes only the count from the shape, so the two actions' payloads stay one rule: `{…}` or `[…]`, read by the verb they belong to.
+- **One dataset, one home — and casting is how a second home is avoided.** The objection to mixing was never that the layout may carry initial rows; it was that two write paths and two read paths stay alive behind them. Casting ends that after one draw: the initial rows become the slot's rows, every later write and every analysis sees one table. The layout writes the opening state, the world writes the rest, and the renderer keeps no seam. A dataset with two natural streams therefore has a shape that needs no workaround: a chat's history is cast from `children` (or pushed as one batch), and each new message is appended after it. A container that must show only the world's rows is written whole by the world once.
+- **Values and lists differ in what an update *is*.** A value's default has one possible fate — being overridden — so copying it into the slot would buy nothing and cost a bit. A list's default has two — being extended or being replaced — and `append` and `set` name them. The asymmetry is the primitives' own, not a special case bolted onto one of them.
+- **Casting removes both defects at the root.** The rows the world appends and the rows the drawing declared end up in one table with one key space, so `remove`/`move`/`patch` address everything, the duplicate-id guard sees everything, and `children` can no longer hide an id from it. Nothing is left to patch afterwards.
+- **`set` by payload shape, and `append` by cardinality.** The shape is the intent: one node and a list of them cannot be confused in this vocabulary, because a data slot always holds one node and a list slot always holds rows. A `kind` field would restate what the payload already says, and a separate `rows` action would be a second name for the same verb (ADR 0005's own objection to near-synonyms in the action set).
 - **The vocabulary stays closed and auditable.** Eight actions, each with one meaning; no union-shaped payload carrying a discriminator for something the payload already knows.
 
 ## The retired alternatives
 
-**`attrs.mode` (replace | append).** A field on `frame`, `tiles` and `tree` that said whether the static side takes part once a source is bound — `replace` (absent) let the slot own the area, `append` drew `children` first and the slot's content after it (ADR 0020, revised 2026-12-12; the rule was also written into `docs/data-areas.md`). It was a second composition mechanism next to the action vocabulary, and the two disagreed about what a row is; the two defects in Context are consequences, not bugs to patch. `replace` survives as the rule, unnamed. What survives from its surrounding decision: the merge is computed while rendering and never written into the slot (ADR 0020 §9), which is why `children` is a fallback rather than a seed.
+**`attrs.mode` (replace | append).** A field on `frame`, `tiles` and `tree` that said whether the static side takes part once a source is bound — `replace` (absent) let the slot own the area, `append` drew `children` first and the slot's content after it (ADR 0020, revised 2026-12-12; the rule was also written into `docs/data-areas.md`). It was a second composition mechanism next to the action vocabulary, and the two disagreed about what a row is; the two defects in Context are consequences, not bugs to patch. What the field tried to say per node is now said per verb: `append` extends the area, `set` takes it.
 
-**`rows` and `drop` as their own actions.** `rows` (this ADR's first draft) replaced a list's rows whole; `drop` (ADR 0058) ended a name and carried a `kind`. Both are spellings of `set`: an array payload already says "rows", and an empty payload already says "end this name". Folded in rather than kept, because three verbs for one write is how a vocabulary starts needing a table to explain itself.
+**`rows` and `drop` as their own actions.** `rows` replaced a list's rows whole; `drop` (ADR 0058) ended a name and carried a `kind`. Both are spellings of `set`: an array payload already says "rows", and an empty payload already says "end this name". Folded in rather than kept, because three verbs for one write is how a vocabulary starts needing a table to explain itself.
+
+**"The slot draws while it holds rows, otherwise `children`" — for lists.** This ADR's first form. It treats a list's default as a value's: the first append takes the area and the default rows vanish, so static-plus-incremental is only reachable by an author copying rows into the slot by hand. Kept for values, where there is nothing to extend.
 
 ## Why not
 
-- **Seed `children` into the slot at mount.** The renderer becomes a writer to the data plane: two nodes reading one slot would each seed their own `children` into it, a replay would replay the world's rows on top of a seed it cannot distinguish, and every redraw would re-add the static rows (ADR 0020 §9).
+- **Compute `children ++ slot rows` at every render.** That is the retired `append` mode with a new name, and it keeps two provenances forever: the default rows stay unaddressable (no `remove`, no `move`, no id-carrying `patch` reaches them), and keys come from two places, so a default row and a world row can carry one id into the keyed diff. Every consumer of row identity — focus restore, drag, positional addressing — would need to know which plane it is on.
+- **Pad the rows with provenance inside one table.** A `(plane, id)` key is the same two key spaces, moved one layer down and paid on every lookup instead of once per container.
+- **Address the static rows too (a local tombstone set).** Removal would become overlay state that must survive redraws and be replayed, a move across the seam has no storage at all, and the two provenances would be permanent — a second address space for one list. Casting dissolves the seam instead of describing it.
 - **Put the default in `source.default` and drop `children`.** A default under the binding leaves the container's body as a literal: `patch` can no longer address into it (`/children/…` disappears), no structural tool sees it, and it makes a subtree a value. `children` stays where content is written.
-- **Address the static rows too (a local tombstone set).** Removal would become overlay state that must survive redraws and be replayed, a move across the seam has no storage at all, and the two provenances would be permanent — a second address space for one list, which is the defect rather than its fix.
-- **Keep a `kind` on `set`.** One tag would carry a union-shaped payload (object or array) *and* restate what the payload already says. `drop`'s `kind` existed for a different reason — one name can live in several tables, so the name could not say — and with one kind of empty that reason expired with it.
-- **Keep `append` mode for the "fixed part + dynamic part" shape.** The fixed part is content, not a row: it belongs in a sibling node — `frame(children: [header, tiles(source: rows)])` — where it takes no key, no template and no window/step.
+- **Never write the slot while drawing (ADR 0020 §9).** That rule is what the retired mode rested on, and it is what made a default unable to become a row. Casting is a write during a draw — bounded to one per container, guarded by the bit, and the only write a drawing ever makes.
+- **Refuse a second caster outright.** It is a legitimate authoring mistake with an obvious reading (the first caster's rows are the truth), so it warns instead of failing the frame — the same treatment the wire gives a stale `mode` field's neighbours.
 
 ## Consequences
 
-- A wire field disappears; a node that still carries `mode` fails to decode (the node types deny unknown fields) instead of being ignored.
-- `tiles` and `tree` build their items memo from one source, empty included; `frame`'s render has two branches instead of three.
-- `content::Content` loses `Rows` and `Drop` and gains `SetOp` (a `Value` payload); `SlotKind` / `DropOp` are deleted. Dispatch routes `set` by payload shape and refuses a malformed payload with a warn.
-- `AppendOp.data` is a list of rows on both sides of the wire; one row is written as itself, so a single append's frame is unchanged. Dispatch inserts the whole batch with one `splice`, checks duplicate ids across batch and list in one pass, and runs the cycle check once for the batch — one slot write and one diff instead of N.
-- ADR 0058's mechanism is now the empty form of `set`; the rule it states — a slot's life is the drawing that asked for it — stands unchanged.
+- The renderer writes the store on a container's first draw. The write is idempotent (the cast bit), keyed to one container, and repeated draws of the same layout write nothing.
+- `ListSlot` returns as `Option<ListSlot>`: `None` = uncast, `Some(rows)` = cast. This is not the "two kinds of empty" the previous revision removed — the two states differ in what the drawing does, and both are observable in one place (the container's body), not carried through writes.
+- A second container on a cast name warns once per slot name; the warning names the slot, the casting container's layout path and the number of rows frozen.
+- `tiles`, `tree` and `frame` build their items memo from the slot alone in both branches — the memo does not concatenate two sources. `frame`'s render keeps one branch per state (cast / uncast).
+- A layout version that changes a container's `children` does not change an already-cast slot: the drawn rows are the old ones until a `set`. Diagnosed by the same warning (row count differs from the cast).
+- ADR 0020 §9 is revised: the merge is no longer "computed while rendering and never written"; a list's default is computed once, at the first draw, and written. The reason §9 gave — a preloaded row cannot be told from the world's on the next write or a replay — is answered by the bit and by the cast rows being the slot's rows.
+- `content::Content` keeps `SetOp` (three forms by payload shape) and `AppendOp` (one row or a batch); `SlotKind` / `DropOp` stay deleted.
 - README, `docs/data-areas.md`, ADR 0020 and the PLAN move with it.
-- The producer's rule of thumb: a static layout pushes nothing; a dynamic one starts empty and writes rows. Preset rows the world means to keep are written by the world — one `set` carrying the whole list, after which they are addressable like any other row.
+- The producer's rule of thumb changes: a static list is written in `children` and stays appendable; a list that must be exactly the world's rows is written once with `set`.
 
 ## Follow-ups
 
-- The protocol check refuses `source.default` on the three containers in a layout.
-- reflux's client gains `set`'s list and empty forms; the SDK is where a producer's "empty container, then push" is spelled.
+- The protocol check refuses `source.default` on the three containers in a layout (unchanged: a container's default is content, not a value).
+- reflux's client gains `set`'s list and empty forms; its ingest check refuses a batch carrying one id twice, since after a cast the default rows are addressable and collidable.

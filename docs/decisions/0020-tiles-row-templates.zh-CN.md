@@ -1,6 +1,6 @@
 # ADR 0020: tiles 的行模板——selector 选壳，children 是默认行
 
-状态：Accepted（2026-10-28）；**2026-12-12 修订**——模板字段从 `children` 迁到 `items`，`children` 改为默认行；**2026-12-13 修订**——`attrs.mode` 撤除（ADR 0067）。节点名是 `tiles`（ADR 0031 §4）；`rack`／`pages`／`table`／`fold` 都不存在了。
+状态：Accepted（2026-10-28）；**2026-12-12 修订**——模板字段从 `children` 迁到 `items`，`children` 改为默认行；**2026-12-13 修订**——`attrs.mode` 撤除，列表的默认 items 在首次渲染被铸进 slot（§9 已修订；ADR 0067）。节点名是 `tiles`（ADR 0031 §4）；`rack`／`pages`／`table`／`fold` 都不存在了。
 日期：2026-10-28（修订 2026-12-12、2026-12-13）
 仓库：fluxen
 
@@ -26,9 +26,9 @@
 
 7. **坑：叶子类型当模板会静默吞掉行**。`set_children` 由宏按结构体字段生成（`accrete_macro/src/ops.rs`）：只有带 `children` 字段的类型才真的写 `self.children = Some(...)`；`text`／`input`／`button`／`image`／`path` 这类没有该字段，方法在它们是**空实现**。所以把叶子类型当模板，渲染结果是「壳出来了、里面空白」，不报错、不 warn。模板必须是带 `children` 的容器。
 
-8. **两个字段，与默认值**：`children` 是这张图自己携带的 item——一个节点一个 item，原样画。没有 `source` 时它们**就是**列表，所以一次写好的表格照样有行。有 `source` 时它们只当列表当到世界写这个 list 槽为止；从那一次写入起，槽里的行就是列表，`children` 不参与（ADR 0067：只有一个所有者，且列表可整体写，清空才成立）。
+8. **两个字段，与默认值**：`children` 是这张图自己携带的 item——一个节点一个 item，原样画。没有 `source` 时它们**就是**列表，所以一次写好的表格照样有行。有 `source` 时它们在该容器首次渲染时被铸进 list 槽，此后就是这张列表的头几行：`append` 接在后面，整表 `set` 换掉它们，`set` 的空形态把区域交还给这张图，它在下次渲染重新铸（ADR 0067）。
 
-9. **默认值在渲染期派生，绝不写进 slot**。`tiles` 把 `children` 与 slot 当作同一个 memo 的两个分支来读，keys、`window`、`step` 都从它上面取，没有任何东西被预置进 slot。反过来做（用 `children` 给 slot 播种）要带一个「这段是我的」标记穿越之后每一次写入、每一次重绘和每一次重放——而它做不到：第二个写者（或页面自己整体替换列表）分不清预置行和真实行，每次重绘又会把静态行再追加一遍。把默认值当兜底读，没有任何状态要重建，静态 item 的 key 也稳定，因为它出生自 item 自己的身份，而不是一次插入。
+9. **默认值在首次渲染时铸一次（2026-12-13 修订，ADR 0067）**。`tiles` 的两个 memo 分支都从 slot 取行；首次渲染之前 slot 里什么都没有，于是这张图把 `children` 铸进去——`Arc` 克隆，不做深拷贝——此后 `children` 就是这张列表的行。渲染之前到达的行在那次渲染时接在铸出的行后面，所以 `append` 是延长默认值而不是替换它。本节原先说「带不住的标记」就是铸造位：每个 list slot 一个（`Option<ListSlot>`），由一张图写一次，`children` 不变的重复渲染永不重写。旧规则保护的那件事——分不清预置行和真实行——在预置行**就是**槽的行之后不再成立：铸完之后只有一张表、一个键空间，每个结构动作都够得着它的全部。
 
 实例：`examples/yaml/01.chat_layout.yaml` 的 `tiles` 在 `items` 上有两个模板——带 `selector: ask` 的 `frame`（靠右、accent）和不带 selector 的默认 `frame`（靠左）；行节点用自己的 selector 决定落在哪个气泡里。
 
