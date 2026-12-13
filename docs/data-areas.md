@@ -27,6 +27,8 @@ A list slot carries one bit: cast or not. `None` = uncast, so the drawing's `chi
 
 `children` belong to one drawing: a container that draws a shared or dynamic list declares none — two views of one list differ in `items`, not in starting rows — and a second container on a cast name draws the slot and warns (recorded where "who wrote this name" already is — `reflux dests`, `/status`). And they are rows that exist, not an empty state: a cast slot with zero rows draws nothing, so "no rows yet" is its own node, never a member of the list.
 
+A drawn row keeps its node (ADR 0068). Its identity is the key the list gave it — its `id`, or a key minted once when it arrived (a tree row is keyed by its path) — so a `patch` redraws that one row and leaves the focus, the scroll and the rest of the rows where they were, and an `append` builds one node instead of all of them.
+
 ## Writing a slot
 
 `set` is the whole-slot write, and the payload's shape says what it means (ADR 0067):
