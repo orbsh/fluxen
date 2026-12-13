@@ -9,7 +9,7 @@ Design: [Fluxora 架构](https://github.com/orbsh/wiki/blob/main/projects/fluxor
 ## What moved in
 
 - **Accrete DSL** (`accrete` / `accrete_macro`): closed typed enum, `#[serde(tag = "type")]`, Bind system, JsonSchema validation for AI generation
-- **Operation protocol** (ADR 0005, replaced the original streaming merge): create/set/append/move/remove/drop/patch/tmpl/empty actions; `move` reorders a row already in a list, without rebuilding it; `drop` removes a slot name; `patch` addresses any node by JSON Pointer into its wire shape; `tmpl` registers a stamp definition — a node tree whose `"$name"` values are filled in whole (ADR 0037)
+- **Operation protocol** (ADR 0005, replaced the original streaming merge): create/set/rows/append/move/remove/drop/patch/tmpl/empty actions; `rows` replaces a list's rows whole (`[]` is the clear, ADR 0067); `move` reorders a row already in a list, without rebuilding it; `drop` removes a slot name; `patch` addresses any node by JSON Pointer into its wire shape; `tmpl` registers a stamp definition — a node tree whose `"$name"` values are filled in whole (ADR 0037)
 - **Codec** (`codec`): `ActiveCodec` enum dispatch (Json/CBOR), URL-param handshake pinning, `encode_ws()` helper
 
 ## Position
@@ -43,19 +43,22 @@ The engine is four pieces:
 - `codec`: JSON and CBOR codecs selected per frame from the first byte of each incoming frame, so a gateway may mix encodings; `codec` also carries the page's own send format.
 - `assets/modules/*`: the Addon renderers (g2chart, editor, diagram, 3dbrowser, splatviewer, forcegraph). They are loaded on demand and only when their payload is non-empty; they are not compiled into the core bundle.
 
-A frame **is** the action list — a JSON or CBOR array, with no envelope around it. There are nine actions:
+A frame **is** the action list — a JSON or CBOR array, with no envelope around it. There are ten actions:
 
-- `create`: replace the one layout root (`slot: ""`).
-- `set`: replace a named data slot.
-- `append`: append a row to a list slot; `position` selects the landing spot.
-- `move`: move an existing row to another position without rebuilding it.
-- `remove`: remove a row from a list slot by its id.
-- `drop`: remove a slot **name** from the renderer's table (`kind`: `list`, `data`, or `value`); `remove` ends a row, `drop` ends the slot.
-- `patch`: change a value by JSON Pointer, including `op: "append"` for streaming text or array growth.
+- `create`: replace the one layout root (`slot: ""`) — the whole page, rebuilt.
+- `set`: replace a named data slot. The payload is one accrete node; a node bound to that slot (`source: {slot: "notice"}`) draws it.
+- `rows`: replace a list slot's rows whole. `data: []` is the **clear** — this is how a container that started with default content becomes empty, and how a whole table is written in one frame (ADR 0067). A duplicate id inside `data` refuses the frame.
+- `append`: add one row to a list slot. `position` picks the landing spot: `0` (the default, and left off the wire) is the end, `+n` counts in from the tail, `-n` from the head; out of range is refused, never clamped. A duplicate `id` is refused too.
+- `remove`: drop one row, by its `data.id`; a row that is not there is refused with a warning.
+- `move`: put an existing row at another position, without rebuilding it — its focus, animation and scroll position survive. `position` is `append`'s vocabulary, counted with the row lifted out.
+- `patch`: change one value by JSON Pointer (RFC 6901) into a node's wire shape, with `op: "replace"` or `op: "append"` (string concatenation or array growth, for token streams). Three planes: `slot: ""` is the layout root, `id` set is that list row, anything else is the named data slot.
+- `drop`: remove a slot **name** from the renderer's table (`kind`: `list`, `data`, or `value`). `remove` ends a row, `drop` ends the slot — on a container's slot that also brings the default content back.
 - `tmpl`: register a stamp definition — a node tree whose `$name` holes are filled in whole (ADR 0037).
 - `empty`: a no-op.
 
 `Source` and `Sink` are the two directions of binding: `Source { slot?, scope?, path?, default? }` reads a value (with `remote` / `local` / `both` scope), `Sink { dest?, scope?, path? }` names where an interaction goes. A `loom` groups tagged fields into one object and owns the submit timing (`enter` / `button` / `change`), send count, reset behavior, and its instance `id`; fields themselves do not carry a network exit. A `path` of `/` on a read merges members into the value already there.
+
+A container's content area has one owner (ADR 0067): the slot has a value → draw it; the slot has none → draw `children`, the drawing's own default. There is no merge policy: a container is used statically (children, nothing pushed) or dynamically (empty container, every row arriving as an action), never both. `source.default` belongs to value-bearing nodes; on `frame`, `tiles` and `tree` it is refused.
 
 Components space with padding (`pad-*` / `gap-*`), never margin; the sketch border follows the same rule and is drawn on the padding box. A page mounts the renderer with `mount(el, options)` and may supply a `transport`, `query`, and the four hook seams (`open` / `close`, `create`, `slots`, `dests`). `stage` is the development gateway: WebSocket mirror, console REPL that prints both directions as YAML, static/proxy server, protocol validation, and a proxy to `trunk serve` for a hot rebuild.
 
