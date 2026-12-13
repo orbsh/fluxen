@@ -1352,6 +1352,9 @@ pub struct Frame {
     /// a local slot, the same channel `dock` had.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sink: Option<Sink>,
+    /// The default content: the boxes drawn while the bound list slot holds nothing (ADR 0067 —
+    /// one owner). A frame filled by the world is written empty here and gets every row as an
+    /// action; a static frame pushes nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub children: Option<Vec<Accrete>>,
 }
