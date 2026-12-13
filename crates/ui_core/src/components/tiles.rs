@@ -424,8 +424,9 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     };
 
     // Templates come from `items`; `children` are the default items (ADR 0020, ADR 0067). With no
-    // source — or before the world's first write to it — the default items are the list, so a table
-    // written once still has rows. Once the slot holds a value its rows are the list, empty included.
+    // source they are the list, so a table written once still has rows. With a source the drawing
+    // casts them into the slot at this first draw — ahead of any rows that arrived first — and from
+    // then on the slot is the list, `[]` included.
     let layout: Layout = accrete.items.clone().unwrap_or_default().into();
     let source = use_source_id(&accrete).cloned();
     let default_items: Arc<Vec<Arc<Accrete>>> = Arc::new(

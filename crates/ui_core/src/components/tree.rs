@@ -205,8 +205,8 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
 
     let source = use_source_id(&accrete).cloned();
     // Templates come from `items`; `children` are the default roots, written as the tree they are
-    // (a row's `id` is its path). The default draws until the world writes the list slot; from that
-    // write on the slot's roots are the tree, empty included (ADR 0067).
+    // (a row's `id` is its path). With a source the drawing casts them into the slot at this first
+    // draw, ahead of roots that arrived first; from then on the slot's roots are the tree (ADR 0067).
     let templates: Vec<Accrete> = accrete.items.clone().unwrap_or_default();
     let default_roots: Arc<Vec<Arc<Accrete>>> = Arc::new(
         accrete
