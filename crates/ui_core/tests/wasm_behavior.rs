@@ -171,7 +171,11 @@ async fn a_locked_loom_refuses_a_picker_row_click() {
             )
         })
         .collect();
-    ctx.slot_for_list("nav").set(Arc::new(options));
+    ctx.slot_for_list("nav").set(ui_core::ListState {
+        rows: Arc::new(options),
+        cast: true,
+        cast_rows: 0,
+    });
 
     // Rows come from the picker's primary `source` slot (the renderer reads `list[source.slot]`), so the
     // rows and the value share one name here — the test only needs the rows.

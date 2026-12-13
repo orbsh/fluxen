@@ -437,21 +437,18 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             .map(Arc::new)
             .collect(),
     );
-    let slot = source.as_deref().map(|name| ctx.slot_for_list(name));
+    // The area is cast at this point — the container's first draw — so the slot holds the drawing's
+    // default items as its head rows from now on, and `append` extends them instead of replacing
+    // them (ADR 0067). Before the cast the memo would show the defaults; after it, showing the
+    // slot's rows *is* showing the defaults, because they are the same rows.
+    let slot = source
+        .as_deref()
+        .map(|name| ctx.cast_list(name, || (*default_items).clone()));
     let items: Memo<Arc<Vec<Arc<Accrete>>>> = {
         let slot = slot.clone();
         let default_items = Arc::clone(&default_items);
         Memo::new(move |_| match &slot {
-            // Empty and never-written are one state: the drawing's default items are the list
-            // (ADR 0067 — no `Option`, no second kind of emptiness).
-            Some(slot) => {
-                let rows = slot.get();
-                if rows.is_empty() {
-                    Arc::clone(&default_items)
-                } else {
-                    rows
-                }
-            }
+            Some(slot) => slot.get().rows,
             None => Arc::clone(&default_items),
         })
     };

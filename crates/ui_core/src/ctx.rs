@@ -31,13 +31,28 @@ pub type StampTable = std::sync::Arc<RwLock<accrete::template::Templates>>;
 /// each other. Nested looms shadow the outer one.
 /// per-key signal slot: the outer map holds only handles (the outer map is written only when the key set changes),
 /// values are published through the inner signal — an update to one key does not notify subscribers of other keys.
-/// List slot: one shared, immutable snapshot. Empty and never-written are one state — the drawing
-/// fills both with its default content (ADR 0067).
+/// A list slot (ADR 0067): the rows, and whether the area has been cast — the drawing's `children`
+/// written into it. A world write that arrives before a container's first draw creates the slot
+/// with `cast: false`; that draw splices the drawing's rows in front and flips it, so "the default,
+/// then the additions" is one table from then on.
 ///
-/// The outer `Arc` lets a render closure hold the whole list without copying it; the inner `Arc<Accrete>` makes "add one row" need only a
-/// pointer instead of deep-copying every existing row — that once made every append an O(rows) deep copy, slower the more messages there were
-/// (O(n²)). The row contents are shared, so changing a row needs `Arc::make_mut` (in place when exclusive, clone that row when shared).
-pub type ListSlot = RwSignal<std::sync::Arc<Vec<std::sync::Arc<Accrete>>>>;
+/// The outer `Arc` lets a render closure hold the whole list without copying it; the inner
+/// `Arc<Accrete>` makes "add one row" need only a pointer instead of deep-copying every existing
+/// row — that once made every append an O(rows) deep copy, slower the more messages there were
+/// (O(n²)). The row contents are shared, so changing a row needs `Arc::make_mut` (in place when
+/// exclusive, clone that row when shared).
+#[derive(Clone, Debug, Default)]
+pub struct ListState {
+    pub rows: std::sync::Arc<Vec<std::sync::Arc<Accrete>>>,
+    /// The area has been spoken for: a drawing cast its `children` here, or a whole-table `set`
+    /// took it. A cast slot is never cast again — that is what keeps the rows across a redraw.
+    pub cast: bool,
+    /// How many rows the casting drawing contributed; `0` when a whole-table `set` took the area.
+    /// A later drawing compares its own `children` count with it and warns on a mismatch: what is
+    /// on screen is then not what this drawing declares (ADR 0067, decision 5).
+    pub cast_rows: usize,
+}
+pub type ListSlot = RwSignal<ListState>;
 pub type DataSlot = RwSignal<Option<std::sync::Arc<Accrete>>>;
 /// Bare Value slot — one entry of the `vals` table (ADR 0008): event data is not a display shape,
 /// it lives on a plane separate from data (Accrete).
@@ -319,16 +334,15 @@ impl Ctx {
 
     /// Get (or create on first use) the list slot of a source. The outer map is read untracked:
     /// subscribing to this slot is enough, and a change in the key set should not disturb the reader.
-    /// A fresh slot is an empty list — not a flag — because empty and never-written draw the same
-    /// default content (ADR 0067).
+    /// A fresh slot is empty and **uncast**: a world write that lands before any drawing exists does
+    /// not take the area away from the drawing's `children` — that draw splices them in front
+    /// (ADR 0067). A whole-table `set` is what casts it without them.
     pub fn slot_for_list(&self, source: &str) -> ListSlot {
         if let Some(s) = self.list.get_untracked().get(source).copied() {
             return s;
         }
         // Built under the root owner: storage lives as long as Ctx, and Effect/render scope rotation cannot dispose it
-        let slot = self
-            .owner
-            .with(|| RwSignal::new(std::sync::Arc::new(Vec::new())));
+        let slot = self.owner.with(|| RwSignal::new(ListState::default()));
         let name = source.to_string();
         self.list.update(|m| {
             m.entry(name).or_insert(slot);
@@ -338,6 +352,45 @@ impl Ctx {
             .get(source)
             .copied()
             .unwrap_or(slot)
+    }
+
+    /// The drawing's side of ADR 0067: cast the container's `children` into the list slot, once.
+    ///
+    /// Called from a list container's setup — that is its first draw. An uncast slot gets the
+    /// defaults in front of whatever rows arrived first (the layout precedes the world, and a
+    /// producer may write before the page exists); a cast slot is left alone, which is what lets a
+    /// redraw and a page turn keep the rows. A drawing whose `children` count differs from the cast
+    /// count warns once per slot name: the rows on screen are another drawing's, or another layout
+    /// version's (decision 5).
+    pub fn cast_list(
+        &self,
+        source: &str,
+        defaults: impl FnOnce() -> Vec<std::sync::Arc<Accrete>>,
+    ) -> ListSlot {
+        let slot = self.slot_for_list(source);
+        let state = slot.get_untracked();
+        if state.cast {
+            if state.cast_rows != defaults().len() && slots::first_cast_warning(source) {
+                tracing::warn!(
+                    "list slot {source:?} was cast carrying {} rows; this drawing declares a different number — the slot's rows win (ADR 0067)",
+                    state.cast_rows
+                );
+            }
+            return slot;
+        }
+        let defaults = defaults();
+        let cast_rows = defaults.len();
+        let mut rows = defaults;
+        let early = std::sync::Arc::unwrap_or_clone(state.rows);
+        if !early.is_empty() {
+            rows.extend(early);
+        }
+        slot.set(ListState {
+            rows: std::sync::Arc::new(rows),
+            cast: true,
+            cast_rows,
+        });
+        slot
     }
 
     /// Get (or create on first use) the data slot of a source (same semantics as slot_for_list).
@@ -672,7 +725,14 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                         );
                         continue;
                     }
-                    ctx.slot_for_list(&x.slot).set(Arc::new(rows));
+                    // A whole-table write takes the area: it is cast without the drawing's rows
+                    // (ADR 0067), so a container meant to hold only the world's rows needs no
+                    // layout trick — write it once and the default never appears.
+                    ctx.slot_for_list(&x.slot).set(ListState {
+                        rows: std::sync::Arc::new(rows),
+                        cast: true,
+                        cast_rows: 0,
+                    });
                     continue;
                 }
                 let mut d: Accrete = match serde_json::from_value(value.clone()) {
@@ -720,7 +780,8 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                 // untracked read: dispatch_msg runs inside the Effect that consumes frames,
                 // and a tracked read would make the Effect subscribe to slots it writes → self-exciting loop.
                 let slot = ctx.slot_for_list(&x.slot);
-                let mut list = std::sync::Arc::unwrap_or_clone(slot.get_untracked());
+                let state = slot.get_untracked();
+                let mut list = std::sync::Arc::unwrap_or_clone(state.rows);
                 // Row identity lives in the data (ADR 0005: `data.id`); an empty-string id = a positional row
                 // (no identity, may be appended repeatedly), matching the DSL's no-id convention.
                 // Uniqueness is guarded at the boundary for the batch too: a duplicate against the list, or
@@ -767,22 +828,24 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                     continue;
                 }
                 list.splice(spot..spot, rows);
-                slot.set(std::sync::Arc::new(list));
+                slot.update(|s| s.rows = std::sync::Arc::new(list));
             }
             Content::Remove(x) => {
                 let slot = ctx.slot_for_list(&x.slot);
-                let mut list = std::sync::Arc::unwrap_or_clone(slot.get_untracked());
+                let state = slot.get_untracked();
+                let mut list = std::sync::Arc::unwrap_or_clone(state.rows);
                 let before = list.len();
                 list.retain(|i| i.get_id().as_deref() != Some(x.id.as_str()));
                 if list.len() != before {
-                    slot.set(Arc::new(list));
+                    slot.update(|s| s.rows = Arc::new(list));
                 } else {
                     tracing::warn!("remove: slot {:?} has no row id {:?}", x.slot, x.id);
                 }
             }
             Content::Move(x) => {
                 let slot = ctx.slot_for_list(&x.slot);
-                let mut list = std::sync::Arc::unwrap_or_clone(slot.get_untracked());
+                let state = slot.get_untracked();
+                let mut list = std::sync::Arc::unwrap_or_clone(state.rows);
                 // The row has to be there: `move` reorders, it never inserts (ADR 0005). A miss is
                 // refused and counted, the same boundary `append` draws against a duplicate id.
                 let Some(from) = list
@@ -811,7 +874,7 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                 let typing = typing();
                 let row = list.remove(from);
                 list.insert(spot, row);
-                slot.set(Arc::new(list));
+                slot.update(|s| s.rows = Arc::new(list));
                 // The row's node is reused (the list is keyed), but a DOM move still takes the node
                 // out and puts it back, and a focused element that leaves the document is blurred.
                 resume(typing);
@@ -831,7 +894,7 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                     r
                 } else if let Some(id) = &x.id {
                     let slot = ctx.slot_for_list(&x.slot);
-                    let mut list = std::sync::Arc::unwrap_or_clone(slot.get_untracked());
+                    let mut list = std::sync::Arc::unwrap_or_clone(slot.get_untracked().rows);
                     let r = match list
                         .iter_mut()
                         .find(|i| i.get_id().as_deref() == Some(id.as_str()))
@@ -848,7 +911,7 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                         None => Err(format!("no row {id:?} in {:?}", x.slot)),
                     };
                     if r.is_ok() {
-                        slot.set(Arc::new(list));
+                        slot.update(|s| s.rows = Arc::new(list));
                     }
                     r
                 } else {
@@ -989,6 +1052,15 @@ mod slots {
         static REFS: RefCell<HashMap<String, HashSet<String>>> = RefCell::new(HashMap::new());
         /// Reused across calls: the walk allocates nothing beyond this set.
         static SCRATCH: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
+        /// Slot names whose cast mismatch has been reported once (ADR 0067 decision 5): one
+        /// warning per name, not one per frame.
+        static WARNED: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
+    }
+
+    /// True the first time a slot name's cast mismatch is seen. A redraw repeats the same mismatch
+    /// every pass, so the warning is deduped here rather than left to the log reader.
+    pub fn first_cast_warning(slot: &str) -> bool {
+        WARNED.with(|w| w.borrow_mut().insert(slot.to_string()))
     }
 
     /// Every slot a value reads, walked directly over the tree — no serialising, no intermediate
@@ -1249,8 +1321,8 @@ mod config_tests {
 #[cfg(test)]
 mod slots_seam_tests {
     use super::{
-        Ctx, DestRewrite, DestRewriter, Hooks, LeptosTransport, SlotObserver, apply_dests,
-        dispatch_msg,
+        Ctx, DestRewrite, DestRewriter, Hooks, LeptosTransport, ListState, SlotObserver,
+        apply_dests, dispatch_msg,
     };
     use accrete::{Accrete, AccreteOps};
     use content::codec::ActiveCodec;
@@ -1305,9 +1377,164 @@ mod slots_seam_tests {
     fn ids(ctx: &Ctx, slot: &str) -> Vec<String> {
         ctx.slot_for_list(slot)
             .get_untracked()
+            .rows
             .iter()
             .map(|r| r.get_id().clone().unwrap_or_default())
             .collect()
+    }
+
+    /// A Ctx with no hooks and an empty layout — the cast tests need nothing more.
+    fn bare_ctx() -> Ctx {
+        Ctx {
+            transport: LeptosTransport {
+                inner: send_wrapper::SendWrapper::new(std::rc::Rc::new(StubTransport)),
+                frame: RwSignal::new(Vec::new()),
+            },
+            codec: ActiveCodec::Json,
+            layout: RwSignal::new(Accrete::text(Default::default())),
+            data: RwSignal::new(HashMap::new()),
+            list: RwSignal::new(HashMap::new()),
+            vals: RwSignal::new(HashMap::new()),
+            config: RwSignal::new(None),
+            drag: RwSignal::new(None),
+            owner: Owner::current().unwrap(),
+            loom: None,
+            hooks: Hooks::default(),
+            tmpl: Default::default(),
+            pending: RwSignal::new(HashMap::new()),
+        }
+    }
+
+    /// The rows a drawing hands over at its first draw: one per `children`.
+    fn defaults(n: usize) -> Vec<Arc<Accrete>> {
+        (0..n)
+            .map(|i| {
+                Arc::new(
+                    serde_json::from_value(serde_json::json!({
+                        "type": "text",
+                        "id": format!("d{i}"),
+                        "source": {"default": format!("default {i}")},
+                    }))
+                    .unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    /// ADR 0067 decision 2/6: a list container casts its `children` into the slot on its first draw,
+    /// once. A redraw with the same drawing writes nothing; another drawing on the same name loses to
+    /// the rows already there (decision 5).
+    #[test]
+    fn a_list_container_casts_its_children_once() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = bare_ctx();
+            ctx.cast_list("rows", || defaults(2));
+            assert_eq!(
+                ids(&ctx, "rows"),
+                ["d0", "d1"],
+                "the drawing's rows are the list, in the drawing's order"
+            );
+            assert!(ctx.slot_for_list("rows").get_untracked().cast);
+
+            ctx.cast_list("rows", || defaults(2));
+            assert_eq!(ids(&ctx, "rows").len(), 2, "a redraw casts nothing new");
+
+            ctx.cast_list("rows", || defaults(3));
+            assert_eq!(
+                ids(&ctx, "rows").len(),
+                2,
+                "a second drawing on a cast name does not add its rows"
+            );
+        });
+    }
+
+    /// The default comes first and the world's rows after it: an `append` that arrives before the
+    /// draw is spliced in behind the cast rows, which is what makes "static head + incremental tail"
+    /// work with one action (ADR 0067 decision 2).
+    #[test]
+    fn an_append_before_the_draw_lands_after_the_cast() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = bare_ctx();
+            dispatch_msg(
+                &[append(
+                    "rows",
+                    0,
+                    vec![serde_json::json!({"type": "text", "id": "w0"})],
+                )],
+                &ctx,
+            );
+            assert_eq!(
+                ids(&ctx, "rows"),
+                ["w0"],
+                "the world's row is there, uncast"
+            );
+            assert!(!ctx.slot_for_list("rows").get_untracked().cast);
+
+            ctx.cast_list("rows", || defaults(2));
+            assert_eq!(
+                ids(&ctx, "rows"),
+                ["d0", "d1", "w0"],
+                "the drawing's rows go in front of rows that arrived first"
+            );
+        });
+    }
+
+    /// A whole-table `set` takes the area: the drawing's rows never appear, and a later cast is a
+    /// no-op — the container meant to hold only the world's rows needs no layout trick.
+    #[test]
+    fn a_whole_table_set_takes_the_area() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = bare_ctx();
+            dispatch_msg(
+                &[set(
+                    "rows",
+                    serde_json::json!([{"type": "text", "id": "w0"}]),
+                )],
+                &ctx,
+            );
+            assert!(ctx.slot_for_list("rows").get_untracked().cast);
+
+            ctx.cast_list("rows", || defaults(2));
+            assert_eq!(
+                ids(&ctx, "rows"),
+                ["w0"],
+                "a `set` cast the slot without the drawing's rows"
+            );
+        });
+    }
+
+    /// `set` with no data returns the area to the drawing, which casts again at its next draw; `set`
+    /// with `[]` keeps it and draws nothing (ADR 0067 decision 4).
+    #[test]
+    fn the_area_comes_back_only_through_the_empty_set() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = bare_ctx();
+            ctx.cast_list("rows", || defaults(1));
+            dispatch_msg(&[set("rows", serde_json::json!([]))], &ctx);
+            ctx.cast_list("rows", || defaults(1));
+            assert!(
+                ctx.slot_for_list("rows").get_untracked().rows.is_empty(),
+                "`[]` is the world's empty area: the defaults do not return"
+            );
+
+            dispatch_msg(
+                &[Content::Set(SetOp {
+                    slot: "rows".to_string(),
+                    data: None,
+                })],
+                &ctx,
+            );
+            ctx.cast_list("rows", || defaults(2));
+            assert_eq!(
+                ids(&ctx, "rows"),
+                ["d0", "d1"],
+                "the empty form uncast the slot, so the next draw casts again"
+            );
+        });
     }
 
     /// A remote `set` lands in a data slot; the host's slots observer must hear it after the drain
@@ -1428,9 +1655,12 @@ mod slots_seam_tests {
                 tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
-            ctx.slot_for_list("rows")
-                .set(Arc::new(vec![Arc::new(text_node())]));
-            assert_eq!(ctx.slot_for_list("rows").get_untracked().len(), 1);
+            ctx.slot_for_list("rows").set(ListState {
+                rows: Arc::new(vec![Arc::new(text_node())]),
+                cast: true,
+                cast_rows: 0,
+            });
+            assert_eq!(ctx.slot_for_list("rows").get_untracked().rows.len(), 1);
 
             dispatch_msg(
                 &[Content::Set(SetOp {
@@ -1444,7 +1674,7 @@ mod slots_seam_tests {
                 "the name left the table"
             );
             assert!(
-                ctx.slot_for_list("rows").get_untracked().is_empty(),
+                ctx.slot_for_list("rows").get_untracked().rows.is_empty(),
                 "a reader after the empty set finds nothing"
             );
         });
@@ -1485,14 +1715,14 @@ mod slots_seam_tests {
                 &ctx,
             );
             assert_eq!(
-                ctx.slot_for_list("rows").get_untracked().len(),
+                ctx.slot_for_list("rows").get_untracked().rows.len(),
                 2,
                 "an array payload lands in the list table, whole"
             );
 
             dispatch_msg(&[set("rows", serde_json::json!([]))], &ctx);
             assert!(
-                ctx.slot_for_list("rows").get_untracked().is_empty(),
+                ctx.slot_for_list("rows").get_untracked().rows.is_empty(),
                 "`[]` is the clear, and it reads as empty"
             );
         });
@@ -1540,7 +1770,7 @@ mod slots_seam_tests {
                 &ctx,
             );
             assert_eq!(
-                ctx.slot_for_list("rows").get_untracked().len(),
+                ctx.slot_for_list("rows").get_untracked().rows.len(),
                 1,
                 "the refused frame must not have landed"
             );

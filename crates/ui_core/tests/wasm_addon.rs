@@ -217,8 +217,11 @@ async fn the_host_applies_only_update_rows() {
         "source": { "default": { "data": [{ "day": "09-18" }] } }
     }))
     .unwrap();
-    ctx.slot_for_list("chart_updates")
-        .set(std::sync::Arc::new(vec![std::sync::Arc::new(row)]));
+    ctx.slot_for_list("chart_updates").set(ui_core::ListState {
+        rows: std::sync::Arc::new(vec![std::sync::Arc::new(row)]),
+        cast: true,
+        cast_rows: 0,
+    });
     settle(250).await;
     assert_eq!(
         counter("apply"),

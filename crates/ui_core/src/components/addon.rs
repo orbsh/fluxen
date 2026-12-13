@@ -417,7 +417,7 @@ fn mount_module(
                             let ctx = ctx2.clone();
                             let mut cursor = 0usize;
                             Effect::new(move |_| {
-                                let rows = ctx.slot_for_list(&slot).get();
+                                let rows = ctx.slot_for_list(&slot).get().rows;
                                 if cursor > rows.len() {
                                     cursor = 0;
                                 }

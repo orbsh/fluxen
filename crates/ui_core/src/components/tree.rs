@@ -217,20 +217,15 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
             .map(Arc::new)
             .collect(),
     );
-    let slot = source.as_deref().map(|name| ctx.slot_for_list(name));
+    let slot = source
+        .as_deref()
+        .map(|name| ctx.cast_list(name, || (*default_roots).clone()));
     let roots: Memo<Arc<Vec<Arc<Accrete>>>> = {
         let slot = slot.clone();
         let default_roots = Arc::clone(&default_roots);
         Memo::new(move |_| match &slot {
-            // Empty and never-written are one state: the default roots are the tree (ADR 0067).
-            Some(slot) => {
-                let rows = slot.get();
-                if rows.is_empty() {
-                    Arc::clone(&default_roots)
-                } else {
-                    rows
-                }
-            }
+            // Cast at setup (ADR 0067): the slot's rows are the tree, the drawing's roots its head.
+            Some(slot) => slot.get().rows,
             None => Arc::clone(&default_roots),
         })
     };

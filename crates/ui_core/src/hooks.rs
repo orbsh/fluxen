@@ -58,7 +58,7 @@ pub fn bind_list(
     bind: Option<&Source>,
 ) -> Option<std::sync::Arc<Vec<std::sync::Arc<Accrete>>>> {
     bind.and_then(|b| b.slot.as_ref())
-        .map(|slot| ctx.slot_for_list(slot).get())
+        .map(|slot| ctx.slot_for_list(slot).get().rows)
 }
 
 /// One field out of a slot's value (ADR 0008): the JSON Pointer the bind names,
