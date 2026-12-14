@@ -685,7 +685,10 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                     let nodes: Vec<Accrete> = match serde_json::from_value(value.clone()) {
                         Ok(v) => v,
                         Err(e) => {
-                            tracing::warn!("set rejected: slot {:?} rows do not decode: {e}", x.slot);
+                            tracing::warn!(
+                                "set rejected: slot {:?} rows do not decode: {e}",
+                                x.slot
+                            );
                             continue;
                         }
                     };
@@ -1880,7 +1883,11 @@ mod slots_seam_tests {
                 )],
                 &ctx,
             );
-            assert_eq!(ids(&ctx, "chat"), ["h1"], "two of one id in a batch: refused whole");
+            assert_eq!(
+                ids(&ctx, "chat"),
+                ["h1"],
+                "two of one id in a batch: refused whole"
+            );
 
             dispatch_msg(
                 &[append(
@@ -1900,7 +1907,11 @@ mod slots_seam_tests {
             );
 
             dispatch_msg(&[append("chat", 0, vec![])], &ctx);
-            assert_eq!(ids(&ctx, "chat"), ["h1"], "nothing batched is nothing added");
+            assert_eq!(
+                ids(&ctx, "chat"),
+                ["h1"],
+                "nothing batched is nothing added"
+            );
         });
     }
 

@@ -258,10 +258,7 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
         accrete.attrs.as_ref().and_then(|a| a.class.as_ref()),
         accrete.id.as_deref(),
     );
-    let view = div()
-        .class(css.as_str())
-        .child(children)
-        .child(layer);
+    let view = div().class(css.as_str()).child(children).child(layer);
     match dom_id {
         Some(id) => view.id(id).into_any(),
         None => view.into_any(),
@@ -415,9 +412,21 @@ mod tests {
 
             super::distribute(&outer, &json!({"q": "hello", "addr": {"city": "Hangzhou"}}));
 
-            assert_eq!(q.get(), json!("hello"), "a field takes the value under its own tag");
-            assert_eq!(note.get(), json!("kept"), "a key the object does not name keeps its value");
-            assert_eq!(city.get(), json!("Hangzhou"), "a nested loom takes the sub-object under its tag");
+            assert_eq!(
+                q.get(),
+                json!("hello"),
+                "a field takes the value under its own tag"
+            );
+            assert_eq!(
+                note.get(),
+                json!("kept"),
+                "a key the object does not name keeps its value"
+            );
+            assert_eq!(
+                city.get(),
+                json!("Hangzhou"),
+                "a nested loom takes the sub-object under its tag"
+            );
         });
     }
 }

@@ -475,59 +475,53 @@ fn interval_(
     // that change rebuilt the box, the pointer could press one node and release on its
     // replacement — and the click would land on an ancestor that has no handler. So the box is
     // fixed and only its digits and its minus update in place.
-    let notch: Arc<dyn Fn(Arc<dyn Fn() -> Option<f64> + Send + Sync>, bool) -> AnyView + Send + Sync> =
-        Arc::new({
-            let unit = unit.clone();
-            move |read: Arc<dyn Fn() -> Option<f64> + Send + Sync>, show: bool| {
-                let glyph = if unit.trim_start().starts_with('<') {
-                    span().class("unit").inner_html(unit.clone()).into_any()
-                } else {
-                    span()
-                        .class("unit")
-                        .child(img().attr("src", unit.clone()).attr("alt", ""))
-                        .into_any()
-                };
-                if !show {
-                    // A candidate: the minus belongs to the number it was born with, and nothing
-                    // else about it ever changes.
-                    let negative = read().is_some_and(|v| v < 0.0);
-                    let sign = negative.then(|| i().class("sign").child("-").into_any());
-                    return span().class("notch").child(glyph).child(sign).into_any();
-                }
-                let num = Arc::clone(&read);
-                let mask = Arc::clone(&read);
-                let sgn = Arc::clone(&read);
+    let notch: Arc<
+        dyn Fn(Arc<dyn Fn() -> Option<f64> + Send + Sync>, bool) -> AnyView + Send + Sync,
+    > = Arc::new({
+        let unit = unit.clone();
+        move |read: Arc<dyn Fn() -> Option<f64> + Send + Sync>, show: bool| {
+            let glyph = if unit.trim_start().starts_with('<') {
+                span().class("unit").inner_html(unit.clone()).into_any()
+            } else {
                 span()
-                    .class("notch")
-                    .child(glyph)
-                    .child(
-                        b()
-                            .style((
-                                "display",
-                                move || if mask().is_some() { "inline" } else { "none" },
-                            ))
-                            .child(move || {
-                                num().map(|v| display_number(v.abs())).unwrap_or_default()
-                            }),
-                    )
-                    .child(
-                        i()
-                            .class("sign")
-                            .style((
-                                "display",
-                                move || {
-                                    if sgn().is_some_and(|v| v < 0.0) {
-                                        "inline"
-                                    } else {
-                                        "none"
-                                    }
-                                },
-                            ))
-                            .child("-"),
-                    )
+                    .class("unit")
+                    .child(img().attr("src", unit.clone()).attr("alt", ""))
                     .into_any()
+            };
+            if !show {
+                // A candidate: the minus belongs to the number it was born with, and nothing
+                // else about it ever changes.
+                let negative = read().is_some_and(|v| v < 0.0);
+                let sign = negative.then(|| i().class("sign").child("-").into_any());
+                return span().class("notch").child(glyph).child(sign).into_any();
             }
-        });
+            let num = Arc::clone(&read);
+            let mask = Arc::clone(&read);
+            let sgn = Arc::clone(&read);
+            span()
+                .class("notch")
+                .child(glyph)
+                .child(
+                    b().style((
+                        "display",
+                        move || if mask().is_some() { "inline" } else { "none" },
+                    ))
+                    .child(move || num().map(|v| display_number(v.abs())).unwrap_or_default()),
+                )
+                .child(
+                    i().class("sign")
+                        .style(("display", move || {
+                            if sgn().is_some_and(|v| v < 0.0) {
+                                "inline"
+                            } else {
+                                "none"
+                            }
+                        }))
+                        .child("-"),
+                )
+                .into_any()
+        }
+    });
 
     let write: Arc<dyn Fn(Option<f64>) + Send + Sync> = Arc::new({
         let ctx = ctx.clone();
@@ -633,7 +627,9 @@ fn interval_(
                         .class("notch pick")
                         .class(("lit", move || i < hover.get().map_or(resting, |h| h + 1)))
                         .attr("title", display_number(v))
-                        .on(ev::mouseenter, move |_: web_sys::MouseEvent| hover.set(Some(i)))
+                        .on(ev::mouseenter, move |_: web_sys::MouseEvent| {
+                            hover.set(Some(i))
+                        })
                         .on(ev::click, move |ev: web_sys::MouseEvent| {
                             ev.stop_propagation();
                             // The same number again is the way back to no choice at all.
@@ -645,7 +641,9 @@ fn interval_(
                 .collect::<Vec<_>>();
             span()
                 .class("picker-ladder")
-                .on(ev::mouseleave, move |_: web_sys::MouseEvent| hover.set(None))
+                .on(ev::mouseleave, move |_: web_sys::MouseEvent| {
+                    hover.set(None)
+                })
                 .child(picks)
         }
     };

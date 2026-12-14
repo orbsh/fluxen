@@ -690,7 +690,10 @@ mod tests {
     #[test]
     fn a_closed_row_hides_its_children_and_not_itself() {
         let closed: HashSet<String> = ["x".to_string()].into_iter().collect();
-        assert!(!hidden("x", &closed), "the row whose twisty was clicked stays");
+        assert!(
+            !hidden("x", &closed),
+            "the row whose twisty was clicked stays"
+        );
         assert!(hidden("x/a", &closed), "what is under it goes");
         assert!(hidden("x/a/1", &closed), "and what is under that");
         assert!(!hidden("y", &closed), "a sibling is untouched");
