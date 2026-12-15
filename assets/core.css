@@ -1770,6 +1770,11 @@
         & > * {
             position: relative;
             z-index: 1;
+            /* A full-screen layer is a centring box, not a flex row that hands its content the
+               remaining width: `.flex` carries `flex: 1 0 auto`, which made the modal frame span
+               the viewport and left the card anchored left. The child keeps its intrinsic size so
+               the layer's `justify-content: center` actually centres it on both axes. */
+            flex: 0 0 auto;
         }
     }
 }
