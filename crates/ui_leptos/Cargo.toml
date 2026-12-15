@@ -4,7 +4,7 @@
 # re-pin, not a path edit. Naming is recorded in docs/decisions/0021-external-integration.md.
 [package]
 name = "ui_leptos"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2024"
 
 ### The wasm entry point is the LIBRARY, not a binary: the same artifact carries the automatic start
