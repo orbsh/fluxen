@@ -666,15 +666,20 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                 // a node → the data slot, an array → the list slot, nothing at all → the name ends.
                 // Empty and never-written are one state, so the third form is what `drop` used to be.
                 let Some(value) = x.data.as_ref().filter(|v| !v.is_null()) else {
-                    ctx.list.update(|m| {
-                        m.remove(&x.slot);
-                    });
-                    ctx.data.update(|m| {
-                        m.remove(&x.slot);
-                    });
-                    ctx.vals.update(|m| {
-                        m.remove(&x.slot);
-                    });
+                    // Clearing resets the slot handles IN PLACE. Dropping the map entries would
+                    // leave every mounted reader holding a stale signal that never hears the clear
+                    // (a `shown` panel stayed open) and hand the next write a new handle the reader
+                    // cannot see (the panel then never reopened). Empty and never-written are one
+                    // state because the value is the default, not because the handle is gone.
+                    if let Some(slot) = ctx.list.get_untracked().get(&x.slot).copied() {
+                        slot.set(ListState::default());
+                    }
+                    if let Some(slot) = ctx.data.get_untracked().get(&x.slot).copied() {
+                        slot.set(None);
+                    }
+                    if let Some(slot) = ctx.vals.get_untracked().get(&x.slot).copied() {
+                        slot.set(None);
+                    }
                     continue;
                 };
                 let env = ctx
@@ -1665,6 +1670,7 @@ mod slots_seam_tests {
             });
             assert_eq!(ctx.slot_for_list("rows").get_untracked().rows.len(), 1);
 
+            let before = ctx.slot_for_list("rows");
             dispatch_msg(
                 &[Content::Set(SetOp {
                     slot: "rows".to_string(),
@@ -1672,9 +1678,10 @@ mod slots_seam_tests {
                 })],
                 &ctx,
             );
+            let reset = before.get_untracked();
             assert!(
-                !ctx.list.get_untracked().contains_key("rows"),
-                "the name left the table"
+                reset.rows.is_empty() && !reset.cast,
+                "the handle already mounted hears the reset in place"
             );
             assert!(
                 ctx.slot_for_list("rows").get_untracked().rows.is_empty(),
@@ -2204,6 +2211,36 @@ mod slots_seam_tests {
             first.tmpl.read().unwrap().get("shared_name").is_some(),
             "the registering instance keeps its own"
         );
+    }
+
+    /// A panel bound to `shown` holds this slot handle. Clearing it used to drop the table entry,
+    /// so the mounted handle never heard the clear (the modal stayed open) and the next write made
+    /// a new handle it never saw (the modal could not reopen).
+    #[test]
+    fn an_empty_set_reaches_the_data_handle_already_mounted() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = bare_ctx();
+            let held = ctx.slot_for_data("panel");
+            dispatch_msg(&[set_node("panel", text_node())], &ctx);
+            assert!(held.get_untracked().is_some());
+            dispatch_msg(
+                &[Content::Set(SetOp {
+                    slot: "panel".to_string(),
+                    data: None,
+                })],
+                &ctx,
+            );
+            assert!(
+                held.get_untracked().is_none(),
+                "the mounted handle hears the clear"
+            );
+            dispatch_msg(&[set_node("panel", text_node())], &ctx);
+            assert!(
+                held.get_untracked().is_some(),
+                "the next write reaches the same handle"
+            );
+        });
     }
 }
 

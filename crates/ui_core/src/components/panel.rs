@@ -390,10 +390,13 @@ fn overlay_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView 
 
     let (local_slot, data_source, inline, path) = bind_slot(accrete.shown.as_ref());
     // Position: given `right`/`top` or the like it hugs that corner of the page (the former `float` was this), with nothing given it fills
-    // the viewport and centers — both are "layers", only the geometry differs.
+    // the viewport and centers — both are "layers", only the geometry differs. `pos` is a flattened
+    // `Option<PositionAttr>` whose members are all optional, so serde hands back `Some(default)`
+    // even when the attrs carried no corner at all; an empty position is absent, not a hug of nowhere.
     let shown_style = attrs
         .pos
         .as_ref()
+        .filter(|p| p.h.is_some() || p.v.is_some())
         .map(|p| {
             format!(
                 "position: fixed; {} z-index: 100; display: flex;",
