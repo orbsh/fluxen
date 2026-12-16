@@ -210,16 +210,12 @@ fn declarations(section: &str) -> Vec<(String, String)> {
 fn a_semantic_base_is_a_leaf_a_host_can_swap() {
     let (base, derived) = base_and_derived();
     let base = declarations(&base);
-    let option_names: Vec<&str> = base
-        .iter()
-        .map(|(n, _)| n.as_str())
-        .filter(|n| *n != "--bg" && *n != "--fg")
-        .collect();
+    let option_names: Vec<&str> = base.iter().map(|(n, _)| n.as_str()).collect();
     assert_eq!(
         option_names.len(),
-        20,
-        "the semantic base states twenty settable leaves (thirteen colour roles or contrast colours, \
-         four form knobs, three type/focus knobs) plus the --bg/--fg mode pair; it has {}: {:?}",
+        22,
+        "the semantic base states twenty-two settable leaves (thirteen colour roles or contrast \
+         colours, the --bg/--fg mode pair, four form knobs, three type/focus knobs); it has {}: {:?}",
         option_names.len(),
         option_names
     );

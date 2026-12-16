@@ -93,8 +93,8 @@
 
            A base value is a leaf or a light-dark pair: it never computes from another token,
            so replacing it whole cannot break a derivation. `tests/tokens.rs` holds the
-           section to that boundary. Twenty leaves are settings; `--bg` / `--fg` are the
-           mode pair and live here beside them.
+           section to that boundary. All twenty-two leaves are settings, including the
+           `--bg` / `--fg` pair (a pair by default; a host or settings control may replace either whole).
 
            Colour roles are semantic, not hue names: every role that can fill a background
            has its `--on-*` foreground beside it. The old three-name palette (where
@@ -1838,8 +1838,9 @@
         --round: 0;
         --input-round: 0;
         /* The skin draws edges; it does not paint panels. A hand-drawn box on tinted paper would be a filled
-           sketch, and the paper is the page's, so every box sits on the page colour again. */
-        --surface: var(--bg);
+           sketch, and the paper is the page's, so every box sits on the page colour again. `!important`
+           because a settings override paints the derived surface inline on the region root. */
+        --surface: var(--bg) !important;
     }
 
     /* Whatever drew a border and has its drawing in place drops the painted edge: the space stays (the

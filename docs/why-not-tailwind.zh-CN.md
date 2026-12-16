@@ -42,7 +42,7 @@ Tailwind 的词汇不是手写的，是由预处理器产出的：构建期扫�
 
 Tailwind 的自由度就是它的产品：成百上千个阶梯，每一步都有一个颜色。对白标宿主来说，这份自由度是负担——接管皮肤意味着覆写一整套词汇，而不是几个变量；结果与原版漂移，而不是替换它。
 
-`core.css` 在 `@layer semantic` 的语义基础段里暴露二十个选项：十三个颜色角色或对比色（`primary`/`on-primary`、`secondary`/`on-secondary`、`accent`/`on-accent`、`disabled`/`on-disabled`、`warn`/`on-warn`、`error`/`on-error`、`border-color`）、四个形式旋钮、三个字／焦点旋钮。`--bg`/`--fg` 模式对以 `light-dark()` 值跟在旁边；其余全部由它们推导：表面色、弱化文字、悬停水波、焦点环、边框、阴影与字号台阶。没有按色相命名的原始层：宿主覆写语义角色，剩下的跟着变；它从不需要为某个组件单独挑颜色。
+`core.css` 在 `@layer semantic` 的语义基础段里暴露二十二个选项：文字／背景端点（`fg`/`bg`，缺省是 `light-dark()` 成对值）、十三个颜色角色或对比色（`primary`/`on-primary`、`secondary`/`on-secondary`、`accent`/`on-accent`、`disabled`/`on-disabled`、`warn`/`on-warn`、`error`/`on-error`、`border-color`）、四个形式旋钮、三个字／焦点旋钮；其余全部由它们推导：表面色、弱化文字、悬停水波、焦点环、边框、阴影与字号台阶。没有按色相命名的原始层：宿主覆写语义角色，剩下的跟着变；它从不需要为某个组件单独挑颜色。
 
 这些旋钮同时是一套运行期 API，而不是构建期的主题。自定义属性可以由脚本写入，宿主的设置页能在页面运行时改 `--primary`，所有派生表面在下一帧跟着变——不需要重新编译，选择还能按设备存。编译进 CSS 的主题只能靠重建它来改。
 

@@ -26,7 +26,7 @@ failures:
    `--accent`/`--on-accent`, `--disabled`/`--on-disabled`, `--warn`/`--on-warn`,
    `--error`/`--on-error`, plus `--border-color`. The teal action colour moves to `--primary`; the
    pale highlight moves to `--accent`. Contrast colours are explicit values, not mixed by guesswork.
-   The twenty base leaves are settings; `--bg`/`--fg` are the paired mode endpoints.
+   All twenty-two base leaves are settings; `--bg`/`--fg` are the paired mode endpoints, replaced as single values when a settings member is given.
 3. **Derived values stay derived.** `--surface`, `--muted-fg`, `--wash`, `--ring`, `--ink`,
    `--gloss`, `--shadow-color`, `--shadow-ink` and the five size steps live in the second section.
    `--surface` mixes the paired `--bg`/`--fg` directly (one `color-mix`, no outer `light-dark()`).
@@ -39,9 +39,9 @@ failures:
    border (`is-border`/`is-borderless`), shadow (`is-shadow`) and inversion (`.inverse`) remain
    separate classes, not part of the colour role.
 5. **Tests hold the boundary.** `tests/tokens.rs` reads the two `:root` blocks of `@layer semantic`:
-   the base has twenty options plus the mode pair, each a leaf (or the pair with `light-dark()`); the
+   the base has twenty-two settable leaves, each a leaf (or the `--bg`/`--fg` pair with `light-dark()`); the
    derived section shares no name with it; rules outside the semantic layer paint no colour literal.
-   `type_variants.rs` follows `muted` to `--muted-fg`. The settings tables expose the twenty base
+   `type_variants.rs` follows `muted` to `--muted-fg`. The settings tables expose the twenty-two base
    leaves and document every token outside them.
 
 ## Consequences
