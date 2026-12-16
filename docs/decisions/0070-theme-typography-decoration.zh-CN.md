@@ -34,7 +34,7 @@
 
 ## 后果
 
-- 设置页三块：主题、排版、装饰。`--pad` 驱动 `.box`、`.is-card`、`pad-x-sm/md/lg`、`pad-y-sm/md/lg`；
+- 设置页三块：主题、排版、装饰。`--pad` 驱动 `.box`、`pad-x-sm/md/lg`、`pad-y-sm/md/lg`；
   `--line-height` 驱动正文与标题的更紧行距；`--indent` 驱动树与分组列表的缩进。
 - 纯媒体盒可以零 padding；旧的“容器内边距”通则退场。
 - wiki（`css-without-a-framework`）与 reflux／reSKILL 设计说明沿用同一套词汇。

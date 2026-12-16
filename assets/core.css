@@ -607,9 +607,10 @@
 
     :where(.__box) > *,
     :where(.box) {
+        /* Structure, not paint: the box owns its inner space and the default ink, and leaves
+           its ground transparent so a surface effect (`.is-card`) or a role can paint it. */
         padding: var(--pad);
         color: var(--fg);
-        background-color: var(--bg);
 
         &.bottom {
             border-bottom: var(--border-width) var(--border-style) var(--border-color);
@@ -1475,18 +1476,16 @@
         }
     }
 
-    /* A card: the layer above the page. The whole of it is the fill — no rule, because a rule would say the same
-       thing twice (the shade already separates it) and, under the skin, would be the only straight line among
-       drawings. This is also the one effect that carries inner space: a sticky note is a shape *with* room
-       inside, and leaving the padding to the host would mean the host re-inventing the card anyway. `--card-pad`
-       is the handle for a host that wants a different one.
-       The skin answers with the other tool, not a copy of this one: its own shade is the page's, so it separates
-       the card with a drawn edge instead (ADR 0038 §4) — which is why a card, unlike a plain box, is drawn even
-       without `is-border`. */
+    /* A surface, not a container: the card paints the layer above the page (`.is-card` owns the
+       fill and the corner, nothing which is inner space; pair it with `.box` for padding). No rule,
+       because a rule would say the same thing twice (the shade already separates it) and, under the
+       skin, would be the only straight line among drawings.
+       The skin answers with the other tool, not a copy of this one: its own shade is the page's, so
+       it separates the card with a drawn edge instead (ADR 0038 §4) — which is why a card, unlike a
+       plain box, is drawn even without `is-border`. */
     .is-card {
         background-color: var(--surface);
         border-radius: var(--round);
-        padding: var(--card-pad, calc(var(--pad) * 1.2));
     }
 
     .is-highlight {

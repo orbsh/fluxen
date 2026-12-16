@@ -9,6 +9,7 @@
     type: frame
     attrs:
       class:
+      - box
       - is-card
     children:
     - type: loom

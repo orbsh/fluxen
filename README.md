@@ -68,7 +68,7 @@ Components space with padding (`pad-*` / `gap-*`), never margin; the sketch bord
 
 ## Layout: padding, not margin
 
-A Fluxen component spaces itself with padding, not margin. The layout vocabulary has `pad-*` and `gap-*` but no `m-*`: a node's inner space is its padding (`--card-pad` for `.is-card`), and the distance between siblings belongs to their parent's padding or `gap`, never to a child's margin. This is what lets boxes nest freely: a child cannot drag an outside gap into a parent that did not ask for one, and the child keeps its own whitespace when it is moved. The sketch border follows the same rule — it is drawn on the padding box, so a stroke cannot fall into a margin where an ancestor's clipping would cut it. The browser's default margins on prose elements (`p`, `nav`, headings) are reset-level typography, not component spacing.
+A Fluxen component spaces itself with padding, not margin. The layout vocabulary has `pad-*` and `gap-*` but no `m-*`: a node's inner space is its padding (`.box`), and the distance between siblings belongs to their parent's padding or `gap`, never to a child's margin. This is what lets boxes nest freely: a child cannot drag an outside gap into a parent that did not ask for one, and the child keeps its own whitespace when it is moved. The sketch border follows the same rule — it is drawn on the padding box, so a stroke cannot fall into a margin where an ancestor's clipping would cut it. The browser's default margins on prose elements (`p`, `nav`, headings) are reset-level typography, not component spacing.
 
 ## Mounting it in a page
 

@@ -52,7 +52,7 @@ Fluxen 是三层栈的渲染层：reSKILL 应用跑在 Reflux 上，Reflux 产�
 
 ## 布局：用 padding，不用 margin
 
-Fluxen 的组件只用 padding 撑开自己，不用 margin。布局词表里有 `pad-*` 和 `gap-*`，没有 `m-*`：节点的内部留白是它的 padding（`.is-card` 用 `--card-pad`），兄弟节点之间的距离属于父容器的 padding 或 `gap`，不由子节点自己的 margin 决定。这样盒子才能自由嵌套：子节点不会把父容器没要过的外部空隙带进去，移动子节点时它自己的留白也不受影响。线框模式遵循同一条规则——边框画在 padding box 上，所以笔迹不会落进 margin，被祖先的裁剪切掉。浏览器给正文元素（`p`、`nav`、标题）的默认 margin 属于 reset 层的排版，不是组件间距。
+Fluxen 的组件只用 padding 撑开自己，不用 margin。布局词表里有 `pad-*` 和 `gap-*`，没有 `m-*`：节点的内部留白是它的 padding（`.box`），兄弟节点之间的距离属于父容器的 padding 或 `gap`，不由子节点自己的 margin 决定。这样盒子才能自由嵌套：子节点不会把父容器没要过的外部空隙带进去，移动子节点时它自己的留白也不受影响。线框模式遵循同一条规则——边框画在 padding box 上，所以笔迹不会落进 margin，被祖先的裁剪切掉。浏览器给正文元素（`p`、`nav`、标题）的默认 margin 属于 reset 层的排版，不是组件间距。
 
 ## 在页面里挂载
 
