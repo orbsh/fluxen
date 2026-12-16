@@ -1,0 +1,58 @@
+# Link hover traits (ADR 0073):
+#   is-hover-wash   radial gradient computed from currentColor, faded through opacity
+#   is-hover-line   four edge layers grown through background-size; edge-* picks sides
+#   primary / accent / ... beside is-hover-line picks the line colour through --tone
+#
+# A plain link keeps the default underline hover. A link carrying either hover trait
+# replaces the underline with its own hover effect; combine both traits when both the
+# wash and the extending lines are wanted.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    attrs:
+      class:
+      - maximize
+      - box
+      - gap
+      - pad-x-lg
+      - pad-y-lg
+    children:
+    - type: text
+      attrs:
+        format: md
+      source:
+        default: "**Link hover traits** — hover each entry. Plain keeps the underline; the rest replace it."
+    - type: frame
+      attrs:
+        class: [flex, wrap, gap]
+      children:
+      - type: link
+        attrs:
+          href: "#plain"
+        source: {default: plain link}
+      - type: link
+        attrs:
+          class: [is-hover-wash]
+          href: "#wash"
+        source: {default: wash hover}
+      - type: link
+        attrs:
+          class: [is-hover-line, edge-all, primary]
+          href: "#full"
+        source: {default: full primary frame}
+      - type: link
+        attrs:
+          class: [is-hover-line, edge-bottom, primary]
+          href: "#bottom"
+        source: {default: bottom primary line}
+      - type: link
+        attrs:
+          class: [is-hover-line, edge-top, edge-left, accent]
+          href: "#corner"
+        source: {default: top + left accent}
+      - type: link
+        attrs:
+          class: [is-hover-line, edge-all, accent, is-hover-wash]
+          href: "#both"
+        source: {default: wash + accent frame}

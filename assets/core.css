@@ -1391,6 +1391,10 @@
                 background-color: color-mix(in oklch, var(--tone) 25%, transparent);
             }
         }
+
+        &.is-hover-line {
+            --hover-line-color: var(--tone);
+        }
     }
 
     /* This one pair is the only thing each role owns. */
@@ -1546,9 +1550,109 @@
             text-decoration: underline;
         }
 
+        /* The two hover effects replace the default underline rather than stacking on top of it. */
+        &:is(.is-hover-wash, .is-hover-line):hover {
+            text-decoration: none;
+        }
+
         &:focus-visible {
             outline: var(--focus-width) solid var(--border-color);
             outline-offset: var(--focus-width);
+        }
+    }
+
+    /* Hover effects are traits of their own, not a generic animation class. Each owns the one
+       property it transitions: the wash fades its radial gradient through opacity, the line
+       extends its edges through background-size. A role class (`primary` / `accent` / …) beside
+       `is-hover-line` selects the line colour through `--tone`; without one the line is currentColor. */
+    .is-hover-wash {
+        position: relative;
+        isolation: isolate;
+
+        &::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            border-radius: inherit;
+            pointer-events: none;
+            background: radial-gradient(
+                circle at 50% 50%,
+                color-mix(in oklch, currentColor 22%, transparent) 0%,
+                transparent 70%
+            );
+            opacity: 0;
+            transition: opacity 180ms ease;
+        }
+
+        &:hover::before {
+            opacity: 1;
+        }
+    }
+
+    .is-hover-line {
+        position: relative;
+        isolation: isolate;
+        --hover-line-color: currentColor;
+        --edge-top: 0;
+        --edge-right: 0;
+        --edge-bottom: 0;
+        --edge-left: 0;
+
+        &::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            border-radius: inherit;
+            pointer-events: none;
+            background-image:
+                linear-gradient(var(--hover-line-color), var(--hover-line-color)),
+                linear-gradient(var(--hover-line-color), var(--hover-line-color)),
+                linear-gradient(var(--hover-line-color), var(--hover-line-color)),
+                linear-gradient(var(--hover-line-color), var(--hover-line-color));
+            background-position: top left, top right, bottom left, top left;
+            background-repeat: no-repeat;
+            background-size:
+                0% var(--border-width),
+                var(--border-width) 0%,
+                0% var(--border-width),
+                var(--border-width) 0%;
+            transition: background-size 180ms ease;
+        }
+
+        &:hover::after {
+            background-size:
+                calc(var(--edge-top) * 100%) var(--border-width),
+                var(--border-width) calc(var(--edge-right) * 100%),
+                calc(var(--edge-bottom) * 100%) var(--border-width),
+                var(--border-width) calc(var(--edge-left) * 100%);
+        }
+
+        /* Modifiers only hoist a side's flag from 0 to 1, so any combination composes and the
+           class order never decides the picture. `.edge-all` is the full frame; `.edge-bottom` is
+           the underline; individual sides compose freely. */
+        &.edge-all {
+            --edge-top: 1;
+            --edge-right: 1;
+            --edge-bottom: 1;
+            --edge-left: 1;
+        }
+
+        &.edge-top {
+            --edge-top: 1;
+        }
+
+        &.edge-right {
+            --edge-right: 1;
+        }
+
+        &.edge-bottom {
+            --edge-bottom: 1;
+        }
+
+        &.edge-left {
+            --edge-left: 1;
         }
     }
 
