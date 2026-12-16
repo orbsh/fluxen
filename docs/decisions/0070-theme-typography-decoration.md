@@ -19,8 +19,8 @@ strength or blur.
      `font-family`, `line-height`, `indent`, `pad` (whitespace).
    - **Decoration** (7): `round`, `input-round`, `border-width`, `border-style`, `focus-width`,
      `shadow-opacity`, `blur`.
-   The derived section holds sixteen tokens (`surface`, `muted-fg`, `wash`, `ring`, `ink`, `gloss`,
-   `shadow-color`, `shadow-ink`, `pad-sm`, `pad-md`, `pad-wide` and the five size steps).
+   The derived section holds fifteen tokens (`surface`, `muted-fg`, `wash`, `ring`, `ink`, `gloss`,
+   `shadow-color`, `shadow-ink`, `pad-sm`, `pad-md` and the five size steps).
 2. **Whitespace belongs to typography.** No `margin` anywhere. `padding` is a typography trait:
    text, an icon-plus-text composition wrapped as typography, and a field's editing area. A media
    node (image, chart, video) alone has no padding and takes the available space while keeping its
@@ -34,7 +34,7 @@ strength or blur.
 4. **Shadow and blur are decoration tokens.** `--shadow-ink` uses `--shadow-opacity`; `.is-glass`
    reads `--blur` and the modal backdrop scales it by 0.6. The old `--border` shorthand stays deleted:
    borders compose width, style and colour directly.
-5. **Tests and the settings surface agree.** `tests/tokens.rs` counts 27 base leaves and 16 derived
+5. **Tests and the settings surface agree.** `tests/tokens.rs` counts 27 base leaves and 15 derived
    names; `type_variants.rs` reads the line-height token; the settings tables partition the 27 leaves
    into the three groups and expose 28 controls (including `sketch`). When a base leaf feeds a derived
    token, the browser table recomputes that derived token on the region root.
@@ -42,7 +42,7 @@ strength or blur.
 ## Consequences
 
 - The settings page has three blocks: theme, typography and decoration. `--pad` drives `.box`,
-  `.is-card`, `pad-x-sm/md/lg`、`pad-y-sm/md/lg`、`pad-wide`; `--line-height` drives body text and tighter heading leading;
+  `.is-card`, `pad-x-sm/md/lg`, `pad-y-sm/md/lg`; `--line-height` drives body text and tighter heading leading;
   `--indent` drives tree and grouped-list indentation.
 - Media-only boxes can be padding-free; the old general "container padding" rule is retired.
 - The wiki (`css-without-a-framework`) and reflux/reSKILL design notes follow the same vocabulary.

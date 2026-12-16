@@ -208,7 +208,6 @@
         /* Whitespace steps derived from --pad. */
         --pad-sm: calc(var(--pad) * 0.2);
         --pad-md: calc(var(--pad) * 0.6);
-        --pad-wide: calc(var(--pad) * 2) calc(var(--pad) * 8);
 
         /* The type scale, named once. */
         --size-sm: 0.6rem;
@@ -1251,8 +1250,7 @@
     /* ---- Sizing: one prefix per dimension ----------------------------
        `gap-*` is only gap, `pad-x-*` / `pad-y-*` are only inline / block padding, `text-*` is only
        font-size. One `.md` used to mean all three at once, and only took effect in combination
-       with `flex` / `gap` / `box`, so nobody could say what they were measuring. `pad-wide` is
-       the one prose escape that still names a vertical/horizontal pair. */
+       with `flex` / `gap` / `box`, so nobody could say what they were measuring. */
     .gap-sm {
         gap: 0.2rem;
     }
@@ -1304,13 +1302,6 @@
 
     .pad-y-lg {
         padding-block: var(--pad);
-    }
-
-    /* The typography escape: a prose block's measure is horizontal and its rhythm comes
-       from the flow, so this one still names a vertical/horizontal pair on purpose.
-       Everywhere else padding is named by axis and composed with the two axis classes. */
-    .pad-wide {
-        padding: var(--pad-wide);
     }
 
     .text-sm {

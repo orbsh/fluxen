@@ -17,8 +17,8 @@
      `font-family`、`line-height`、`indent`、`pad`（留白）。
    - **装饰**（7）：`round`、`input-round`、`border-width`、`border-style`、`focus-width`、
      `shadow-opacity`、`blur`。
-   派生段十六个：`surface`、`muted-fg`、`wash`、`ring`、`ink`、`gloss`、`shadow-color`、
-   `shadow-ink`、`pad-sm`、`pad-md`、`pad-wide` 与五个字号台阶。
+   派生段十五个：`surface`、`muted-fg`、`wash`、`ring`、`ink`、`gloss`、`shadow-color`、
+   `shadow-ink`、`pad-sm`、`pad-md` 与五个字号台阶。
 2. **留白归排版。** 全面禁用 `margin`。`padding` 是排版特质：文字、按排版壳包裹的图标+文字组合、
    输入框的文字编辑区。媒体节点（图片、图表、视频）单独存在时没有 padding，占可用空间并保持宽高比；
    与文字同处时共享文字壳的 padding。兄弟间距用 flex/grid 的 `gap`；居中用对齐；点击热区用最小尺寸；
@@ -28,13 +28,13 @@
    Markdown，不做 HTML table。
 4. **阴影与模糊是装饰令牌。** `--shadow-ink` 读 `--shadow-opacity`；`.is-glass` 读 `--blur`，弹层遮罩
    取它的 0.6 倍。`--border` 简写保持删除：边框直接拼宽、线型、颜色。
-5. **测试与设置面一致。** `tests/tokens.rs` 数出 27 个基础叶子和 16 个派生名；`type_variants.rs` 读
+5. **测试与设置面一致。** `tests/tokens.rs` 数出 27 个基础叶子和 15 个派生名；`type_variants.rs` 读
    行距令牌；设置表把 27 个叶子分进三组，共 28 个控件（含 `sketch`）。基础叶子喂派生值时，浏览器侧
    表在区域根上重算对应派生值。
 
 ## 后果
 
-- 设置页三块：主题、排版、装饰。`--pad` 驱动 `.box`、`.is-card`、`pad-x-sm/md/lg`、`pad-y-sm/md/lg`、`pad-wide`；
+- 设置页三块：主题、排版、装饰。`--pad` 驱动 `.box`、`.is-card`、`pad-x-sm/md/lg`、`pad-y-sm/md/lg`；
   `--line-height` 驱动正文与标题的更紧行距；`--indent` 驱动树与分组列表的缩进。
 - 纯媒体盒可以零 padding；旧的“容器内边距”通则退场。
 - wiki（`css-without-a-framework`）与 reflux／reSKILL 设计说明沿用同一套词汇。

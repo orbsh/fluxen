@@ -35,7 +35,7 @@ failures:
    override does not recompute root derivatives; `.inverse` therefore writes
    `color: var(--bg); background-color: var(--fg)` directly.
 4. **Paint positions and traits stay separate.** A role paints through `.text`, `.is-border`,
-   `.is-shadow`, `.fill` (background + `on-tone`) or `.is-highlight:hover`. Padding (`pad-x-sm/md/lg`, `pad-y-sm/md/lg`, `pad-wide`),
+   `.is-shadow`, `.fill` (background + `on-tone`) or `.is-highlight:hover`. Padding (`pad-x-sm/md/lg`, `pad-y-sm/md/lg`),
    border (`is-border`/`is-borderless`), shadow (`is-shadow`) and inversion (`.inverse`) remain
    separate classes, not part of the colour role.
 5. **Tests hold the boundary.** `tests/tokens.rs` reads the two `:root` blocks of `@layer semantic`:
