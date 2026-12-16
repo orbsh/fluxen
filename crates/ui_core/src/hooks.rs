@@ -172,7 +172,9 @@ pub(crate) fn node_id(accrete: &impl AccreteOps) -> Option<String> {
 }
 
 /// One packed field: the `tag` the loom keys it by, the signal holding it, and the value it
-/// started with (`reset: default` restores exactly this).
+/// started with (`reset: default` restores exactly this). Cloning shares every signal, which is
+/// how a pulled child loom holds the same field its parent's scope owns (ADR 0072).
+#[derive(Clone)]
 pub struct Field {
     pub name: String,
     pub sig: RwSignal<Value>,
@@ -235,11 +237,20 @@ pub struct LoomState {
     /// The object slot this loom declared itself. `None` means it takes the nearest one above it,
     /// or nothing at all.
     pub source: Option<crate::ctx::ValueSlot>,
+    /// `attrs.flatten` (ADR 0072): this loom's own scope pulls the keys of its direct child looms.
+    pub flatten: bool,
+    /// This loom sits in a flattening parent's scope: its fields are shared with the parent's
+    /// fields, and its own `tag` is not a key anywhere.
+    pub pulled: bool,
 }
 
 impl LoomState {
+    pub fn field_entry(&self, tag: &str) -> Option<&Field> {
+        self.fields.iter().find(|f| f.name == tag)
+    }
+
     pub fn field(&self, tag: &str) -> Option<RwSignal<Value>> {
-        self.fields.iter().find(|f| f.name == tag).map(|f| f.sig)
+        self.field_entry(tag).map(|f| f.sig)
     }
 
     /// The packed object: `{tag: value, …}` in walk order (untracked — a send
@@ -577,6 +588,8 @@ mod tests {
                     mirror: None,
                     key: None,
                     source: None,
+                    flatten: false,
+                    pulled: false,
                 })
             };
             let outer = loom(Some(1), Some("out"), None);

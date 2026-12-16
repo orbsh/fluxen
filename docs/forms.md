@@ -110,6 +110,13 @@ is `{q: {q: "…", pick: …}}`: name the inner loom for the composite, not for 
 as the thing that submitted. A nested loom with no `tag` contributes nothing at all — it renders, but the
 parent neither packs it nor descends into it.
 
+**Unless the parent flattens.** `attrs.flatten: true` on the outer loom pulls the keys of its direct child
+looms into its own scope instead of keeping them under the child's `tag` (ADR 0072): the same sketch then
+packs `{q: "…", pick: …}`, and the inner loom keeps its own `change` exit. That is one level — a deeper
+loom stays one key under the child's scope unless the child also sets `flatten`. Pulled keys share the
+parent's key space: a collision (two pulled fields, or a pulled field against an own field or a nested
+loom's tag) is refused at load.
+
 The loop is closed with three nodes that already exist — `input`, `picker`, `panel` — and no node knows the
 others' job: the input does not know about suggestions, the picker does not know it is a menu for a search,
 and the outer loom does not know what the button is for. Turn any one of them off by deleting it; the rest

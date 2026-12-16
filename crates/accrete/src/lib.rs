@@ -733,13 +733,19 @@ pub struct LoomAttr {
     /// takes one; at zero the loom's fields are disabled and it refuses to send (ADR 0032 §5).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sends: Option<i64>,
+    /// Pull the keys of direct child looms into this loom's own scope (ADR 0072). One level only: a
+    /// child loom that should flatten its own children says so itself. Keys pulled in must not
+    /// collide with any other key in the scope.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub flatten: bool,
 }
 
 /// A loom packs a group of fields into one object and sends it (ADR 0032).
 /// It owns the exit for its fields (`sink`), when they leave (`attrs.submit`), what they become
 /// afterwards (`attrs.reset`) and how many times they may (`attrs.sends`) — the field itself owns
 /// nothing but its value. `id` marks this submission (the instance), not the fields: fields are
-/// named by their own `tag`.
+/// named by their own `tag`. `attrs.flatten` pulls the keys of direct child looms into this
+/// loom's own scope instead of keeping them nested under the child's `tag` (ADR 0072).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]

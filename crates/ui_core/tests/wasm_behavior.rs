@@ -155,6 +155,10 @@ async fn a_locked_loom_refuses_a_picker_row_click() {
         id: None,
         parent: None,
         mirror: None,
+        key: None,
+        source: None,
+        flatten: false,
+        pulled: false,
     });
     let ctx = test_ctx(Some(loom));
 

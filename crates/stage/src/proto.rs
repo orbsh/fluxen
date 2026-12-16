@@ -65,6 +65,9 @@ pub fn parse_yaml_to_frame(
         if let Some(msg) = container_source_default(&v) {
             return Err(crate::error::ParseError { msg });
         }
+        if let Some(msg) = flatten_conflict(&v) {
+            return Err(crate::error::ParseError { msg });
+        }
     }
     let content = items;
     if content.is_empty() {
@@ -308,11 +311,106 @@ fn container_source_default(v: &serde_yaml::Value) -> Option<String> {
     }
 }
 
+/// A loom that pulls its child looms' keys (`attrs.flatten`, ADR 0072) has one key space for the
+/// packed object, so a collision between a pulled key and any other key in that scope is refused at
+/// load. Only direct child looms are pulled: whether a deeper loom is flattened is decided by that
+/// child's own `flatten`, and the walk follows it the same way the renderer does.
+fn flatten_conflict(v: &serde_yaml::Value) -> Option<String> {
+    match v {
+        serde_yaml::Value::Mapping(m) => {
+            let kind = m.get("type").and_then(|t| t.as_str());
+            let flatten = m
+                .get("attrs")
+                .and_then(|a| a.get("flatten"))
+                .and_then(|f| f.as_bool())
+                .unwrap_or(false);
+            if kind == Some("loom") && flatten {
+                let mut seen = Vec::new();
+                let mut dups = Vec::new();
+                if let Some(serde_yaml::Value::Sequence(children)) = m.get("children") {
+                    for child in children {
+                        flatten_keys(child, true, &mut seen, &mut dups);
+                    }
+                }
+                if let Some(name) = dups.first() {
+                    return Some(format!(
+                        "loom flatten conflict: key {name:?} appears twice in the flattened scope — \
+                         a pulled child-loom tag collides with another key; keep every tag unique"
+                    ));
+                }
+            }
+            m.iter().find_map(|(_, val)| flatten_conflict(val))
+        }
+        serde_yaml::Value::Sequence(s) => s.iter().find_map(flatten_conflict),
+        _ => None,
+    }
+}
+
+/// The keys a node contributes to a loom's scope on the YAML tree: a tagged input/picker is one
+/// key; a nested loom is its own `tag` or, when the enclosing loom pulls, its scope keys instead.
+fn flatten_keys(
+    node: &serde_yaml::Value,
+    pull: bool,
+    seen: &mut Vec<String>,
+    dups: &mut Vec<String>,
+) {
+    let serde_yaml::Value::Mapping(m) = node else {
+        return;
+    };
+    let kind = m.get("type").and_then(|t| t.as_str());
+    match kind {
+        Some("loom") => {
+            if pull {
+                let child_flatten = m
+                    .get("attrs")
+                    .and_then(|a| a.get("flatten"))
+                    .and_then(|f| f.as_bool())
+                    .unwrap_or(false);
+                if let Some(serde_yaml::Value::Sequence(children)) = m.get("children") {
+                    for child in children {
+                        flatten_keys(child, child_flatten, seen, dups);
+                    }
+                }
+            } else if let Some(tag) = tag_of(m) {
+                push_key(tag, seen, dups);
+            }
+        }
+        Some("input") | Some("picker") => {
+            if let Some(tag) = tag_of(m) {
+                push_key(tag, seen, dups);
+            }
+        }
+        _ => {
+            if let Some(serde_yaml::Value::Sequence(children)) = m.get("children") {
+                for child in children {
+                    flatten_keys(child, pull, seen, dups);
+                }
+            }
+        }
+    }
+}
+
+fn tag_of(m: &serde_yaml::Mapping) -> Option<String> {
+    m.get("tag")
+        .and_then(|t| t.as_str())
+        .filter(|t| !t.is_empty())
+        .map(str::to_string)
+}
+
+fn push_key(name: String, seen: &mut Vec<String>, dups: &mut Vec<String>) {
+    if seen.contains(&name) {
+        dups.push(name);
+    } else {
+        seen.push(name);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        container_source_default, dead_end_drop, header_without_fields, illegal_channel,
-        retired_header_rows, retired_stage, retired_template_body, stepper_without_window,
+        container_source_default, dead_end_drop, flatten_conflict, header_without_fields,
+        illegal_channel, retired_header_rows, retired_stage, retired_template_body,
+        stepper_without_window,
     };
 
     fn y(src: &str) -> serde_yaml::Value {
@@ -448,5 +546,104 @@ mod tests {
             "action: tmpl\nname: segment\nparams: [q]\ndata:\n  type: text\n  source: {default: \"$q\"}\n",
         );
         assert!(retired_template_body(&ok).is_none(), "树本体成立");
+    }
+
+    #[test]
+    fn a_flattened_loom_refuses_colliding_keys() {
+        // Pulling a child loom's `q` into a scope that already has `q` is refused at load.
+        let clash = y(r#"
+type: loom
+attrs: {flatten: true}
+children:
+  - {type: input, tag: q}
+  - type: loom
+    tag: mention
+    children:
+      - {type: input, tag: q}
+"#);
+        let msg = flatten_conflict(&clash).expect("冲突应当报错");
+        assert!(msg.contains("\"q\""), "{msg}");
+
+        // Two child looms pulling the same key collide just as well.
+        let twins = y(r#"
+type: loom
+attrs: {flatten: true}
+children:
+  - type: loom
+    tag: a
+    children:
+      - {type: input, tag: q}
+  - type: loom
+    tag: b
+    children:
+      - {type: input, tag: q}
+"#);
+        assert!(flatten_conflict(&twins).is_some());
+
+        // Without flatten a nested loom is one key under its own tag, and the same tag twice in
+        // that shape is not this check's business.
+        let nested = y(r#"
+type: loom
+children:
+  - {type: input, tag: q}
+  - type: loom
+    tag: mention
+    children:
+      - {type: input, tag: q}
+"#);
+        assert!(flatten_conflict(&nested).is_none());
+
+        // Distinct keys in a flattened scope are fine, including a deeper loom that stays its own key.
+        let ok = y(r#"
+type: loom
+attrs: {flatten: true}
+children:
+  - {type: input, tag: title}
+  - type: loom
+    tag: mention
+    children:
+      - {type: input, tag: q}
+      - type: loom
+        tag: deep
+        children:
+          - {type: input, tag: r}
+"#);
+        assert!(flatten_conflict(&ok).is_none());
+    }
+
+    #[test]
+    fn a_deeper_loom_is_pulled_only_when_it_says_so_itself() {
+        // Outer flatten pulls the child's scope as the child packs it. That child does not flatten
+        // its own nested loom, so `deep` arrives as one key and collides with the outer's own `deep`.
+        let shallow = y(r#"
+type: loom
+attrs: {flatten: true}
+children:
+  - {type: input, tag: deep}
+  - type: loom
+    tag: child
+    children:
+      - type: loom
+        tag: deep
+        children:
+          - {type: input, tag: r}
+"#);
+        assert!(flatten_conflict(&shallow).is_some());
+        // When the child flattens too, its nested loom's key `r` replaces `deep` and nothing collides.
+        let deeper = y(r#"
+type: loom
+attrs: {flatten: true}
+children:
+  - {type: input, tag: deep}
+  - type: loom
+    tag: child
+    attrs: {flatten: true}
+    children:
+      - type: loom
+        tag: deep
+        children:
+          - {type: input, tag: r}
+"#);
+        assert!(flatten_conflict(&deeper).is_none());
     }
 }

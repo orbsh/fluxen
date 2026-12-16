@@ -68,3 +68,20 @@ fn sends_is_a_signed_count_so_minus_one_can_say_unlimited_out_loud() {
         2
     );
 }
+
+#[test]
+fn flatten_is_absent_by_default_and_kept_off_the_wire_when_false() {
+    assert!(!attrs(json!({})).flatten);
+    assert!(!attrs(json!({"flatten": false})).flatten);
+    assert!(attrs(json!({"flatten": true})).flatten);
+    assert_eq!(
+        serde_json::to_value(attrs(json!({"flatten": false})))
+            .unwrap()
+            .get("flatten"),
+        None
+    );
+    assert_eq!(
+        serde_json::to_value(attrs(json!({"flatten": true}))).unwrap()["flatten"],
+        true
+    );
+}

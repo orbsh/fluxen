@@ -52,7 +52,7 @@ loom (sink: {dest: message}, submit: [enter, button])              # the message
     input (tag: q)
 ```
 
-The inner loom packs on every keystroke and sends the mention outward for autocompletion; the outer one packs on Enter and sends the message. Neither knows the other exists, and the input did not need a mode switch — it needed two looms around it. Timing resolves to the nearest loom that declares it (ADR 0032 §3), so a change never reaches the outer loom and a send never multiplies: if the inner declared `enter` too, Enter would go to the inner only.
+The inner loom packs on every keystroke and sends the mention outward for autocompletion; the outer one packs on Enter and sends the message. Neither knows the other exists, and the input did not need a mode switch — it needed two looms around it. Timing resolves to the nearest loom that declares it (ADR 0032 §3), so a change never reaches the outer loom and a send never multiplies: if the inner declared `enter` too, Enter would go to the inner only. If the outer object should be flat instead of nested under the inner loom's `tag`, the outer loom sets `attrs.flatten: true` (ADR 0072); the inner keeps its own exit and only the outer shape changes.
 
 Clearing follows the same geography: the loom that sent decides for every field it packed, the nested ones included (ADR 0032 §6), so the outer loom's `reset: clear` is what empties the box when the message leaves — the inner one, which keeps its value on each keystroke by design, never has to be told.
 

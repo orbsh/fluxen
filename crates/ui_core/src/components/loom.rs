@@ -51,55 +51,72 @@ fn field_default(node: &Accrete) -> Value {
     }
 }
 
-/// What this loom packs: one key per tagged field, and one key per nested
-/// loom. The walk STOPS at a nested loom (ADR 0032 §4) — its fields belong
-/// to it, and the outer object sees only its packed value. That is what makes
-/// `outer(submit: [enter]) > inner(submit: [change], tag: mention) > input(tag: q)`
-/// a single `mention` key instead of a flattened `q`.
-fn collect(node: &Accrete, out: &mut Vec<Field>) {
+fn push_field(
+    out: &mut Vec<Field>,
+    name: String,
+    initial: Value,
+    strict: bool,
+    conflicts: &mut Vec<String>,
+) {
+    if out.iter().any(|f| f.name == name) {
+        if strict {
+            conflicts.push(name);
+        }
+        return;
+    }
+    out.push(Field::new(name, RwSignal::new(initial.clone()), initial));
+}
+
+/// What one loom packs: one key per tagged field, and one key per nested loom.
+///
+/// Without `attrs.flatten` the walk STOPS at a nested loom (ADR 0032 §4) — its fields belong to
+/// it, and the outer object sees only its packed value under the loom's `tag`. With `flatten`
+/// (ADR 0072) a direct child loom's own scope keys are pulled into this object instead; only one
+/// level — whether that child flattens its children is the child's own `flatten`. `strict` turns a
+/// duplicate key in a flattening scope into a conflict (first key stays, the error is reported).
+fn collect_scope(
+    node: &Accrete,
+    pull: bool,
+    strict: bool,
+    out: &mut Vec<Field>,
+    conflicts: &mut Vec<String>,
+) {
     match node {
         Accrete::loom(b) => {
-            if let Some(name) = loom_key(&b.tag)
-                && !out.iter().any(|f| f.name == name)
-            {
+            if pull {
+                let child_flatten = b.attrs.as_ref().is_some_and(|a| a.flatten);
+                if let Some(subs) = b.children.as_deref() {
+                    for c in subs {
+                        collect_scope(c, child_flatten, strict, out, conflicts);
+                    }
+                }
+            } else if let Some(name) = loom_key(&b.tag) {
                 // The value arrives from the child's own pack, through the
                 // shared `mirror` signal — not from a field here.
-                out.push(Field::new(
+                push_field(
+                    out,
                     name,
-                    RwSignal::new(Value::Object(serde_json::Map::new())),
                     Value::Object(serde_json::Map::new()),
-                ));
+                    strict,
+                    conflicts,
+                );
             }
         }
         Accrete::input(i) => {
-            if let Some(tag) = i.tag.as_ref().filter(|t| !t.is_empty())
-                && !out.iter().any(|f| &f.name == tag)
-            {
-                let initial = field_default(node);
-                out.push(Field::new(
-                    tag.clone(),
-                    RwSignal::new(initial.clone()),
-                    initial,
-                ));
+            if let Some(tag) = i.tag.as_ref().filter(|t| !t.is_empty()) {
+                push_field(out, tag.clone(), field_default(node), strict, conflicts);
             }
         }
         Accrete::picker(s) => {
-            if let Some(tag) = s.tag.as_ref().filter(|t| !t.is_empty())
-                && !out.iter().any(|f| &f.name == tag)
-            {
-                let initial = field_default(node);
-                out.push(Field::new(
-                    tag.clone(),
-                    RwSignal::new(initial.clone()),
-                    initial,
-                ));
+            if let Some(tag) = s.tag.as_ref().filter(|t| !t.is_empty()) {
+                push_field(out, tag.clone(), field_default(node), strict, conflicts);
             }
         }
 
         _ => {
             if let Some(subs) = node.borrow_children() {
                 for c in subs {
-                    collect(c, out);
+                    collect_scope(c, pull, strict, out, conflicts);
                 }
             }
         }
@@ -122,18 +139,30 @@ fn distribute(state: &Arc<LoomState>, value: &Value) {
     let Some(map) = value.as_object() else {
         return;
     };
+    let kids = state.children.get_value();
+    // A pulled child that declared its own source reads its own address even though its keys live in
+    // this loom's scope: this object must not overwrite them (ADR 0064, ADR 0072).
+    let own_source_keys: Vec<String> = kids
+        .iter()
+        .filter(|k| k.pulled && k.source.is_some())
+        .flat_map(|k| k.fields.iter().map(|f| f.name.clone()))
+        .collect();
     for field in &state.fields {
+        if own_source_keys.contains(&field.name) {
+            continue;
+        }
         if let Some(v) = map.get(&field.name) {
             field.sig.set(v.clone());
         }
     }
-    for child in state.children.get_value() {
-        // A loom that declared its own source reads that address, not this object.
-        if child.source.is_some() {
+    for child in &kids {
+        // A pulled child's keys were already filled above through the shared fields: there is no
+        // sub-object to descend into.
+        if child.pulled || child.source.is_some() {
             continue;
         }
-        if let Some(sub) = share(&child, value) {
-            distribute(&child, &sub);
+        if let Some(sub) = share(child, value) {
+            distribute(child, &sub);
         }
     }
     refresh(state);
@@ -169,18 +198,49 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
     use_common_css(&mut css, &accrete);
     let css = css.join(" ");
 
-    let mut fields = Vec::new();
+    let attrs = accrete.attrs.clone().unwrap_or_default();
+    let flatten = attrs.flatten;
+
+    // A nested loom's packed object lands in the parent's slot for its key; when the parent
+    // flattens, its fields are the parent's own scope keys and it shares them instead (ADR 0072).
+    let parent = ctx.loom.clone();
+    let pulled = parent.as_ref().is_some_and(|p| p.flatten);
+
+    let mut conflicts = Vec::new();
+    let mut collected = Vec::new();
     if let Some(subs) = accrete.children.as_deref() {
         for c in subs {
-            collect(c, &mut fields);
+            collect_scope(
+                c,
+                flatten,
+                flatten || pulled,
+                &mut collected,
+                &mut conflicts,
+            );
         }
     }
+    if !pulled {
+        for name in &conflicts {
+            tracing::error!(
+                "loom flatten: duplicate key {name:?} — keys pulled from a child loom must not collide"
+            );
+        }
+    }
+    // A pulled loom owns no field of its own: it adopts the parent's entries for its scope keys,
+    // so typing here writes the very signals the parent packs (ADR 0072).
+    let fields = match (&parent, pulled) {
+        (Some(p), true) => collected
+            .into_iter()
+            .map(|f| p.field_entry(&f.name).cloned().unwrap_or(f))
+            .collect(),
+        _ => collected,
+    };
+    let mirror = if pulled {
+        None
+    } else {
+        loom_key(&accrete.tag).and_then(|key| parent.as_ref().and_then(|p| p.field(&key)))
+    };
 
-    // A nested loom's packed object lands in the parent's slot for its key.
-    let parent = ctx.loom.clone();
-    let mirror = loom_key(&accrete.tag).and_then(|key| parent.as_ref().and_then(|p| p.field(&key)));
-
-    let attrs = accrete.attrs.clone().unwrap_or_default();
     let sends = attrs.sends;
     // ADR 0064: the object slot this loom declared (values, not structure, value plane only —
     // ADR 0066: a server's record arrives as a node, not here).
@@ -201,8 +261,10 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
         id: node_id.clone(),
         parent: parent.clone(),
         mirror,
-        key: loom_key(&accrete.tag),
+        key: if pulled { None } else { loom_key(&accrete.tag) },
         source: declared,
+        flatten,
+        pulled,
     });
     // A nested loom joins its parent's list, so a reset can travel down the tree a pack travels up.
     if let Some(p) = &parent {
@@ -225,7 +287,13 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
 
     // ADR 0064: fill from the object slot, at mount and whenever it is written. No source anywhere
     // above = no effect and no subscription — the fields keep their defaults, nothing is paid for.
-    if let Some(slot) = state.source.or_else(|| inherited_source(&state)) {
+    // A pulled loom without its own source is already filled by the flattening parent's object.
+    let source = if pulled {
+        state.source
+    } else {
+        state.source.or_else(|| inherited_source(&state))
+    };
+    if let Some(slot) = source {
         let filled = Arc::clone(&state);
         ctx.owner.with(|| {
             Effect::new(move |_| {
@@ -267,21 +335,28 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
 
 #[cfg(test)]
 mod tests {
-    use super::{collect, field_default};
+    use super::{collect_scope, field_default};
     use accrete::{Accrete, Picker, PickerBare, PickerKind, PickerStated};
     use serde_json::{Value, json};
 
-    /// The names an outer loom would pack: `collect` walks the outer's children, exactly as `loom_` does.
-    fn names(v: serde_json::Value) -> Vec<String> {
+    /// What an outer loom packs and which flattened keys collided: `collect_scope` walks the
+    /// outer's children, exactly as `loom_` does.
+    fn scope(v: serde_json::Value) -> (Vec<String>, Vec<String>) {
         let a: Accrete = serde_json::from_value(v).expect("valid accrete");
         let Accrete::loom(outer) = &a else {
             panic!("expected loom")
         };
+        let flatten = outer.attrs.as_ref().is_some_and(|a| a.flatten);
         let mut out = Vec::new();
+        let mut conflicts = Vec::new();
         for c in outer.children.as_deref().unwrap_or_default() {
-            collect(c, &mut out);
+            collect_scope(c, flatten, flatten, &mut out, &mut conflicts);
         }
-        out.into_iter().map(|f| f.name).collect()
+        (out.into_iter().map(|f| f.name).collect(), conflicts)
+    }
+
+    fn names(v: serde_json::Value) -> Vec<String> {
+        scope(v).0
     }
 
     #[test]
@@ -372,7 +447,105 @@ mod tests {
             mirror: None,
             key: key.map(str::to_string),
             source: None,
+            flatten: false,
+            pulled: false,
         })
+    }
+
+    #[test]
+    fn flatten_pulls_direct_child_loom_keys_into_its_own_scope() {
+        let (keys, conflicts) = scope(json!({
+            "type": "loom",
+            "attrs": {"flatten": true},
+            "children": [
+                {"type": "input", "tag": "title"},
+                {"type": "loom", "tag": "mention", "children": [
+                    {"type": "input", "tag": "q"},
+                    {"type": "picker", "tag": "pick"}
+                ]}
+            ]
+        }));
+        assert_eq!(keys, vec!["title", "q", "pick"]);
+        assert!(conflicts.is_empty());
+    }
+
+    #[test]
+    fn flatten_pulls_an_untagged_child_loom_too() {
+        let keys = names(json!({
+            "type": "loom",
+            "attrs": {"flatten": true},
+            "children": [{
+                "type": "loom",
+                "children": [{"type": "input", "tag": "q"}]
+            }]
+        }));
+        assert_eq!(keys, vec!["q"]);
+    }
+
+    #[test]
+    fn flatten_reports_a_conflict_between_pulled_and_own_keys() {
+        let (keys, conflicts) = scope(json!({
+            "type": "loom",
+            "attrs": {"flatten": true},
+            "children": [
+                {"type": "input", "tag": "q"},
+                {"type": "loom", "tag": "mention", "children": [
+                    {"type": "input", "tag": "q"}
+                ]}
+            ]
+        }));
+        assert_eq!(keys, vec!["q"]);
+        assert_eq!(conflicts, vec!["q"]);
+    }
+
+    #[test]
+    fn flatten_reports_a_conflict_between_two_child_looms() {
+        let (keys, conflicts) = scope(json!({
+            "type": "loom",
+            "attrs": {"flatten": true},
+            "children": [
+                {"type": "loom", "tag": "a", "children": [{"type": "input", "tag": "q"}]},
+                {"type": "loom", "tag": "b", "children": [{"type": "input", "tag": "q"}]}
+            ]
+        }));
+        assert_eq!(keys, vec!["q"]);
+        assert_eq!(conflicts, vec!["q"]);
+    }
+
+    #[test]
+    fn flatten_is_one_level_and_each_layer_pulls_its_own_children() {
+        let deep = json!({
+            "type": "loom",
+            "tag": "deep",
+            "children": [{"type": "input", "tag": "r"}]
+        });
+        let one = names(json!({
+            "type": "loom",
+            "attrs": {"flatten": true},
+            "children": [{
+                "type": "loom",
+                "tag": "child",
+                "children": [
+                    {"type": "input", "tag": "q"},
+                    deep.clone()
+                ]
+            }]
+        }));
+        assert_eq!(one, vec!["q", "deep"]);
+        let two = names(json!({
+            "type": "loom",
+            "attrs": {"flatten": true},
+            "children": [{
+                "type": "loom",
+                "tag": "child",
+                "attrs": {"flatten": true},
+                "children": [
+                    {"type": "input", "tag": "q"},
+                    deep
+                ]
+            }]
+        }));
+        assert_eq!(two, vec!["q", "r"]);
     }
 
     #[test]
