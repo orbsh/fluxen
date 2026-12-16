@@ -1,5 +1,5 @@
 use crate::Ctx;
-use crate::hooks::{nearest, submit, use_common_css, use_default};
+use crate::hooks::{locked, nearest, submit, use_common_css, use_source};
 use crate::rough;
 use accrete::{Button, SubmitMode};
 use leptos::ev::click;
@@ -17,12 +17,6 @@ use serde_json::Value;
 /// A press is one submit (ADR 0032). `attrs.oneshot` therefore no longer changes
 /// anything; it stays on the wire because frames still carry it.
 pub fn button_(accrete: Button, ctx: &Ctx) -> AnyView {
-    let t = use_default(&accrete)
-        .unwrap_or(Value::String("Ok".into()))
-        .as_str()
-        .unwrap_or("Ok")
-        .to_owned();
-
     // The nearest enclosing loom that takes a button press owns the send; it also owns the payload
     // and the id, so the button adds nothing — not even the decision to send.
     let Some(loom) = nearest(ctx.loom.as_ref(), SubmitMode::Button) else {
@@ -40,9 +34,19 @@ pub fn button_(accrete: Button, ctx: &Ctx) -> AnyView {
     (move || -> AnyView {
         let ctx = ctx.clone();
         let loom = loom.clone();
+        let label = match use_source(&ctx, &accrete) {
+            Some(Value::String(s)) => s,
+            Some(v) => v.to_string(),
+            None => "Ok".to_owned(),
+        };
+        let lock_loom = loom.clone();
         button()
             .class(css.clone())
-            .child(t.clone())
+            .child(label)
+            .attr(
+                "disabled",
+                move || locked(Some(&lock_loom)).then_some(""),
+            )
             .child(rough::drawn_border(&ctx, id.as_deref()))
             .on(click, move |_| submit(&ctx, &loom))
             .into_any()
