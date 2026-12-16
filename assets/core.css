@@ -1373,6 +1373,11 @@
             color: var(--on-tone);
         }
 
+        &.inverse {
+            background-color: var(--on-tone);
+            color: var(--tone);
+        }
+
         &.is-highlight {
             &:hover {
                 background-color: color-mix(in oklch, var(--tone) 25%, transparent);
@@ -1430,13 +1435,11 @@
         border: none;
     }
 
-    /* The navigation entry the client runtime marked as the page now showing (it matches the
-       button's `data-route` against the page path). The theme colour marks where you are; the
-       resting nav entry is borderless ink. */
-    .button[aria-current="page"] {
-        background-color: var(--primary);
-        color: var(--on-primary);
-        border-color: transparent;
+    /* No surface of its own: the button reads as text on whatever it sits on (a nav entry on a
+       coloured bar). `.fill` / a role paints a surface; this one defers to the parent. */
+    .is-ghost {
+        background-color: transparent;
+        color: inherit;
     }
 
     /* ---- States and effects: `.is-*`, never structure ---
@@ -1527,6 +1530,16 @@
                 0 1px 3px 0 var(--shadow-ink),
                 0 1px 2px -1px var(--shadow-ink);
         }
+    }
+
+    /* The negative trait of `.is-shadow`: a flat button (nav entries, input add-ons) casts
+       nothing at rest or under the pointer. It has to carry the button's specificity because
+       the default button class list carries `.is-shadow`. */
+    .is-shadowless,
+    .is-shadowless:hover,
+    .button.is-shadowless,
+    .button.is-shadowless:hover {
+        box-shadow: none;
     }
 
     .is-ease {
