@@ -72,7 +72,7 @@ data:
               class:
               - nogrow
               - as-end
-              - accent
+              - primary
               - box
               - is-border
               - round

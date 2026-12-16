@@ -37,8 +37,8 @@ fn without_comments(text: &str) -> String {
 
 /// The token layer, cut off: what remains is every rule that has to live on tokens.
 fn outside_the_tokens(text: &str) -> String {
-    let Some(start) = text.find("@layer tokens {") else {
-        panic!("the tokens layer is gone — this test has nothing to guard");
+    let Some(start) = text.find("@layer semantic {") else {
+        panic!("the semantic layer is gone — this test has nothing to guard");
     };
     let mut depth = 0usize;
     for (i, ch) in text[start..].char_indices() {
@@ -53,7 +53,7 @@ fn outside_the_tokens(text: &str) -> String {
             _ => {}
         }
     }
-    panic!("the tokens layer never closes");
+    panic!("the semantic layer never closes");
 }
 
 /// The colour field's bars: `--bar` draws the space itself, so its gradients are allowed to be literals.
@@ -133,7 +133,7 @@ fn literals_in(text: &str) -> Vec<String> {
 }
 
 /// One layer's source, braces included. The split of the token face into "what a host may set" and "what the
-/// sheet computes" is a real boundary in the cascade — `@layer options` is declared first, so a host appends to
+/// sheet computes" is a real boundary in the cascade — `@layer semantic` is declared first, so a host appends to
 /// it and wins — and this test reads the layers rather than a comment heading, so the boundary cannot drift out
 /// from under it.
 fn layer_block(text: &str, name: &str) -> String {
@@ -157,8 +157,35 @@ fn layer_block(text: &str, name: &str) -> String {
     panic!("`@layer {name}` never closes");
 }
 
-fn options_and_derivatives() -> (String, String) {
-    (layer_block(CORE, "options"), layer_block(CORE, "tokens"))
+/// The two `:root` blocks inside `@layer semantic`: the base values a host may replace, then the
+/// semantic values derived from them. One layer, two sections — the boundary is still the cascade.
+fn base_and_derived() -> (String, String) {
+    let layer = layer_block(CORE, "semantic");
+    let mut blocks = Vec::new();
+    let mut rest = layer.as_str();
+    while let Some(pos) = rest.find(":root {") {
+        let start = pos + ":root ".len();
+        let mut depth = 0usize;
+        let mut end = None;
+        for (i, ch) in rest[start..].char_indices() {
+            match ch {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        end = Some(start + i + 1);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let end = end.expect("a :root block in the semantic layer never closes");
+        blocks.push(rest[start..end].to_string());
+        rest = &rest[end..];
+    }
+    assert_eq!(blocks.len(), 2, "the semantic layer carries exactly a base block and a derived block");
+    (blocks.remove(0), blocks.remove(0))
 }
 
 /// `--name: value;` declarations, with a value that may wrap (the font stack does).
@@ -180,33 +207,49 @@ fn declarations(section: &str) -> Vec<(String, String)> {
 }
 
 #[test]
-fn an_option_is_a_leaf_a_host_can_swap() {
-    let (options, derived) = options_and_derivatives();
-    let options = declarations(&options);
+fn a_semantic_base_is_a_leaf_a_host_can_swap() {
+    let (base, derived) = base_and_derived();
+    let base = declarations(&base);
+    let option_names: Vec<&str> = base
+        .iter()
+        .map(|(n, _)| n.as_str())
+        .filter(|n| *n != "--bg" && *n != "--fg")
+        .collect();
     assert_eq!(
-        options.len(),
-        13,
-        "the OPTIONS layer is stated as thirteen names (six colours, four form knobs, three type knobs); it \
-         has {}: {:?}",
-        options.len(),
-        options.iter().map(|(n, _)| n).collect::<Vec<_>>()
+        option_names.len(),
+        20,
+        "the semantic base states twenty settable leaves (thirteen colour roles or contrast colours, \
+         four form knobs, three type/focus knobs) plus the --bg/--fg mode pair; it has {}: {:?}",
+        option_names.len(),
+        option_names
     );
-    for (name, value) in &options {
-        for computation in ["var(", "color-mix(", "light-dark(", "from "] {
+    for (name, value) in &base {
+        let computations: &[&str] = if name == "--bg" || name == "--fg" {
+            &["var(", "color-mix(", "from "]
+        } else {
+            &["var(", "color-mix(", "light-dark(", "from "]
+        };
+        for computation in computations {
             assert!(
                 !value.contains(computation),
-                "`{name}` is in OPTIONS but computes (`{value}`): a value a host can replace whole has to \
-                 stand on its own, or replacing it drops whatever it was derived from"
+                "`{name}` is in the semantic base but computes (`{value}`): a value a host can replace \
+                 whole has to stand on its own, or replacing it drops whatever it was derived from"
             );
         }
     }
     let derived_names: Vec<String> = declarations(&derived).into_iter().map(|(n, _)| n).collect();
-    for (name, _) in &options {
+    for (name, _) in &base {
         assert!(
             !derived_names.contains(name),
             "`{name}` is declared in both sections — a host's value would be overwritten by the sheet"
         );
     }
+    assert_eq!(
+        derived_names.len(),
+        14,
+        "the derived section keeps eleven colour/line tokens and the five-step type scale: {:?}",
+        derived_names
+    );
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # 0055 — Colour lives in the token layer only: six palette names, everything else derived
 
-Status: **Accepted** (2026-11-26, implemented, tests guard it).
+Status: **Superseded by ADR 0069** (accepted 2026-11-26, implemented, tests guard it).
 
 ## The problem
 

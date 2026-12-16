@@ -64,8 +64,8 @@ fn every_variant_draws_what_its_name_says() {
     );
     let muted = variant(&text, "muted");
     assert!(
-        muted.contains("color: var(--secondary)"),
-        "muted is the secondary role: {muted}"
+        muted.contains("color: var(--muted-fg)"),
+        "muted is the muted foreground role: {muted}"
     );
     let danger = variant(&text, "danger");
     assert!(
@@ -93,7 +93,7 @@ fn a_variant_writes_no_colour_of_its_own() {
 #[test]
 fn the_type_scale_is_named_once() {
     // The `text-*` utilities and the headings read the same variables, so the two cannot drift.
-    let tokens = block(CORE, "@layer tokens {");
+    let tokens = block(CORE, "@layer semantic {");
     for (name, value) in [
         ("--size-sm", "0.6rem"),
         ("--size-md", "0.8rem"),

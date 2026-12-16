@@ -14,7 +14,7 @@
     }
 
     .--header {
-        color: oklch(from var(--accent) calc(l - 0.2) c h);
+        color: oklch(from var(--primary) calc(l - 0.2) c h);
     }
 
     .--tooltip {
@@ -25,7 +25,7 @@
         }
 
         & > * > * {
-            background-color: oklch(from var(--primary) l c h / 0.6);
+            background-color: oklch(from var(--accent) l c h / 0.6);
             backdrop-filter: blur(3px);
         }
     }

@@ -1,11 +1,10 @@
-@layer options, tokens, reset, components, utilities, custom;
+@layer semantic, reset, components, utilities, custom;
 
 /* Layer order must be declared before the imports: order is decided by **first appearance**, so an
    import written first makes `custom` the first (weakest) layer, and every declaration in custom.css
-   sharing a property with components/utilities is overridden (the root cause of `.hide` losing to `.flex`, see docs/PLAN.md §19). Five layers, weakest to strongest:
+   sharing a property with components/utilities is overridden (the root cause of `.hide` losing to `.flex`, see docs/PLAN.md §19). Four layers, weakest to strongest:
 
-     options    the knobs a host may set — the only layer worth writing over
-     tokens     everything computed from them: endpoints, absolutes, derivations
+     semantic   colour roles and form/type knobs (base values, then the values derived from them)
      reset      normalises elements (html/body/forms/typography)
      components structural nouns (.flex/.grid/.box/.text/.tiles…)
      utilities  sizing (gap- / pad- / text-), tone (.accent/.tone-clear…), state (.is-)
@@ -55,6 +54,12 @@
     initial-value: transparent;
 }
 
+@property --on-tone {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+}
+
 @property --round {
     syntax: "<length>";
     inherits: true;
@@ -79,32 +84,43 @@
     initial-value: 2px; /* the token is `max(2px, 0.15em)`; em is not computationally independent */
 }
 
-@layer options {
+@layer semantic {
     :root {
-        /* ================= OPTIONS — the only layer worth writing over =========
-           Each entry is a leaf: a literal or a keyword that a page can replace whole. A host appends to THIS
-           layer from a later stylesheet —
+        /* ================= SEMANTIC BASE ============================================
+           A host appends to THIS layer from a later stylesheet to replace any base value:
 
-               @layer options { :root { --accent: oklch(0.62 0.14 200); --round: 14px; } }
+               @layer semantic { :root { --primary: oklch(0.62 0.14 200); --round: 14px; } }
 
-           — and wins, because it is the same layer and it comes later: no specificity fight, no `!important`,
-           and the skin in `custom` is untouched. Registered properties (`--round`, `--input-round`,
-           `--border-width`, `--focus-width`) reject a bad value at computed-value time and fall back to their
-           initial value instead of inheriting garbage.
+           A base value is a leaf or a light-dark pair: it never computes from another token,
+           so replacing it whole cannot break a derivation. `tests/tokens.rs` holds the
+           section to that boundary. Twenty leaves are settings; `--bg` / `--fg` are the
+           mode pair and live here beside them.
 
-           Thirteen names: what a thing IS, what it MEANS, and the form it takes. `tests/tokens.rs` holds the
-           section to that — an option may not compute (`var()`, `color-mix()`, `light-dark()`), because a value
-           a host can swap has to stand on its own. */
+           Colour roles are semantic, not hue names: every role that can fill a background
+           has its `--on-*` foreground beside it. The old three-name palette (where
+           `--primary` was a pale highlight and `--accent` was the action teal) is gone. */
 
-        /* What a thing IS. */
-        --accent: oklch(0.7 0.12 182.49);
-        --primary: oklch(0.98 0.06 107.14);
+        /* Actions and emphasis: the pairs say what the colour means and what reads on it. */
+        --primary: oklch(0.7 0.12 182.49);
+        --on-primary: oklch(0.18 0 0);
         --secondary: oklch(0.93 0 0);
+        --on-secondary: oklch(0.18 0 0);
+        --accent: oklch(0.98 0.06 107.14);
+        --on-accent: oklch(0.18 0 0);
 
-        /* What it MEANS. */
+        /* Meaning and state. */
         --disabled: oklch(0.6 0 0);
+        --on-disabled: oklch(0.98 0 0);
         --warn: oklch(0.84 0.12 92.82);
+        --on-warn: oklch(0.18 0 0);
         --error: oklch(0.63 0.19 23.03);
+        --on-error: oklch(0.98 0 0);
+        --border-color: oklch(0.93 0 0);
+
+        /* The page endpoints, paired by the mode: one setting slot holds one value, so the
+           pair is a token rather than a setting. */
+        --fg: light-dark(oklch(0.18 0 0), oklch(0.98 0 0));
+        --bg: light-dark(oklch(1 0 0), oklch(0.15 0 0));
 
         /* Form rather than colour: how round, how wide, how drawn — and how loud the ring is when the keyboard
            arrives, which is the one line on this page that has to survive a high-contrast setting. */
@@ -122,35 +138,27 @@
             "Helvetica Neue", Tahoma, Arial, PingFangSC-Regular,
             "Hiragino Sans GB", "Microsoft Yahei", sans-serif;
     }
-}
 
-@layer tokens {
     :root {
-        /* ============ ENDPOINTS AND DERIVATIVES — computed, never set ========
-           The endpoints are pairs, one per scheme, and a setting slot holds one value — so paper and ink are
-           not options. Everything after them is derived from the options above: the step that lifts a card off
-           the page, the line, the pointer's washes, the two absolutes, the composed border. `tests/tokens.rs`
-           fails the build when a rule outside this layer writes a colour of its own. */
+        /* ================= SEMANTIC DERIVED =========================================
+           Computed from the semantic base above and never a host setting. Because CSS
+           substitutes var() where the property is declared, these are resolved on :root:
+           a theme override must land on the root/theme element, not on a subtree (a scoped
+           component that flips colours writes properties, not these variables). */
 
-        --fg: light-dark(oklch(0.18 0 0), oklch(0.98 0 0));
-        --bg: light-dark(oklch(1 0 0), oklch(0.15 0 0));
-
-        /* The layer above the page: the same paper, one step toward the ink. A card that is exactly the page
-           colour has to lean on its edge to be seen at all. Written as a mix rather than two lightnesses, so a
-           host that moves paper or ink takes the cards with it — both schemes, same direction, away from page. */
+        /* The layer above the page: the same paper, one step toward the ink. */
         --surface: light-dark(
             color-mix(in oklab, var(--bg) 96%, var(--fg)),
             color-mix(in oklab, var(--bg) 93%, var(--fg))
         );
 
-        /* A line is the border colour, and the pointer's two washes are alpha over whatever is under them —
-           page, card, panel — instead of a grey that punches a hole of its own colour. */
-        --border-color: var(--secondary);
+        /* Muted text and the pointer's washes are derived from the page pair so they follow
+           both modes. Alpha rather than a second grey: a wash lands on whatever is under it. */
+        --muted-fg: color-mix(in oklab, var(--fg) 55%, var(--bg));
         --wash: color-mix(in oklab, var(--fg) 12%, transparent);
         --ring: color-mix(in oklab, var(--fg) 18%, transparent);
 
-        /* The two absolutes. A shadow is the absence of light and glass has a highlight, in both schemes;
-           deriving them from the palette is how dark mode ends up with a white glow around every card. */
+        /* The two absolutes. A shadow is the absence of light and glass has a highlight, in both schemes. */
         --ink: oklch(0 0 0);
         --gloss: oklch(1 0 0);
         --shadow-color: var(--ink);
@@ -158,8 +166,7 @@
 
         --border: var(--border-width) var(--border-style) var(--border-color);
 
-        /* The type scale, named once. The `text-*` utilities and the semantic headings both read
-           these, so a heading and its matching utility cannot drift apart. */
+        /* The type scale, named once. */
         --size-sm: 0.6rem;
         --size-md: 0.8rem;
         --size-lg: 1.6rem;
@@ -547,7 +554,7 @@
         }
 
         &.muted {
-            color: var(--secondary);
+            color: var(--muted-fg);
         }
 
         &.danger {
@@ -611,7 +618,7 @@
     :where(.interval) {
         /* One colour for the whole control: the chip's value and the run it lights are the same fact
            at two ends, so the page declares one tint (or takes the accent) and nothing disagrees. */
-        --tint: var(--accent);
+        --tint: var(--primary);
 
         /* The chip lives in the line, not in the card — its colour is the same rule, one level up. */
         .picker-chip {
@@ -890,7 +897,7 @@
         border: 0;
         padding: 0 4px;
         background: none;
-        color: var(--secondary);
+        color: var(--muted-fg);
         cursor: pointer;
         opacity: 0.6;
 
@@ -900,7 +907,7 @@
     }
 
     .tree-empty {
-        color: var(--secondary);
+        color: var(--muted-fg);
         font-size: 0.9em;
     }
 
@@ -1184,7 +1191,7 @@
     }
 
     .drop-over {
-        outline: 2px solid var(--accent);
+        outline: 2px solid var(--primary);
         background-color: var(--wash);
     }
 }
@@ -1230,6 +1237,10 @@
         padding: 0.3rem;
     }
 
+    .pad-lg {
+        padding: 0.5rem;
+    }
+
     /* The typography escape: a prose block's measure is horizontal and its rhythm comes
        from the flow, so this one pads the sides much wider than the ends on purpose.
        Everywhere else a container pads four sides equally (`.box`, `.is-card`). */
@@ -1273,20 +1284,22 @@
     }
 
     /* ---- Tone: colour roles, variants not states -----------------
-       `accent` / `primary` / `secondary` / `warn` / `error` / `tone-clear` are roles on the palette
-       (the `--accent` variables): what colour a node IS, not what state it is IN, so the word form stays.
-       `is-disabled` is both a state and a role, so it follows the state column and takes the `is-` prefix. What follows a role —
-       `.text` / `.is-border` / `.is-shadow` / `.is-highlight` — all say "where the colour is painted".
+       `accent` / `primary` / `secondary` / `is-disabled` / `warn` / `error` / `tone-clear` are
+       semantic roles: what colour a node IS, not what state it is IN, so the word form stays.
+       Each role declares a pair — `--tone` and the colour that reads on it, `--on-tone` — so a
+       role can also be painted as a background. What follows a role — `.text` / `.is-border` /
+       `.is-shadow` / `.fill` / `.is-highlight` — all say where the colour is painted.
 
-       The seven roles differ by one variable, so each declares only `--tone` and the rest of the rules are written once below: one place says "what colour
-       a node is", one place says "where the colour is painted", and neither of the two things is copied seven times. `--tone` is a registered `<color>`
+       The seven roles differ by one pair, so each declares only those two variables and the rest
+       of the rules are written once below. `--tone` and `--on-tone` are registered `<color>`
        (top of the file), so a misspelled value cannot quietly become a shadow with no colour.
 
-       The three properties after a role still read the same token; only the hover background is derived — `color-mix(in oklch, …)`
-       washes the token into a 25% layer. The mix's counterpart is `transparent`, not `--bg`: in oklch, interpolation averages the hue of an
-       achromatic counterpart in as 0, so measured, accent (182.49°) mixed with white gives a 45.6° pink;
-       with a transparent counterpart premultiplied interpolation contributes no component at all, so the wash keeps this role's hue (`oklch(0.7 0.12 182.49 / 0.25)`),
-       and follows whichever background it lands on. A role's own colour therefore has exactly one source. */
+       The hover background is derived: `color-mix(in oklch, …)` washes the token into a 25%
+       layer. The mix's counterpart is `transparent`, not `--bg`: in oklch, interpolation averages
+       the hue of an achromatic counterpart in as 0, so accent (182.49°) mixed with white gives a
+       45.6° pink; with a transparent counterpart premultiplied interpolation contributes no
+       component at all, so the wash keeps this role's hue and follows whichever background it
+       lands on. A role's own colour therefore has exactly one source. */
     .accent,
     .primary,
     .secondary,
@@ -1306,6 +1319,11 @@
             --shadow-color: var(--tone);
         }
 
+        &.fill {
+            background-color: var(--tone);
+            color: var(--on-tone);
+        }
+
         &.is-highlight {
             &:hover {
                 background-color: color-mix(in oklch, var(--tone) 25%, transparent);
@@ -1313,34 +1331,54 @@
         }
     }
 
-    /* This one line is the only thing each role owns: which variable on the palette. */
+    /* This one pair is the only thing each role owns. */
     .accent {
         --tone: var(--accent);
+        --on-tone: var(--on-accent);
     }
 
     .primary {
         --tone: var(--primary);
+        --on-tone: var(--on-primary);
     }
 
     .secondary {
         --tone: var(--secondary);
+        --on-tone: var(--on-secondary);
     }
 
     .is-disabled {
         --tone: var(--disabled);
+        --on-tone: var(--on-disabled);
     }
 
     .warn {
         --tone: var(--warn);
+        --on-tone: var(--on-warn);
     }
 
     .error {
         --tone: var(--error);
+        --on-tone: var(--on-error);
     }
 
     /* The foreground role: `clear` means "clear to the foreground colour"; it changes colour only, and has nothing to do with the zeroing group above. */
     .tone-clear {
         --tone: var(--fg);
+        --on-tone: var(--bg);
+    }
+
+    /* An inversion of the page pair: dark text becomes the ground and the page becomes the ink.
+       It writes the properties directly instead of swapping `--bg` / `--fg`, because derived
+       tokens were already substituted on `:root` and would not follow a subtree override. */
+    .inverse {
+        color: var(--bg);
+        background-color: var(--fg);
+    }
+
+    /* A trait, not a role: no edge. Useful beside `.fill` when a button should be a colour block. */
+    .is-borderless {
+        border: none;
     }
 
     /* ---- States and effects: `.is-*`, never structure ---
@@ -1368,7 +1406,7 @@
     }
 
     .is-border {
-        border: var(--border);
+        border: var(--border-width) var(--border-style) var(--border-color);
 
         &.round {
             border-radius: var(--round);
@@ -1461,7 +1499,7 @@
         }
 
         50% {
-            background-color: var(--primary);
+            background-color: var(--accent);
         }
 
         100% {
@@ -1530,6 +1568,7 @@
     img {
         width: 100%;
         height: auto;
+        object-fit: contain;
     }
 
     main section + section {
@@ -1684,7 +1723,7 @@
         color: var(--fg);
         width: 1.15em;
         height: 1.15em;
-        border: 0.15em solid var(--accent);
+        border: 0.15em solid var(--primary);
         border-radius: var(--input-round);
         transform: translateY(-0.075em);
 
@@ -1700,7 +1739,7 @@
         transform: scale(0);
         transform-origin: bottom left;
         transition: 120ms transform ease-in-out;
-        box-shadow: inset 1em 1em var(--accent);
+        box-shadow: inset 1em 1em var(--primary);
         /* Windows High Contrast Mode */
         background-color: var(--bg);
     }
@@ -1710,7 +1749,7 @@
     }
 
     input[type="checkbox"]:focus {
-        border: 0.15em solid var(--accent);
+        border: 0.15em solid var(--primary);
         outline: var(--focus-width) solid var(--border-color);
         outline-offset: var(--focus-width);
     }
@@ -1763,7 +1802,7 @@
             content: "";
             position: absolute;
             inset: 0;
-            background-color: oklch(from var(--primary) l c h / 0.35);
+            background-color: oklch(from var(--accent) l c h / 0.35);
             backdrop-filter: blur(6px);
         }
 
