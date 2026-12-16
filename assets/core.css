@@ -1273,6 +1273,11 @@
         gap: 2rem;
     }
 
+    /* A grid item that claims every track (a tool row between a wall of cards). */
+    .span-all {
+        grid-column: 1 / -1;
+    }
+
     .pad-sm {
         padding: var(--pad-sm);
     }

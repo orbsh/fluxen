@@ -48,6 +48,12 @@ Spacing follows the same split. There is no `margin`: siblings are separated by 
 
 The knobs are also a runtime API, not a build-time theme. A custom property can be written by script, so a host's settings page changes `--primary` while the page is running and every derived surface follows on the next frame — no rebuild, and the choice can be per device. A theme compiled into CSS can only change by rebuilding it.
 
+### Traits, not ad-hoc styles — `style` is the wire's `unsafe`
+
+A node's `style` map bypasses layer order, tokens, the theme and the trait vocabulary, and it cannot compose: nothing downstream inherits or overrides it. Treat it as Rust's `unsafe` — allowed only for a value that is a runtime binding no class can spell (a settings swatch writing `background: var(--<token>)` for the token it is showing, with a comment), never for geometry. Normal code composes classes; a missing trait is added once to `core.css` (`.span-all` claims every track) so every node inherits it. The producer names a variant, the host maps it to classes.
+
+This also settles flex against grid. A wall of cards is grid: `display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); align-items: start`. Tracks own the width, so columns stay equal, and when the window narrows the track count drops — the extra card flows to the next row without any per-card width. Flex wrap also wraps, but only when each child states its own `flex-basis`; that is exactly where the inline width came from (and why one card's stretched button came out 127 px high while another's was 39 px). Flex wrap is for strips whose children have intrinsic sizes (tags, toolbars).
+
 ## 5. Dark mode is a token property, not a second class
 
 In Tailwind, dark mode is a variant: every declaration gets its `dark:` twin, and the protocol has to carry colour decisions it has no business knowing.
