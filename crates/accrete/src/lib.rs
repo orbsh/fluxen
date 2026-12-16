@@ -1082,6 +1082,11 @@ pub struct ButtonAttr {
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selector: Option<String>,
+    /// The address this button stands for (`"\/chat"`). It does not navigate — the enclosing loom
+    /// does — it lets the runtime mark the button whose route is the page now showing
+    /// (`aria-current="page"`), so a navigation bar can style its current entry.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub route: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

@@ -1430,6 +1430,15 @@
         border: none;
     }
 
+    /* The navigation entry the client runtime marked as the page now showing (it matches the
+       button's `data-route` against the page path). The theme colour marks where you are; the
+       resting nav entry is borderless ink. */
+    .button[aria-current="page"] {
+        background-color: var(--primary);
+        color: var(--on-primary);
+        border-color: transparent;
+    }
+
     /* ---- States and effects: `.is-*`, never structure ---
        The structure column keeps nouns only (`.flex` / `.box` / `.absolute`), so seeing `.is-*` tells you it
        will not change layout: `is-disabled` / `is-highlight` are states, `is-border` / `is-shadow` /

@@ -29,6 +29,7 @@ pub fn button_(accrete: Button, ctx: &Ctx) -> AnyView {
     use_common_css(&mut css, &accrete);
     let css = css.join(" ");
     let id = accrete.id.clone();
+    let route = accrete.attrs.as_ref().and_then(|a| a.route.clone());
 
     let ctx = ctx.clone();
     (move || -> AnyView {
@@ -40,7 +41,7 @@ pub fn button_(accrete: Button, ctx: &Ctx) -> AnyView {
             None => "Ok".to_owned(),
         };
         let lock_loom = loom.clone();
-        button()
+        let button = button()
             .class(css.clone())
             .child(label)
             .attr(
@@ -48,8 +49,11 @@ pub fn button_(accrete: Button, ctx: &Ctx) -> AnyView {
                 move || locked(Some(&lock_loom)).then_some(""),
             )
             .child(rough::drawn_border(&ctx, id.as_deref()))
-            .on(click, move |_| submit(&ctx, &loom))
-            .into_any()
+            .on(click, move |_| submit(&ctx, &loom));
+        match route.clone() {
+            Some(route) => button.attr("data-route", route).into_any(),
+            None => button.into_any(),
+        }
     })
     .into_any()
 }
