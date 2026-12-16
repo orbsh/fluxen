@@ -1,5 +1,7 @@
 pub mod button;
 pub use button::button_;
+pub mod link;
+pub use link::link_;
 pub mod image;
 pub use image::image_;
 pub mod input;

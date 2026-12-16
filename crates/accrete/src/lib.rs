@@ -1088,11 +1088,6 @@ pub struct ButtonAttr {
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selector: Option<String>,
-    /// The address this button stands for (`"\/chat"`). It does not navigate — the enclosing loom
-    /// does — it lets the runtime mark the button whose route is the page now showing
-    /// (`aria-current="page"`), so a navigation bar can style its current entry.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub route: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -1104,6 +1099,36 @@ pub struct Button {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<ButtonAttr>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<Source>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+pub struct LinkAttr {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub class: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selector: Option<String>,
+    /// The address, written as `<a href>`. A path (`/chat`) is followed by the host runtime as a
+    /// page turn without a reload; anything else is left to the browser. The same value lets the
+    /// runtime mark the link whose path is the page now showing (`aria-current="page"`).
+    pub href: String,
+}
+
+/// A link: text that navigates (an `<a href>`), not a submit control. Contrast `button`, which
+/// carries no exit of its own and submits the enclosing loom; a link carries its destination and
+/// needs no loom. Its label rides `source` like any text node.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "ops", derive(AccreteOps))]
+#[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+pub struct Link {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attrs: Option<LinkAttr>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
 }
@@ -1419,6 +1444,7 @@ pub enum Accrete {
     /// is a block of its fields; the grid is what turns it into a row.
     entry(Entry),
     button(Button),
+    link(Link),
     image(Image),
     input(Input),
     picker(Picker),
