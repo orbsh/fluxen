@@ -48,7 +48,7 @@ failures:
 
 - The settings page draws thirteen colour controls with semantic labels, not palette hue labels.
 - Buttons default to the `primary` role; a borderless filled nav button is `primary` + `fill` +
-  `is-borderless`, and the page shell carries `pad-x-lg` and the navigation bar carries no padding.
+  `is-borderless`, and the navigation bar and the body container below it each carry `pad-x-lg`; the root shell has no padding.
 - `reflux.css` no longer needs the red/green border workaround or its own image `object-fit` guard;
   both live in `core.css` (`.is-border` uses the components; global `img` sets `object-fit: contain`).
 - A button exposes component-domain variables (`--button-bg`, `--button-fg`, `--button-border-*`,
