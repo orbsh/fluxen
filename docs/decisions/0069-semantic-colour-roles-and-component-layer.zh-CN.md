@@ -23,9 +23,11 @@ ADR 0055 用色相给六个调色板名字命名（`accent`／`primary`／`secon
    `--border-color`。青绿操作色挪到 `--primary`；浅黄高亮挪到 `--accent`。对比色显式给值，不靠
    `color-mix` 猜。二十个基础叶子是设置项，`--bg`／`--fg` 是成对模式端点。
 3. **派生值留在派生段。** `--surface`、`--muted-fg`、`--wash`、`--ring`、`--ink`、`--gloss`、
-   `--shadow-color`、`--shadow-ink`、`--border` 与五个字号台阶在第二段。`--border` 保留为便利写法，
-   但 `.is-border` 直接写宽／线型／颜色三个成分，局部改 `--border-color`（或 `--tone`）能到达它。
-   子树覆盖不会重算根上的派生值，所以 `.inverse` 直接写 `color: var(--bg); background-color: var(--fg)`。
+   `--shadow-color`、`--shadow-ink` 与五个字号台阶在第二段。`--surface` 直接混合成对的 `--bg`／`--fg`
+   （一次 `color-mix`，不再套外层 `light-dark()`）。没有 `--border` 简写：每个消费点自己拼
+   `--border-width`、`--border-style`、`--border-color`，所以局部改 `--border-color`（或 `--tone`）
+   能到达边。子树覆盖不会重算根上的派生值，所以 `.inverse` 直接写
+   `color: var(--bg); background-color: var(--fg)`。
 4. **涂色位与特质分开。** 角色通过 `.text`、`.is-border`、`.is-shadow`、`.fill`（背景加 `on-tone`）
    或 `.is-highlight:hover` 涂色。内边距（`pad-sm/md/lg/wide`）、边框（`is-border`／`is-borderless`）、
    阴影（`is-shadow`）、反转（`.inverse`）仍是单独的类，不塞进颜色角色。
@@ -41,5 +43,7 @@ ADR 0055 用色相给六个调色板名字命名（`accent`／`primary`／`secon
   本身加 `pad-lg` 特质。
 - `reflux.css` 不再需要角色边框兜底和图片 `object-fit` 兜底，两者都回到 `core.css`（`.is-border`
   直接读成分；全局 `img` 设 `object-fit: contain`）。
+- 按钮暴露组件域变量（`--button-bg`、`--button-fg`、`--button-border-*`、`--button-radius`），
+  缺省读语义角色；宿主可以只重画按钮，不必新造语义令牌。
 - `@layer options` 与 `@layer tokens` 不再是独立两层；宿主覆盖写在
   `@layer semantic { :root { … } }`。

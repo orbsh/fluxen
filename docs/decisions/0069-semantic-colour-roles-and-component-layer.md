@@ -28,10 +28,12 @@ failures:
    pale highlight moves to `--accent`. Contrast colours are explicit values, not mixed by guesswork.
    The twenty base leaves are settings; `--bg`/`--fg` are the paired mode endpoints.
 3. **Derived values stay derived.** `--surface`, `--muted-fg`, `--wash`, `--ring`, `--ink`,
-   `--gloss`, `--shadow-color`, `--shadow-ink`, `--border` and the five size steps live in the second
-   section. `--border` remains a convenience, but `.is-border` writes the three components directly so
-   a local `--border-color` (or `--tone`) reaches it. A subtree override does not recompute root
-   derivatives; `.inverse` therefore writes `color: var(--bg); background-color: var(--fg)` directly.
+   `--gloss`, `--shadow-color`, `--shadow-ink` and the five size steps live in the second section.
+   `--surface` mixes the paired `--bg`/`--fg` directly (one `color-mix`, no outer `light-dark()`).
+   There is no `--border` shorthand: every consumer composes `--border-width`, `--border-style` and
+   `--border-color` directly, so a local `--border-color` (or `--tone`) reaches the edge. A subtree
+   override does not recompute root derivatives; `.inverse` therefore writes
+   `color: var(--bg); background-color: var(--fg)` directly.
 4. **Paint positions and traits stay separate.** A role paints through `.text`, `.is-border`,
    `.is-shadow`, `.fill` (background + `on-tone`) or `.is-highlight:hover`. Padding (`pad-sm/md/lg/wide`),
    border (`is-border`/`is-borderless`), shadow (`is-shadow`) and inversion (`.inverse`) remain
@@ -49,5 +51,8 @@ failures:
   `is-borderless`, and the navigation bar adds the `pad-lg` trait.
 - `reflux.css` no longer needs the red/green border workaround or its own image `object-fit` guard;
   both live in `core.css` (`.is-border` uses the components; global `img` sets `object-fit: contain`).
+- A button exposes component-domain variables (`--button-bg`, `--button-fg`, `--button-border-*`,
+  `--button-radius`) that default to the semantic roles; a host can repaint a button without
+  inventing a new semantic token.
 - `@layer options` and `@layer tokens` no longer exist as separate layers; existing host overrides
   write to `@layer semantic { :root { … } }`.

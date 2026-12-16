@@ -146,11 +146,9 @@
            a theme override must land on the root/theme element, not on a subtree (a scoped
            component that flips colours writes properties, not these variables). */
 
-        /* The layer above the page: the same paper, one step toward the ink. */
-        --surface: light-dark(
-            color-mix(in oklab, var(--bg) 96%, var(--fg)),
-            color-mix(in oklab, var(--bg) 93%, var(--fg))
-        );
+        /* The layer above the page: the same paper, one step toward the ink. The mix reads the
+           paired endpoints directly, so its input follows the mode without a second light-dark(). */
+        --surface: color-mix(in oklab, var(--bg) 95%, var(--fg));
 
         /* Muted text and the pointer's washes are derived from the page pair so they follow
            both modes. Alpha rather than a second grey: a wash lands on whatever is under it. */
@@ -163,8 +161,6 @@
         --gloss: oklch(1 0 0);
         --shadow-color: var(--ink);
         --shadow-ink: oklch(from var(--shadow-color) l c h / 0.1);
-
-        --border: var(--border-width) var(--border-style) var(--border-color);
 
         /* The type scale, named once. */
         --size-sm: 0.6rem;
@@ -569,7 +565,7 @@
         background-color: var(--bg);
 
         &.bottom {
-            border-bottom: var(--border);
+            border-bottom: var(--border-width) var(--border-style) var(--border-color);
         }
     }
 
@@ -1561,7 +1557,7 @@
     figcaption {
         text-align: right;
         font-size: 0.8em;
-        border-bottom: var(--border);
+        border-bottom: var(--border-width) var(--border-style) var(--border-color);
         padding-bottom: 0.2rem;
     }
 
@@ -1652,7 +1648,7 @@
     }
 
     fieldset {
-        border: var(--border);
+        border: var(--border-width) var(--border-style) var(--border-color);
     }
 
     label,
@@ -1672,10 +1668,16 @@
         padding: 0.2rem 0.5rem;
         font-size: 1rem;
         font-weight: normal;
-        background: var(--bg);
-        color: var(--fg);
-        border: var(--border);
-        border-radius: var(--input-round);
+        --button-bg: var(--bg);
+        --button-fg: var(--fg);
+        --button-border-width: var(--border-width);
+        --button-border-style: var(--border-style);
+        --button-border-color: var(--border-color);
+        --button-radius: var(--input-round);
+        background: var(--button-bg);
+        color: var(--button-fg);
+        border: var(--button-border-width) var(--button-border-style) var(--button-border-color);
+        border-radius: var(--button-radius);
         cursor: pointer;
     }
 
@@ -1704,7 +1706,7 @@
         font-size: 1rem;
         color: var(--fg);
         background-color: var(--bg);
-        border: var(--border);
+        border: var(--border-width) var(--border-style) var(--border-color);
         border-radius: var(--input-round);
         font-family: Helvetica, Arial, sans-serif;
     }
@@ -1765,7 +1767,7 @@
     textarea {
         margin: 0 0 0 0;
         border: none;
-        border: var(--border);
+        border: var(--border-width) var(--border-style) var(--border-color);
         border-radius: 4px;
         outline: none;
         background-color: transparent;
@@ -1829,9 +1831,8 @@
    stays, so the box does not move a pixel). Colours are not touched at all: `--fg` is
    `light-dark()`, so ink on paper and chalk on a blackboard follow on their own.
 
-   This block has to be in `utilities`: `.is-border`'s `border: var(--border)` is declared
-   there, and layer order decides before specificity — in `components` even a more specific
-   selector would lose. */
+   This block has to be in `utilities`: `.is-border` is declared there, and layer order decides
+   before specificity — in `components` even a more specific selector would lose. */
 @layer utilities {
     [data-sketch="true"] {
         --round: 0;

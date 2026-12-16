@@ -51,7 +51,7 @@ What the skin changes in CSS, and only that, in `core.css` — a skin is core's 
 
 `is-card` is the one effect that carries inner space, and the one that the skin answers with a different tool rather than with nothing: in normal mode a card is a shade above the page (`--surface`) and no rule, because a rule would say the same thing twice; under the skin that shade is the page's own, so the pen draws the edge instead. That is why a card is drawn although it declares no border — and why it has to be in the skin's `position: relative` list like `.is-border`: the layer is absolute, and without a positioned host three cards came out as one long rule across the width of the page (measured). A host that wants a rule in normal mode too says `is-border` on the same box, and both skins agree.
 
-It has to be the `utilities` layer, and that is not a style preference: `.is-border`'s `border: var(--border)` is declared there (core.css:957), and layer order decides before specificity — the same rules written into `components` would lose however specific the selector got.
+It has to be the `utilities` layer, and that is not a style preference: `.is-border` is declared there, and layer order decides before specificity — the same rules written into `components` would lose however specific the selector got.
 
 ## 4. A sketched border is drawn from geometry
 

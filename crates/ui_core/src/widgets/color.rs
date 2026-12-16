@@ -92,7 +92,7 @@ fn chip_style(has_value: bool, light: f64, chroma: f64, hue: f64) -> String {
     if has_value {
         format!("{base} background: {};", literal(light, chroma, hue))
     } else {
-        format!("{base} box-shadow: inset 0 0 0 1px var(--border);")
+        format!("{base} box-shadow: inset 0 0 0 1px var(--border-width) var(--border-style) var(--border-color);")
     }
 }
 

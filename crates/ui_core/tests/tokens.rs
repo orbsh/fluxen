@@ -246,8 +246,8 @@ fn a_semantic_base_is_a_leaf_a_host_can_swap() {
     }
     assert_eq!(
         derived_names.len(),
-        14,
-        "the derived section keeps eleven colour/line tokens and the five-step type scale: {:?}",
+        13,
+        "the derived section keeps eight colour/shadow tokens and the five-step type scale: {:?}",
         derived_names
     );
 }
