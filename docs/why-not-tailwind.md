@@ -22,7 +22,7 @@ Tailwind's vocabulary is produced by a preprocessor: the build scans template st
 
 Zero build is only possible because the browser absorbed the jobs a build step and a runtime script used to do. Every feature below is here for one reason: to derive a value at runtime from a single source, instead of enumerating it at build time.
 
-Custom properties are the theming mechanism. A token is defined once and read everywhere; a preprocessor variable is substituted at build time, so a host could not override it afterwards. The thirteen knobs (§4) work because of this, not in spite of it.
+Custom properties are the theming mechanism. A token is defined once and read everywhere; a preprocessor variable is substituted at build time, so a host could not override it afterwards. The twenty-seven knobs (§4) work because of this, not in spite of it.
 
 `color-mix()` and `oklch(from …)` derive the rest from them: surfaces, the hover wash, shadows and focus rings are computed, not listed. A skin is a few values, not a palette.
 
@@ -38,11 +38,13 @@ The common thread: variables, nesting, colour functions, theme pairs — each wa
 
 That is the sharpest way to state the position. A framework that still needs a preprocessor is not evidence that CSS is insufficient — CSS grew the feature. It is evidence that the framework has not moved off its workaround; and where the workaround was never needed, it is the chooser's failure too. The failure is never CSS's.
 
-## 4. Thirteen knobs, not a palette
+## 4. Twenty-seven knobs in three blocks, not a palette
 
 Tailwind's freedom is the product: hundreds of scales, a colour for every step. For a whitelabel host that freedom is a liability — taking over the skin means overriding a vocabulary rather than a variable, and the result drifts from the original instead of replacing it.
 
-`core.css` exposes twenty-two semantic base options in `@layer semantic`: the text/background endpoints (`fg`/`bg`, paired `light-dark()` values by default), thirteen colour roles or contrast colours (`primary`/`on-primary`, `secondary`/`on-secondary`, `accent`/`on-accent`, `disabled`/`on-disabled`, `warn`/`on-warn`, `error`/`on-error`, `border-color`), four form knobs and three type/focus knobs; everything else (surface, muted text, wash, ring, borders, shadows, type steps) is computed from that base. There is no hue-named primitive layer: a host overrides semantic roles and the rest follows; it never chooses a colour per component.
+`core.css` exposes twenty-seven semantic base options in `@layer semantic`, in three blocks: **theme** (thirteen colour roles: `primary`/`on-primary`, `secondary`/`on-secondary`, `accent`/`on-accent`, `disabled`/`on-disabled`, `warn`/`on-warn`, `error`/`on-error`, `border-color`), **typography** (`fg`/`bg` as paired `light-dark()` endpoints, `font-size`, `font-family`, `line-height`, `indent`, `pad`), and **decoration** (`round`, `input-round`, `border-width`, `border-style`, `focus-width`, `shadow-opacity`, `blur`). Everything else — surface, muted text, wash, ring, shadow ink, whitespace steps and type steps — is computed from that base. There is no hue-named primitive layer: a host overrides semantic roles and the rest follows; it never chooses a colour per component.
+
+Spacing follows the same split. There is no `margin`: siblings are separated by the container's `gap` (flex/grid), centring is alignment, hit targets use minimum sizes, scroll containers use `scrollbar-gutter`. `padding` is typography's own trait (driven by `--pad`): media alone has none, media beside text shares the text wrapper's whitespace; a scroll container's own inset for shadows/focus rings belongs to the scroll trait. Tables are not a component — fluxen's accrete layer deleted the table family and data layouts use grid/tiles; when an accessible table is genuinely needed, emit Markdown instead.
 
 The knobs are also a runtime API, not a build-time theme. A custom property can be written by script, so a host's settings page changes `--primary` while the page is running and every derived surface follows on the next frame — no rebuild, and the choice can be per device. A theme compiled into CSS can only change by rebuilding it.
 
@@ -54,7 +56,7 @@ Here `color-scheme: light dark` and `light-dark()` make each token a pair at the
 
 ## 6. Layer order ends the specificity war
 
-Six layers, declared before the imports because order is decided by first appearance: `options` < `tokens` < `reset` < `components` < `utilities` < `custom`. A higher layer beats a lower one regardless of selector weight, so a utility needs no `!important` and no pile-up of classes to win.
+Five layers, declared before the imports because order is decided by first appearance: `semantic` < `reset` < `components` < `utilities` < `custom`. A higher layer beats a lower one regardless of selector weight, so a utility needs no `!important` and no pile-up of classes to win.
 
 Components are wrapped in `:where()`, so their specificity starts at zero. A host's `custom.css` overrides a component with a plain selector; it does not have to out-specify it.
 

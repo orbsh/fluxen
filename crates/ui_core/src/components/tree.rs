@@ -267,7 +267,7 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
     });
     let dragging: RwSignal<Option<String>> = ctx.owner.with(|| RwSignal::new(None));
 
-    let indent = attrs.indent.clone().unwrap_or_else(|| "1rem".to_string());
+    let indent = attrs.indent.clone().unwrap_or_else(|| "var(--indent, 1rem)".to_string());
     let check = attrs.check.clone();
     let draggable = attrs.draggable.unwrap_or(false);
     let deletable = attrs.deletable.unwrap_or(false);

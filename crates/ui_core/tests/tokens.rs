@@ -213,9 +213,9 @@ fn a_semantic_base_is_a_leaf_a_host_can_swap() {
     let option_names: Vec<&str> = base.iter().map(|(n, _)| n.as_str()).collect();
     assert_eq!(
         option_names.len(),
-        22,
-        "the semantic base states twenty-two settable leaves (thirteen colour roles or contrast \
-         colours, the --bg/--fg mode pair, four form knobs, three type/focus knobs); it has {}: {:?}",
+        27,
+        "the semantic base states twenty-seven settable leaves (thirteen theme colour roles, seven \
+         typography tokens including --bg/--fg, seven decoration tokens); it has {}: {:?}",
         option_names.len(),
         option_names
     );
@@ -242,8 +242,9 @@ fn a_semantic_base_is_a_leaf_a_host_can_swap() {
     }
     assert_eq!(
         derived_names.len(),
-        13,
-        "the derived section keeps eight colour/shadow tokens and the five-step type scale: {:?}",
+        16,
+        "the derived section keeps eight colour/shadow tokens, three whitespace steps and the \
+         five-step type scale: {:?}",
         derived_names
     );
 }

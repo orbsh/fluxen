@@ -75,6 +75,19 @@ fn every_variant_draws_what_its_name_says() {
 }
 
 #[test]
+fn the_reading_rhythm_comes_from_the_line_height_token() {
+    let text = block(CORE, ":where(.text) {");
+    assert!(text.contains("line-height: var(--line-height)"), "body text reads --line-height: {text}");
+    for (name, delta) in [("heading-1", "0.3"), ("heading-2", "0.25"), ("heading-3", "0.2")] {
+        let v = variant(&text, name);
+        assert!(
+            v.contains(&format!("line-height: calc(var(--line-height) - {delta})")),
+            "{name} derives its tighter leading from --line-height: {v}"
+        );
+    }
+}
+
+#[test]
 fn a_variant_writes_no_colour_of_its_own() {
     // A variant names an intent; the colour is the token layer's. A literal here would be a second
     // truth about the palette that `tests/tokens.rs` cannot see inside a nested block.
