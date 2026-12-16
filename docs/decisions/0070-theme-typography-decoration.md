@@ -42,7 +42,7 @@ strength or blur.
 ## Consequences
 
 - The settings page has three blocks: theme, typography and decoration. `--pad` drives `.box`,
-  `.is-card`, `pad-sm/md/lg/wide`; `--line-height` drives body text and tighter heading leading;
+  `.is-card`, `pad-x-sm/md/lg`、`pad-y-sm/md/lg`、`pad-wide`; `--line-height` drives body text and tighter heading leading;
   `--indent` drives tree and grouped-list indentation.
 - Media-only boxes can be padding-free; the old general "container padding" rule is retired.
 - The wiki (`css-without-a-framework`) and reflux/reSKILL design notes follow the same vocabulary.

@@ -9,7 +9,7 @@ data:
   # Collapsible region (ADR 0030): the inline cell of panel — the head is children[0], clicking it toggles,
   # the body is the children that follow. The old fold node has been removed.
   - attrs:
-      class: [box, pad-sm, text-sm, is-border, round, warn, is-pointer, is-highlight, is-ease]
+      class: [box, pad-x-sm, pad-y-sm, text-sm, is-border, round, warn, is-pointer, is-highlight, is-ease]
       place: inline
     children:
     - attrs: {class: [text, text-sm, hint]}

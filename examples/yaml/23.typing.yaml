@@ -12,7 +12,7 @@
   slot: chat
   data:
     type: frame
-    attrs: {class: [box, pad-sm, gap, gap-md]}
+    attrs: {class: [box, pad-x-sm, pad-y-sm, gap, gap-md]}
     children:
     - type: loom
       sink: {dest: search}

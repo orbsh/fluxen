@@ -29,7 +29,7 @@ ADR 0055 用色相给六个调色板名字命名（`accent`／`primary`／`secon
    能到达边。子树覆盖不会重算根上的派生值，所以 `.inverse` 直接写
    `color: var(--bg); background-color: var(--fg)`。
 4. **涂色位与特质分开。** 角色通过 `.text`、`.is-border`、`.is-shadow`、`.fill`（背景加 `on-tone`）
-   或 `.is-highlight:hover` 涂色。内边距（`pad-sm/md/lg/wide`）、边框（`is-border`／`is-borderless`）、
+   或 `.is-highlight:hover` 涂色。内边距（`pad-x-sm/md/lg`、`pad-y-sm/md/lg`、`pad-wide`）、边框（`is-border`／`is-borderless`）、
    阴影（`is-shadow`）、反转（`.inverse`）仍是单独的类，不塞进颜色角色。
 5. **测试守着边界。** `tests/tokens.rs` 读 `@layer semantic` 的两个 `:root` 段：基础段是二十七个设置项
    （叶子，或 `--bg`/`--fg` 用 `light-dark()` 成对值）；派生段与它不重名；语义层之外的规则
@@ -40,7 +40,7 @@ ADR 0055 用色相给六个调色板名字命名（`accent`／`primary`／`secon
 
 - 设置页画十三个带语义标签的颜色控件，不再用色相标签。
 - 按钮默认走 `primary` 角色；导航栏的无边框填充按钮是 `primary` + `fill` + `is-borderless`，导航栏
-  本身加 `pad-lg` 特质。
+  由页面 shell 带 `pad-x-lg`，导航栏本身无内边距。
 - `reflux.css` 不再需要角色边框兜底和图片 `object-fit` 兜底，两者都回到 `core.css`（`.is-border`
   直接读成分；全局 `img` 设 `object-fit: contain`）。
 - 按钮暴露组件域变量（`--button-bg`、`--button-fg`、`--button-border-*`、`--button-radius`），

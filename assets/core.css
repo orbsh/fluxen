@@ -1249,10 +1249,10 @@
        `crates/ui_core/tests/utilities.rs` holds the names to the values: a typo or a compression fails. */
 
     /* ---- Sizing: one prefix per dimension ----------------------------
-       `gap-*` is only gap, `pad-*` is only padding, `text-*` is only font-size. One `.md` used to
-       mean all three at once, and only took effect in combination with `flex` / `gap` / `box`, so nobody could say what they were measuring.
-       `pad-wide` takes over from `.wd`: it measures horizontal whitespace (1em 4em), not the next step on a scale,
-       which is why it is not called `pad-lg`. */
+       `gap-*` is only gap, `pad-x-*` / `pad-y-*` are only inline / block padding, `text-*` is only
+       font-size. One `.md` used to mean all three at once, and only took effect in combination
+       with `flex` / `gap` / `box`, so nobody could say what they were measuring. `pad-wide` is
+       the one prose escape that still names a vertical/horizontal pair. */
     .gap-sm {
         gap: 0.2rem;
     }
@@ -1278,21 +1278,37 @@
         grid-column: 1 / -1;
     }
 
-    .pad-sm {
-        padding: var(--pad-sm);
+    /* Padding is two axes: `.pad-x-*` pads left/right (inline), `.pad-y-*` pads top/bottom
+       (block). Sizes follow the same scale (`sm` is --pad-sm, `md` --pad-md, `lg` --pad). A
+       container that wants all four sides names both classes — one class never hides which
+       axis it changes. */
+    .pad-x-sm {
+        padding-inline: var(--pad-sm);
     }
 
-    .pad-md {
-        padding: var(--pad-md);
+    .pad-y-sm {
+        padding-block: var(--pad-sm);
     }
 
-    .pad-lg {
-        padding: var(--pad);
+    .pad-x-md {
+        padding-inline: var(--pad-md);
+    }
+
+    .pad-y-md {
+        padding-block: var(--pad-md);
+    }
+
+    .pad-x-lg {
+        padding-inline: var(--pad);
+    }
+
+    .pad-y-lg {
+        padding-block: var(--pad);
     }
 
     /* The typography escape: a prose block's measure is horizontal and its rhythm comes
-       from the flow, so this one pads the sides much wider than the ends on purpose.
-       Everywhere else a container pads four sides equally (`.box`, `.is-card`). */
+       from the flow, so this one still names a vertical/horizontal pair on purpose.
+       Everywhere else padding is named by axis and composed with the two axis classes. */
     .pad-wide {
         padding: var(--pad-wide);
     }

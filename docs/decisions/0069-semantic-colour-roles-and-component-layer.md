@@ -35,7 +35,7 @@ failures:
    override does not recompute root derivatives; `.inverse` therefore writes
    `color: var(--bg); background-color: var(--fg)` directly.
 4. **Paint positions and traits stay separate.** A role paints through `.text`, `.is-border`,
-   `.is-shadow`, `.fill` (background + `on-tone`) or `.is-highlight:hover`. Padding (`pad-sm/md/lg/wide`),
+   `.is-shadow`, `.fill` (background + `on-tone`) or `.is-highlight:hover`. Padding (`pad-x-sm/md/lg`, `pad-y-sm/md/lg`, `pad-wide`),
    border (`is-border`/`is-borderless`), shadow (`is-shadow`) and inversion (`.inverse`) remain
    separate classes, not part of the colour role.
 5. **Tests hold the boundary.** `tests/tokens.rs` reads the two `:root` blocks of `@layer semantic`:
@@ -48,7 +48,7 @@ failures:
 
 - The settings page draws thirteen colour controls with semantic labels, not palette hue labels.
 - Buttons default to the `primary` role; a borderless filled nav button is `primary` + `fill` +
-  `is-borderless`, and the navigation bar adds the `pad-lg` trait.
+  `is-borderless`, and the page shell carries `pad-x-lg` and the navigation bar carries no padding.
 - `reflux.css` no longer needs the red/green border workaround or its own image `object-fit` guard;
   both live in `core.css` (`.is-border` uses the components; global `img` sets `object-fit: contain`).
 - A button exposes component-domain variables (`--button-bg`, `--button-fg`, `--button-border-*`,

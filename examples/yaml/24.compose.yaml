@@ -15,7 +15,7 @@
   slot: chat
   data:
     type: frame
-    attrs: {class: [box, pad-sm, gap]}
+    attrs: {class: [box, pad-x-sm, pad-y-sm, gap]}
     children:
     - type: loom
       tag: q
@@ -40,7 +40,7 @@
             emit: {debounce: 250}
             placeholder: {default: 搜索}
           - type: frame
-            attrs: {class: [box, is-border, round, is-shadow, pad-sm]}
+            attrs: {class: [box, is-border, round, is-shadow, pad-x-sm, pad-y-sm]}
             children:
             - type: picker
               tag: pick

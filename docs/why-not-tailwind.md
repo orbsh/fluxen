@@ -10,7 +10,7 @@ Composition is the contract, not a convenience. A host that wants squarer cards 
 
 Modern CSS is what makes a composed vocabulary safe. Native nesting scopes a trait to the container that gives it meaning: the six flex knobs (`ac`, `ai`, `as`, `jc`, `ji`, `js`) and the direction subclasses (`col`, `rev`, `wrap`) are written inside `:where(.flex)`, so they take effect only when the container is a flex container; `.grid` comes after `.flex`, so a container carrying both reads as a grid. A class that means nothing on its own is not a mistake — its meaning is the container it is nested in, not a rule the page has to remember.
 
-That is also why the utility names are suffix-shaped rather than semantic: `gap-md` is only a gap, `pad-md` is only padding, `text-md` is only a font size. One prefix per dimension, so two classes read as one statement instead of a guess.
+That is also why the utility names are suffix-shaped rather than semantic: `gap-md` is only a gap, `pad-y-md` is only vertical padding (`.pad-x-*` is the other axis), `text-md` is only a font size. One prefix per dimension, so two classes read as one statement instead of a guess.
 
 ## 2. Zero build is a requirement
 
