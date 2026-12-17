@@ -27,9 +27,7 @@ could answer for it.
    runtime and cannot be spelled by a class — the settings preview writing `background: var(--<token>)`
    for whichever token it is showing. It carries a comment saying why. A literal geometry value is never
    a valid exception.
-4. **The producer names a variant, the host names classes.** A skill selects a token (`variant="card"`,
-   `variant="tool-row"`); the profile maps it to classes. A `style` map would reopen the free-class hole
-   the profile token lane deliberately closes.
+4. **The producer names traits as classes; the host may also name presets.** A skill writes semantic classes directly (`classes=` in reflux); a profile's `variant=` is an optional preset that expands to classes. A `style` map would reopen the arbitrary-declaration escape hatch.
 
 ## Consequences
 
