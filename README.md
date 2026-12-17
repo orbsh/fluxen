@@ -250,12 +250,12 @@ A `v*` tag runs the same script in CI (`.github/workflows/ui-release.yml`) and p
 
 - `manifest.json` — `entry.js` / `entry.wasm`, `page` (the entry document), plus sha256 and size for
   every file
-- the five files it names (`ui_leptos-<hash>.js`, `…_bg.wasm`, `assets/core.css`,
-  `assets/custom.css`, `index.html`)
-- `SHA256SUMS`, and `fluxen-ui-<tag>.tar.gz` (the same five plus the manifest)
+- the six files it names (`ui_leptos-<hash>.js`, `…_bg.wasm`, `assets/core.css`,
+  `assets/custom.css`, `index.html`, `fluxen-host.js`)
+- `SHA256SUMS`, and `fluxen-ui-<tag>.tar.gz` (the same six plus the manifest)
 
 Fetch by tag — e.g. `https://github.com/orbsh/fluxen/releases/download/v0.3.3/manifest.json` — copy
-the five files into your static root and `/` is a working page: the entry document mounts fluxen into
+the six files into your static root and `/` is a working page: the entry document mounts fluxen into
 `<div id="fluxen">` on its defaults (`path: /channel`, `codec: cbor`), so the host configures nothing.
 
 `index.html` is a DEFAULT, not the way in. The boot belongs to the host (ADR 0045): a host that

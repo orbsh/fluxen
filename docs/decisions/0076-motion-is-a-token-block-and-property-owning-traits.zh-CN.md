@@ -23,7 +23,7 @@
 - 语义基础段四块：主题 13、排版 7、装饰 7、动效 2；宿主设 `--motion-duration` / `--motion-easing` 即改变所有未单独覆盖的效果节奏。
 - 胶囊默认从 240ms 并到共享的 180ms（`--motion-duration`）；宿主类可用 `--pill-duration: 240ms` 恢复。
 - `examples/yaml/26.motion.yaml` 以普通类演示 lift、press、shimmer、pulse；`motion_traits.rs` 守门钉住令牌、特质、共用过渡列表和 reduced-motion 规则。
-- 发布包带新 CSS。reflux 设置页（`examples/{zh,en}/demo_settings.py` 与 `www/static/reflux.js` 的 `TOKENS`）和 reSKILL 的 settings 扩展仍把语义基础段分成 27 个叶子，并断言与 vendor 的 `core.css` 一致；vendor 新样式时需要在那边补 `motion-duration`／`motion-easing`（`DERIVED` 补 `motion-fast`／`motion-slow`，分第四组）。prism 没有 CSS 令牌设置表——它的 `ui::tokens()` 是 variant→class 预设表，不受影响；reflux 的 `profile.tokens` 同样是类预设，不是 CSS 变量。
+- 发布包（v0.5.3）带新 CSS。reflux 设置页（`examples/{zh,en}/demo_settings.py` 与 `www/static/reflux.js` 的 `TOKENS`）和 reSKILL 的 settings 扩展把语义基础段分成 29 个叶子、四组，新增 `duration`／`easing` 两种控件种类并把 `motion-fast`／`motion-slow` 列进 `DERIVED`；它们已 vendor v0.5.3 并断言与 `core.css` 一致。prism 没有 CSS 令牌设置表——它的 `ui::tokens()` 是 variant→class 预设表，不受影响；reflux 的 `profile.tokens` 同样是类预设，不是 CSS 变量。
 
 ## 明确不采用
 
