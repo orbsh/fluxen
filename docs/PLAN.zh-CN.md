@@ -105,6 +105,8 @@
 
 - [x] 78 — 发布 v0.5.3：aec2f50 打标签并由 CI 发布（2026-12-17T08:50:13Z）六文件包 `ui_leptos-a5adf2f197f0e6e2.js`（70,103 B）+ `ui_leptos-a5adf2f197f0e6e2_bg.wasm`（3,394,038 B）、`assets/core.css`（87,441 B）、`assets/custom.css`（6,914 B）、`index.html`（1,721 B）、`fluxen-host.js`（9,149 B），tarball 1,131,041 B，manifest.json／SHA256SUMS；release 正文已补 v0.5.2 以来的变更与产物清单。reflux fetch v0.5.3（`versions.json` rev `aec2f50`），`tools/vendor.py` 接受并忽略 `fluxen-host.js`（可选宿主库，和 fluxen 的 `index.html` 一样）；reflux 与 reSKILL 设置表已更新为 29 叶四组、新增 `duration`／`easing` 校验；gravitational-prism `FLUXEN_TAG` 默认 v0.5.0 → v0.5.3。验证：本地 `ui_dist.py --tag v0.5.3` + `sha256sum -c` 通过，CI `ui-release` 成功；reflux settings gate 14/14（动效字段浏览器探针：输入 `300` → `--motion-duration: 300ms`，`cubic-bezier(0.4, 0, 0.2, 1)` 到达 `--motion-easing`），reSKILL settings gate 6/6；— 2026-12-17
 
+- [x] 79 — 带标签控件携带 `children`（ADR 0077）：`upload`、`button`、`link` 增加 `children: Option<Vec<Accrete>>`；非空 children 通过共享的 `widgets::label_view` 渲染进可点击元素，`placeholder`（upload）与 `source`（button/link）保持字符串回退；`upload.source` 仍是文件记录值，永不接收树。reset 的 button、`.link`、`.upload-choose` 加 `gap: 0.35em` 供直接子节点（图标+文字）留隙。术语：内容容器（有区域的 `frame`、`tiles`、`tree`、`panel` body）不变，不改名“布局容器”；这三个控件是带标签控件，不是容器。验证：`cargo check -p ui-core --all-targets` 干净；`cargo test -p accrete --test serialize` 4 过（children 上线与缺席省略）；`cargo test -p stage --test examples` 2 过（`27.label-children.yaml`）；Chromium e2e :3102：link 文本 `↗link with children`（2 个元素子节点）、button `↑button with children`（1 个 frame 子节点）、upload 按钮 `⇪upload with children`（1 个 frame 子节点），20px 字号下计算 gap `7px` — 2026-12-17
+
 ## 审计（2026-12-01）
 
 全仓审计（门禁 + 缺陷扫描，四个只读审查员）后落地的东西，已全部关闭。逐条证据在 `~/.hermes/cache/scratch/fluxen-audit-20261201/`（`parent-findings.md`、`r1-protocol.md`、`r2-ui-core.md`）。

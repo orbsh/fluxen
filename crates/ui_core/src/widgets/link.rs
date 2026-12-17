@@ -1,3 +1,4 @@
+use super::label_view;
 use crate::Ctx;
 use crate::hooks::{use_common_css, use_source};
 use accrete::Link;
@@ -16,14 +17,16 @@ pub fn link_(accrete: Link, ctx: &Ctx) -> AnyView {
     let css = css.join(" ");
     let href = accrete.attrs.as_ref().map(|a| a.href.clone()).unwrap_or_default();
     let id = accrete.id.clone();
+    let children = accrete.children.clone();
 
     (move || -> AnyView {
         let ctx = ctx.clone();
-        let label = match use_source(&ctx, &accrete) {
+        let fallback = match use_source(&ctx, &accrete) {
             Some(Value::String(s)) => s,
             Some(v) => v.to_string(),
             None => String::new(),
         };
+        let label = label_view(&ctx, &children, fallback);
         let el = a().class(css.clone()).attr("href", href.clone()).child(label);
         match id.clone() {
             Some(id) => el.attr("id", id).into_any(),

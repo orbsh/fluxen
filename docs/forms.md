@@ -83,6 +83,8 @@ object store, anything), the renderer never sees an endpoint. While an upload is
 enclosing loom refuses to submit; a re-pick aborts the previous batch; a failure keeps the old value
 and prints the message. `reset: clear` writes the node's own empty (`null` / `[]`), not `{}`.
 
+**Label-bearing controls compose their label as nodes (ADR 0077).** `upload`, `button` and `link` take `children`; when present (non-empty) the nodes are rendered inside the clickable element — the `upload-choose` button, the `<button>`, the `<a>`. The string channel (`placeholder` on `upload`, `source` on `button`/`link`) remains the fallback when `children` is absent or empty. Icon plus text is a small composition, not a new attribute: `children: [{type: text, source: {default: "↑"}}, {type: text, source: {default: "Upload"}}]`, optionally inside a `frame` with `flex ac gap`. For a dynamic label, put a `frame` with `source` in `children`; `upload.source` stays the file record value and is never a tree. The label is a fragment of the control, not a content area (ADR 0077; `docs/data-areas.md`).
+
 ## Several behaviours, one control
 
 A text box that pops suggestions while you type and submits on Enter or a button is one component in most

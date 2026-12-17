@@ -3,6 +3,7 @@
 //! (endpoint, credentials, protocol). The value is one record `{name, size, type, value}` or a list
 //! of them with `multiple`; the bytes never appear on the uplink wire.
 
+use super::label_view;
 use crate::Ctx;
 use crate::ctx::{UploadCall, UploadCancel};
 use crate::hooks::{
@@ -387,12 +388,14 @@ pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
     let multi_attr = accrete.multiple;
 
     let placeholder = accrete.placeholder.clone();
+    let label_children = accrete.children.clone();
     let label_ctx = ctx.clone();
-    let label = move || {
-        value_of(&label_ctx, placeholder.as_ref(), true)
+    let label = move || -> AnyView {
+        let fallback = value_of(&label_ctx, placeholder.as_ref(), true)
             .and_then(|v| v.as_str().map(str::to_string))
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "Upload".to_owned())
+            .unwrap_or_else(|| "Upload".to_owned());
+        label_view(&label_ctx, &label_children, fallback)
     };
 
     let pick = ui.clone();

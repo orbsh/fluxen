@@ -1,3 +1,4 @@
+use super::label_view;
 use crate::Ctx;
 use crate::hooks::{busy, locked, nearest, submit, use_common_css, use_source};
 use crate::rough;
@@ -29,16 +30,18 @@ pub fn button_(accrete: Button, ctx: &Ctx) -> AnyView {
     use_common_css(&mut css, &accrete);
     let css = css.join(" ");
     let id = accrete.id.clone();
+    let children = accrete.children.clone();
 
     let ctx = ctx.clone();
     (move || -> AnyView {
         let ctx = ctx.clone();
         let loom = loom.clone();
-        let label = match use_source(&ctx, &accrete) {
+        let fallback = match use_source(&ctx, &accrete) {
             Some(Value::String(s)) => s,
             Some(v) => v.to_string(),
             None => "Ok".to_owned(),
         };
+        let label = label_view(&ctx, &children, fallback);
         let lock_loom = loom.clone();
         button()
             .class(css.clone())

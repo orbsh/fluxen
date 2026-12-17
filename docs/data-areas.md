@@ -11,6 +11,8 @@ A node can hold content in four places: `children` (the drawing's own content �
 
 `items` exists only on `tiles` and `tree` — the two containers that draw a list of rows. `source.default` matters for `addon`, `loom`'s fields, and value-bearing nodes (`text`, `image`); it is a value of the node's own kind, not a subtree — and on a container **in a layout** it is refused, because a container's default is its `children`.
 
+`children` is not only a container's area. **Label-bearing controls** (`upload`, `button`, `link`) also carry `children`, but there it is the label drawn inside the control's own element; `source` / `placeholder` stays the string fallback (ADR 0077). They are not content containers: they own no area, cast no list and take no `items`. The term "container" stays with the content-area nodes (`frame`, `tiles`, `tree`, and `panel`'s body); it is not renamed to "layout container" because `frame` is the data area, `tiles`/`tree` are list views and `panel` is an overlay. `children` means "this node's content": an area default on a container, the label on a label-bearing control.
+
 ## One owner (ADR 0067)
 
 The three content containers no longer carry a merge policy: `attrs.mode` is gone, and the relation between a drawing's default and the world's rows is carried by the verb, not by a field. A default's semantics follow the slot's kind (ADR 0067):

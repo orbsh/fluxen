@@ -8,7 +8,7 @@
 
 ## 决定
 
-1. **`upload` 是一个字段节点。** 新 Accrete 变体 `upload`，与 `input`/`picker` 共用字段契约（ADR 0032）：携带 `tag`，没有自己的出口，值由外层 loom 收集、打包、reset 和计数。形状：`{id?, tag?, attrs?, source?, placeholder?, accept?, multiple?}`。`accept` 只是浏览器选择器提示，实际约束归宿主/服务端。
+1. **`upload` 是一个字段节点。** 新 Accrete 变体 `upload`，与 `input`/`picker` 共用字段契约（ADR 0032）：携带 `tag`，没有自己的出口，值由外层 loom 收集、打包、reset 和计数。形状：`{id?, tag?, attrs?, source?, placeholder?, accept?, multiple?, children?}`。`accept` 只是浏览器选择器提示，实际约束归宿主/服务端。`children` 是选择按钮的标签内容（ADR 0077）；`placeholder` 是字符串回退。
 2. **值是记录信封；字节永不上线。** 单文件是 `{name, size?, type?, value?}`，空为 `null`；`multiple: true` 时是记录数组（空为 `[]`）。`name`/`size`/`type` 来自浏览器的 `File`；`value` 是宿主钩子返回的 JSON（例如 `{key}` 或 `{id, url}`），对渲染器不透明。服务端把同一条记录写回 `source.default` 即可预填；渲染器里没有任何转换器。
 3. **字节走 `hooks.upload`，一个按 mount 提供的宿主回调。** 页面在 `mount(el, { hooks: { upload } })` 里提供 `upload(file, { id, signal, onProgress }) => Promise<any>`：
    - `file` 是浏览器 `File`；`id` 是 upload 节点的 id，用于分流；`signal` 是 `AbortSignal`（重新选择、移除、reset、卸载时 abort）；`onProgress(loaded, total)` 报字节，`total = 0` 表示未知。

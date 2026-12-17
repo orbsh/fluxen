@@ -1101,6 +1101,10 @@ pub struct Button {
     pub attrs: Option<ButtonAttr>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
+    /// The button's label content, composed as nodes; `source` is the string fallback when absent
+    /// (ADR 0077).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub children: Option<Vec<Accrete>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -1131,6 +1135,10 @@ pub struct Link {
     pub attrs: Option<LinkAttr>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
+    /// The link's label content, composed as nodes; `source` is the string fallback when absent
+    /// (ADR 0077).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub children: Option<Vec<Accrete>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -1240,6 +1248,10 @@ pub struct Upload {
     /// Several files at once: the field value is a list of records rather than one record.
     #[serde(default, skip_serializing_if = "is_false")]
     pub multiple: bool,
+    /// The choose button's label content, composed as nodes; `placeholder` is the string fallback
+    /// when absent (ADR 0077).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub children: Option<Vec<Accrete>>,
 }
 
 /// The shapes a `select` can take, all optional and all defaulting to the plain inline list (ADR 0049).

@@ -1,0 +1,53 @@
+# Label-bearing controls carry their label as `children` (ADR 0077):
+#   upload / button / link render composed nodes inside their clickable element;
+#   `placeholder` / `source` stays the string fallback when children are absent.
+# Here each label is an icon glyph plus text, and the upload button also keeps a fallback word.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    attrs: {class: [maximize, box, gap, pad-x-lg, pad-y-lg]}
+    children:
+    - type: text
+      attrs: {format: md}
+      source:
+        default: "**Label children** — link, button and upload buttons compose their labels from nodes."
+    - type: frame
+      attrs: {class: [flex, wrap, gap]}
+      children:
+      - type: link
+        attrs: {href: "#label-children", class: [is-hover-wash]}
+        children:
+        - type: text
+          attrs: {class: [muted]}
+          source: {default: "↗"}
+        - type: text
+          source: {default: link with children}
+      - type: loom
+        attrs: {submit: [button], selector: labelloom}
+        sink: {dest: probe.labels}
+        children:
+        - type: frame
+          attrs: {class: [flex, gap]}
+          children:
+          - type: button
+            children:
+            - type: frame
+              attrs: {class: [flex, ac, gap]}
+              children:
+              - type: text
+                source: {default: "↑"}
+              - type: text
+                source: {default: button with children}
+          - type: upload
+            tag: doc
+            accept: ".txt,.md"
+            placeholder: {default: fallback upload label}
+            children:
+            - type: frame
+              attrs: {class: [flex, ac, gap]}
+              children:
+              - type: text
+                source: {default: "⇪"}
+              - type: text
+                source: {default: upload with children}

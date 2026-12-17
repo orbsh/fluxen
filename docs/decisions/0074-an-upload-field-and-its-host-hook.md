@@ -16,7 +16,8 @@ the host provides the opinion).
 1. **`upload` is a field node.** A new Accrete variant `upload`, sharing the field contract with
    `input`/`picker` (ADR 0032): it carries a `tag`, has no exit of its own, and its value is collected,
    packed, reset and counted by the enclosing loom. Shape: `{id?, tag?, attrs?, source?, placeholder?,
-   accept?, multiple?}`. `accept` is a browser picker hint; enforcement is the host's/server's.
+   accept?, multiple?, children?}`. `accept` is a browser picker hint; enforcement is the host's/server's.
+   `children` is the choose button's label content (ADR 0077); `placeholder` is the string fallback.
 2. **The value is a record envelope; the bytes are never on the wire.** One file is
    `{name, size?, type?, value?}`, or `null` when empty; `multiple: true` makes the value a list of
    records (empty = `[]`). `name`/`size`/`type` come from the browser `File`; `value` is the host

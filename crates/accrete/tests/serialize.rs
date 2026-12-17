@@ -8,7 +8,7 @@
     clippy::panic_in_result_fn
 )]
 
-use accrete::{Button, Input};
+use accrete::{Button, Input, Link, Upload};
 use serde_json::json;
 
 #[test]
@@ -40,4 +40,30 @@ fn a_present_value_still_rides_the_wire() {
 fn the_sparse_forms_still_decode() {
     assert!(serde_json::from_value::<Button>(json!({})).is_ok());
     assert!(serde_json::from_value::<Input>(json!({})).is_ok());
+}
+
+#[test]
+fn label_controls_carry_children_and_omit_the_absent_field() {
+    let tree = json!([{"type": "text", "source": {"default": "label"}}]);
+    let button: Button = serde_json::from_value(json!({"children": tree})).unwrap();
+    let link: Link = serde_json::from_value(json!({"children": tree})).unwrap();
+    let upload: Upload = serde_json::from_value(json!({"children": tree})).unwrap();
+    assert_eq!(button.children.as_ref().map(Vec::len), Some(1));
+    assert_eq!(link.children.as_ref().map(Vec::len), Some(1));
+    assert_eq!(upload.children.as_ref().map(Vec::len), Some(1));
+    assert!(
+        !serde_json::to_string(&Button::default())
+            .unwrap()
+            .contains("children")
+    );
+    assert!(
+        !serde_json::to_string(&Link::default())
+            .unwrap()
+            .contains("children")
+    );
+    assert!(
+        !serde_json::to_string(&Upload::default())
+            .unwrap()
+            .contains("children")
+    );
 }

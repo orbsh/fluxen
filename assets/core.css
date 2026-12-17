@@ -1646,6 +1646,7 @@
         text-decoration: none;
         display: inline-flex;
         align-items: center;
+        gap: 0.35em;
         padding: 0.2rem 0.5rem;
         border-radius: var(--input-round);
         cursor: pointer;
@@ -2133,6 +2134,7 @@
         display: inline-flex;
         justify-content: center;
         align-items: center;
+        gap: 0.35em;
         padding: 0.2rem 0.5rem;
         font-size: 1rem;
         font-weight: normal;

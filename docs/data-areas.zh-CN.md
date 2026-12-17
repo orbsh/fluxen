@@ -11,6 +11,8 @@
 
 `items` 只出现在 `tiles` 与 `tree` 上——只有这两个容器画行列表。`source.default` 对 `addon`、`loom` 的字段、以及带值的节点（`text`、`image`）有意义；它是节点自己 kind 的值，不是一棵子树——容器上写在**布局里**会被拒，因为容器的默认值是它的 `children`。
 
+`children` 不只是容器的区域。**带标签的控件**（`upload`、`button`、`link`）也携带 `children`，但那里它是画在控件自己元素里的标签；`source` / `placeholder` 仍是字符串回退（ADR 0077）。它们不是内容容器：没有区域、不铸列表、不接受 `items`。“容器”一词仍指内容区域节点（`frame`、`tiles`、`tree` 以及 `panel` 的 body）；不改名成“布局容器”，因为 `frame` 是数据区、`tiles`/`tree` 是列表视图、`panel` 是浮层。`children` 的意思是“这个节点的内容”：容器上是区域的默认内容，带标签控件上是标签。
+
 ## 一个所有者（ADR 0067）
 
 三个内容容器不再带合并策略：`attrs.mode` 没了，图里的默认值与世界的行之间的关系由动词承担，不由字段承担。默认值的语义随槽的种类而定（ADR 0067）：
