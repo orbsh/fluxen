@@ -847,6 +847,9 @@
     :where(.picker.is-pill) {
         width: fit-content;
         max-width: 100%;
+        /* A host class overrides these two to tune the slide (the same pattern as `--hover-duration`). */
+        --pill-duration: 240ms;
+        --pill-easing: ease;
 
         .picker-pill {
             position: relative;
@@ -874,9 +877,9 @@
             background: var(--primary);
             transform: translateX(calc(var(--pill-at, 0) * 100%));
             transition:
-                transform 0.24s ease,
-                width 0.24s ease,
-                opacity 0.16s ease;
+                transform var(--pill-duration) var(--pill-easing),
+                width var(--pill-duration) var(--pill-easing),
+                opacity var(--pill-duration) var(--pill-easing);
             pointer-events: none;
         }
 
@@ -896,8 +899,8 @@
             cursor: pointer;
             white-space: nowrap;
             transition:
-                color 0.24s ease,
-                background-color 0.24s ease;
+                color var(--pill-duration) var(--pill-easing),
+                background-color var(--pill-duration) var(--pill-easing);
 
             &.selected {
                 color: var(--on-primary);
@@ -919,6 +922,13 @@
 
         .picker-pill-label {
             pointer-events: none;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        :where(.picker.is-pill) .picker-pill-thumb,
+        :where(.picker.is-pill) .picker-pill-seg {
+            transition-duration: 0.01ms;
         }
     }
 
