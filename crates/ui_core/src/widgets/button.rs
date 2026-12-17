@@ -25,7 +25,7 @@ pub fn button_(accrete: Button, ctx: &Ctx) -> AnyView {
 
     // The class list is the page's (ADR 0038 §4 recorded `button` ignoring `attrs.class` as the reason a
     // button could not be skinned; this is that one-line fix), with the pressing look as its default.
-    let mut css = vec!["button", "is-shadow", "primary", "is-hover-fade"];
+    let mut css = vec!["button", "is-shadow", "primary"];
     use_common_css(&mut css, &accrete);
     let css = css.join(" ");
     let id = accrete.id.clone();

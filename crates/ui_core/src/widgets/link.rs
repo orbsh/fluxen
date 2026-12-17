@@ -11,7 +11,7 @@ use serde_json::Value;
 /// any runtime still works as an ordinary anchor.
 pub fn link_(accrete: Link, ctx: &Ctx) -> AnyView {
     let ctx = ctx.clone();
-    let mut css = vec!["link", "is-hover-fade"];
+    let mut css = vec!["link"];
     use_common_css(&mut css, &accrete);
     let css = css.join(" ");
     let href = accrete.attrs.as_ref().map(|a| a.href.clone()).unwrap_or_default();

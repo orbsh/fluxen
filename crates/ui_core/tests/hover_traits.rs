@@ -13,6 +13,8 @@ fn hover_traits_exist_as_independent_effects() {
         "--hover-line-color: var(--tone);",
         "--hover-x: 50%;",
         "--hover-y: 50%;",
+        "--hover-color: color-mix(in oklch, var(--fg) 14%, var(--bg));",
+        "background-color: var(--hover-color);",
         "clip-path: circle(0% at var(--hover-x) var(--hover-y));",
         "clip-path: circle(150% at var(--hover-x) var(--hover-y));",
         "transition:",

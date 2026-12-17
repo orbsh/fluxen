@@ -1561,23 +1561,32 @@
         }
     }
 
-    /* Hover effects are traits of their own, not a generic animation class. Both draw from the
-       pointer's entry point through `--hover-x` / `--hover-y` (the renderer's delegated pointer
-       bridge keeps them on the element; absent = 50% 50%). The pseudo-element layer is revealed by
-       `clip-path` and faded through `opacity`; only those two properties transition. Duration,
-       easing and the wash colour are custom properties so a host class can tune them. */
+    /* Hover effects are traits of their own, not a generic animation class. The wash changes the
+       surface colour by revealing the new colour from the pointer's entry point through
+       `--hover-x` / `--hover-y` (the renderer's delegated pointer bridge keeps them on the
+       element; absent = 50% 50%): a solid colour layer clips in through `clip-path` from 0% to
+       150%. The line trait clips its four edge layers the same way. The fade trait transitions
+       the element's own background colour between the old and new colour. Duration, easing and
+       the new colour are custom properties so a host class can tune them. */
     .is-hover-wash,
-    .is-hover-line {
+    .is-hover-line,
+    .is-hover-fade {
         --hover-x: 50%;
         --hover-y: 50%;
         --hover-duration: 180ms;
         --hover-easing: ease;
     }
 
+    .link,
+    .button,
+    .is-hover-wash,
+    .is-hover-fade {
+        --hover-color: color-mix(in oklch, var(--fg) 14%, var(--bg));
+    }
+
     .is-hover-wash {
         position: relative;
         isolation: isolate;
-        --hover-wash-color: oklch(from currentColor calc(l + 0.08) c h / 0.32);
 
         &::before {
             content: "";
@@ -1586,21 +1595,13 @@
             z-index: -1;
             border-radius: inherit;
             pointer-events: none;
-            background: radial-gradient(
-                circle at var(--hover-x) var(--hover-y),
-                var(--hover-wash-color) 0%,
-                transparent 70%
-            );
-            opacity: 0;
+            background-color: var(--hover-color);
             clip-path: circle(0% at var(--hover-x) var(--hover-y));
-            transition:
-                opacity var(--hover-duration) var(--hover-easing),
-                clip-path var(--hover-duration) var(--hover-easing);
+            transition: clip-path var(--hover-duration) var(--hover-easing);
         }
 
         &:hover::before,
         &:focus-visible::before {
-            opacity: 1;
             clip-path: circle(150% at var(--hover-x) var(--hover-y));
         }
     }
@@ -1673,8 +1674,12 @@
         }
     }
 
-    /* The default text/hover micro-interaction: a short colour/opacity fade. It owns only the
-       transition; a host class can override the two variables. */
+    /* The default micro-interaction: fade the surface to the new colour instead of clipping it
+       in. Links and buttons inherit the transition; the explicit trait carries the hover target
+       and can be used on any node. A host class overrides the variables to customise both. */
+    .link,
+    .button,
+    .button.is-shadow,
     .is-hover-fade {
         --fade-duration: 180ms;
         --fade-easing: ease;
@@ -1688,6 +1693,26 @@
         @media (prefers-reduced-motion: reduce) {
             transition-duration: 0.01ms;
         }
+    }
+
+    .link:not(.is-hover-wash):not(.is-hover-line):hover,
+    .link:not(.is-hover-wash):not(.is-hover-line):focus-visible,
+    .button:not(.is-hover-wash):not(.is-hover-line):hover,
+    .button:not(.is-hover-wash):not(.is-hover-line):focus-visible,
+    .is-hover-fade:not(.is-hover-wash):not(.is-hover-line):hover,
+    .is-hover-fade:not(.is-hover-wash):not(.is-hover-line):focus-visible {
+        background-color: var(--hover-color);
+    }
+
+    /* A role has a tone; a hovered role surface gets the next lighter step of that same hue. */
+    .accent,
+    .primary,
+    .secondary,
+    .is-disabled,
+    .warn,
+    .error,
+    .tone-clear {
+        --hover-color: oklch(from var(--tone) calc(l + 0.08) c h);
     }
 
     .is-ease {
