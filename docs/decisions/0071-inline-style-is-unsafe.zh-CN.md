@@ -16,5 +16,6 @@
 ## 后果
 
 - reSKILL 的聊天视图改用网格墙（`rx-views` 网格轨道，非卡片项跨所有轨道）；工具行、头部分区、通知层、登录卡片、技能正文与设置色片都改为类令牌。search-products 技能的商品卡不再带 style。
+- fluxen 自己的示例也照同一条规则：`examples/yaml/{00.main,13.canvas.3dbrowser,16.canvas.splat,18.editor,20.forcegraph,21.forcegraph.addon}.yaml` 里的 addon 框从 `assets/custom.css` 的命名类取尺寸（`stage-fill`、`addon-model`、`addon-splat`、`addon-editor`、`addon-editor-short`、`addon-graph`），`examples/walkthrough.py` 用 `walkthrough-splat` / `walkthrough-model` / `walkthrough-editor`；`crates/stage/tests/examples.rs` 会在示例节点带 `attrs.style` 时失败。G2 图表 spec 里的 `style`（线宽、填充透明度）是模块载荷，不是节点 attrs，保留。
 - 商品墙实测：951 px 宽下五条 187 px 轨道，按钮全部 122 × 39 px，卡片上没有内联 `style` 属性。
 - 新的布局需求成为 `core.css` 特质（或宿主 CSS 类）；规则写进 `why-not-tailwind` 与 wiki。

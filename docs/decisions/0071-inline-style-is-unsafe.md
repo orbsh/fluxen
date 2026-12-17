@@ -36,6 +36,7 @@ could answer for it.
 - reSKILL's chat views use the grid wall (`rx-views` with grid tracks and `.rx-views > :not(.is-card)`
   spanning every track); its tool rows, header zones, notification layer, login card, skill body and
   settings swatch are class tokens. The search-products skill's product card carries no style.
+- Fluxen's own examples follow the same rule: the addon frames in `examples/yaml/{00.main,13.canvas.3dbrowser,16.canvas.splat,18.editor,20.forcegraph,21.forcegraph.addon}.yaml` take their sizes from named classes in `assets/custom.css` (`stage-fill`, `addon-model`, `addon-splat`, `addon-editor`, `addon-editor-short`, `addon-graph`), and `examples/walkthrough.py` uses `walkthrough-splat` / `walkthrough-model` / `walkthrough-editor`; `crates/stage/tests/examples.rs` fails if an example node carries `attrs.style`. G2 chart spec `style` (line width, fill opacity) is module payload, not node attrs, and stays.
 - Measured on the product wall: five 187 px tracks at 951 px, buttons all 122 × 39 px, no inline `style`
   attribute on the cards.
 - New layout needs become a trait in `core.css` (or a host CSS class); documentation states the rule in

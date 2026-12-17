@@ -15,7 +15,7 @@
     type: addon
     url: /assets/forcegraph/index.js
     attrs:
-      style: "width: 100%; height: 460px;"
+      class: addon-graph
     data: {slot: fg_data}
     updates: {slot: fg_updates}
     sink: {dest: forcegraph/select}

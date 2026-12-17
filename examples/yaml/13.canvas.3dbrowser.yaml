@@ -20,7 +20,7 @@
     type: addon
     url: /assets/3dbrowser/index.js
     attrs:
-      style: "width: 300px; height: 260px"
+      class: addon-model
     data: {slot: m3d_shoe}
 - action: append
   slot: chat
@@ -28,7 +28,7 @@
     type: addon
     url: /assets/3dbrowser/index.js
     attrs:
-      style: "width: 300px; height: 260px"
+      class: addon-model
     data: {slot: m3d_car}
 - action: set
   slot: m3d_shoe

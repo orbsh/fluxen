@@ -17,7 +17,7 @@
     type: addon
     url: /assets/editor/index.js
     attrs:
-      style: "width: 100%; height: 320px"
+      class: addon-editor
     data:
       default:
         code: |
@@ -31,7 +31,7 @@
     type: addon
     url: /assets/editor/index.js
     attrs:
-      style: "width: 100%; height: 240px"
+      class: addon-editor-short
     data: {slot: staged_code}
 # The payload shape in the slot is exactly the same as inline (the host takes the slot node's `source.default` and pushes it to the module as is).
 - action: set

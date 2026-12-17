@@ -68,7 +68,7 @@ fn addon_attrs_are_a_dynamic_bag() {
         "type": "addon",
         "url": "/assets/x.js",
         "tag": "canvas",
-        "attrs": { "class": "chart", "style": "height: 320px", "aria-label": "chart" },
+        "attrs": { "class": "chart", "aria-label": "chart" },
         "data": { "slot": "chart_data" },
         "updates": { "slot": "chart_updates" },
         "sink": { "dest": "chart/select" }

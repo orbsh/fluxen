@@ -21,7 +21,7 @@
     type: addon
     url: /assets/forcegraph/index.js
     attrs:
-      style: 'width: 100%; height: 460px;'
+      class: addon-graph
     options:
       # diameter = 2 × edge width; without node_size_px, the size is decided by this ratio alone.
       node_size_ratio: 2

@@ -18,7 +18,7 @@
     type: addon
     url: /assets/splatviewer/index.js
     attrs:
-      style: "width: 600px; height: 400px"
+      class: addon-splat
     data: {slot: splat_truck}
 - action: append
   slot: chat
@@ -26,7 +26,7 @@
     type: addon
     url: /assets/splatviewer/index.js
     attrs:
-      style: "width: 600px; height: 400px"
+      class: addon-splat
     data: {slot: splat_bonsai}
 - action: set
   slot: splat_truck

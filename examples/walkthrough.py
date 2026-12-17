@@ -129,16 +129,16 @@ EDITOR_URL = "/assets/editor/index.js"
 SHOE_URL = "/assets/3dbrowser/MaterialsVariantsShoe.glb"
 TRUCK_URL = "/assets/splatviewer/truck.ksplat"
 
-# The two model areas inside the box. The node carries the size, and an empty
-# data area takes no space (ADR 0012), so the area appears with its payload.
-SPLAT_SIZE = ("720px", "460px")
-SHOE_SIZE = ("640px", "420px")
+# The two model areas inside the box. The node carries the size through a named class in
+# custom.css, and an empty data area takes no space (ADR 0012), so the area appears with its payload.
+SPLAT_CLASS = "walkthrough-splat"
+SHOE_CLASS = "walkthrough-model"
 
 
 # The editor area (ADR 0016 + 0025). It is an addon — the same host as the model
-# areas — pointed at the editor module, with a definite size; its payload is
+# areas — pointed at the editor module, with a definite size through its class; its payload is
 # {code, lang} — "the code as a parameter".
-CODE_SIZE = ("100%", "280px")
+CODE_CLASS = "walkthrough-editor"
 PATCH_CODE = """pub fn render(nodes: &[Node]) -> Frame {
     // edit a couple of lines, press Ctrl/Cmd+S: the snippet and its language id go back up
     // the same uplink
@@ -387,11 +387,11 @@ def chart_band(children, grid, css_class=None):
     return {"type": "frame", "attrs": attrs, "children": children}
 
 
-def addon_node(url, slot, width, height, options=None):
+def addon_node(url, slot, css_class, options=None):
     node = {
         "type": "addon",
         "url": url,
-        "attrs": {"style": f"width: {width}; height: {height}"},
+        "attrs": {"class": css_class},
         "data": {"slot": slot},
     }
     # A module's private settings ride Addon.options (ADR 0017): the core moves bytes,
@@ -401,14 +401,14 @@ def addon_node(url, slot, width, height, options=None):
     return node
 
 
-def editor_node(node_id, slot, width, height):
+def editor_node(node_id, slot, css_class):
     """A code editor bound to a data slot (ADR 0016). It is the same `addon` host
     as the model areas, pointed at the editor module (ADR 0025); what the module
     renders is Monaco, and the payload is `{code, lang}`."""
     return {
         "type": "addon",
         "url": EDITOR_URL,
-        "attrs": {"style": f"width: {width}; height: {height}"},
+        "attrs": {"class": css_class},
         "data": {"slot": slot},
     }
 
@@ -438,11 +438,11 @@ def frame_message():
                 # tiles so it can be appended when its turn comes (empty = nothing)
                 {"type": "tiles", "source": {"slot": REVIEW}},
                 text_node(SAY_CAR),
-                addon_node(SPLAT_URL, CAR_SLOT, *SPLAT_SIZE),
+                addon_node(SPLAT_URL, CAR_SLOT, SPLAT_CLASS),
                 text_node(SAY_SHOE),
-                addon_node(THREED_URL, SHOE_SLOT, *SHOE_SIZE),
+                addon_node(THREED_URL, SHOE_SLOT, SHOE_CLASS),
                 text_node(SAY_PATCH),
-                editor_node("patch-editor", CODE_SLOT, *CODE_SIZE),
+                editor_node("patch-editor", CODE_SLOT, CODE_CLASS),
                 # The graph is NOT part of the stream any more (ADR 0018): it is
                 # the left column of the shell, fed by its own slot. The row ends
                 # with the sentence that explains it.

@@ -46,7 +46,20 @@
         display: none;
     }
 
-    /* Graph left, stream right: the relation graph lives on the left, the message stream on the right. When the width runs short the left side shrinks first —
+    /* Addon example sizes: a named class owns the box, never inline style (ADR 0071). */
+    .stage-fill { width: 100%; height: 100%; }
+    .addon-model { width: 300px; height: 260px; }
+    .addon-splat { width: 600px; height: 400px; }
+    .addon-editor { width: 100%; height: 320px; }
+    .addon-editor-short { width: 100%; height: 240px; }
+    .addon-graph { width: 100%; height: 460px; }
+
+    /* Walkthrough sizes (examples/walkthrough.py) */
+    .walkthrough-splat { width: 720px; height: 460px; }
+    .walkthrough-model { width: 640px; height: 420px; }
+    .walkthrough-editor { width: 100%; height: 280px; }
+
+    /* Graph left, stream right: the relation graph lives on the left and the message stream on the right. When the width runs short the left side shrinks first —
        the stream column carries a 620px basis and does not shrink, so the graph column absorbs all the compression;
        below 800px the graph is pressed down to 240px and stops shrinking, and only a narrower viewport lets the stream narrow itself. */
     .stage-graph {
