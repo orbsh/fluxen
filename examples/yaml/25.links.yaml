@@ -1,6 +1,7 @@
 # Link hover traits (ADR 0073):
-#   is-hover-wash   radial gradient computed from currentColor, faded through opacity
-#   is-hover-line   four edge layers grown through background-size; edge-* picks sides
+#   is-hover-wash   radial gradient computed from currentColor, revealed from the pointer entry point
+#   is-hover-line   four edge layers revealed from the pointer entry point; edge-* picks sides
+#   is-hover-fade   default short colour/opacity fade on links and buttons (customise with --fade-*)
 #   primary / accent / ... beside is-hover-line picks the line colour through --tone
 #
 # A plain link keeps the default underline hover. A link carrying either hover trait

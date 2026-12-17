@@ -1,24 +1,25 @@
 # 0073 — 悬停状态自成特质，动画跟着属性走
 
-状态：Accepted（2026-12-16）。扩展 ADR 0072（链接节点）与 ADR 0069（颜色角色）。
+状态：Accepted（2026-12-16；2026-12-17 修订：按指针起点展开的动画与默认淡入淡出特质）。扩展 ADR 0072（链接节点）与 ADR 0069（颜色角色）。
 
 ## 问题
 
-链接原本只有一条立即出现的悬停下划线。页面需要悬停背景浅染或悬停边框：浅染从链接自己的颜色算出来，边框可以选择主题角色和任意几条边。样式表里没有对应的特质，而它唯一的通用过渡类（`is-ease`，`transition: all 1s ease`）范围太宽、时长太长，不能当悬停效果的运动部分。把动画单独做成特质也说不通：`transition-property` 必须由拥有被动画属性的那个特质携带。
+链接原本只有一条立即出现的悬停下划线。页面需要悬停背景浅染或悬停边框：浅染从链接自己的颜色算出来，边框可以选择主题角色和任意几条边。样式表里没有对应的特质，而它唯一的通用过渡类（`is-ease`，`transition: all 1s ease`）范围太宽、时长太长，不能当悬停效果的运动部分。把动画单独做成特质也说不通：`transition-property` 必须由拥有被动画属性的那个特质携带。悬停效果还需要鼠标进入点来做径向展开，而纯 CSS 读不到指针位置。
 
 ## 决定
 
-1. **两个悬停效果特质，不设通用动画特质。** `.is-hover-wash` 在元素背后画径向渐变，`.is-hover-line` 在元素四周长边线。各自只过渡自己负责的一个属性（浅染过渡 `opacity`，边线过渡 `background-size`）；独立的运动特质被拒绝，因为它只能写 `transition: all` 或需要一份开放式的属性表，`is-ease` 保持原样。
-2. **浅染从 `currentColor` 算。** `::before` 画 `radial-gradient(circle at 50% 50%, color-mix(in oklch, currentColor 22%, transparent), transparent 70%)`，继承圆角、`pointer-events: none`，用透明度过渡淡入淡出。透明的混合对象保住当前色相，不会和白色平均成别的色。浅染不读令牌，跟着链接在自己底面上已有的颜色走。
-3. **边线是四个独立的边层。** `::after` 里四层线性渐变分别贴住四条边；`--edge-top`／`--edge-right`／`--edge-bottom`／`--edge-left` 默认 0，`:hover` 把每条边长经 `background-size` 从 0% 过渡到 100%。`.edge-all` 把四条都设为 1，`.edge-bottom` 只设底边，四个单独的 `.edge-top`／`.edge-right`／`.edge-bottom`／`.edge-left` 可以任意组合。修饰类只把某一位从 0 抬到 1，类名顺序不决定画面。水平边从左向右长，垂直边从上向下长。
-4. **边线颜色是角色或 `currentColor`。** 不带角色类时读 `currentColor`；与主题角色（`.primary`、`.secondary`、`.accent`、`.warn`、`.error`、`.is-disabled`、`.tone-clear`）同用时，现有角色规则写 `--hover-line-color: var(--tone)`；不增加颜色名。
+1. **两个悬停效果特质，不设通用动画特质。** `.is-hover-wash` 在元素背后画径向渐变，`.is-hover-line` 在元素四周画边线。两者都把伪元素层按指针起点用 `clip-path: circle(...)` 展开，再用 `opacity` 淡入淡出；只过渡这两个属性，所以不需要单独的运动特质，`is-ease` 保持原样。
+2. **浅染从 `currentColor` 算，并亮一号。** `::before` 在 `var(--hover-x) var(--hover-y)` 画径向渐变，中心色是 `oklch(from currentColor calc(l + 0.08) c h / 0.32)`，70% 处透明，继承圆角、`pointer-events: none`。渐变本身不插值；圆形裁剪从 0% 扩到 150%，同时透明度从 0 到 1。`--hover-wash-color`、`--hover-duration`、`--hover-easing` 让宿主类调整外观；默认 180ms ease。
+3. **边线是四个独立的边层。** `::after` 里四层线性渐变分别贴住四条边；`--edge-top`／`--edge-right`／`--edge-bottom`／`--edge-left` 由 `.edge-all`／`.edge-bottom`／`.edge-top`／`.edge-right`／`.edge-left` 从 0 抬到 1，这一层的 `clip-path` 按指针起点把这些边展示出来。修饰类只抬某一位，类名顺序不决定画面。边线颜色是 `currentColor`；与主题角色（`.primary`、`.secondary`、`.accent`、`.warn`、`.error`、`.is-disabled`、`.tone-clear`）同用时由 `--hover-line-color: var(--tone)` 给出。
+4. **指针起点是运行时变量契约。** 样式表把 `--hover-x`／`--hover-y` 默认设为 `50% 50%`。`ui_core::hover::watch_pointer(root)` 在挂载元素上装一对委托的 `pointerover`／`pointerdown` 监听，把相对最近 `.is-hover-wash, .is-hover-line` 元素的指针偏移（px）写进去。参考启动器在 `rough::watch_skin` 旁调用它；自写启动器的宿主也要调用，没有它时效果仍从中心工作。键盘 `:focus-visible` 走中心回退。
 5. **悬停特质替换默认下划线。** `.link` 不带这两个特质时保留下划线；`.link:is(.is-hover-wash, .is-hover-line):hover` 关闭 text-decoration，浅染或边线不会和下划线叠在一起。
-6. **不改线协议，也不改组件。** 特质是 `core.css` 的类；`link` 本来就透传 `attrs.class`，线形状不变。
+6. **默认淡入淡出微交互是一个带两个变量的特质。** `.is-hover-fade` 拥有 `color`、`background-color`、`border-color`、`box-shadow`、`opacity` 的过渡，由 `--fade-duration`（180ms）和 `--fade-easing`（ease）控制；`link` 和 `button` 渲染器默认加上它，宿主类覆盖这两个变量即可自定义。`prefers-reduced-motion: reduce` 下时长降到 0.01ms。
+7. **不改线协议。** 特质是 `core.css` 的类；`link` 与 `button` 本来就透传 `attrs.class`，线形状不变。
 
 ## 后果
 
-- 链接用普通类选择状态：`is-hover-wash`、`is-hover-line edge-all primary`、`is-hover-line edge-bottom primary`、`is-hover-line edge-top edge-left accent`，两者可同时使用。
-- 两个效果都是 `pointer-events: none` 的装饰层，不加节点、不引起布局变化；悬停仍是指针状态，触屏走原来的普通链接路径。
-- `examples/yaml/25.links.yaml` 展示默认链接、浅染、全框、底框、两条边以及两者组合。
-- 隐藏 `class` 的宿主（reflux 的 profile）要暴露这些特质需要自己的令牌或选项形状，本记录不决定。
-- 被拒绝的形状：通用 `is-animation` 特质（说不出属性名）、直接过渡 `background-image`（渐变不能可靠插值，用透明度淡入绕开）、四个伪元素（一个元素只有两个，一个 `::after` 里的四层渐变同样能独立控制四条边）。
+- 链接用普通类选择状态：`is-hover-wash`、`is-hover-line edge-all primary`、`is-hover-line edge-bottom primary`、`is-hover-line edge-top edge-left accent`，两者可同时使用。波纹从鼠标进入点展开；一个伪元素只呈现一个波纹，重复点击不会叠出多层。
+- 两个悬停效果都是 `pointer-events: none` 的装饰层，不加节点、不引起布局变化、没有与浏览器无关的状态；悬停仍是指针状态，触屏走普通路径，键盘焦点用中心回退。
+- `examples/yaml/25.links.yaml` 展示默认链接、浅染、全框、底框、两条边以及两者组合。G2 图表模块自己的 `style` 键仍是模块载荷，不是节点属性。
+- 隐藏 `class` 的宿主（reflux 的 profile）通过开放的 `classes=` 使用这些特质；`variant=` 只保留为可选预设。
+- 被拒绝的形状：通用 `is-animation` 特质（说不出属性名）、直接过渡 `background-image`（渐变不能可靠插值，用 `clip-path` + 透明度绕开）、四个伪元素（一个元素只有两个，一个 `::after` 里的四层渐变同样能独立控制四条边）。

@@ -95,6 +95,8 @@
 
 - [x] 74 — 示例节点不再写内联 style：`00.main.yaml`、`13.canvas.3dbrowser.yaml`、`16.canvas.splat.yaml`、`18.editor.yaml`、`20.forcegraph.yaml`、`21.forcegraph.addon.yaml` 的 addon 框从 `assets/custom.css` 的命名类取尺寸（`stage-fill`、`addon-model`、`addon-splat`、`addon-editor`、`addon-editor-short`、`addon-graph`）；`examples/walkthrough.py` 用 `walkthrough-splat` / `walkthrough-model` / `walkthrough-editor`；`crates/accrete/tests/addon_options.rs` 的动态属性袋只留 `class` 与 `aria-label`。G2 spec 的 `style` 是模块载荷，不是节点 attrs。`crates/stage/tests/examples.rs` 新增 `no_example_sets_inline_style_on_a_node`；`cargo test --workspace --offline` 全部目标通过（52 行结果，examples 2 个通过）— ADR 0071 — 2026-12-17
 
+- [x] 75 — 悬停效果从指针起点展开，并加默认淡入淡出特质：`.is-hover-wash` 在 `var(--hover-x) var(--hover-y)` 画径向渐变，中心色亮一号（`oklch(from currentColor calc(l + 0.08) c h / 0.32)`），由 `clip-path: circle(0% → 150%)` 和透明度展开；`.is-hover-line` 的四条边层用同一径向裁剪，保留 `.edge-*` 的边选择位；`ui_core::hover::watch_pointer` 在挂载根上装一对委托的 `pointerover`／`pointerdown` 监听，写入指针偏移；`--hover-duration`／`--hover-easing`／`--hover-wash-color` 可调，缺省回退 50% 50%。`.is-hover-fade` 拥有 color／background／border／box-shadow／opacity 过渡，由 `--fade-duration`／`--fade-easing` 控制，`link` 与 `button` 默认带上；reduced motion 下缩短。验证：`cargo test --workspace --offline` 全绿（hover_traits 钉住 clip-path 与变量），`cargo check -p ui-core --target wasm32-unknown-unknown --offline` 干净，Chromium 探针在 reSKILL 导航链上看到 pointerover 写 `--hover-x: 15px`，180ms 内 `clip-path` 0% → 150%、opacity 0 → 1，过渡属性为 `opacity, clip-path`，无控制台错误 — ADR 0073（修订）— 2026-12-17
+
 ## 审计（2026-12-01）
 
 全仓审计（门禁 + 缺陷扫描，四个只读审查员）后落地的东西，已全部关闭。逐条证据在 `~/.hermes/cache/scratch/fluxen-audit-20261201/`（`parent-findings.md`、`r1-protocol.md`、`r2-ui-core.md`）。

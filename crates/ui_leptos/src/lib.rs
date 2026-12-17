@@ -464,6 +464,7 @@ fn boot(
         // custom properties in step with `sketch` (ui_core's `rough`). One line here; a host that writes its own
         // boot calls the same function, or leaves it out and gets the stylesheet's flat fallback.
         ui_core::rough::watch_skin(&ctx, region.clone().unchecked_into());
+        ui_core::hover::watch_pointer(&region);
         *cell.borrow_mut() = Some(page_handle(ctx.clone()));
         // Reactive root: rebuilt only when the layout changes
         move || {
