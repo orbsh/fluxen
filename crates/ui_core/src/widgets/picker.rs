@@ -98,6 +98,21 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let is_locked = move || locked(locked_ctx.loom.as_ref()).then_some("");
 
     let layer = rough::drawn_border(&ctx, accrete.id.as_deref());
+    // ADR 0075: the pill is a shape of the menu — same candidates slot / options slot and the same
+    // single key, only the drawing is one horizontal capsule with a thumb that slides to the choice.
+    if attrs.pill.unwrap_or(false) {
+        let ctx_p = ctx.clone();
+        let accrete_p = accrete.clone();
+        let tag_p = tag.clone();
+        let css_pill = format!("{css} is-pill");
+        return div()
+            .class(css_pill)
+            .style("flex-direction: row; align-items: center;")
+            .attr("aria-disabled", is_locked.clone())
+            .child(move || pill_views(&ctx_p, &accrete_p, &tag_p, chosen, field))
+            .child(layer)
+            .into_any();
+    }
     let direction = if sideways {
         "flex-direction: row; align-items: center; gap: 4px;"
     } else {
@@ -940,19 +955,9 @@ fn switch_(accrete: Picker, ctx: &Ctx) -> AnyView {
     rough::field_host(&ctx, seed_of(&accrete), true, body)
 }
 
-/// The option rows as view nodes: all of them, or (for a folded select's face) only the chosen ones.
-#[allow(clippy::too_many_arguments)]
-fn row_views(
-    ctx: &Ctx,
-    accrete: &Picker,
-    tag: &Option<String>,
-    chosen: RwSignal<Vec<String>>,
-    field: Option<RwSignal<Value>>,
-    folded: bool,
-    multiple: bool,
-    open: RwSignal<bool>,
-    only_chosen: bool,
-) -> Vec<AnyView> {
+/// The option rows of a menu, from its two sources (ADR 0050 §three): a non-empty `candidates` list
+/// spelled in the frame wins; otherwise the `options` list slot supplies the rows.
+fn option_rows(ctx: &Ctx, accrete: &Picker) -> Arc<Vec<Arc<Accrete>>> {
     // Two sources for a menu's rows, and they are not merged (ADR 0050 §three): `candidates` is a word
     // list spelled in the frame and travels with it; the `options` slot is where rows come from data. A
     // frame that names its words means those words, so a non-empty list wins — otherwise the declared
@@ -981,11 +986,125 @@ fn row_views(
     // holds (ADR 0031 §1), `options` is the named second value that names the rows (ADR 0050 §three).
     // Reading `source` here was a bug: a page wrote rows into the slot it declared in `options` and
     // nothing ever arrived.
-    let option = if spelled.is_empty() {
+    if spelled.is_empty() {
         bind_list(ctx, accrete.options.as_ref()).unwrap_or_default()
     } else {
         spelled
-    };
+    }
+}
+
+/// The pill shape of a menu (ADR 0075): every option drawn as a segment on one horizontal track, the
+/// current one marked by a thumb that slides. The segments and the thumb are stable nodes whose
+/// classes/styles track `chosen`, so the movement is a CSS transition — not a rebuild per click.
+fn pill_views(
+    ctx: &Ctx,
+    accrete: &Picker,
+    tag: &Option<String>,
+    chosen: RwSignal<Vec<String>>,
+    field: Option<RwSignal<Value>>,
+) -> AnyView {
+    let option = option_rows(ctx, accrete);
+    let keys: Vec<String> = option
+        .iter()
+        .enumerate()
+        .map(|(idx, child)| child.get_id().clone().unwrap_or_else(|| idx.to_string()))
+        .collect();
+    if keys.is_empty() {
+        return div().class("picker-pill pill-empty").into_any();
+    }
+    let count = keys.len();
+    let thumb_keys = Arc::new(keys.clone());
+    let thumb = div().class("picker-pill-thumb").attr("style", move || {
+        let picked = chosen.get();
+        let at = picked
+            .first()
+            .and_then(|key| thumb_keys.iter().position(|k| k == key));
+        let count = thumb_keys.len().max(1);
+        let (idx, opacity) = match at {
+            Some(i) => (i, 1),
+            None => (0, 0),
+        };
+        format!("--pill-count: {count}; --pill-at: {idx}; opacity: {opacity};")
+    });
+    let mut segs: Vec<AnyView> = Vec::with_capacity(count);
+    for (idx, child) in option.iter().enumerate() {
+        let key = keys[idx].clone();
+        let ctx_click = ctx.clone();
+        let tag_click = tag.clone();
+        let key_click = key.clone();
+        let key_class = key.clone();
+        let key_pressed = key.clone();
+        let locked_ctx = ctx.clone();
+        let label = render_accrete(ctx, child.as_ref());
+        segs.push(
+            button()
+                .attr("type", "button")
+                .attr("role", "radio")
+                .attr("class", move || {
+                    let selected = chosen.get().iter().any(|k| k == &key_class);
+                    if selected {
+                        "picker-pill-seg selected"
+                    } else {
+                        "picker-pill-seg"
+                    }
+                })
+                .attr("aria-checked", move || {
+                    if chosen.get().iter().any(|k| k == &key_pressed) {
+                        "true"
+                    } else {
+                        "false"
+                    }
+                })
+                .attr("disabled", move || {
+                    locked(locked_ctx.loom.as_ref()).then_some("")
+                })
+                .on(ev::click, move |ev| {
+                    ev.stop_propagation();
+                    if locked(ctx_click.loom.as_ref()) {
+                        return;
+                    }
+                    let current = chosen.get_untracked();
+                    if current.len() == 1 && current[0] == key_click {
+                        return;
+                    }
+                    let next = vec![key_click.clone()];
+                    chosen.set(next.clone());
+                    if let Some(sig) = field {
+                        sig.set(pack(&next, false));
+                        field_changed(
+                            &ctx_click,
+                            ctx_click.loom.as_ref(),
+                            tag_click.as_deref().unwrap_or_default(),
+                            Some(accrete::Emit::IMMEDIATE),
+                        );
+                    }
+                })
+                .child(span().class("picker-pill-label").child(label))
+                .into_any(),
+        );
+    }
+    div()
+        .class("picker-pill")
+        .attr("role", "radiogroup")
+        .child(thumb)
+        .child(segs)
+        .into_any()
+}
+
+/// The option rows as view nodes: all of them, or (for a folded select's face) only the chosen ones.
+#[allow(clippy::too_many_arguments)]
+fn row_views(
+    ctx: &Ctx,
+    accrete: &Picker,
+    tag: &Option<String>,
+    chosen: RwSignal<Vec<String>>,
+    field: Option<RwSignal<Value>>,
+    folded: bool,
+    multiple: bool,
+    open: RwSignal<bool>,
+    only_chosen: bool,
+) -> Vec<AnyView> {
+    let option = option_rows(ctx, accrete);
     let picked = chosen.get();
     let mut out: Vec<AnyView> = Vec::new();
     for (idx, child) in option.iter().enumerate() {

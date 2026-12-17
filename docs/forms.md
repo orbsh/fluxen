@@ -48,7 +48,14 @@ cannot be written. `step: 0` reads back as continuous, because HTML rejects `ste
 merged. `labels` is the pairing itself: index 0 is `false`, index 1 is `true`, so "can't say it fully"
 is not a shape that exists.
 
-A number picker has three optional extras, and each one changes the control without changing the node:
+**A menu's shape is in `attrs` (ADR 0049, ADR 0075).** `expand` folds the rows behind the current
+choice, `dir` picks a column of rows or a `row` of buttons, `multiple` allows several keys, and
+`pill: true` draws the menu as one horizontal capsule with a sliding thumb (segmented control — a
+shape of the same menu, same candidates / options / single key, not a second kind). A pill is
+single-choice and always open: `pill` with `multiple`, `expand` or a column `dir` is refused at load
+(`pill_conflict`), as is `pill` on a non-menu kind.
+
+**A number picker has three optional extras, and each one changes the control without changing the node:**
 
     unit     the sign that stands for one step — given, the interval is drawn as notches (five stars)
              instead of a track; a ladder has to land on whole numbers, so its step is 1 unless stated

@@ -68,6 +68,9 @@ pub fn parse_yaml_to_frame(
         if let Some(msg) = flatten_conflict(&v) {
             return Err(crate::error::ParseError { msg });
         }
+        if let Some(msg) = pill_conflict(&v) {
+            return Err(crate::error::ParseError { msg });
+        }
     }
     let content = items;
     if content.is_empty() {
@@ -346,6 +349,75 @@ fn flatten_conflict(v: &serde_yaml::Value) -> Option<String> {
     }
 }
 
+/// A `picker`'s pill shape is a single-choice menu drawn as a capsule with a sliding thumb (ADR 0075).
+/// It cannot fold, cannot be multiple and cannot run as a column; refuse the contradictory combos at
+/// load instead of silently picking one meaning. Only a menu (kind absent or `text`) can be a pill.
+fn pill_conflict(v: &serde_yaml::Value) -> Option<String> {
+    match v {
+        serde_yaml::Value::Mapping(m) => {
+            if m.get("type").and_then(|t| t.as_str()) == Some("picker") {
+                let attrs = m.get("attrs");
+                let pill = attrs
+                    .and_then(|a| a.get("pill"))
+                    .and_then(|p| p.as_bool())
+                    .unwrap_or(false);
+                if pill {
+                    let kind = m.get("kind");
+                    let is_menu = match kind {
+                        None => true,
+                        Some(serde_yaml::Value::String(s)) => s == "text",
+                        Some(serde_yaml::Value::Mapping(km)) => {
+                            km.get("type").and_then(|t| t.as_str()) == Some("text")
+                        }
+                        _ => false,
+                    };
+                    if !is_menu {
+                        return Some(
+                            "picker pill conflict: `attrs.pill` is a shape of the menu (kind absent or \
+                             `kind: text` / `{type: text}`); a slider, switch or colour is another component"
+                                .into(),
+                        );
+                    }
+                    if attrs
+                        .and_then(|a| a.get("multiple"))
+                        .and_then(|b| b.as_bool())
+                        .unwrap_or(false)
+                    {
+                        return Some(
+                            "picker pill conflict: `attrs.multiple` conflicts with the single-choice pill \
+                             shape — one thumb cannot mark several choices; drop `multiple`"
+                                .into(),
+                        );
+                    }
+                    if attrs
+                        .and_then(|a| a.get("expand"))
+                        .and_then(|b| b.as_bool())
+                        .unwrap_or(false)
+                    {
+                        return Some(
+                            "picker pill conflict: `attrs.expand` conflicts with the pill shape — the capsule \
+                             shows every choice at once; drop `expand`"
+                                .into(),
+                        );
+                    }
+                    if let Some(dir) = attrs.and_then(|a| a.get("dir")).and_then(|d| d.as_str()) {
+                        if matches!(dir, "col" | "col-reverse") {
+                            return Some(
+                                "picker pill conflict: the pill track is horizontal; `attrs.dir: col` \
+                                 cannot apply — leave `dir` absent or use `row`"
+                                    .into(),
+                            );
+                        }
+                    }
+                }
+            }
+            m.iter().find_map(|(_, val)| pill_conflict(val))
+        }
+        serde_yaml::Value::Sequence(s) => s.iter().find_map(pill_conflict),
+        _ => None,
+    }
+}
+
 /// The keys a node contributes to a loom's scope on the YAML tree: a tagged input/picker is one
 /// key; a nested loom is its own `tag` or, when the enclosing loom pulls, its scope keys instead.
 fn flatten_keys(
@@ -409,12 +481,37 @@ fn push_key(name: String, seen: &mut Vec<String>, dups: &mut Vec<String>) {
 mod tests {
     use super::{
         container_source_default, dead_end_drop, flatten_conflict, header_without_fields,
-        illegal_channel, retired_header_rows, retired_stage, retired_template_body,
+        illegal_channel, pill_conflict, retired_header_rows, retired_stage, retired_template_body,
         stepper_without_window,
     };
 
     fn y(src: &str) -> serde_yaml::Value {
         serde_yaml::from_str(src).expect("yaml")
+    }
+
+    #[test]
+    fn a_pill_menu_refuses_the_shapes_that_contradict_it() {
+        let ok = y("type: picker\nattrs: {pill: true}\nkind: {type: text, candidates: [a, b]}\n");
+        assert!(pill_conflict(&ok).is_none());
+
+        let multi = y("type: picker\nattrs: {pill: true, multiple: true}\n");
+        let msg = pill_conflict(&multi).expect("multiple conflicts with pill");
+        assert!(msg.contains("multiple"), "{msg}");
+
+        let folded = y("type: picker\nattrs: {pill: true, expand: true}\n");
+        let msg = pill_conflict(&folded).expect("expand conflicts with pill");
+        assert!(msg.contains("expand"), "{msg}");
+
+        let column = y("type: picker\nattrs: {pill: true, dir: col}\n");
+        let msg = pill_conflict(&column).expect("column conflicts with pill");
+        assert!(msg.contains("dir"), "{msg}");
+
+        let boolean = y("type: picker\nattrs: {pill: true}\nkind: bool\n");
+        let msg = pill_conflict(&boolean).expect("a switch is not a menu pill");
+        assert!(msg.contains("menu"), "{msg}");
+
+        let plain = y("type: picker\nattrs: {multiple: true}\nkind: bool\n");
+        assert!(pill_conflict(&plain).is_none());
     }
 
     #[test]

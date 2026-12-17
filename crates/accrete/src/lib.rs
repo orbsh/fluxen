@@ -1242,7 +1242,9 @@ pub struct Upload {
     pub multiple: bool,
 }
 
-/// The three shapes a `select` can take, all optional and all defaulting to the plain inline list (ADR 0049).
+/// The shapes a `select` can take, all optional and all defaulting to the plain inline list (ADR 0049).
+/// ADR 0075 adds `pill`: the menu drawn as one horizontal capsule with a sliding thumb — a shape of
+/// the menu, not a second menu kind.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
@@ -1263,6 +1265,10 @@ pub struct PickerAttr {
     /// which is what the field then packs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub multiple: Option<bool>,
+    /// The menu as one horizontal capsule with a sliding thumb (`true`; ADR 0075). Single-choice,
+    /// always open: conflicts with `multiple` and `expand`, and with a column `dir` — refused at load.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pill: Option<bool>,
 }
 
 /// A picker (ADR 0031 §2): the field you cannot type into — a menu of option rows, one of which is the

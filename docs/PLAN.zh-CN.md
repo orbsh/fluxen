@@ -99,6 +99,8 @@
 
 - [x] 74 — `upload` 字段 + 宿主钩子 + 默认 JS 宿主库：新 Accrete 节点 `upload`（与 input/picker 并列的字段：`tag`、`source`、`placeholder`、`accept`、`multiple`；值是单条记录 `{name,size?,type?,value?}` 或列表；空为 `null`/`[]`，`Field.empty` 携带节点自己的空值，`reset: clear` 正确）；字节不走上行线，走按 mount 提供的 `hooks.upload(file, {id, signal, onProgress}) => Promise`（重新选择/移除/reset/卸载时 abort；上传中把祖先 loom 标 busy，submit 拒绝、按钮禁用；失败保留值并显示错误）；ui_leptos 桥接 await Promise 并用表+Closure+AbortController 传递进度/取消；发布包包含 `fluxen-host.js`（`ui_dist.py` 从 `crates/ui_leptos/host.js` 生成），导出 `mountFluxen` 与 `upload.multipart/raw/presigned/route`。验证：`cargo check --workspace --all-targets` 干净，`cargo test --workspace` 全绿，假钩子浏览器 e2e（进度、重选 abort、busy 阻止提交、打包值），host 适配器 node 测试，`ui_dist.py --no-build` 产出六文件 manifest 且 host 导入名已解析 — ADR 0074 — 2026-12-17
 
+- [x] 76 — `picker` 菜单增加胶囊形状：`attrs.pill: true` 把菜单（kind 缺席/`text`，candidates 或 `options` 槽）画成一条横向胶囊，等宽段加上跟 `chosen` 的 `.picker-pill-thumb`（`--pill-at` / `--pill-count`），用 CSS `transform` 过渡滑动；单选、常显，沿用单键打包/发送路径（`Emit::IMMEDIATE`）；点击已选中段是空操作；`stage/proto.rs` 的 `pill_conflict` 在加载期拒绝 `pill` 配 `multiple`、`expand`、纵向 `dir` 或非菜单 kind。不新增节点/kind/input。验证：`cargo test --workspace` 全绿，clippy 干净，`cargo test -p stage --lib` 14 个通过（新增 `a_pill_menu_refuses_the_shapes_that_contradict_it`），tokens 测试通过，Chromium 探针在 stage :3102：三段 `[auto, light, dark]`，缺省 `light` 选中且滑块 `--pill-at: 1` / `transform: translateX(63.78px)`，点 `dark` → 选中 `dark` / `--pill-at: 2` / `translateX(127.56px)` 且 `transition-property: transform,width,opacity`，再点当前段不产生第二条 outflow，非法 `pill + multiple` 帧 → HTTP 400 并带冲突消息 — ADR 0075 — 2026-12-17
+
 ## 审计（2026-12-01）
 
 全仓审计（门禁 + 缺陷扫描，四个只读审查员）后落地的东西，已全部关闭。逐条证据在 `~/.hermes/cache/scratch/fluxen-audit-20261201/`（`parent-findings.md`、`r1-protocol.md`、`r2-ui-core.md`）。
