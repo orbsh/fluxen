@@ -167,6 +167,17 @@ data: { type: text, source: {default: "hello"} }
 `emit` 或 `subscribe` 是 mount 错误——绝不静默回退到自带的 socket，那会让页面的 JS 与 wasm 各持一条彼此看不见的
 连接。
 
+### 上传：`hooks.upload` 与 `fluxen-host.js`
+
+`upload` 字段从不把字节放上行线（ADR 0074）。页面提供 `mount(el, { hooks: { upload: (file, { id,
+signal, onProgress }) => Promise } })`，回调负责协议、凭证和 endpoint（FormData POST 到应用框架、
+原始 PUT、S3 预签名 PUT 等），用 `onProgress` 报字节，遵守 `signal`（重新选择/移除/reset/卸载时
+abort），并 resolve 字段保存的 JSON 值。发布包附带 `fluxen-host.js`——与散列 glue/wasm 同放的零依赖
+ESM——导出 `mountFluxen` 与默认适配器 `upload.multipart`、`upload.raw`、`upload.presigned`、
+`upload.route`（进度、取消和错误文本已经处理）。消费者 import 它、传入 endpoint/签名配置，不必重写
+XHR 层；自定义 `hooks.upload` 函数始终是可用的逃生口。没有钩子时字段渲染为禁用并警告；缺少配置
+是调用处的错误，绝不是默认 endpoint。
+
 ## 4. boot，以及它为什么该独立成 crate
 
 `ui_leptos::mount(element, options)` 是唯一的 boot：页面自己指定挂载元素、把 `host` / `path` / `codec` /

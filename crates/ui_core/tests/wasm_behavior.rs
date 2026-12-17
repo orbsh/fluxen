@@ -159,6 +159,7 @@ async fn a_locked_loom_refuses_a_picker_row_click() {
         source: None,
         flatten: false,
         pulled: false,
+        busy: RwSignal::new(0),
     });
     let ctx = test_ctx(Some(loom));
 

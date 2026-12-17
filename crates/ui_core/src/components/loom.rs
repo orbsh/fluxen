@@ -1,6 +1,6 @@
 use crate::Ctx;
 use crate::ctx::render_children;
-use crate::hooks::{Field, LoomState, loom_key, node_id, refresh, use_common_css};
+use crate::hooks::{Field, LoomState, empty_like, loom_key, node_id, refresh, use_common_css};
 use crate::rough;
 use accrete::{Accrete, AccreteOps, Loom};
 use leptos::html::*;
@@ -13,6 +13,17 @@ fn field_default(node: &Accrete) -> Value {
     // The packing initial follows the node's own kind: an input's `InputKind`, or a picker's
     // `PickerKind` (ADR 0050 — the same node is the slider and the switch). A slider that
     // declared a number packs `null` when nothing is written; a switch packs `false`.
+    if let Accrete::upload(u) = node {
+        let empty = if u.multiple {
+            Value::Array(Vec::new())
+        } else {
+            Value::Null
+        };
+        return node
+            .get_source()
+            .and_then(|b| b.default.clone())
+            .unwrap_or(empty);
+    }
     let (is_number, is_bool) = match node {
         Accrete::input(i) => (
             i.kind.as_ref().is_some_and(|k| k.is_number()),
@@ -55,6 +66,7 @@ fn push_field(
     out: &mut Vec<Field>,
     name: String,
     initial: Value,
+    empty: Value,
     strict: bool,
     conflicts: &mut Vec<String>,
 ) {
@@ -64,7 +76,12 @@ fn push_field(
         }
         return;
     }
-    out.push(Field::new(name, RwSignal::new(initial.clone()), initial));
+    out.push(Field::with_empty(
+        name,
+        RwSignal::new(initial.clone()),
+        initial,
+        empty,
+    ));
 }
 
 /// What one loom packs: one key per tagged field, and one key per nested loom.
@@ -97,6 +114,7 @@ fn collect_scope(
                     out,
                     name,
                     Value::Object(serde_json::Map::new()),
+                    Value::Object(serde_json::Map::new()),
                     strict,
                     conflicts,
                 );
@@ -104,12 +122,27 @@ fn collect_scope(
         }
         Accrete::input(i) => {
             if let Some(tag) = i.tag.as_ref().filter(|t| !t.is_empty()) {
-                push_field(out, tag.clone(), field_default(node), strict, conflicts);
+                let initial = field_default(node);
+                let empty = empty_like(&initial);
+                push_field(out, tag.clone(), initial, empty, strict, conflicts);
             }
         }
         Accrete::picker(s) => {
             if let Some(tag) = s.tag.as_ref().filter(|t| !t.is_empty()) {
-                push_field(out, tag.clone(), field_default(node), strict, conflicts);
+                let initial = field_default(node);
+                let empty = empty_like(&initial);
+                push_field(out, tag.clone(), initial, empty, strict, conflicts);
+            }
+        }
+        Accrete::upload(u) => {
+            if let Some(tag) = u.tag.as_ref().filter(|t| !t.is_empty()) {
+                let initial = field_default(node);
+                let empty = if u.multiple {
+                    Value::Array(Vec::new())
+                } else {
+                    Value::Null
+                };
+                push_field(out, tag.clone(), initial, empty, strict, conflicts);
             }
         }
 
@@ -265,6 +298,7 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
         source: declared,
         flatten,
         pulled,
+        busy: RwSignal::new(0),
     });
     // A nested loom joins its parent's list, so a reset can travel down the tree a pack travels up.
     if let Some(p) = &parent {
@@ -449,6 +483,7 @@ mod tests {
             source: None,
             flatten: false,
             pulled: false,
+            busy: RwSignal::new(0),
         })
     }
 
@@ -546,6 +581,32 @@ mod tests {
             }]
         }));
         assert_eq!(two, vec!["q", "r"]);
+    }
+
+    #[test]
+    fn an_upload_field_is_collected_like_a_field_and_its_empty_is_null_or_a_list() {
+        use super::collect_scope;
+        let a: Accrete = serde_json::from_value(json!({
+            "type": "loom",
+            "children": [
+                {"type": "upload", "tag": "doc"},
+                {"type": "upload", "tag": "files", "multiple": true}
+            ]
+        }))
+        .expect("valid accrete");
+        let Accrete::loom(outer) = &a else {
+            panic!("expected loom")
+        };
+        let mut out = Vec::new();
+        let mut conflicts = Vec::new();
+        for c in outer.children.as_deref().unwrap_or_default() {
+            collect_scope(c, false, false, &mut out, &mut conflicts);
+        }
+        let doc = out.iter().find(|f| f.name == "doc").expect("doc field");
+        let files = out.iter().find(|f| f.name == "files").expect("files field");
+        assert_eq!(doc.empty, Value::Null);
+        assert_eq!(files.empty, json!([]));
+        assert_eq!(doc.initial, Value::Null);
     }
 
     #[test]

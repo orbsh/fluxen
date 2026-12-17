@@ -1,6 +1,6 @@
 # Forms: one value, several controls, one exit
 
-A form here is a `loom` around fields. A field is an `input` or a `picker` that carries a `tag`; the tag is
+A form here is a `loom` around fields. A field is an `input`, a `picker` or an `upload` that carries a `tag`; the tag is
 its name inside the loom and the key it packs under. A field has **no exit of its own** — no sink, no send
 on Enter, no clearing — because sending, clearing and counting are the loom's (ADR 0032). This document is
 the map of that node pair: what a field can be, where its value comes from, and what leaves.
@@ -63,7 +63,17 @@ What all of it packs follows one rule — **the field's kind shapes the empty va
 
     number (either node)   a number, or null when nothing was written
     bool   (either node)   false
+    upload                 null, or [] with `multiple`
     everything else        ""
+
+**`upload` is the third field node.** It picks files, shows per-file progress and error, and packs a
+reference — never the bytes. Its value is one record `{name, size?, type?, value?}` (`null` when
+empty), or a list of records with `multiple` (empty `[]`); `value` is whatever the host's
+`hooks.upload` function returned. The bytes are the host's business: `mount(el, { hooks: { upload:
+(file, { id, signal, onProgress }) => Promise } })` carries them (FormData POST, raw PUT, presigned
+object store, anything), the renderer never sees an endpoint. While an upload is in flight the
+enclosing loom refuses to submit; a re-pick aborts the previous batch; a failure keeps the old value
+and prints the message. `reset: clear` writes the node's own empty (`null` / `[]`), not `{}`.
 
 ## Several behaviours, one control
 

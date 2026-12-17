@@ -1211,6 +1211,37 @@ impl Input {
     }
 }
 
+/// An upload field: a tagged field whose value is a file reference (ADR 0074). Like any field it
+/// has no exit of its own — the enclosing loom packs its value and owns `submit`/`reset`/`sends`.
+/// The bytes never touch the wire: the host's upload hook carries them, the field holds the
+/// result `{name, size?, type?, value?}` (one record, or a list with `multiple`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "ops", derive(AccreteOps))]
+#[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[serde(deny_unknown_fields)]
+pub struct Upload {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// The field's name inside an enclosing loom (same rule as an input's `tag`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attrs: Option<ClassAttr>,
+    /// The current value (a record, or a list of records with `multiple`) and its prefill.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<Source>,
+    /// The button label (literal or slot). Absent = "Upload".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<Source>,
+    /// Browser hint for the file picker (`accept` attribute); enforcement belongs to the host.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accept: Option<String>,
+    /// Several files at once: the field value is a list of records rather than one record.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub multiple: bool,
+}
+
 /// The three shapes a `select` can take, all optional and all defaulting to the plain inline list (ADR 0049).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -1447,6 +1478,7 @@ pub enum Accrete {
     link(Link),
     image(Image),
     input(Input),
+    upload(Upload),
     picker(Picker),
     text(Text),
     /// A registered template by name (ADR 0006), spelled `stamp` since ADR 0034.

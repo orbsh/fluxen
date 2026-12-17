@@ -83,6 +83,23 @@ pub type DestRewriter = std::sync::Arc<dyn Fn(&str, Value) -> DestRewrite + Send
 /// One root observer: the `create` seam, called with the new layout.
 pub type RootObserver = std::sync::Arc<dyn Fn(&Accrete) + Send + Sync>;
 
+/// Upload progress: bytes moved and the total when known (`None` = unknown).
+pub type UploadProgress = std::sync::Arc<dyn Fn(u64, Option<u64>) + Send + Sync>;
+/// The upload finished: the host's JSON value, or the error text shown in the field.
+pub type UploadDone = std::sync::Arc<dyn Fn(Result<Value, String>) + Send + Sync>;
+/// Stop the in-flight upload (new pick, remove, reset, unmount).
+pub type UploadCancel = std::sync::Arc<dyn Fn() + Send + Sync>;
+/// What the host needs to run one upload (ADR 0074): the browser File, the node's id for routing,
+/// and the two callbacks. The renderer never learns the protocol, endpoint or credentials.
+pub struct UploadCall {
+    pub id: Option<String>,
+    pub progress: UploadProgress,
+    pub done: UploadDone,
+}
+/// The host's upload capability: hands one file to JS, returns the cancel handle.
+pub type UploadHook =
+    std::sync::Arc<dyn Fn(web_sys::File, UploadCall) -> UploadCancel + Send + Sync>;
+
 #[derive(Clone, Default)]
 pub struct Hooks {
     /// `(slot, callback)`: a value landed in that slot — `"*"` matches every name. Called AFTER the
@@ -94,6 +111,8 @@ pub struct Hooks {
     /// `(dest, callback)`: the uplink, before it is encoded. `None` leaves the payload as it is; a
     /// value replaces it. Synchronous by necessity — the frame cannot leave without the answer.
     pub dests: Vec<(String, DestRewriter)>,
+    /// `hooks.upload` (ADR 0074): absent = the upload field renders disabled and warns.
+    pub upload: Option<UploadHook>,
 }
 
 #[derive(Clone)]

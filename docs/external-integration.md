@@ -195,6 +195,19 @@ off, `{retry: false}` turns reconnection off, and both numbers plus the schedule
 key rejects the mount rather than being a knob that does nothing. A hook that is present but missing `emit` or `subscribe` is a mount error — never a silent fallback to our own socket, which would
 leave the page's JS and its wasm each holding a socket that the other cannot see.
 
+### Uploads: `hooks.upload` and `fluxen-host.js`
+
+`upload` fields never put bytes on the wire (ADR 0074). The page supplies `mount(el, { hooks: { upload:
+(file, { id, signal, onProgress }) => Promise } })`; the callback owns the protocol, credentials and
+endpoint (FormData POST to an app framework, raw PUT, a presigned S3 PUT, ...), reports bytes through
+`onProgress`, honours `signal` (aborted on re-pick/remove/reset/unmount) and resolves the JSON value the
+field stores. The release bundle ships `fluxen-host.js` — zero-dependency ESM beside the hashed glue and
+wasm — exporting `mountFluxen` and the default adapters `upload.multipart`, `upload.raw`,
+`upload.presigned` and `upload.route` (progress, abort and error text already handled). Consumers import
+it and pass endpoint/signer configuration instead of re-writing the XHR layer; a custom
+`hooks.upload` function is always accepted as the escape hatch. A missing hook renders the field
+disabled and warns; a missing configuration is an error at the call site, never a default endpoint.
+
 ## 4. The boot, and why it becomes its own crate
 
 `ui_leptos::mount(element, options)` is the only boot: the page names the element and passes `host` / `path` /

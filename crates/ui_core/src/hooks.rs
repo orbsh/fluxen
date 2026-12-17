@@ -179,6 +179,8 @@ pub struct Field {
     pub name: String,
     pub sig: RwSignal<Value>,
     pub initial: Value,
+    /// What `reset: clear` writes: the field's own empty, not re-derived from the current shape.
+    pub empty: Value,
     /// Bumped whenever a scheduled notification must be forgotten: a newer keystroke, a send, a reset.
     /// The timer that fires with an old generation does nothing — that is the whole cancellation story,
     /// and it costs no `clearTimeout` handles to keep alive.
@@ -190,10 +192,18 @@ pub struct Field {
 
 impl Field {
     pub fn new(name: String, sig: RwSignal<Value>, initial: Value) -> Self {
+        let empty = empty_like(&initial);
+        Self::with_empty(name, sig, initial, empty)
+    }
+
+    /// A field whose empty value is its own rule rather than its JSON shape — an upload record's
+    /// empty is `null` / `[]`, not `{}` (ADR 0074).
+    pub fn with_empty(name: String, sig: RwSignal<Value>, initial: Value, empty: Value) -> Self {
         Self {
             name,
             sig,
             initial,
+            empty,
             pending: RwSignal::new(0),
             last_fire: RwSignal::new(0.0),
         }
@@ -242,6 +252,9 @@ pub struct LoomState {
     /// This loom sits in a flattening parent's scope: its fields are shared with the parent's
     /// fields, and its own `tag` is not a key anywhere.
     pub pulled: bool,
+    /// In-flight uploads under this loom (ADR 0074): a loom with a busy upload refuses to submit,
+    /// so a click cannot send the value the upload is about to replace.
+    pub busy: RwSignal<u32>,
 }
 
 impl LoomState {
@@ -309,7 +322,7 @@ impl LoomState {
     fn reset_subtree(&self, mode: accrete::ResetMode) {
         for f in &self.fields {
             let next = match mode {
-                accrete::ResetMode::Clear => empty_like(&f.initial),
+                accrete::ResetMode::Clear => f.empty.clone(),
                 accrete::ResetMode::Default => f.initial.clone(),
                 accrete::ResetMode::Keep => f.sig.get_untracked(),
             };
@@ -358,6 +371,31 @@ pub fn locked(b: Option<&std::sync::Arc<LoomState>>) -> bool {
     lock_owner(b).is_some_and(|b| !b.unlimited() && b.remaining.get() <= 0)
 }
 
+/// An upload is in flight in this loom's scope: its send controls stay disabled and `submit` refuses.
+pub fn busy(b: Option<&std::sync::Arc<LoomState>>) -> bool {
+    b.is_some_and(|b| b.busy.get() > 0)
+}
+
+/// Mark every loom above an in-flight upload as busy (the upload's own loom and its ancestors,
+/// because an enclosing loom's pack includes the nested one).
+pub fn mark_busy(b: Option<&std::sync::Arc<LoomState>>) {
+    let mut cur = b.cloned();
+    while let Some(l) = cur {
+        l.busy.set(l.busy.get_untracked() + 1);
+        cur = l.parent.clone();
+    }
+}
+
+/// Release one busy mark taken by [`mark_busy`].
+pub fn unmark_busy(b: Option<&std::sync::Arc<LoomState>>) {
+    let mut cur = b.cloned();
+    while let Some(l) = cur {
+        let n = l.busy.get_untracked();
+        l.busy.set(n.saturating_sub(1));
+        cur = l.parent.clone();
+    }
+}
+
 /// The key a loom contributes to its parent's object: its `tag`, and only its `tag`. Tag is the name a node
 /// takes in the loom that packs it — the same rule a field follows (ADR 0032 §4). `id` is not a name: it is
 /// this submission's identity, and letting it double as a key would make the parent's shape move when someone
@@ -388,7 +426,7 @@ fn refresh_inner(b: &LoomState) {
 /// fields it claimed (ADR 0032). Refresh first so enclosing objects are current
 /// even when the outer loom never sends.
 pub fn submit(ctx: &Ctx, b: &std::sync::Arc<LoomState>) {
-    if locked(Some(b)) {
+    if locked(Some(b)) || b.busy.get_untracked() > 0 {
         return;
     }
     // This send *is* the flush: the fields already hold what is on screen (a keystroke writes them
@@ -590,6 +628,7 @@ mod tests {
                     source: None,
                     flatten: false,
                     pulled: false,
+                    busy: RwSignal::new(0),
                 })
             };
             let outer = loom(Some(1), Some("out"), None);

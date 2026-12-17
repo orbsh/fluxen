@@ -7,8 +7,10 @@
 
 What ships, and what deliberately does not:
 
-- **the five files** — the JS glue, its wasm, `assets/core.css`, `assets/custom.css`, and the
-  ENTRY DOCUMENT trunk emits beside them (`index.html`). The hashed names are trunk's and stay the
+- **the six files** — the JS glue, its wasm, `assets/core.css`, `assets/custom.css`, the
+  ENTRY DOCUMENT trunk emits beside them (`index.html`), and `fluxen-host.js` (the JS host
+  library, ADR 0074: stable-name ESM importing the hashed pair with the default upload
+  adapters). The hashed names are trunk's and stay the
   only names (a `fluxen.js` alias would be a second name for the same bytes, and another 2.4 MB in
   every release).
 
@@ -54,6 +56,10 @@ OUT = ROOT / "dist-release"
 CSS = ("assets/core.css", "assets/custom.css")
 # The name the entry document ships under: trunk's own, and a host's `/` is it.
 PAGE = "index.html"
+# The JS host library (ADR 0074): its source carries placeholders that this script fills with the
+# hashed glue/wasm names, and it ships under a stable name so a consumer can import it by path.
+HOST_SRC = ROOT / "crates" / "ui_leptos" / "host.js"
+HOST = "fluxen-host.js"
 
 
 def sh(*args: str, cwd: pathlib.Path = ROOT) -> str:
@@ -124,6 +130,16 @@ def tag_now() -> str:
         return "dev"
 
 
+def write_host(out: pathlib.Path) -> pathlib.Path:
+    js, wasm = entry_names(DIST)
+    text = HOST_SRC.read_text(encoding="utf-8")
+    text = text.replace("__FLUXEN_GLUE__", js).replace("__FLUXEN_WASM__", wasm)
+    out.mkdir(parents=True, exist_ok=True)
+    target = out / HOST
+    target.write_text(text, encoding="utf-8")
+    return target
+
+
 def write(out: pathlib.Path, files: list[tuple[str, pathlib.Path]], tag: str, rev: str) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     js, wasm = entry_names(DIST)
@@ -182,6 +198,8 @@ def main(argv: list[str] | None = None) -> int:
     rev = args.rev or sh("git", "rev-parse", "HEAD")
     files = sources(DIST)
     out = pathlib.Path(args.out)
+    host_path = write_host(out)
+    files = files + [(HOST, host_path)]
     manifest = write(out, files, tag, rev)
 
     print(f"\n[dist] {manifest['renderer']} {tag} ({rev[:12]}) → {out}")

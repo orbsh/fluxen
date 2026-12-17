@@ -1,5 +1,5 @@
 use crate::Ctx;
-use crate::hooks::{locked, nearest, submit, use_common_css, use_source};
+use crate::hooks::{busy, locked, nearest, submit, use_common_css, use_source};
 use crate::rough;
 use accrete::{Button, SubmitMode};
 use leptos::ev::click;
@@ -43,10 +43,9 @@ pub fn button_(accrete: Button, ctx: &Ctx) -> AnyView {
         button()
             .class(css.clone())
             .child(label)
-            .attr(
-                "disabled",
-                move || locked(Some(&lock_loom)).then_some(""),
-            )
+            .attr("disabled", move || {
+                (locked(Some(&lock_loom)) || busy(Some(&lock_loom))).then_some("")
+            })
             .child(rough::drawn_border(&ctx, id.as_deref()))
             .on(click, move |_| submit(&ctx, &loom))
             .into_any()

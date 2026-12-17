@@ -2312,3 +2312,62 @@
         content: none;
     }
 }
+
+@layer components {
+    .upload {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    .upload-files,
+    .upload-progresses {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .upload-file,
+    .upload-progress {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .upload-size {
+        opacity: 0.6;
+        font-size: 0.85em;
+        white-space: nowrap;
+    }
+
+    .upload-remove {
+        margin-left: auto;
+        background: none;
+        border: none;
+        color: inherit;
+        cursor: pointer;
+        padding: 0 4px;
+    }
+
+    .upload-track {
+        flex: 1;
+        height: 4px;
+        background: color-mix(in oklch, currentColor 15%, transparent);
+        border-radius: 2px;
+        overflow: hidden;
+    }
+
+    .upload-fill {
+        display: block;
+        height: 100%;
+        background: var(--primary);
+    }
+
+    .upload-error {
+        color: var(--error);
+        font-size: 0.85em;
+    }
+}

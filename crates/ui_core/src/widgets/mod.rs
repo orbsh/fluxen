@@ -6,6 +6,8 @@ pub mod image;
 pub use image::image_;
 pub mod input;
 pub use input::input_;
+pub mod upload;
+pub use upload::upload_;
 pub mod picker;
 pub use picker::picker_;
 pub mod color;

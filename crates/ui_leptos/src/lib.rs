@@ -75,7 +75,17 @@ pub fn start() {
         codec: Some(codec),
         ..Opts::default()
     });
-    if let Err(e) = boot(el, opts, None, Vec::new(), Vec::new(), None, None, None) {
+    if let Err(e) = boot(
+        el,
+        opts,
+        None,
+        Vec::new(),
+        Vec::new(),
+        None,
+        None,
+        None,
+        None,
+    ) {
         report(&e);
     }
 }
@@ -104,7 +114,21 @@ thread_local! {
         std::cell::RefCell::new(std::collections::HashMap::new());
     static CLOSE_HOOKS: std::cell::RefCell<std::collections::HashMap<u32, js_sys::Function>> =
         std::cell::RefCell::new(std::collections::HashMap::new());
+    static UPLOAD_HOOKS: std::cell::RefCell<std::collections::HashMap<u32, js_sys::Function>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+    static ABORT_CONTROLLERS: std::cell::RefCell<
+        std::collections::HashMap<u32, web_sys::AbortController>,
+    > = std::cell::RefCell::new(std::collections::HashMap::new());
     static NEXT_HOOK: std::cell::Cell<u32> = const { std::cell::Cell::new(1) };
+    static NEXT_ABORT: std::cell::Cell<u32> = const { std::cell::Cell::new(1) };
+}
+
+fn next_abort_id() -> u32 {
+    NEXT_ABORT.with(|n| {
+        let id = n.get();
+        n.set(id + 1);
+        id
+    })
 }
 
 fn next_hook_id() -> u32 {
@@ -186,6 +210,123 @@ fn create_observer(id: u32) -> std::sync::Arc<dyn Fn(&accrete::Accrete) + Send +
     })
 }
 
+/// One upload hook: `hooks.upload` runs in the page's JS (ADR 0074). The closure in `Ctx` holds
+/// only the table id; the `File` is handed to the function, `onProgress` / `signal` ride a plain
+/// options object, and the returned value (a Promise) is awaited here.
+fn upload_hook(id: u32) -> ui_core::ctx::UploadHook {
+    use wasm_bindgen::JsCast;
+    std::sync::Arc::new(move |file: web_sys::File, call: ui_core::ctx::UploadCall| {
+        let done = call.done.clone();
+        let Some(function) = UPLOAD_HOOKS.with(|t| t.borrow().get(&id).cloned()) else {
+            done(Err(
+                "fluxen: hooks.upload is not installed on this page".into()
+            ));
+            return std::sync::Arc::new(|| {}) as ui_core::ctx::UploadCancel;
+        };
+        let (abort_id, signal) = match web_sys::AbortController::new() {
+            Ok(controller) => {
+                let n = next_abort_id();
+                let signal = controller.signal();
+                ABORT_CONTROLLERS.with(|t| {
+                    t.borrow_mut().insert(n, controller);
+                });
+                (Some(n), Some(signal))
+            }
+            Err(e) => {
+                web_sys::console::warn_1(&JsValue::from_str(&format!(
+                    "fluxen: hooks.upload could not build an AbortController: {e:?}"
+                )));
+                (None, None)
+            }
+        };
+        let opts = js_sys::Object::new();
+        if let Some(node_id) = call.id.as_deref() {
+            let _ =
+                js_sys::Reflect::set(&opts, &JsValue::from_str("id"), &JsValue::from_str(node_id));
+        }
+        if let Some(signal) = signal.as_ref() {
+            let _ = js_sys::Reflect::set(&opts, &JsValue::from_str("signal"), signal.as_ref());
+        }
+        let progress_cb = call.progress.clone();
+        let on_progress =
+            Closure::<dyn FnMut(JsValue, JsValue)>::new(move |loaded: JsValue, total: JsValue| {
+                let loaded = loaded.as_f64().unwrap_or(0.0).max(0.0).round() as u64;
+                let total = total
+                    .as_f64()
+                    .filter(|t| *t > 0.0)
+                    .map(|t| t.round() as u64);
+                progress_cb(loaded, total);
+            });
+        let _ = js_sys::Reflect::set(
+            &opts,
+            &JsValue::from_str("onProgress"),
+            on_progress.as_ref().unchecked_ref(),
+        );
+        let file_value: &JsValue = file.as_ref();
+        let returned = match function.call2(&JsValue::NULL, file_value, opts.as_ref()) {
+            Ok(value) => value,
+            Err(e) => {
+                if let Some(n) = abort_id {
+                    ABORT_CONTROLLERS.with(|t| {
+                        t.borrow_mut().remove(&n);
+                    });
+                }
+                done(Err(js_message(&e)));
+                return std::sync::Arc::new(|| {}) as ui_core::ctx::UploadCancel;
+            }
+        };
+        let promise = js_sys::Promise::resolve(&returned);
+        leptos::task::spawn_local(async move {
+            let outcome = wasm_bindgen_futures::JsFuture::from(promise).await;
+            if let Some(n) = abort_id {
+                ABORT_CONTROLLERS.with(|t| {
+                    t.borrow_mut().remove(&n);
+                });
+            }
+            match outcome {
+                Ok(value) => {
+                    if value.is_undefined() || value.is_null() {
+                        done(Ok(serde_json::Value::Null));
+                    } else {
+                        let parsed = serde_wasm_bindgen::from_value::<serde_json::Value>(value)
+                            .map_err(|e| {
+                                format!("fluxen: hooks.upload returned a non-JSON value: {e}")
+                            });
+                        done(parsed);
+                    }
+                }
+                Err(e) => done(Err(js_message(&e))),
+            }
+            drop(on_progress);
+        });
+        if let Some(n) = abort_id {
+            std::sync::Arc::new(move || {
+                let controller = ABORT_CONTROLLERS.with(|t| t.borrow_mut().remove(&n));
+                if let Some(controller) = controller {
+                    controller.abort();
+                }
+            }) as ui_core::ctx::UploadCancel
+        } else {
+            std::sync::Arc::new(|| {}) as ui_core::ctx::UploadCancel
+        }
+    })
+}
+
+/// A JS error/throw as text for the field's error row.
+fn js_message(e: &JsValue) -> String {
+    use wasm_bindgen::JsCast;
+    if let Some(err) = e.dyn_ref::<js_sys::Error>() {
+        let message = String::from(err.message());
+        if !message.is_empty() {
+            return message;
+        }
+    }
+    if let Some(text) = e.as_string() {
+        return text;
+    }
+    format!("{e:?}")
+}
+
 /// One uplink rewriter: `None` leaves the payload, a value replaces it (ADR 0047 §5).
 fn dest_rewriter(id: u32) -> ui_core::ctx::DestRewriter {
     use ui_core::ctx::DestRewrite;
@@ -235,6 +376,7 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<JsValue, JsV
     let mut create: Option<u32> = None;
     let mut open: Option<u32> = None;
     let mut close: Option<u32> = None;
+    let mut upload: Option<u32> = None;
     if !options.is_undefined() && !options.is_null() {
         // A hook is a live object, not data: take it off first, then deserialize the rest, so an unknown key
         // or a mis-shaped value is still a loud refusal.
@@ -250,7 +392,7 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<JsValue, JsV
             && !found.is_undefined()
             && !found.is_null()
         {
-            (slots, dests, create, open, close) = collect_hooks(&found)?;
+            (slots, dests, create, open, close, upload) = collect_hooks(&found)?;
         }
         // Deserialize a copy without that key: `deny_unknown_fields` is the rule, and a key set to
         // `undefined` is still a key — the caller's object is not ours to rewrite either.
@@ -264,16 +406,18 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<JsValue, JsV
             })?);
     }
 
-    boot(el, opts, hook, slots, dests, create, open, close).map_err(|e| JsValue::from_str(&e))
+    boot(el, opts, hook, slots, dests, create, open, close, upload)
+        .map_err(|e| JsValue::from_str(&e))
 }
 
 /// What the returned handle is, for a page reading the generated `.d.ts`:
 /// `{ send(event: string, data: unknown): void }`.
 
-/// The ids a mount's hooks resolved to: slots, dests, then `create`/`open`/`close`.
+/// The ids a mount's hooks resolved to: slots, dests, then `create`/`open`/`close`/`upload`.
 type HookIds = (
     Vec<(String, u32)>,
     Vec<(String, u32)>,
+    Option<u32>,
     Option<u32>,
     Option<u32>,
     Option<u32>,
@@ -320,6 +464,11 @@ fn collect_hooks(hooks: &JsValue) -> Result<HookIds, JsValue> {
             t.borrow_mut().insert(id, f);
         })
     })?;
+    let upload = named("upload", &|id, f| {
+        UPLOAD_HOOKS.with(|t| {
+            t.borrow_mut().insert(id, f);
+        })
+    })?;
     for (key, into) in [("slots", &mut slots), ("dests", &mut dests)] {
         let Ok(found) = js_sys::Reflect::get(hooks, &JsValue::from_str(key)) else {
             continue;
@@ -351,7 +500,7 @@ fn collect_hooks(hooks: &JsValue) -> Result<HookIds, JsValue> {
             into.push((name, id));
         }
     }
-    Ok((slots, dests, create, open, close))
+    Ok((slots, dests, create, open, close, upload))
 }
 
 /// One boot for both entrances: resolve, open the socket, mount the root, publish the uplink handle.
@@ -366,6 +515,7 @@ fn boot(
     create: Option<u32>,
     open: Option<u32>,
     close: Option<u32>,
+    upload: Option<u32>,
 ) -> Result<JsValue, String> {
     // Mounting is a page-level operation; every step can fail (not in a browser, WS won't connect); these are
     // states the caller must surface, so they go through Result, no panic.
@@ -454,6 +604,9 @@ fn boot(
         }
         if let Some(id) = create {
             ctx.hooks.create = Some(create_observer(id));
+        }
+        if let Some(id) = upload {
+            ctx.hooks.upload = Some(upload_hook(id));
         }
         ctx.set_config_slot(boot.config.clone());
         // Mirror options onto THIS instance's root (ADR 0038 §3 as amended by docs/why-not-json-render.md §5): `skin` is sent down
