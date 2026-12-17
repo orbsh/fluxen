@@ -123,13 +123,14 @@
 
            A base value is a leaf or a light-dark pair: it never computes from another token,
            so replacing it whole cannot break a derivation. `tests/tokens.rs` holds the
-           section to that boundary. Base tokens fall into three blocks:
+           section to that boundary. Base tokens fall into four blocks:
 
              theme        colour roles: every fillable role has its `--on-*` foreground beside it
              typography   text/background colours, type metrics, and whitespace (`--pad`, `--indent`)
              decoration   shape, edge, shadow and blur; colours always come from theme/typography
+             motion       timing: the standard duration and easing every effect trait reads
 
-           All twenty-seven leaves are settings; `--bg`/`--fg` are a light-dark pair by default
+           All twenty-nine leaves are settings; `--bg`/`--fg` are a light-dark pair by default
            and are replaced as single values when a settings member is given. */
 
         /* ---- Theme: colour roles ---------------------------------------------- */
@@ -180,6 +181,14 @@
         --focus-width: max(2px, 0.15em);
         --shadow-opacity: 0.1;
         --blur: 10px;
+
+        /* ---- Motion: timing --------------------------------------------------- */
+        /* Duration and easing for effects, not a component's own face. A host swaps these two
+           leaves and every motion trait's default timing follows; one effect can still override
+           its own `--<effect>-duration` / `--<effect>-easing` on a class. Reduced motion stays a
+           media query, never a token — the OS preference cannot be overridden by a theme. */
+        --motion-duration: 180ms;
+        --motion-easing: ease;
     }
 
     :root {
@@ -215,6 +224,10 @@
         --size-lg: 1.6rem;
         --size-xl: 2rem;
         --size-xxl: 4rem;
+
+        /* Motion steps derived from the standard duration. */
+        --motion-fast: calc(var(--motion-duration) * 0.5);
+        --motion-slow: calc(var(--motion-duration) * 2);
     }
 }
 
@@ -847,9 +860,10 @@
     :where(.picker.is-pill) {
         width: fit-content;
         max-width: 100%;
-        /* A host class overrides these two to tune the slide (the same pattern as `--hover-duration`). */
-        --pill-duration: 240ms;
-        --pill-easing: ease;
+        /* A host class overrides these two to tune the slide; the defaults are the semantic motion
+           tokens (ADR 0076), so a theme's timing changes the capsule too. */
+        --pill-duration: var(--motion-duration);
+        --pill-easing: var(--motion-easing);
 
         .picker-pill {
             position: relative;
@@ -938,9 +952,8 @@
        generic `col` / `rev` pair `.flex` reads is deliberately not emitted, because two statements
        of one axis can disagree. Otherwise what is written here is only how "one at a time" is drawn. */
     .tiles {
-        /* The number this file was written with; there is no field that changes it now, so it is
-           the fallback every frame gets. */
-        --leave-ms: 350ms;
+        /* The default follows the semantic slow motion step; a frame may still set the property. */
+        --leave-ms: var(--motion-slow);
 
         &.dir-row {
             flex-direction: row;
@@ -1244,8 +1257,8 @@
         opacity: 1;
         translate: 0 0;
         transition:
-            opacity 180ms ease,
-            translate 180ms ease;
+            opacity var(--motion-duration) var(--motion-easing),
+            translate var(--motion-duration) var(--motion-easing);
     }
 
     @starting-style {
@@ -1664,8 +1677,8 @@
     .is-hover-fade {
         --hover-x: 50%;
         --hover-y: 50%;
-        --hover-duration: 180ms;
-        --hover-easing: ease;
+        --hover-duration: var(--motion-duration);
+        --hover-easing: var(--motion-easing);
     }
 
     .link,
@@ -1767,23 +1780,39 @@
 
     /* The default micro-interaction: fade the surface to the new colour instead of clipping it
        in. Links and buttons inherit the transition; the explicit trait carries the hover target
-       and can be used on any node. A host class overrides the variables to customise both. */
+       and can be used on any node. A host class overrides the variables to customise both.
+
+       The transition list also carries `translate` and `scale` for the motion traits below: one
+       property can only have one `transition` value, so the motion traits share this list instead
+       of each writing its own shorthand and winning by source order. Their duration variables
+       fall back to 0ms when the trait is absent, and a lift/press node picks up fade's colour
+       transitions when it already carries the link/button/fade defaults. */
     .link,
     .button,
     .button.is-shadow,
-    .is-hover-fade {
-        --fade-duration: 180ms;
-        --fade-easing: ease;
+    .is-hover-fade,
+    .is-hover-lift,
+    .is-press {
         transition:
-            color var(--fade-duration) var(--fade-easing),
-            background-color var(--fade-duration) var(--fade-easing),
-            border-color var(--fade-duration) var(--fade-easing),
-            box-shadow var(--fade-duration) var(--fade-easing),
-            opacity var(--fade-duration) var(--fade-easing);
+            color var(--fade-duration, 0ms) var(--fade-easing, linear),
+            background-color var(--fade-duration, 0ms) var(--fade-easing, linear),
+            border-color var(--fade-duration, 0ms) var(--fade-easing, linear),
+            box-shadow var(--fade-duration, 0ms) var(--fade-easing, linear),
+            opacity var(--fade-duration, 0ms) var(--fade-easing, linear),
+            translate var(--lift-duration, 0ms) var(--lift-easing, linear),
+            scale var(--press-duration, 0ms) var(--press-easing, linear);
 
         @media (prefers-reduced-motion: reduce) {
             transition-duration: 0.01ms;
         }
+    }
+
+    .link,
+    .button,
+    .button.is-shadow,
+    .is-hover-fade {
+        --fade-duration: var(--motion-duration);
+        --fade-easing: var(--motion-easing);
     }
 
     .link:not(.is-hover-wash):not(.is-hover-line):hover,
@@ -1804,6 +1833,106 @@
     .error,
     .tone-clear {
         --hover-color: oklch(from var(--tone) calc(l + 0.08) c h);
+    }
+
+    /* Motion traits (ADR 0076): each owns the property it moves, while duration/easing come from
+       the semantic motion tokens by default and can be overridden per effect. Lift uses the
+       individual `translate` property and press uses `scale`, so the two compose on one element
+       (neither rewrites a shared `transform`). Reduced motion drops the movement entirely — colour
+       effects still land, only the translation/scaling goes. */
+    .is-hover-lift {
+        --lift-distance: 2px;
+        --lift-duration: var(--motion-duration);
+        --lift-easing: var(--motion-easing);
+        translate: 0 0;
+
+        &:hover,
+        &:focus-visible {
+            translate: 0 calc(-1 * var(--lift-distance));
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            --lift-distance: 0px;
+        }
+    }
+
+    .is-press {
+        --press-scale: 0.97;
+        --press-duration: var(--motion-fast);
+        --press-easing: var(--motion-easing);
+        scale: 1;
+
+        &:active {
+            scale: var(--press-scale);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            --press-scale: 1;
+        }
+    }
+
+    /* Loading states: an overlay sweep on `::after` (so the element's own background/border stay
+       free) and an opacity pulse. Shimmer takes `::after`, so it does not combine with
+       `.is-hover-line` on the same node; pulse animates only opacity and composes with either. */
+    .is-shimmer {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        --shimmer-duration: calc(var(--motion-duration) * 8);
+        --shimmer-easing: linear;
+
+        &::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background-image: linear-gradient(
+                90deg,
+                transparent 0%,
+                color-mix(in oklab, var(--fg) 12%, transparent) 50%,
+                transparent 100%
+            );
+            background-size: 200% 100%;
+            background-repeat: no-repeat;
+            animation: fx-shimmer var(--shimmer-duration) var(--shimmer-easing) infinite;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            &::after {
+                animation: none;
+                display: none;
+            }
+        }
+    }
+
+    .is-pulse {
+        --pulse-duration: calc(var(--motion-duration) * 10);
+        --pulse-easing: ease-in-out;
+        animation: fx-pulse var(--pulse-duration) var(--pulse-easing) infinite;
+
+        @media (prefers-reduced-motion: reduce) {
+            animation: none;
+        }
+    }
+
+    @keyframes fx-shimmer {
+        from {
+            background-position: 200% 0;
+        }
+        to {
+            background-position: -200% 0;
+        }
+    }
+
+    @keyframes fx-pulse {
+        0%,
+        100% {
+            opacity: 1;
+        }
+        50% {
+            opacity: 0.45;
+        }
     }
 
     .is-ease {

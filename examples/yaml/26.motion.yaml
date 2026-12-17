@@ -1,0 +1,53 @@
+# Motion traits (ADR 0076):
+#   is-hover-lift   translate up on hover/focus-visible; pair with is-shadow for depth
+#   is-press        scale down while active; uses the individual `scale` property so it
+#                   composes with lift
+#   is-shimmer      loading sweep on ::after; do not combine with is-hover-line on one node
+#   is-pulse        opacity pulse for loading/attention; composes with the other motion traits
+#   --motion-duration / --motion-easing are the semantic timing tokens these read by default.
+#
+# No loom, no sink: these are ordinary classes on static nodes; hover/active and the
+# looping loading states are all CSS.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    attrs:
+      class:
+      - maximize
+      - box
+      - gap
+      - pad-x-lg
+      - pad-y-lg
+    children:
+    - type: text
+      attrs:
+        format: md
+      source:
+        default: "**Motion traits** — hover the lift link, hold the press link; the two boxes show loading states."
+    - type: frame
+      attrs:
+        class: [flex, wrap, gap]
+      children:
+      - type: link
+        attrs:
+          class: [is-hover-lift, is-shadow, is-border, round, pad-x-md, pad-y-sm]
+          href: "#lift"
+        source: {default: hover lift}
+      - type: link
+        attrs:
+          class: [is-press, is-border, round, pad-x-md, pad-y-sm]
+          href: "#press"
+        source: {default: press scale}
+      - type: frame
+        attrs:
+          class: [box, is-border, round, is-shimmer, pad-x-lg, pad-y-md]
+        children:
+        - type: text
+          source: {default: shimmer loading}
+      - type: frame
+        attrs:
+          class: [box, is-border, round, is-pulse, pad-x-lg, pad-y-md]
+        children:
+        - type: text
+          source: {default: pulse loading}

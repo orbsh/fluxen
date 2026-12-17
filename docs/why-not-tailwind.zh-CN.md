@@ -22,7 +22,7 @@ Tailwind 的词汇不是手写的，是由预处理器产出的：构建期扫�
 
 零构建能成立，是因为浏览器接手了构建步骤和运行期脚本原本要干的活。下面每一条都只为一件事：在运行期从单一来源推导出一个值，而不是在构建期把它枚举出来。
 
-自定义属性就是主题化机制。一个令牌定义一次、到处读取；预处理器变量在构建期就被替换掉，宿主事后无法覆盖。二十七个旋钮（§4）靠的是这一点，而不是绕开它。
+自定义属性就是主题化机制。一个令牌定义一次、到处读取；预处理器变量在构建期就被替换掉，宿主事后无法覆盖。二十九个旋钮（§4）靠的是这一点，而不是绕开它。
 
 `color-mix()` 与 `oklch(from …)` 从这些令牌推导其余：表面色、悬停水波、阴影与焦点环是算出来的，不是列出来的。一份皮肤是几个值，不是一张调色板。
 
@@ -38,11 +38,11 @@ Tailwind 的词汇不是手写的，是由预处理器产出的：构建期扫�
 
 这也是这个立场最锋利的一句：一个仍然需要预处理器的框架，不能证明 CSS 不够用——CSS 已经长出了那个能力。它证明的是框架没有从自己的权宜手段里走出来；而在这个权宜手段本不需要的场合选了它，是使用者的判断。失败从来不在 CSS 这边。
 
-## 4. 二十七个旋钮，分成三块
+## 4. 二十九个旋钮，分成四块
 
 Tailwind 的自由度就是它的产品：成百上千个阶梯，每一步都有一个颜色。对白标宿主来说，这份自由度是负担——接管皮肤意味着覆写一整套词汇，而不是几个变量；结果与原版漂移，而不是替换它。
 
-`core.css` 在 `@layer semantic` 的语义基础段里暴露二十七个选项，分三块：**主题**（十三个颜色角色：`primary`/`on-primary`、`secondary`/`on-secondary`、`accent`/`on-accent`、`disabled`/`on-disabled`、`warn`/`on-warn`、`error`/`on-error`、`border-color`）、**排版**（`fg`/`bg` 作为 `light-dark()` 成对端点，`font-size`、`font-family`、`line-height`、`indent`、`pad`）、**装饰**（`round`、`input-round`、`border-width`、`border-style`、`focus-width`、`shadow-opacity`、`blur`）。其余全部由它们推导：表面色、弱化文字、悬停水波、焦点环、阴影色、留白台阶与字号台阶。没有按色相命名的原始层：宿主覆写语义角色，剩下的跟着变；它从不需要为某个组件单独挑颜色。
+`core.css` 在 `@layer semantic` 的语义基础段里暴露二十九个选项，分四块：**主题**（十三个颜色角色：`primary`/`on-primary`、`secondary`/`on-secondary`、`accent`/`on-accent`、`disabled`/`on-disabled`、`warn`/`on-warn`、`error`/`on-error`、`border-color`）、**排版**（`fg`/`bg` 作为 `light-dark()` 成对端点，`font-size`、`font-family`、`line-height`、`indent`、`pad`）、**装饰**（`round`、`input-round`、`border-width`、`border-style`、`focus-width`、`shadow-opacity`、`blur`）、**动效**（`motion-duration`、`motion-easing`）。其余全部由它们推导：表面色、弱化文字、悬停水波、焦点环、阴影色、留白台阶、字号台阶与快/慢两档动效时长。没有按色相命名的原始层：宿主覆写语义角色，剩下的跟着变；它从不需要为某个组件单独挑颜色。
 
 留白遵守同一条切分。没有 `margin`：兄弟间距是容器的 `gap`（flex/grid），居中用对齐，点击热区用最小尺寸，滚动条用 `scrollbar-gutter`。`padding` 是排版自己的特质（由 `--pad` 驱动）：媒体单独存在时没有留白，与文字同处时共享文字壳的留白；滚动容器为露出阴影／焦点环所需的自身 inset 归滚动特质。表格不是组件——fluxen 的 accrete 层已删掉 table 一族，数据布局用 grid/tiles；真需要无障碍表格内容时输出 Markdown。
 

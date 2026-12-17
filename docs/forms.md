@@ -54,7 +54,7 @@ choice, `dir` picks a column of rows or a `row` of buttons, `multiple` allows se
 shape of the same menu, same candidates / options / single key, not a second kind). A pill is
 single-choice and always open: `pill` with `multiple`, `expand` or a column `dir` is refused at load
 (`pill_conflict`), as is `pill` on a non-menu kind. A host class tunes the slide with
-`--pill-duration` (default 240ms) and `--pill-easing` (default ease); reduced motion shortens it.
+`--pill-duration` (`var(--motion-duration)`, default 180ms) and `--pill-easing` (`var(--motion-easing)`, default ease); reduced motion shortens it.
 
 **A number picker has three optional extras, and each one changes the control without changing the node:**
 

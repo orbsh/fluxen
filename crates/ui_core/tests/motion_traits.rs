@@ -1,0 +1,70 @@
+//! Motion traits (ADR 0076): tokens tune duration/easing, each trait owns its property, and the
+//! reduced-motion media query is present for every one.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_in_result,
+    clippy::panic_in_result_fn
+)]
+
+const CORE: &str = include_str!("../../../assets/core.css");
+
+#[test]
+fn motion_tokens_and_traits_exist() {
+    for needle in [
+        "--motion-duration: 180ms;",
+        "--motion-easing: ease;",
+        "--motion-fast: calc(var(--motion-duration) * 0.5);",
+        "--motion-slow: calc(var(--motion-duration) * 2);",
+        "--hover-duration: var(--motion-duration);",
+        "--hover-easing: var(--motion-easing);",
+        "--fade-duration: var(--motion-duration);",
+        "--fade-easing: var(--motion-easing);",
+        "--pill-duration: var(--motion-duration);",
+        "--pill-easing: var(--motion-easing);",
+        "--lift-distance: 2px;",
+        "--lift-duration: var(--motion-duration);",
+        "--lift-easing: var(--motion-easing);",
+        "--press-scale: 0.97;",
+        "--press-duration: var(--motion-fast);",
+        "--press-easing: var(--motion-easing);",
+        "--shimmer-duration: calc(var(--motion-duration) * 8);",
+        "--pulse-duration: calc(var(--motion-duration) * 10);",
+        ".is-hover-lift {",
+        ".is-press {",
+        ".is-shimmer {",
+        ".is-pulse {",
+        "translate: 0 calc(-1 * var(--lift-distance));",
+        "scale: var(--press-scale);",
+        "@keyframes fx-shimmer {",
+        "@keyframes fx-pulse {",
+    ] {
+        assert!(CORE.contains(needle), "core.css lost `{needle}`");
+    }
+}
+
+#[test]
+fn motion_composition_and_reduced_motion_are_present() {
+    // One transition list carries fade's colours plus translate/scale; a per-trait shorthand would
+    // overwrite another trait's transition by source order.
+    let shared = CORE
+        .find("translate var(--lift-duration, 0ms) var(--lift-easing, linear)")
+        .expect("shared transition lacks translate");
+    let scale = CORE
+        .find("scale var(--press-duration, 0ms) var(--press-easing, linear)")
+        .expect("shared transition lacks scale");
+    assert!(shared < scale);
+    assert!(
+        CORE.contains("--lift-distance: 0px;"),
+        "reduced motion must stop the lift"
+    );
+    assert!(
+        CORE.contains("--press-scale: 1;"),
+        "reduced motion must stop the press scale"
+    );
+    assert!(
+        CORE.contains("animation: none;"),
+        "reduced motion must stop the looping states"
+    );
+}

@@ -34,7 +34,7 @@ domain as the menu.
   `selected` class and `aria-checked` track the same signal. Segments and thumb are stable nodes, so
   the thumb moves by a CSS `transform` transition rather than by rebuilding the track per click.
   With no rows the pill renders nothing (`.pill-empty`). The slide and colour transitions read
-  `--pill-duration` (240ms) and `--pill-easing` (ease), the same custom-property pattern as the hover
+  `--pill-duration` (`var(--motion-duration)`, 180ms) and `--pill-easing` (`var(--motion-easing)`, ease), the same custom-property pattern as the hover
   traits, so a host class can tune them; `prefers-reduced-motion: reduce` drops the duration to
   0.01ms. Colours come from the semantic tokens (`--primary`, `--on-primary`, `--wash`, `--line`, `--fg`); the sketch skin still draws its border via
   the usual `rough::drawn_border` layer.

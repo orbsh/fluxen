@@ -21,7 +21,7 @@ ADR 0055 用色相给六个调色板名字命名（`accent`／`primary`／`secon
 2. **角色成对。** `--primary`／`--on-primary`、`--secondary`／`--on-secondary`、`--accent`／
    `--on-accent`、`--disabled`／`--on-disabled`、`--warn`／`--on-warn`、`--error`／`--on-error`，再加
    `--border-color`。青绿操作色挪到 `--primary`；浅黄高亮挪到 `--accent`。对比色显式给值，不靠
-   `color-mix` 猜。语义基础段现在有二十七片叶子、分三块（ADR 0070）；颜色块十三个角色，`--bg`／`--fg` 在排版块里，设置成员有值时按单值覆盖。
+   `color-mix` 猜。语义基础段现在有二十九片叶子、分四块（ADR 0070，2026-12-17 由 ADR 0076 扩出动效块）；颜色块十三个角色，`--bg`／`--fg` 在排版块里，设置成员有值时按单值覆盖。
 3. **派生值留在派生段。** `--surface`、`--muted-fg`、`--wash`、`--ring`、`--ink`、`--gloss`、
    `--shadow-color`、`--shadow-ink` 与五个字号台阶在第二段。`--surface` 直接混合成对的 `--bg`／`--fg`
    （一次 `color-mix`，不再套外层 `light-dark()`）。没有 `--border` 简写：每个消费点自己拼
@@ -31,9 +31,9 @@ ADR 0055 用色相给六个调色板名字命名（`accent`／`primary`／`secon
 4. **涂色位与特质分开。** 角色通过 `.text`、`.is-border`、`.is-shadow`、`.fill`（背景加 `on-tone`）
    或 `.is-highlight:hover` 涂色。内边距（`pad-x-sm/md/lg`、`pad-y-sm/md/lg`）、边框（`is-border`／`is-borderless`）、
    阴影（`is-shadow`）、反转（`.inverse`）仍是单独的类，不塞进颜色角色。
-5. **测试守着边界。** `tests/tokens.rs` 读 `@layer semantic` 的两个 `:root` 段：基础段是二十七个设置项
+5. **测试守着边界。** `tests/tokens.rs` 读 `@layer semantic` 的两个 `:root` 段：基础段是二十九个设置项
    （叶子，或 `--bg`/`--fg` 用 `light-dark()` 成对值）；派生段与它不重名；语义层之外的规则
-   不写颜色字面量。`type_variants.rs` 把 `muted` 跟到 `--muted-fg`。设置表导出二十七个基础叶子、分主题／排版／装饰三组，并
+   不写颜色字面量。`type_variants.rs` 把 `muted` 跟到 `--muted-fg`。设置表导出二十九个基础叶子、分主题／排版／装饰／动效四组，并
    逐条说明表外的令牌。
 
 ## 后果

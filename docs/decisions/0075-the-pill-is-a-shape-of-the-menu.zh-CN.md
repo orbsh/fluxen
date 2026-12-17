@@ -13,7 +13,7 @@
 - 它是**菜单的一种形状**，不是 kind：`kind` 仍为缺席或 `text` / `{type: text, candidates}`；行仍来自非空 `candidates`，否则 `options` 列表槽；选中值仍是一个键（同一套 `keys_of` / `pack`，打包一个字符串）。
 - 胶囊单选、常显。矛盾声明在 `stage/src/proto.rs` 的 `pill_conflict` 里加载期拒绝：`pill: true` 配 `multiple: true`、配 `expand: true`、配纵向 `dir`（`col` / `col-reverse`），或配非菜单 kind（滑杆、开关、颜色）。绕过 proto 的帧仍按单选胶囊绘制；矛盾由加载器点名。
 - 点击已选中的段是空操作（不发）。点击另一段替换选择，并像菜单行一样以 `Emit::IMMEDIATE` 经外层 loom 发出。
-- 画法：一条 `.picker-pill` 轨道（等宽网格列），`.picker-pill-thumb` 用 `--pill-at` / `--pill-count` 自定义属性跟随 `chosen`，`.picker-pill-seg` 按钮的 `selected` 类与 `aria-checked` 跟随同一信号。段与滑块是稳定节点，所以滑块用 CSS `transform` 过渡移动，而不是每次点击重建轨道。没有行时胶囊不画（`.pill-empty`）。滑动与颜色过渡读 `--pill-duration`（240ms）与 `--pill-easing`（ease），与悬停特质同一套自定义属性模式，宿主类可以调整；`prefers-reduced-motion: reduce` 下时长降到 0.01ms。颜色只用语义令牌（`--primary`、`--on-primary`、`--wash`、`--line`、`--fg`）；手绘皮肤仍走通常的 `rough::drawn_border` 图层。
+- 画法：一条 `.picker-pill` 轨道（等宽网格列），`.picker-pill-thumb` 用 `--pill-at` / `--pill-count` 自定义属性跟随 `chosen`，`.picker-pill-seg` 按钮的 `selected` 类与 `aria-checked` 跟随同一信号。段与滑块是稳定节点，所以滑块用 CSS `transform` 过渡移动，而不是每次点击重建轨道。没有行时胶囊不画（`.pill-empty`）。滑动与颜色过渡读 `--pill-duration`（`var(--motion-duration)`，180ms）与 `--pill-easing`（`var(--motion-easing)`，ease），与悬停特质同一套自定义属性模式，宿主类可以调整；`prefers-reduced-motion: reduce` 下时长降到 0.01ms。颜色只用语义令牌（`--primary`、`--on-primary`、`--wash`、`--line`、`--fg`）；手绘皮肤仍走通常的 `rough::drawn_border` 图层。
 - 不新增 Accrete 变体，不新增 `PickerKind`，不改 `input`。
 
 ## 后果
