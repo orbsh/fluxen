@@ -54,8 +54,13 @@ traits beside the hover traits: lift, press and loading states were ad-hoc CSS w
   restore 240ms with `--pill-duration: 240ms`.
 - `examples/yaml/26.motion.yaml` demonstrates lift, press, shimmer and pulse as ordinary classes; the
   `motion_traits.rs` guard pins the tokens, traits, shared transition list and reduced-motion rules.
-- The shipped release carries the new CSS; downstream token tables (reflux/reSKILL/prism settings)
-  add `motion-duration` and `motion-easing` when they vendor the sheet.
+- The shipped release carries the new CSS. reflux's settings page (`examples/{zh,en}/demo_settings.py`
+  + `www/static/reflux.js` `TOKENS`) and reSKILL's settings extension still partition the semantic
+  base into 27 leaves and assert equality with the vendored `core.css`; vendoring the new sheet
+  requires adding `motion-duration`/`motion-easing` (and `motion-fast`/`motion-slow` in `DERIVED`,
+  a fourth group) there. prism has no CSS-token settings table — its `ui::tokens()` is the
+  variant→class preset map and is unaffected; reflux's `profile.tokens` is likewise class presets,
+  not CSS variables.
 
 ## Alternatives, explicitly not done
 
