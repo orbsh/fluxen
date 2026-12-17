@@ -16,11 +16,11 @@ members = [
 
 [workspace.dependencies]
 anyhow = "1.0.102"
-accrete = { path = "crates/accrete", version = "^0.5.3" }
-content = { path = "crates/content", version = "^0.5.3" }
-ui-core = { path = "crates/ui_core", version = "^0.5.3" }
-transport = { path = "crates/transport", version = "^0.5.3" }
-transport-ws = { path = "crates/transport-ws", version = "^0.5.3" }
+accrete = { path = "crates/accrete", version = "^0.5.5" }
+content = { path = "crates/content", version = "^0.5.5" }
+ui-core = { path = "crates/ui_core", version = "^0.5.5" }
+transport = { path = "crates/transport", version = "^0.5.5" }
+transport-ws = { path = "crates/transport-ws", version = "^0.5.5" }
 ciborium = "0.2"
 futures = "0.3.32"
 itertools = "0.14.0"
