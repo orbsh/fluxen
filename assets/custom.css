@@ -80,13 +80,11 @@
         z-index: 20;
     }
 
-    /* The card opens up and to the left, staying inside the graph: `core.css` puts `.body` below the trigger
-       (`top: 100%`) and flush left (`left: 0`), which from this corner would leave the box. */
+    /* The card opens up and to the left, staying inside the graph: the default anchor area puts
+       `.body` below the trigger and left-aligned, which from this corner would leave the box.
+       Geometry is anchor positioning, so a page re-points the area (custom layer beats core). */
     .stage-corner > .body {
-        top: auto;
-        bottom: 100%;
-        left: auto;
-        right: 0;
+        position-area: top span-left;
     }
 
     .stage-stream {

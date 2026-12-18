@@ -40,7 +40,57 @@ use leptos::html::*;
 use leptos::leptos_dom::helpers::window_event_listener;
 use leptos::prelude::*;
 use serde_json::Value;
+use std::cell::Cell;
 use wasm_bindgen::JsCast;
+
+thread_local! {
+    /// One anchor-name per anchor panel: the name lives in the document's anchor registry, so two
+    /// panels sharing one would make each other's float land on the wrong trigger. Monotonic and
+    /// renderer-internal — never on the wire.
+    static NEXT_ANCHOR: Cell<u64> = const { Cell::new(1) };
+}
+
+fn next_anchor_name() -> String {
+    NEXT_ANCHOR.with(|n| {
+        let id = n.get();
+        n.set(id + 1);
+        format!("--fx-panel-{id}")
+    })
+}
+
+/// The direction word for CSS (`[data-dir]`): absent behaves as `D`, the historical default
+/// (`.popup > .body` used to sit at `top: 100%`).
+fn dir_key(direction: Option<&Direction>) -> &'static str {
+    match direction {
+        Some(Direction::U) => "u",
+        Some(Direction::R) => "r",
+        Some(Direction::L) => "l",
+        _ => "d",
+    }
+}
+
+/// A floating cell draws in the top layer (the Popover API), not in the page's stacking order:
+/// a panel inside a tile row (`.tiles > *` carries `translate`, which makes a stacking context
+/// and a fixed containing block) or inside any ancestor that creates one was painted under the
+/// following siblings and clipped by scroll containers — the z-index never left that context.
+/// Top layer is the browser's own "above every stacking context" surface, whatever the ancestors do.
+fn top_layer_show(el: &web_sys::HtmlElement) {
+    if el.matches(":popover-open").unwrap_or(false) {
+        return;
+    }
+    if let Err(err) = el.show_popover() {
+        tracing::warn!("panel: showPopover failed: {err:?}");
+    }
+}
+
+fn top_layer_hide(el: &web_sys::HtmlElement) {
+    if !el.matches(":popover-open").unwrap_or(false) {
+        return;
+    }
+    if let Err(err) = el.hide_popover() {
+        tracing::warn!("panel: hidePopover failed: {err:?}");
+    }
+}
 
 pub fn panel_(accrete: Panel, ctx: &Ctx, id: String) -> AnyView {
     let attrs = accrete.attrs.clone().unwrap_or_default();
@@ -120,7 +170,15 @@ fn anchor_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
     let mut css = vec!["popup", "flex"];
     use_common_css(&mut css, &accrete);
     let base = css.join(" ");
-    let style = attrs.direction_style();
+    // The float body lives in the top layer and is placed by CSS anchor positioning against
+    // this root (the trigger's box): the name is per-instance, the direction word is data-dir.
+    let anchor = next_anchor_name();
+    let mut style = attrs.direction_style();
+    if !style.is_empty() {
+        style.push_str("; ");
+    }
+    style.push_str(&format!("anchor-name: {anchor};"));
+    let direction = dir_key(attrs.direction.as_ref());
 
     let subs = accrete.children.clone().unwrap_or_default();
     let trigger = subs.first().cloned();
@@ -168,8 +226,10 @@ fn anchor_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
             None => ().into_any(),
         }
     };
+    let body_ref = NodeRef::<Div>::new();
     let body_view = {
         let ctx = ctx.clone();
+        let anchor = anchor.clone();
         move || -> AnyView {
             if !show.get() {
                 return ().into_any();
@@ -179,6 +239,9 @@ fn anchor_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
                     let ctx = ctx.clone();
                     div()
                         .class("flex body")
+                        .attr("popover", "manual")
+                        .style(format!("position-anchor: {anchor}; display: flex;"))
+                        .node_ref(body_ref)
                         .child(render_accrete(&ctx, b))
                         .into_any()
                 }
@@ -187,9 +250,26 @@ fn anchor_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
         }
     };
 
+    // The body enters the top layer when it exists; removing the node while closed also drops it
+    // from the top layer, so the hide leg is only a cheap guard.
+    {
+        Effect::new(move |_| {
+            let open = show.get();
+            let el = body_ref.get();
+            if let Some(el) = el {
+                if open {
+                    top_layer_show(&el);
+                } else {
+                    top_layer_hide(&el);
+                }
+            }
+        });
+    }
+
     div()
         // Identity: a panel must be findable (`portal` points into it, other selectors point at it, debugging can see it).
         .id(id)
+        .attr("data-dir", direction)
         .class(move || {
             if show.get() {
                 format!("{base} open")
@@ -243,14 +323,21 @@ fn shown_now(
 /// page cannot conjure a value out of an empty slot, and a local "open anyway" bit is the second state
 /// this cell exists to avoid.
 ///
-/// The body stays mounted while hidden (`.popup > .body` is `display: none`), so a suggestion list keeps
-/// its rows and its scroll between openings instead of rebuilding on each one.
+/// The body stays mounted while hidden (a closed manual popover with inline `display: none`), so a
+/// suggestion list keeps its rows and its scroll between openings instead of rebuilding on each one.
+/// While open it draws in the top layer, placed by anchor positioning beside the trigger.
 fn anchor_shown_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
     let ctx = ctx.clone();
     let mut css = vec!["popup", "flex"];
     use_common_css(&mut css, &accrete);
     let base = css.join(" ");
-    let style = attrs.direction_style();
+    let anchor = next_anchor_name();
+    let mut style = attrs.direction_style();
+    if !style.is_empty() {
+        style.push_str("; ");
+    }
+    style.push_str(&format!("anchor-name: {anchor};"));
+    let direction = dir_key(attrs.direction.as_ref());
     let dismiss = attrs.dismiss.unwrap_or(true);
 
     let (local_slot, data_source, inline, path) = bind_slot(accrete.shown.as_ref());
@@ -308,16 +395,54 @@ fn anchor_shown_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> Any
             None => ().into_any(),
         }
     };
+    let body_ref = NodeRef::<Div>::new();
+    let shown_style = format!("position-anchor: {anchor}; display: flex;");
+    let hidden_style = format!("position-anchor: {anchor}; display: none;");
+    let style_now = if shown_now(&ctx, &local_slot, &data_source, &inline, &path) {
+        shown_style.clone()
+    } else {
+        hidden_style.clone()
+    };
     let body_view = {
         let ctx = ctx.clone();
+        let style_now = style_now.clone();
         move || match &body {
             Some(b) => div()
                 .class("flex body")
+                .attr("popover", "manual")
+                .style(style_now.clone())
+                .node_ref(body_ref)
                 .child(render_accrete(&ctx, b))
                 .into_any(),
             None => ().into_any(),
         }
     };
+
+    // The same switch that paints `.open` puts the body in or out of the top layer; `display` is
+    // written inline because the `.flex` rule would otherwise beat the UA's closed-popover `none`.
+    {
+        let (c, l, d, i, p) = (
+            ctx.clone(),
+            local_slot.clone(),
+            data_source.clone(),
+            inline.clone(),
+            path.clone(),
+        );
+        let (shown_style, hidden_style) = (shown_style.clone(), hidden_style.clone());
+        Effect::new(move |_| {
+            let open = shown_now(&c, &l, &d, &i, &p);
+            let el = body_ref.get();
+            if let Some(el) = el {
+                if open {
+                    el.set_attribute("style", &shown_style).ok();
+                    top_layer_show(&el);
+                } else {
+                    top_layer_hide(&el);
+                    el.set_attribute("style", &hidden_style).ok();
+                }
+            }
+        });
+    }
 
     // The switch, read from the slot: `.open` on the root is all `core.css` needs. A press on the trigger
     // closes an open float and does nothing to a closed one (opening is a write, and only the page can).
@@ -358,6 +483,7 @@ fn anchor_shown_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> Any
 
     div()
         .id(id)
+        .attr("data-dir", direction)
         .class(open_class)
         .style(style)
         .node_ref(root)
@@ -382,6 +508,8 @@ fn anchor_shown_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> Any
 /// element layer until core.css's layer order declaration is put back (PLAN §19), while inline has no cascade ambiguity at all, the same as ADR 0012's inline display; (2) on this machine's
 /// headless chromium the height of `position: fixed` + `inset: 0` does not fill (a clean div measured 20px),
 /// so `height` must be given explicitly. The mask (blur/tint) comes from `.layer::before` in custom.css.
+/// The host is a top-layer popover: the page behind is covered whatever stacking context the
+/// panel's ancestors create (a modal declared inside a list row must still cover the page).
 fn overlay_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
     let dismiss = attrs.dismiss.unwrap_or(false);
     let mut css = vec!["layer", "flex"];
@@ -428,13 +556,21 @@ fn overlay_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView 
         );
         let shown = shown_style.clone();
         Effect::new(move |_| {
-            let want = if payload_is_empty(&read_payload(&ctx, &l, &s, &i, &p)) {
-                HIDDEN_STYLE.to_string()
-            } else {
+            let open = !payload_is_empty(&read_payload(&ctx, &l, &s, &i, &p));
+            let want = if open {
                 shown.clone()
+            } else {
+                HIDDEN_STYLE.to_string()
             };
-            if let Some(el) = nr.get() {
-                el.set_attribute("style", &want).ok();
+            let el = nr.get();
+            if let Some(el) = el {
+                if open {
+                    el.set_attribute("style", &want).ok();
+                    top_layer_show(&el);
+                } else {
+                    top_layer_hide(&el);
+                    el.set_attribute("style", &want).ok();
+                }
             }
         });
     }
@@ -487,6 +623,7 @@ fn overlay_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView 
     );
     div()
         .id(id)
+        .attr("popover", "manual")
         .class(css.as_str())
         .style(style_now)
         .on(click, onclick)
@@ -548,10 +685,24 @@ fn drawer_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
 
     let trigger_ctx = ctx.clone();
     let body_ctx = ctx.clone();
+    let viewport_ref = NodeRef::<Div>::new();
     let viewport_style = drawer_viewport_style(vertical, align);
     let panel_style = format!(
         "position: relative; {body_style} background: var(--bg, Canvas); box-shadow: 0 0 2rem rgba(0,0,0,.25); overflow: auto;"
     );
+    // The viewport is the drawer's top-layer surface: it exists only while open, and its mount
+    // puts it above everything (a drawer declared inside a list row or a stacked ancestor too).
+    Effect::new(move |_| {
+        let open = show.get();
+        let el = viewport_ref.get();
+        if let Some(el) = el {
+            if open {
+                top_layer_show(&el);
+            } else {
+                top_layer_hide(&el);
+            }
+        }
+    });
 
     div()
         .attr("id", id)
@@ -580,7 +731,9 @@ fn drawer_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
             });
             div()
                 .class("panel-viewport")
+                .attr("popover", "manual")
                 .attr("style", viewport_style.clone())
+                .node_ref(viewport_ref)
                 .child(mask)
                 .child(
                     div()

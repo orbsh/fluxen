@@ -1298,9 +1298,11 @@
         }
     }
 
-    /* Popup (ADR 0026): the state lives in the signal, not in CSS. `:hover` exists only on pointer devices,
-       and a touch screen is exactly where "tap it and it pops open" matters most — the old form simply did not exist on a phone.
-       `.open` is the only switch; the host container supplies the reference position and the overlay hugs the trigger from below. */
+    /* Popup (ADR 0026, panel `place: anchor`): the float body is a top-layer popover, so no
+       ancestor's stacking context or clipping container can put it under other content. Its
+       offset is CSS anchor positioning against the root (whose box is the trigger): each panel
+       names its anchor and `data-dir` picks the side. The open/closed switch is the inline
+       `display` the renderer writes (popover open state and inline display move together). */
     .popup {
         position: relative;
 
@@ -1309,16 +1311,22 @@
         }
 
         & > .body {
-            display: none;
-            position: absolute;
-            top: 100%;
-            left: 0;
-            z-index: 20;
-            min-width: 100%;
+            position: fixed;
+            inset: auto;
+            position-area: bottom span-right;
+            min-width: anchor-size(width);
         }
 
-        &.open > .body {
-            display: flex;
+        &[data-dir="u"] > .body {
+            position-area: top span-right;
+        }
+
+        &[data-dir="r"] > .body {
+            position-area: right span-bottom;
+        }
+
+        &[data-dir="l"] > .body {
+            position-area: left span-bottom;
         }
     }
 
@@ -1983,6 +1991,20 @@
 }
 
 @layer reset {
+    /* The browser's own [popover] chrome (margin/border/padding/background/overflow, fit-content
+       sizing) is for a different widget. These top-layer hosts are positioned and painted by the
+       component's own inline geometry and classes, so the neutral values go back here — in
+       `reset`, the weakest layer, so `.box` / `.primary` / utilities still win over them. */
+    :is(.layer, .panel-viewport, .popup > .body)[popover] {
+        margin: 0;
+        border: 0;
+        padding: 0;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        background-color: transparent;
+    }
+
     blockquote,
     pre {
         margin-left: 0;
