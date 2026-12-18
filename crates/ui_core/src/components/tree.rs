@@ -533,6 +533,8 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
                             move |ev: web_sys::PointerEvent| {
                                 ev.stop_propagation();
                                 let mut guard = press.borrow_mut();
+                                // Decided once on pointerdown; later events read the press's flag.
+                                let touch = guard.as_ref().is_some_and(|st| st.touch);
                                 let signal = {
                                     let Some(st) = guard.as_mut() else {
                                         return;
@@ -556,7 +558,7 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
                                                 &el,
                                                 ev.client_x() as f64,
                                                 ev.client_y() as f64,
-                                                gesture::is_touch(&ev),
+                                                touch,
                                             );
                                         }
                                     }

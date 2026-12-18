@@ -155,6 +155,8 @@ fn drag_attrs(
             move |ev: web_sys::PointerEvent| {
                 let mut guard = press.borrow_mut();
                 let (x, y) = (ev.client_x() as f64, ev.client_y() as f64);
+                // Decided once on pointerdown; later events read the press's flag.
+                let touch = guard.as_ref().is_some_and(|st| st.touch);
                 let signal = {
                     let Some(st) = guard.as_mut() else {
                         return;
@@ -172,7 +174,7 @@ fn drag_attrs(
                             .current_target()
                             .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
                         {
-                            gesture::drag_ghost_begin(&el, x, y, gesture::is_touch(&ev));
+                            gesture::drag_ghost_begin(&el, x, y, touch);
                         }
                         gesture::drag_hover(x, y, &cargo);
                     }
