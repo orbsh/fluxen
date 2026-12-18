@@ -1,0 +1,326 @@
+# Fluxen component guide for AI authors
+
+This file is for whoever (human or model) WRITES frames for Fluxen — an agent producing UI state changes.
+It is the practical reference for the Accrete node vocabulary, the actions that carry it, and the rules that
+make a frame render correctly. Design rationale lives in `docs/decisions/`; runnable examples live in
+`examples/yaml/`; the exact JSON Schema is `cargo run -p stage -- schema`.
+
+## 1. What a frame is
+
+A downlink frame is an ordered action list (a JSON or CBOR array), with no envelope:
+
+```json
+[{"action": "set", "slot": "intro", "data": {"type": "text", "source": {"default": "hello"}}}]
+```
+
+Every action:
+
+| action | fields | meaning |
+|:--|:--|:--|
+| `create` | `slot: ""`, `data: <node>` | replace the layout root (the whole page skeleton) |
+| `set` | `slot`, `data` | write a whole slot; payload shape picks the table: `{type: ...}` = one node (data table), `[{type: ...}]` = list rows, `[]` = empty list (takes the area), `null`/absent = remove the name from every table (containers show their `children` again) |
+| `append` | `slot`, `data` (one row or array of rows), `position?` | add rows to a list slot; `data.id` is row identity; duplicate ids are refused; `position` 0 = end (default), `+n` counts in from the tail, `-n` from the head |
+| `remove` | `slot`, `id` | drop one list row by `id` |
+| `move` | `slot`, `id`, `position` | reorder a row already in the list without rebuilding it; `position` counts on the list with the row lifted out |
+| `patch` | `slot`, `id?`, `path`, `op`, `value` | change one value by JSON Pointer (RFC 6901); `op`: `replace` (default) or `append` (string concat / array push); `slot: ""` targets the layout root, `id` targets that list row, else it targets the named data slot; `path` uses serde wire field names |
+| `tmpl` | `name`, `params?`, `data` | register a stamp definition; `"$name"` values inside `data` are filled whole at `create`/`set`/`append` |
+| `empty` | — | no-op |
+
+Rules of thumb:
+
+- `create` replaces only the layout root; data/list slots survive.
+- Patch touches only keys that already exist in the node's wire shape; it can replace a whole node (variant may change) but cannot create a missing key or an out-of-range array index.
+- Streaming text into an existing node: `patch` with `slot` = the data slot name, `path` = e.g. `/source/default`, `op: "append"`. Streaming rows: `append` on the list slot.
+- A data slot is single-valued: two `set` writes to the same slot in one batch leave only the last one visible.
+- Uplink the page sends back is `{dest, id?, data}` where `dest` is the node/loom `sink.dest` and `id` is the emitting node's `id`.
+
+## 2. Node shape
+
+Every node is an object with `"type"` and only the fields that type declares:
+
+```yaml
+type: text
+id: greeting            # optional, unique within its list when rows are addressed; "" = no identity
+attrs: {...}            # type-specific attributes (see below)
+source: {...}           # read channel (where the value comes from)
+sink: {...}             # write channel (where an interaction goes)
+children: [{...}, ...]  # content tree / default items / label nodes (per type)
+```
+
+### Read channel — `Source`
+
+```yaml
+source:
+  slot: intro           # slot name; absent = no slot (use default as a literal)
+  scope: remote         # remote (default, written by frames), local (this page only, vals table), both
+  path: /title          # optional JSON Pointer into the slot value
+  default: "untitled"   # what to show while the slot is empty; on containers this is refused
+```
+
+A node with a `source.slot` re-renders by itself whenever that slot is written. `source.default` is the
+literal for value-bearing nodes (`text`, `image`, `path`, `addon`, fields); content containers use
+`children` as their default content.
+
+### Write channel — `Sink`
+
+```yaml
+sink:
+  dest: chat.send       # where the uplink goes (required for an actual send)
+  scope: local          # local: write into an in-page vals slot; both/remote: as declared
+  path: /field          # local writes merge into that member; "/" merges at the root object
+```
+
+Fields (`input`, `picker`, `upload`) have NO `sink`. The enclosing `loom` owns the exit: fields carry `tag`
+(names inside the packed object), the loom packs and sends them.
+
+## 3. Components
+
+### Containers
+
+**`frame`** — the generic box; also the data area.
+
+```yaml
+type: frame
+attrs:
+  class: [box, is-card, pad-x-md, pad-y-md, gap, flex, col]
+  grid: {grid-template-columns: "repeat(3, minmax(0, 1fr))"}   # switches to display:grid
+  style: {"width": "100%"}                                     # inline style, avoid unless needed
+  horizontal: true                                             # drop the automatic .col
+  draggable: {tag: card}                                       # drag source
+  accept: {tag: card}                                          # drop target (requires sink)
+source: {slot: main}                                           # when non-empty, draws that node instead of children
+sink: {dest: moved}                                            # landing uplink for a drop
+children: [...]                                                # default content
+```
+
+**`panel`** — a content area that appears and disappears. Its two axes are `attrs.place` and the presence
+of `shown`:
+
+| place | shown | behaviour |
+|:--|:--|:--|
+| `inline` (default) | ignored (reads `shown.default` as initial open) | in flow, pushes following content; whole row toggles |
+| `anchor` | absent | float beside the trigger, local switch (click trigger toggles, Esc/outside closes) |
+| `anchor` | present | float whose existence follows the slot (autocomplete); opening is a write, closing clears the slot |
+| `viewport` | present | modal covering the viewport; dismiss clears the slot (dismiss default false) |
+| `viewport` | absent | drawer from an edge; local switch, Esc/mask closes (dismiss default true) |
+
+```yaml
+type: panel
+id: login_layer
+attrs:
+  place: viewport        # inline | anchor | viewport
+  direction: D           # U/D/L/R; anchor: side of the float; viewport drawer: edge (default L)
+  dismiss: true
+  width: 24rem           # drawer body width
+  left: 1rem             # viewport corner placement (flattened PositionAttr: left/right/top/bottom)
+  bottom: 0.2rem
+  class: [...]
+shown: {slot: login_modal, scope: local}   # presence channel; empty = panel absent
+children:
+  - {...}                # children[0] = trigger, children[1] = body (anchor/viewport)
+  - {...}
+```
+
+- `inline`: every child is body; the whole row is the switch.
+- `anchor` / `viewport` (drawer): `children[0]` trigger, `children[1]` body; `viewport + shown` (modal) has all
+  children as content and may omit the trigger.
+- A trigger is normally a `text`/`frame`; a `button` draws nothing outside a loom, so do not use one as the
+  only trigger.
+- Floating panels (`anchor`, `viewport`) render in the browser top layer, so they stay above all content
+  regardless of where the node sits in the tree. `anchor` floats are placed by `direction` against the
+  trigger; a page can override placement via `position-area` on `.popup > .body`.
+- Content does not live in the panel: bind a `shown` slot and put a bound `frame` inside
+  (`panel(shown: s) > frame(source: s)`) when both presence and content are data-driven.
+
+**`tiles`** — one container for a list slot's items.
+
+```yaml
+type: tiles
+attrs:
+  class: [box, gap, ac-stretch, scrolly]
+  dir: col               # row | row-reverse | col (default) | col-reverse — the items' axis
+  wrap: wrap             # wrap (default) | wrap-reverse | nowrap
+  window: {size: 1}      # optional: N items on stage at once (absent = all laid out)
+  step: {timer: 4000}    # advances the window: {timer: ms} or {slot: "page"}
+  fields:                # optional grid projection of `entry` rows
+    - {key: area, title: 地区, width: 6rem, align: start}
+    - {key: sale, title: 销量, width: 4rem}
+  header: {selector: hd, layers: 1}   # optional; layers 1 or 2
+source: {slot: chat}     # list slot
+children: [...]          # default items (cast into the slot at first draw)
+items:                   # row templates; one per selector plus one default
+  - {type: frame, attrs: {selector: ask, class: [as-end, box]}}
+  - {type: frame, attrs: {class: [as-stretch, box]}}
+```
+
+- Row identity is `data.id` (empty string = positional `#n` key). `append`/`remove`/`move` address rows by `id`.
+- `fields[].key` matches a cell by its `selector`; nested `entry` children become nested rows.
+- A container that must hold only world rows should declare no `children` (or be filled once with `set [...]`).
+
+**`tree`** — a node editor over a list slot; row `id` is its path (`a/b`), nesting is the path prefix, and
+structural gestures leave on `sink` as `{op: "move" | "delete" | "check", ...}`. Attrs: `class`,
+`selector`, `indent`, `guides`, `draggable`, `deletable`, `check` (JSON Pointer into a row), `collapsed`
+(initial closed paths). Same `source` / `children` / `items` shape as `tiles`.
+
+**`entry`** — one item of a `tiles` with `fields`: its children are fields named by their `attrs.selector`.
+
+**`addon`** — mounts an external ES module in place. `url` is REQUIRED. `tag` picks the placeholder element
+(default `div`; `canvas` for canvas). `attrs` is a free attribute map applied verbatim (`class`, `style`),
+`options` is a mount-time one-shot object the core never interprets. `data` reads a data slot holding a
+`{type: payload, value: ...}` node (or `source.default`); `updates` is a list slot whose appended rows are
+incremental deltas; `sink` receives the module's uplink. Children are not drawn.
+
+**`payload`** — `{type: payload, value: <any>}`; data-only envelope for an addon, renders no DOM.
+
+**`stamp`** — `{type: stamp, name, data}` instantiates a definition registered by a `tmpl` action.
+
+### Forms
+
+The unit of behaviour is the `loom`: it wraps fields, packs their tagged values into one object, and owns
+the exit, timing and budget. A field is `input`, `picker` or `upload`; it carries `tag` (key in the packed
+object), `source` (what it shows) and no exit of its own.
+
+```yaml
+type: loom
+id: login-42                 # request identity; the reply matches on it
+tag: form                    # key this loom contributes to an enclosing loom
+attrs:
+  submit: [enter, button]    # enter (default) | button | change; one or a list
+  reset: keep                # keep (default) | clear | default (back to source.default)
+  sends: 1                   # -1/absent unlimited; 0 locked; each send decrements
+  flatten: true              # pull direct child looms' keys into this loom's scope
+sink: {dest: login}
+source: {slot: draft}        # optional: fills field values from a local object slot (one level)
+children:
+  - {type: input, tag: user, source: {default: ""}}
+  - {type: input, tag: pass, kind: password, source: {default: ""}}
+  - {type: button, source: {default: 登录}}
+```
+
+**`input`** — `id`, `tag`, `attrs` (`class`, `selector`), `source`, `placeholder` (Source),
+`kind: text (default) | number | password | bool | button | submit`, `multiline: true` for textarea,
+`emit: {debounce: 250 (default)} | {throttle: ms}`. Unknown keys are refused. Empty values pack:
+number → `null`, bool → `false`, text/password → `""`. Number inputs render a stepper (`−` / `+`).
+
+**`picker`** — one node, several controls, chosen by `kind`:
+
+```
+(absent)                               menu of rows
+kind: text                             menu; rows come from source slot `options`
+kind: {type: text, candidates: [...]}  menu with the word list in the frame
+kind: bool                             switch without labels
+kind: {type: bool, labels: [off, on]}  switch with labels (index 0 = false)
+kind: {type: number, min, max, step?, unit?, tint?, quick?}
+                                       slider (or notch ladder when `unit` is given)
+kind: {type: color}                    colour field (packs "L C H")
+```
+
+Attrs: `class`, `selector`, `expand` (fold behind current choice), `dir: row | col` (default col),
+`multiple`, `pill: true` (horizontal capsule menu: single choice, always open; conflicts with `multiple`,
+`expand`, and column `dir`). `options` is a Source naming the list slot holding option rows (list plane).
+`emit` works as on `input`. `min`/`max` are required on a number picker.
+
+**`upload`** — `tag`, `attrs`, `source`, `placeholder` (choose-button label fallback), `accept`,
+`multiple`, `children` (label nodes). Packs one record `{name, size?, type?, value?}`, a list with
+`multiple` (`[]` when empty), or `null`; bytes travel through the host's upload hook, never the wire.
+
+**`button`** — submits the nearest enclosing loom whose `submit` includes `button`; outside such a loom it
+draws NOTHING. `source` is the label fallback (`"Ok"` if absent), `children` renders composed label nodes
+instead; `attrs.oneshot` is accepted but has no effect (one press = one submit).
+
+**`link`** — `{type: link, attrs: {href: "/chat"}}`; `source` is the label fallback, `children` composed
+label nodes. A path href is followed by the host runtime as a page turn.
+
+**`image`** — `source` gives the URL; `attrs: {desc, thumb, width, height}` (the `attrs` object must be
+present for the image to draw).
+
+**`text`** — `source` gives the text (non-string values stringify); `attrs.format: md` (or `markdown`)
+renders GitHub-flavoured markdown HTML; otherwise plain text.
+
+**`svg` / `path`** — `svg`: `attrs: {class, selector, width, height}`, `source`, `children` (usually
+`path` nodes). `path`: `source` (or `source.default`) carries the SVG `d` attribute.
+
+## 4. Style vocabulary (`attrs.class`)
+
+Classes compose; layout is flex/grid by default. Components add padding, never margin (there are no `m-*`
+utilities).
+
+- Structure: `flex`, `grid`, `col`, `row`, `rev`, `wrap`, `wrap-reverse`, `inline`, `box`, `maximize`,
+  `scrolly`, `scrollx`, `nogrow`, `shrink`, `span-all`, `hide`, `absolute`
+- Alignment: `ac-*` / `ai-*` / `as-*` / `jc-*` / `ji-*` / `js-*` with
+  `start|end|center|between|around|evenly|stretch|baseline` (e.g. `ac-stretch`, `jc-between`, `as-end`)
+- Spacing: `gap`, `gap-sm|md|lg|xl|xxl`, `pad-x-sm|md|lg`, `pad-y-sm|md|lg`
+- Type: `text`, `text-sm|md|lg|xl|xxl`, `bold`, `muted`, `heading-1|2|3`, `danger`
+- Tone (colour role): `accent`, `primary`, `secondary`, `warn`, `error`, `is-disabled`, `tone-clear`,
+  `inverse`; pair with `text` / `is-border` / `fill` / `is-shadow` / `is-highlight`
+- Surface & effects: `is-card`, `is-border` (+ `round`), `is-borderless`, `is-shadow`, `is-glass`,
+  `is-highlight`, `is-pointer`, `is-ease`, `is-hover-wash`, `is-hover-line`, `is-hover-fade`,
+  `is-hover-lift`, `is-press`, `is-pulse`, `is-shimmer`, `is-filter-gray`, `is-fade-in-and-out`
+- `.is-*` is state/effect, never structure. `.round` is a modifier beside `.is-border` (or `.is-card`).
+
+## 5. Patterns
+
+Chat row stream:
+
+```yaml
+# layout declares the slot and the row templates
+- {type: tiles, attrs: {class: [box, gap, scrolly], dir: col}, source: {slot: chat},
+   items: [{type: frame, attrs: {selector: ask, class: [as-end, box, is-card]}},
+           {type: frame, attrs: {class: [as-stretch, box, is-card]}}]}
+# producer appends rows
+- {action: append, slot: chat, data: {type: text, id: m1, source: {default: hello}}}
+# later stream tokens into that row's node
+- {action: patch, slot: chat, id: m1, path: /source/default, op: append, value: " world"}
+```
+
+Modal bound to a slot (open = slot non-empty, close = clear the slot):
+
+```yaml
+- type: panel
+  attrs: {place: viewport, dismiss: true}
+  shown: {slot: login_modal, scope: local}
+  children:
+    - {type: loom, sink: {dest: login}, attrs: {submit: [enter, button]}, children: [...]}
+```
+
+Autocomplete (float follows a slot, input inside a loom, rows on a list slot):
+
+```yaml
+- type: loom
+  attrs: {submit: change}
+  sink: {dest: suggest}
+  children:
+    - type: panel
+      attrs: {place: anchor, direction: D, dismiss: true}
+      shown: {slot: suggest.menu}
+      children:
+        - {type: input, tag: q, emit: {debounce: 250}}
+        - {type: picker, tag: pick, options: {slot: suggest.rows}}
+```
+
+Drag and drop: a `frame` with `attrs.draggable: {tag}` is the source; a `frame` with
+`attrs.accept: {tag}` and `sink: {dest}` is the target; the drop uplinks `{id?, tag?}` of the cargo.
+
+## 6. Pitfalls
+
+- Do not put a `sink` on a field: put it on the enclosing `loom`.
+- A `button` outside a loom that declares `submit: ...button` renders nothing.
+- Empty string ids are positional (no identity): rows you patch/remove/move must carry a non-empty `id`.
+- Unknown keys in `source`, `sink`, `input`, `picker`, `upload` are refused; in other attrs they may be
+  silently ignored, so verify generated frames with `stage tojson` or the schema.
+- Do not repeat `set` to one data slot in a single batch — only the last value is seen; use one batch per state
+  or write a list with `append`.
+- A patch path must exist in the current node; an omitted optional field has no key to patch. Replace a whole
+  row with `remove` + `append`.
+- The modal's close is clearing its `shown` slot; `dismiss` needs a slot binding (an inline default warns).
+- `panel` floats stay in the browser top layer: their geometry ignores ancestor overflow/stacking, and page
+  CSS can re-anchor `.popup > .body` with `position-area`.
+- Every node is pure JSON data: no handler code, no templates with loops, no expressions. Repetition is
+  `tiles` + slots; composition is `tmpl`/`stamp`; local state is a `scope: local` sink + a reader slot.
+
+## 7. Tools
+
+- `cargo run -p stage -- schema` — the full JSON Schema for `Accrete` (draft 2020-12).
+- `cargo run -p stage -- tojson examples/yaml/00.main.yaml` — validate a YAML frame carrier.
+- `cargo run -p stage -- serve` — dev mirror/server; POST a frame list to `/send`.
+- `examples/yaml/` — one runnable example per feature (main shell, tiles, forms, panel, compose, addon, …).

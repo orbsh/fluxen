@@ -6,6 +6,8 @@ AI-native UI rendering library: Accrete DSL + Leptos rendering + operation proto
 
 Design: [Fluxora 架构](https://github.com/orbsh/wiki/blob/main/projects/fluxora-architecture.md) (wiki — Accrete DSL, operation protocol, codec decisions all documented there).
 
+Component guide for AI frame authors: [llms.txt](llms.txt).
+
 ## What moved in
 
 - **Accrete DSL** (`accrete` / `accrete_macro`): closed typed enum, `#[serde(tag = "type")]`, Bind system, JsonSchema validation for AI generation
