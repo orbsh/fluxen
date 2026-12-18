@@ -100,12 +100,45 @@ export async function mount(el, data, host) {
   };
   view.raf = requestAnimationFrame(loop);
 
+  // Touch and mouse share one pointer map (ADR 0078): one pointer orbits (mouse left / finger),
+  // two fingers pan and pinch-zoom; mouse right-button still pans. Canvas has touch-action: none,
+  // so the browser never steals a gesture as a page scroll.
+  const pointers = new Map();
+  let pinch = null;
+  const pinchState = () => {
+    const [a, b] = [...pointers.values()].slice(0, 2);
+    return {
+      dist: Math.hypot(b.x - a.x, b.y - a.y),
+      midX: (a.x + b.x) / 2,
+      midY: (a.y + b.y) / 2,
+    };
+  };
   canvas.addEventListener("pointerdown", (ev) => {
     canvas.setPointerCapture(ev.pointerId);
-    // 右键 = 平移（与 three.js OrbitControls 一致），左键 = 绕 target 旋转
-    view.drag = { x: ev.clientX, y: ev.clientY, pan: ev.button === 2 };
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, pan: ev.button === 2 });
+    if (pointers.size === 1) {
+      view.drag = { x: ev.clientX, y: ev.clientY, pan: ev.button === 2 };
+      pinch = null;
+    } else {
+      view.drag = null;
+      pinch = pinchState();
+    }
   });
   canvas.addEventListener("pointermove", (ev) => {
+    const p = pointers.get(ev.pointerId);
+    if (!p) return;
+    p.x = ev.clientX;
+    p.y = ev.clientY;
+    if (pointers.size >= 2) {
+      const now = pinchState();
+      if (pinch) {
+        // Two-finger drag pans the target; spreading the fingers zooms in (same sign as the wheel).
+        wasm.push_pan(view.ctx, now.midX - pinch.midX, now.midY - pinch.midY);
+        wasm.push_wheel(view.ctx, (now.dist - pinch.dist) * 0.01);
+      }
+      pinch = now;
+      return;
+    }
     if (!view.drag) return;
     const dx = ev.clientX - view.drag.x;
     const dy = ev.clientY - view.drag.y;
@@ -114,9 +147,18 @@ export async function mount(el, data, host) {
     const pan = view.drag.pan || (ev.buttons & 2) !== 0;
     if (pan) wasm.push_pan(view.ctx, dx, dy);
     else wasm.push_drag(view.ctx, dx, dy);
-    view.drag = { x: ev.clientX, y: ev.clientY };
+    view.drag = { x: ev.clientX, y: ev.clientY, pan: view.drag.pan };
   });
-  const endDrag = () => (view.drag = null);
+  const endDrag = (ev) => {
+    pointers.delete(ev.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (pointers.size === 0) {
+      view.drag = null;
+    } else if (pointers.size === 1) {
+      const [p] = pointers.values();
+      view.drag = { x: p.x, y: p.y, pan: p.pan };
+    }
+  };
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
   // 右键不弹系统菜单，否则平移拖拽会被上下文菜单打断

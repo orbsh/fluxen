@@ -2615,3 +2615,60 @@
         font-size: 0.85em;
     }
 }
+
+/* ---- Touch capabilities (ADR 0078) ------------------------------------------------
+   One input model, two capability differences: a finger has no hover and a coarse hit
+   area, and a drag has to share the gesture space with scrolling. These rules are the
+   stylesheet half (the gesture recognizer lives in ui_core::gesture); no component is
+   duplicated for touch. */
+@layer utilities {
+    html {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    :where(button, a, .button, .link, .tree-row, .picker-chip, .picker-trigger, .color-face, .step, .picker-pill-seg, .notch) {
+        touch-action: manipulation;
+    }
+
+    /* Drag sources: the browser keeps normal scrolling until the gesture recognizer
+       decides (long-press on touch, slop on mouse); the renderer cancels the scroll on
+       touchmove once the drag is in flight. Text selection never competes with a drag. */
+    .drag-source {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+        touch-action: manipulation;
+    }
+
+    @media (pointer: coarse) {
+        .button,
+        .step {
+            min-width: 2.75rem;
+            min-height: 2.75rem;
+        }
+
+        .tree-twisty,
+        .tree-delete {
+            min-width: 2.75rem;
+            min-height: 2.75rem;
+        }
+
+        .tree-row {
+            min-height: 2.75rem;
+        }
+
+        .picker-chip,
+        .picker-trigger {
+            min-height: 2.75rem;
+        }
+
+        .picker-pill-seg {
+            padding: 10px 16px;
+        }
+
+        .notch {
+            min-width: 2rem;
+            min-height: 2rem;
+        }
+    }
+}

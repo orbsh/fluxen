@@ -1056,6 +1056,13 @@ impl View {
         // Every handler below is a reason to run a frame; with an idle loop, a
         // handler that forgets to wake it is a frozen canvas.
         let ticker = self.ticker.clone();
+        // Touch pointers in flight (id, x, y) and the baseline of the two-finger pinch/pan:
+        // one finger keeps the mouse's left-drag (node or orbit); two fingers pan the target
+        // and pinch-zoom, replacing the mouse's right-button pan and wheel (ADR 0078).
+        let touches: Rc<RefCell<Vec<(i32, f32, f32)>>> = Rc::new(RefCell::new(Vec::new()));
+        let pinch: Rc<RefCell<Option<(f32, f32, f32)>>> = Rc::new(RefCell::new(None));
+        let touchesdown = Rc::clone(&touches);
+        let pinchdown = Rc::clone(&pinch);
         let on_down = Closure::<dyn FnMut(PointerEvent)>::new(move |event: PointerEvent| {
             let rect = canvas.get_bounding_client_rect();
             let point = (
@@ -1063,6 +1070,33 @@ impl View {
                 event.client_y() as f32 - rect.top() as f32,
             );
             let viewport = (rect.width().max(1.0) as f32, rect.height().max(1.0) as f32);
+            if event.pointer_type() == "touch" {
+                canvas.set_pointer_capture(event.pointer_id()).ok();
+                let mut ts = touchesdown.borrow_mut();
+                ts.retain(|t| t.0 != event.pointer_id());
+                ts.push((event.pointer_id(), point.0, point.1));
+                let base = if ts.len() >= 2 {
+                    let (a, b) = (ts[0], ts[1]);
+                    Some((
+                        (a.1 + b.1) / 2.0,
+                        (a.2 + b.2) / 2.0,
+                        ((b.1 - a.1).powi(2) + (b.2 - a.2).powi(2)).sqrt(),
+                    ))
+                } else {
+                    None
+                };
+                drop(ts);
+                if let Some(base) = base {
+                    *pinchdown.borrow_mut() = Some(base);
+                    let mut guard = state.borrow_mut();
+                    let st: &mut State = &mut guard;
+                    st.drag = None;
+                    st.pointer_inside = true;
+                    drop(guard);
+                    ticker.wake();
+                    return;
+                }
+            }
             let mut guard = state.borrow_mut();
             let st: &mut State = &mut guard;
             let max_weight = st.scene.max_weight();
@@ -1112,6 +1146,8 @@ impl View {
         let canvas_move = self.canvas.clone();
         let state = Rc::clone(&self.state);
         let ticker = self.ticker.clone();
+        let touchesmove = Rc::clone(&touches);
+        let pinchmove = Rc::clone(&pinch);
         let on_move = Closure::<dyn FnMut(PointerEvent)>::new(move |event: PointerEvent| {
             let rect = canvas_move.get_bounding_client_rect();
             let point = (
@@ -1119,6 +1155,55 @@ impl View {
                 event.client_y() as f32 - rect.top() as f32,
             );
             let viewport = (rect.width().max(1.0) as f32, rect.height().max(1.0) as f32);
+
+            if event.pointer_type() == "touch" {
+                let mut ts = touchesmove.borrow_mut();
+                let mut found = false;
+                for t in ts.iter_mut() {
+                    if t.0 == event.pointer_id() {
+                        t.1 = point.0;
+                        t.2 = point.1;
+                        found = true;
+                    }
+                }
+                let pair = if ts.len() >= 2 {
+                    let (a, b) = (ts[0], ts[1]);
+                    Some((
+                        (a.1 + b.1) / 2.0,
+                        (a.2 + b.2) / 2.0,
+                        ((b.1 - a.1).powi(2) + (b.2 - a.2).powi(2)).sqrt(),
+                    ))
+                } else {
+                    None
+                };
+                drop(ts);
+                if found && let Some(now) = pair {
+                    let prev = pinchmove.borrow_mut().replace(now);
+                    let mut guard = state.borrow_mut();
+                    let st: &mut State = &mut guard;
+                    st.camera_touched = true;
+                    st.flight = None;
+                    st.pointer_inside = true;
+                    if let Some((pmx, pmy, pd)) = prev {
+                        let (dx, dy) = (now.0 - pmx, now.1 - pmy);
+                        let per_px = st
+                            .camera
+                            .project(viewport, st.camera.target)
+                            .map(|s| 1.0 / s.px_per_unit.max(1e-6))
+                            .unwrap_or(1.0);
+                        let basis = st.camera.basis();
+                        st.camera.target -= basis.right * (dx * per_px);
+                        st.camera.target += basis.up * (dy * per_px);
+                        if pd > 1.0 && now.2 > 1.0 {
+                            let factor = pd / now.2;
+                            st.camera.distance = (st.camera.distance * factor).clamp(1.0, 100_000.0);
+                        }
+                    }
+                    drop(guard);
+                    ticker.wake();
+                    return;
+                }
+            }
 
             let mut guard = state.borrow_mut();
             let st: &mut State = &mut guard;
@@ -1227,7 +1312,26 @@ impl View {
         let state = Rc::clone(&self.state);
         let emit = Rc::clone(&self.emit);
         let ticker = self.ticker.clone();
-        let on_up = Closure::<dyn FnMut(PointerEvent)>::new(move |_event: PointerEvent| {
+        let touchesup = Rc::clone(&touches);
+        let pinchup = Rc::clone(&pinch);
+        let on_up = Closure::<dyn FnMut(PointerEvent)>::new(move |event: PointerEvent| {
+            if event.pointer_type() == "touch" {
+                let mut ts = touchesup.borrow_mut();
+                ts.retain(|t| t.0 != event.pointer_id());
+                if ts.len() < 2 {
+                    *pinchup.borrow_mut() = None;
+                }
+                let still_multi = !ts.is_empty();
+                drop(ts);
+                if still_multi {
+                    // One finger of a pinch lifted: end the gesture without a click.
+                    let mut guard = state.borrow_mut();
+                    guard.drag = None;
+                    drop(guard);
+                    ticker.wake();
+                    return;
+                }
+            }
             // Only a left press on a node that did not turn into a drag counts
             // as a click. The background is not an event source: releasing
             // there says nothing a producer can act on.
@@ -1291,7 +1395,16 @@ impl View {
         // selection.
         let state = Rc::clone(&self.state);
         let ticker = self.ticker.clone();
-        let on_cancel = Closure::<dyn FnMut(PointerEvent)>::new(move |_event: PointerEvent| {
+        let touchescancel = Rc::clone(&touches);
+        let pinchcancel = Rc::clone(&pinch);
+        let on_cancel = Closure::<dyn FnMut(PointerEvent)>::new(move |event: PointerEvent| {
+            if event.pointer_type() == "touch" {
+                let mut ts = touchescancel.borrow_mut();
+                ts.retain(|t| t.0 != event.pointer_id());
+                if ts.len() < 2 {
+                    *pinchcancel.borrow_mut() = None;
+                }
+            }
             let mut guard = state.borrow_mut();
             let st: &mut State = &mut guard;
             if let Some(drag) = st.drag.take()

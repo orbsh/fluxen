@@ -149,6 +149,13 @@
 - [x] 传输是一个运行时钩子：`{ emit(bytes), subscribe(push) }`，挂载前读一次（`window.fluxenTransport`，或作为 `mount` 的 `transport` 选项按值传）、只搬字节（codec 仍归 Rust）、形状不对即挂载报错且不静默回退、心跳与重连归钩子（没有 `close`：socket 是钩子的，不是我们的）；默认路径仍是内置的 `LiveWs`，reflux/prism 不装钩子 — ADR 0040，ADR 0045 §2 — 2026-11-25
 - [x] `anchor` + `shown`：面板的第五格——跟着槽出现、同时留在触发器旁边的浮层（自动补全）——打开是一次写入，Esc / 点外面 / 按触发器清空槽，落在 input/textarea/select 里的按压不关它，body 隐藏时仍挂着所以列表保住滚动位置 — ADR 0030、docs/forms.md「一个控件，几种行为」— 2026-12-12；浏览器实测（写入即开、body 在触发器下方 0,0、Esc 关闭、按输入框不关），ui-core 88 例
 
+## 触屏交互（0.6.x）— 2026-12-18
+
+- [x] 单一指针手势模型，不做每组件触屏分叉、不设输入后端 trait — ADR 0078；`ui_core::gesture` 放纯 `PressDrag` 识别器（鼠标 5px 阈值；触摸 350ms 内移动 8px 判滚动取消、按住后启动拖动）、落点注册表与浮动幽灵；4 条原生识别器单测
+- [x] frame/tree 用指针拖动替换 HTML5 DnD（鼠标与触摸共用，上行负载不变；高亮与落点由 `elementFromPoint` 命中；幽灵副本跟随指针，手指上移 28px；按压期间抑制 `contextmenu`）
+- [x] 触屏能力 CSS：`touch-action: manipulation`、`-webkit-tap-highlight-color: transparent`、`@media (pointer: coarse)` 最小点击区域、`.drag-source` 关 callout/选择；`tree` 补进 stage 的 sink 写者白名单
+- [x] addon 手势：3dbrowser 单指环绕 + 双指平移/捏合，forcegraph 单指节点/环绕 + 双指平移/捏合，splatviewer 用内置控件；Chromium 159 CDP 触摸仿真实测（frame 与 tree 上行、幽灵出现/移除），`cargo test --workspace` 全绿（ui-core 库 112 例）
+
 ## 已修 — 这条路付过的代价
 
 - [x] 浮动面板会画在其它组件下面、点不到：`.tiles > *` 带 `translate: 0 0`（祖先的 transform / isolation / opacity 也造同样的陷阱），行因此成为 stacking context 与 `position: fixed` 的包含块，内联 `z-index: 100` 出不了这个上下文，浮层还会被列表滚动容器裁掉。修前实测：放在聊天行里的 modal 矩形是 `[11, 11, 963, 657]` 而不是视口 `[0, 0, 1000, 657]`，`elementFromPoint(中心)` 命中的是 `"OTHER COMPONENT"` 而不是 modal。2026-12-18 修：所有浮动面板格改走浏览器 top layer（Popover API，`popover="manual"` + `showPopover`/`hidePopover`，由同一份槽/本地开关驱动）：`viewport` 根与 drawer 视口是 popover；`anchor` 的 body 是 popover 并用 CSS anchor positioning 贴在触发器上（每实例唯一 `anchor-name`、`data-dir` 选 `position-area` 对应 D/U/R/L、`min-width: anchor-size(width)`），UA 的 popover 默认外观在 core.css 的 `reset` 层归零，组件类照常上色。Chromium 159 / :3102 实测：tile 行里的 modal 矩形 `[0, 0, 1000, 657]`、`:popover-open` 为真、中心 `elementFromPoint` 落在 modal 内；行内 anchor 浮层在触发器下方 `[13, 218.6, 974, 66]`，后面有行重叠时中心仍命中 `SUGGESTION B`，Esc 关闭、写槽重开；`00.main` 角浮层向上右对齐命中 `drawn borders`；`17.login` 回车开 modal、点遮罩关；行内 drawer 铺满视口、Esc 关；`cargo clippy --workspace --all-targets` 无新增警告，`cargo test --workspace` 全绿（含 ui-core 108 例）。未修（同一陷阱，仅记录）：折叠 `picker` 的菜单/遮罩与颜色面板仍在行内用 `fixed`/`absolute`，留待后续同样改 top layer。给 AI 的组件说明新增仓库根 `llms.txt`。

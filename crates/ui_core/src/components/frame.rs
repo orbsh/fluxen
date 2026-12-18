@@ -28,13 +28,16 @@
 
 use crate::Ctx;
 use crate::ctx::{render_accrete, render_children};
+use crate::gesture::{self, DragSignal, PressDrag, PressSlot};
 use crate::hooks::use_common_css;
 use crate::rough;
 use accrete::{Accept, Accrete, AccreteOps, Frame, Scope, Sink};
 use leptos::attr::any_attribute::AnyAttribute;
 use leptos::html::*;
 use leptos::prelude::*;
-use serde_json::{Map, Value};
+use serde_json::Value;
+use std::rc::Rc;
+use wasm_bindgen::JsCast;
 
 /// The slot name and its scope (`bind.value.slot`/`bind.value.scope`), `None` when there is no binding.
 fn source_of(accrete: &Frame) -> Option<(Scope, String)> {
@@ -83,16 +86,17 @@ fn accepts(accept: &Accept, cargo: &Accrete) -> bool {
     }
 }
 
-/// What should come comes, what should not takes a placeholder (`()` produces no DOM attribute at all). Source and drop target are independent: a frame
-/// may only drag, only take, or be both source and target.
+/// What should come comes, what should not takes a placeholder (`()` produces no DOM attribute at all).
+/// Source and drop target are independent: a frame may only drag, only take, or be both.
+///
+/// Pointer drag replaces HTML5 DnD for both mouse and touch (ADR 0078): one PressDrag recognizer
+/// drives the drag, pointer capture keeps the stream on the source, and the drop target under the
+/// pointer is found by `elementFromPoint` in `gesture` (registered with `data-drop-token`).
 fn drag_attrs(
     ctx: &Ctx,
     cargo: &Accrete,
     draggable: &Option<accrete::Draggable>,
-    accept: &Option<Accept>,
-    sink: &Option<Sink>,
-    id: &str,
-    over: RwSignal<bool>,
+    press: PressSlot,
 ) -> (
     AnyAttribute,
     AnyAttribute,
@@ -101,110 +105,209 @@ fn drag_attrs(
     AnyAttribute,
     AnyAttribute,
 ) {
-    // Source: `dragstart` only writes the cargo into the page-level session and reports nothing — the uplink happens at the drop target.
-    let label = draggable
-        .as_ref()
-        .and_then(|d| d.tag.clone())
-        .unwrap_or_else(|| "item".into());
-    let on_start = {
-        let (ctx, cargo) = (ctx.clone(), cargo.clone());
-        leptos::ev::on(leptos::ev::dragstart, move |ev: web_sys::DragEvent| {
-            // Firefox does not accept the drag unless something is written into dataTransfer; the cargo itself travels in the session,
-            // and is not stuffed into dataTransfer (only a readable label goes there).
-            if let Some(dt) = ev.data_transfer() {
-                dt.set_effect_allowed("move");
-                let _ = dt.set_data("text/plain", &label);
-            }
-            ctx.drag.set(Some(cargo.clone()));
-        })
+    let none = || {
+        (
+            ().into_any_attr(),
+            ().into_any_attr(),
+            ().into_any_attr(),
+            ().into_any_attr(),
+            ().into_any_attr(),
+            ().into_any_attr(),
+        )
     };
-    let on_end = {
-        let ctx = ctx.clone();
-        leptos::ev::on(leptos::ev::dragend, move |_ev: web_sys::DragEvent| {
-            ctx.drag.set(None)
-        })
-    };
+    if draggable.is_none() {
+        return none();
+    }
 
-    // Drop target: both dragenter and dragover must preventDefault — block only one and the browser still treats
-    // this release as "cannot drop", and drop never fires at all. The two must hang on different event descriptors (the wrapper type
-    // follows the event), while the test itself is one block, so the two copies below differ only in the event name.
-    let on_enter = {
-        let (ctx, accept) = (ctx.clone(), accept.clone());
-        leptos::ev::on(leptos::ev::dragenter, move |ev: web_sys::DragEvent| {
-            let ok = ctx
-                .drag
-                .get_untracked()
-                .is_some_and(|c| accept.as_ref().is_some_and(|a| accepts(a, &c)));
-            if ok {
-                ev.prevent_default();
-                over.set(true);
-            }
-        })
+    let on_down = {
+        let press = press.clone();
+        leptos::ev::on(
+            leptos::ev::pointerdown,
+            move |ev: web_sys::PointerEvent| {
+                // Only the primary mouse button starts a drag; touch/pen have button 0.
+                if ev.pointer_type() == "mouse" && ev.button() != 0 {
+                    return;
+                }
+                if gesture::interactive_target(&ev) {
+                    return;
+                }
+                let Some(el) = ev
+                    .current_target()
+                    .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+                else {
+                    return;
+                };
+                let _ = el.set_pointer_capture(ev.pointer_id());
+                *press.borrow_mut() = Some(PressDrag::new(
+                    gesture::is_touch(&ev),
+                    ev.pointer_id(),
+                    ev.client_x() as f64,
+                    ev.client_y() as f64,
+                    gesture::now_ms(),
+                ));
+            },
+        )
     };
-    let on_over = {
-        let (ctx, accept) = (ctx.clone(), accept.clone());
-        leptos::ev::on(leptos::ev::dragover, move |ev: web_sys::DragEvent| {
-            let ok = ctx
-                .drag
-                .get_untracked()
-                .is_some_and(|c| accept.as_ref().is_some_and(|a| accepts(a, &c)));
-            if ok {
-                ev.prevent_default();
-                over.set(true);
-            }
-        })
+    let on_move = {
+        let (ctx, cargo, press) = (ctx.clone(), cargo.clone(), press.clone());
+        leptos::ev::on(
+            leptos::ev::pointermove,
+            move |ev: web_sys::PointerEvent| {
+                let mut guard = press.borrow_mut();
+                let (x, y) = (ev.client_x() as f64, ev.client_y() as f64);
+                let signal = {
+                    let Some(st) = guard.as_mut() else {
+                        return;
+                    };
+                    if st.pointer_id != ev.pointer_id() {
+                        return;
+                    }
+                    st.moved(x, y, gesture::now_ms())
+                };
+                match signal {
+                    DragSignal::None => {}
+                    DragSignal::Start => {
+                        ctx.drag.set(Some(cargo.clone()));
+                        if let Some(el) = ev
+                            .current_target()
+                            .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+                        {
+                            gesture::drag_ghost_begin(&el, x, y, gesture::is_touch(&ev));
+                        }
+                        gesture::drag_hover(x, y, &cargo);
+                    }
+                    DragSignal::Move(_, _) => {
+                        gesture::drag_ghost_move(x, y);
+                        gesture::drag_hover(x, y, &cargo);
+                    }
+                    DragSignal::Cancel => {
+                        *guard = None;
+                        drop(guard);
+                        gesture::drag_ghost_end();
+                        gesture::clear_hover();
+                        ctx.drag.set(None);
+                        if let Some(el) = ev
+                            .current_target()
+                            .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+                        {
+                            let _ = el.release_pointer_capture(ev.pointer_id());
+                        }
+                    }
+                }
+            },
+        )
     };
-    let on_leave = leptos::ev::on(leptos::ev::dragleave, move |_ev: web_sys::DragEvent| {
-        over.set(false)
-    });
-    let on_drop = {
-        let (ctx, accept, sink, id) = (ctx.clone(), accept.clone(), sink.clone(), id.to_string());
-        leptos::ev::on(leptos::ev::drop, move |ev: web_sys::DragEvent| {
-            ev.prevent_default();
-            over.set(false);
-            let Some(cargo) = ctx.drag.get_untracked() else {
-                return;
-            };
-            if !accept.as_ref().is_some_and(|a| accepts(a, &cargo)) {
-                return;
-            }
-            let mut data = Map::new();
-            // An empty id counts as no identity (the same convention as `node_id`), so it is normalised here, at the exit point.
-            if let Some(id) = cargo.get_id().as_deref().filter(|s| !s.is_empty()) {
-                data.insert("id".into(), Value::String(id.to_string()));
-            }
-            if let Some(tag) = cargo_tag(&cargo) {
-                data.insert("tag".into(), Value::String(tag.to_string()));
-            }
-            if let Some(sink) = &sink {
-                // Frame: `sink` = the name the drop target declares, `id` = the target itself, `data` = {id?, tag?}
-                // (empty means absent, ADR 0012).
-                ctx.emit(sink, Some(id.clone()), Value::Object(data));
-            }
-            // On the normal path the source's dragend clears it; clear once more here, so that nobody leaves the session
-            // in "in flight" state after a drop.
-            ctx.drag.set(None);
-        })
+    let on_up = {
+        let (ctx, cargo, press) = (ctx.clone(), cargo.clone(), press.clone());
+        leptos::ev::on(
+            leptos::ev::pointerup,
+            move |ev: web_sys::PointerEvent| {
+                let Some(mut st) = press.borrow_mut().take() else {
+                    return;
+                };
+                if st.pointer_id != ev.pointer_id() {
+                    *press.borrow_mut() = Some(st);
+                    return;
+                }
+                let pointer_id = st.pointer_id;
+                let dragging = st.release();
+                gesture::drag_ghost_end();
+                if dragging {
+                    let _ = gesture::drag_release(
+                        ev.client_x() as f64,
+                        ev.client_y() as f64,
+                        &cargo,
+                    );
+                    ctx.drag.set(None);
+                } else {
+                    gesture::clear_hover();
+                }
+                if let Some(el) = ev
+                    .current_target()
+                    .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+                {
+                    let _ = el.release_pointer_capture(pointer_id);
+                }
+            },
+        )
     };
-
-    // What should come comes, what should not takes a placeholder (`()` produces no DOM attribute at all).
-    let attr = |on: bool, a: AnyAttribute| if on { a } else { ().into_any_attr() };
+    let on_cancel = {
+        let (ctx, press) = (ctx.clone(), press.clone());
+        leptos::ev::on(
+            leptos::ev::pointercancel,
+            move |ev: web_sys::PointerEvent| {
+                let Some(st) = press.borrow_mut().take() else {
+                    return;
+                };
+                if st.pointer_id != ev.pointer_id() {
+                    return;
+                }
+                gesture::drag_ghost_end();
+                gesture::clear_hover();
+                ctx.drag.set(None);
+            },
+        )
+    };
+    // A finger that is dragging must not scroll the page underneath it; before the long-press
+    // the browser keeps the gesture (a normal swipe scrolls the list).
+    let on_touch = {
+        let press = press.clone();
+        leptos::ev::on(
+            leptos::ev::touchmove,
+            move |ev: web_sys::TouchEvent| {
+                if press
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|st| st.is_dragging())
+                {
+                    ev.prevent_default();
+                }
+            },
+        )
+    };
+    // The OS/WebView long-press context menu (also WeChat's) would interrupt the hold before the
+    // drag starts; suppress it while a press is on the source.
+    let on_menu = {
+        let press = press.clone();
+        leptos::ev::on(
+            leptos::ev::contextmenu,
+            move |ev: web_sys::MouseEvent| {
+                if press.borrow().is_some() {
+                    ev.prevent_default();
+                }
+            },
+        )
+    };
     (
-        attr(draggable.is_some(), on_start.into_any_attr()),
-        attr(draggable.is_some(), on_end.into_any_attr()),
-        attr(accept.is_some(), on_enter.into_any_attr()),
-        attr(accept.is_some(), on_over.into_any_attr()),
-        attr(accept.is_some(), on_leave.into_any_attr()),
-        attr(accept.is_some() && sink.is_some(), on_drop.into_any_attr()),
+        on_down.into_any_attr(),
+        on_move.into_any_attr(),
+        on_up.into_any_attr(),
+        on_cancel.into_any_attr(),
+        on_touch.into_any_attr(),
+        on_menu.into_any_attr(),
     )
+}
+
+/// Destination for a pointer drag landing on a frame target: the same emit the HTML5 drop sent.
+fn frame_drop_emit(
+    ctx: &Ctx,
+    accept: &Option<Accept>,
+    sink: &Option<Sink>,
+    id: &str,
+    cargo: &Accrete,
+) {
+    if !accept.as_ref().is_some_and(|a| accepts(a, cargo)) {
+        return;
+    }
+    if let Some(sink) = sink {
+        let data = gesture::cargo_payload(cargo, |c| cargo_tag(c).map(str::to_string));
+        ctx.emit(sink, Some(id.to_string()), data);
+    }
 }
 
 pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     let ctx = ctx.clone();
     let attrs = accrete.attrs.clone().unwrap_or_default();
-    // HTML5 only starts a drag when the element itself carries `draggable="true"`; a dragstart handler alone is not enough
-    // (the event would never come, and dragging on the page is the browser selecting text). This attribute is written only with `attrs.draggable`.
-    let drag_flag = attrs.draggable.is_some().then_some("true");
     let mut css = vec!["frame"];
     if let Some(id) = &accrete.id {
         css.push(id.as_str());
@@ -234,6 +337,9 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     if is_target {
         css.push("drop");
     }
+    if attrs.draggable.is_some() {
+        css.push("drag-source");
+    }
     use_common_css(&mut css, &accrete);
     let base = css.join(" ");
 
@@ -260,7 +366,34 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     let sink = accrete.sink.clone();
     let draggable = attrs.draggable.clone();
     let accept = attrs.accept.clone();
-    let drag = move |ctx: &Ctx| drag_attrs(ctx, &cargo, &draggable, &accept, &sink, &id, over);
+    let press = gesture::new_press_slot();
+    let drag = {
+        let (press, draggable, cargo) = (press.clone(), draggable.clone(), cargo.clone());
+        move |ctx: &Ctx| drag_attrs(ctx, &cargo, &draggable, press.clone())
+    };
+    let drop_token = if is_target {
+        let (drop_ctx, drop_accept, drop_sink, drop_id) = (
+            ctx.clone(),
+            accept.clone(),
+            sink.clone(),
+            id.clone(),
+        );
+        let token = gesture::register_drop(
+            {
+                let accept = accept.clone();
+                Rc::new(move |c: &Accrete| accept.as_ref().is_some_and(|a| accepts(a, c)))
+            },
+            over,
+            Rc::new(move |c: &Accrete| {
+                frame_drop_emit(&drop_ctx, &drop_accept, &drop_sink, &drop_id, c)
+            }),
+        );
+        on_cleanup(move || gesture::unregister_drop(token));
+        Some(token)
+    } else {
+        None
+    };
+    let drop_attr = drop_token.map(|t| t.to_string());
 
     let children = accrete.children.clone().unwrap_or_default();
     // The whole area has one owner (ADR 0067): the bound tree when the slot holds a node, the
@@ -281,7 +414,7 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     let Some((scope, source)) = source_of(&accrete) else {
         let view = div()
             .attr("class", class)
-            .attr("draggable", drag_flag)
+            .attr("data-drop-token", drop_attr.clone())
             .style(style)
             .add_any_attr(drag(&ctx))
             .child(render_children(&ctx, &children))
@@ -312,7 +445,7 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
                 // The bound tree owns the area (ADR 0067): one owner, so the children take no part.
                 let view = div()
                     .attr("class", format!("{} is-fade-in-and-out", base))
-                    .attr("draggable", drag_flag)
+                    .attr("data-drop-token", drop_attr.clone())
                     .style(style.clone())
                     .add_any_attr(drag(&inner_ctx))
                     .child(render_accrete(&inner_ctx, &data))
@@ -325,7 +458,7 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
             None => {
                 let view = div()
                     .attr("class", class.clone())
-                    .attr("draggable", drag_flag)
+                    .attr("data-drop-token", drop_attr.clone())
                     .style(style.clone())
                     .add_any_attr(drag(&inner_ctx))
                     .child(render_children(&inner_ctx, &children))

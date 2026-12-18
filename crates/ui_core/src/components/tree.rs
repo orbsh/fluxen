@@ -13,10 +13,10 @@
 
 use crate::Ctx;
 use crate::ctx::render_accrete;
+use crate::gesture::{self, DragSignal, PressDrag};
 use crate::hooks::{use_common_css, use_source_id};
 use accrete::classify::Classify;
 use accrete::{Accrete, AccreteOps, Sink, Tree};
-use leptos::attr::any_attribute::AnyAttribute;
 use leptos::html::*;
 use leptos::prelude::*;
 use leptos::tachys::reactive_graph::OwnedView;
@@ -212,8 +212,19 @@ fn re_parent(from: &str, target: &str) -> Option<String> {
     (to != from).then_some(to)
 }
 
-fn maybe(on: bool, attribute: AnyAttribute) -> AnyAttribute {
-    if on { attribute } else { ().into_any_attr() }
+/// The drop target of a tree-row drag under a viewport point: a row's path, `""` for the tree's
+/// empty area (re-parent to the root), or `None` when the point is not inside this tree.
+fn tree_drop_target(token: &str, x: f64, y: f64) -> Option<String> {
+    let doc = web_sys::window()?.document()?;
+    let hit = doc.element_from_point(x as f32, y as f32)?;
+    let tree = hit.closest("[data-tree-token]").ok().flatten()?;
+    if tree.get_attribute("data-tree-token").as_deref() != Some(token) {
+        return None;
+    }
+    if let Some(row) = hit.closest("[data-tree-row]").ok().flatten() {
+        return row.get_attribute("data-tree-path");
+    }
+    Some(String::new())
 }
 
 pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
@@ -266,6 +277,7 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
         )
     });
     let dragging: RwSignal<Option<String>> = ctx.owner.with(|| RwSignal::new(None));
+    let tree_token = gesture::next_token().to_string();
 
     let indent = attrs.indent.clone().unwrap_or_else(|| "var(--indent, 1rem)".to_string());
     let check = attrs.check.clone();
@@ -316,6 +328,7 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
 
     // One row, drawn. Everything the drawing contributes — the twisty, the checkbox, the drag and
     // the delete button — is decided here, so the keyed list can ask for exactly one row.
+    let build_token = tree_token.clone();
     let build_row: Arc<dyn Fn(Row) -> AnyView + Send + Sync> = {
         let ctx = ctx.clone();
         let templates = templates.clone();
@@ -335,9 +348,14 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
                 .class(indent_css.join(" "))
                 .style(format!("width: calc(var(--tree-indent) * {})", row.depth));
             let row_view = div()
-                .class("tree-row")
+                .class(if draggable {
+                    "tree-row drag-source"
+                } else {
+                    "tree-row"
+                })
                 .attr("role", "treeitem")
                 .attr("data-tree-row", "")
+                .attr("data-tree-path", row.path.clone())
                 .attr("tabindex", "0")
                 .attr("aria-level", (row.depth + 1).to_string())
                 .attr(
@@ -345,7 +363,6 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
                     row.has_children
                         .then_some(if open { "true" } else { "false" }),
                 )
-                .attr("draggable", draggable.then_some("true"))
                 .child(spacer);
 
             let key_handler = {
@@ -460,49 +477,199 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
             });
             let row_view = row_view.child(delete);
 
-            // Drag: a row is a path, not a subtree — hence a local session, not `ctx.drag`.
-            let row_view = row_view.add_any_attr(maybe(draggable, {
+            // Drag: a row is a path, not a subtree — hence a local session, not `ctx.drag`. Pointer
+            // drag (ADR 0078) replaces HTML5 DnD so a long-press drag works on touch; mouse starts
+            // at the slop like before, and the drop target is found by hit-testing the tree under
+            // the release point.
+            let drag_attrs = {
+                let press = gesture::new_press_slot();
+                let token = build_token.clone();
                 let path = row.path.clone();
-                leptos::ev::on(leptos::ev::dragstart, move |ev: web_sys::DragEvent| {
-                    dragging.set(Some(path.clone()));
-                    if let Some(data) = ev.data_transfer() {
-                        let _ = data.set_data("text/plain", &path);
-                    }
-                    ev.stop_propagation();
-                })
-                .into_any_attr()
-            }));
-            let row_view = row_view.add_any_attr(maybe(
-                draggable,
-                leptos::ev::on(leptos::ev::dragend, move |_ev: web_sys::DragEvent| {
-                    dragging.set(None);
-                })
-                .into_any_attr(),
-            ));
-            let row_view = row_view.add_any_attr(maybe(
-                draggable,
-                leptos::ev::on(leptos::ev::dragover, move |ev: web_sys::DragEvent| {
-                    ev.prevent_default();
-                    ev.stop_propagation();
-                })
-                .into_any_attr(),
-            ));
-            let row_view = row_view.add_any_attr(maybe(draggable, {
-                let path = row.path.clone();
-                let emit = emit.clone();
-                leptos::ev::on(leptos::ev::drop, move |ev: web_sys::DragEvent| {
-                    ev.prevent_default();
-                    ev.stop_propagation();
-                    let Some(from) = dragging.get_untracked() else {
-                        return;
+                let emit_for_up = emit.clone();
+                let none = (
+                    ().into_any_attr(),
+                    ().into_any_attr(),
+                    ().into_any_attr(),
+                    ().into_any_attr(),
+                    ().into_any_attr(),
+                    ().into_any_attr(),
+                );
+                if !draggable {
+                    none
+                } else {
+                    let on_down = {
+                        let press = press.clone();
+                        leptos::ev::on(
+                            leptos::ev::pointerdown,
+                            move |ev: web_sys::PointerEvent| {
+                                ev.stop_propagation();
+                                if ev.pointer_type() == "mouse" && ev.button() != 0 {
+                                    return;
+                                }
+                                if gesture::interactive_target(&ev) {
+                                    return;
+                                }
+                                let Some(el) = ev
+                                    .current_target()
+                                    .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+                                else {
+                                    return;
+                                };
+                                let _ = el.set_pointer_capture(ev.pointer_id());
+                                *press.borrow_mut() = Some(PressDrag::new(
+                                    gesture::is_touch(&ev),
+                                    ev.pointer_id(),
+                                    ev.client_x() as f64,
+                                    ev.client_y() as f64,
+                                    gesture::now_ms(),
+                                ));
+                            },
+                        )
                     };
-                    dragging.set(None);
-                    if let Some(to) = re_parent(&from, &path) {
-                        emit(json!({"op": "move", "from": from, "to": to}));
-                    }
-                })
-                .into_any_attr()
-            }));
+                    let on_move = {
+                        let (press, path) = (press.clone(), path.clone());
+                        leptos::ev::on(
+                            leptos::ev::pointermove,
+                            move |ev: web_sys::PointerEvent| {
+                                ev.stop_propagation();
+                                let mut guard = press.borrow_mut();
+                                let signal = {
+                                    let Some(st) = guard.as_mut() else {
+                                        return;
+                                    };
+                                    if st.pointer_id != ev.pointer_id() {
+                                        return;
+                                    }
+                                    st.moved(
+                                        ev.client_x() as f64,
+                                        ev.client_y() as f64,
+                                        gesture::now_ms(),
+                                    )
+                                };
+                                match signal {
+                                    DragSignal::Start => {
+                                        dragging.set(Some(path.clone()));
+                                        if let Some(el) = ev.current_target().and_then(|t| {
+                                            t.dyn_into::<web_sys::HtmlElement>().ok()
+                                        }) {
+                                            gesture::drag_ghost_begin(
+                                                &el,
+                                                ev.client_x() as f64,
+                                                ev.client_y() as f64,
+                                                gesture::is_touch(&ev),
+                                            );
+                                        }
+                                    }
+                                    DragSignal::Move(_, _) => {
+                                        gesture::drag_ghost_move(
+                                            ev.client_x() as f64,
+                                            ev.client_y() as f64,
+                                        );
+                                    }
+                                    DragSignal::Cancel => {
+                                        *guard = None;
+                                        dragging.set(None);
+                                        gesture::drag_ghost_end();
+                                    }
+                                    DragSignal::None => {}
+                                }
+                            },
+                        )
+                    };
+                    let on_up = {
+                        let (press, token, emit) = (press.clone(), token.clone(), emit_for_up);
+                        leptos::ev::on(
+                            leptos::ev::pointerup,
+                            move |ev: web_sys::PointerEvent| {
+                                ev.stop_propagation();
+                                let Some(mut st) = press.borrow_mut().take() else {
+                                    return;
+                                };
+                                if st.pointer_id != ev.pointer_id() {
+                                    *press.borrow_mut() = Some(st);
+                                    return;
+                                }
+                                let pointer_id = st.pointer_id;
+                                let dragging_now = st.release();
+                                gesture::drag_ghost_end();
+                                if dragging_now {
+                                    let from = dragging.get_untracked();
+                                    let tgt = tree_drop_target(
+                                        &token,
+                                        ev.client_x() as f64,
+                                        ev.client_y() as f64,
+                                    );
+                                    dragging.set(None);
+                                    if let Some(from) = from
+                                        && let Some(to_path) = tgt
+                                        && let Some(to) = re_parent(&from, &to_path)
+                                    {
+                                        emit(json!({"op": "move", "from": from, "to": to}));
+                                    }
+                                }
+                                if let Some(el) = ev
+                                    .current_target()
+                                    .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+                                {
+                                    let _ = el.release_pointer_capture(pointer_id);
+                                }
+                            },
+                        )
+                    };
+                    let on_cancel = {
+                        let press = press.clone();
+                        leptos::ev::on(
+                            leptos::ev::pointercancel,
+                            move |ev: web_sys::PointerEvent| {
+                                ev.stop_propagation();
+                                let Some(st) = press.borrow_mut().take() else {
+                                    return;
+                                };
+                                if st.pointer_id != ev.pointer_id() {
+                                    return;
+                                }
+                                dragging.set(None);
+                                gesture::drag_ghost_end();
+                            },
+                        )
+                    };
+                    let on_touch = {
+                        let press = press.clone();
+                        leptos::ev::on(
+                            leptos::ev::touchmove,
+                            move |ev: web_sys::TouchEvent| {
+                                if press
+                                    .borrow()
+                                    .as_ref()
+                                    .is_some_and(|st| st.is_dragging())
+                                {
+                                    ev.prevent_default();
+                                }
+                            },
+                        )
+                    };
+                    let on_menu = {
+                        let press = press.clone();
+                        leptos::ev::on(
+                            leptos::ev::contextmenu,
+                            move |ev: web_sys::MouseEvent| {
+                                if press.borrow().is_some() {
+                                    ev.prevent_default();
+                                }
+                            },
+                        )
+                    };
+                    (
+                        on_down.into_any_attr(),
+                        on_move.into_any_attr(),
+                        on_up.into_any_attr(),
+                        on_cancel.into_any_attr(),
+                        on_touch.into_any_attr(),
+                        on_menu.into_any_attr(),
+                    )
+                }
+            };
+            let row_view = row_view.add_any_attr(drag_attrs);
 
             row_view.into_any()
         })
@@ -570,34 +737,14 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
                 .class("tree-rows")
                 .attr("role", "tree")
                 .child(children);
-            let container = container.add_any_attr(
-                leptos::ev::on(leptos::ev::dragover, move |ev: web_sys::DragEvent| {
-                    ev.prevent_default();
-                })
-                .into_any_attr(),
-            );
-            let emit = emit.clone();
-            container
-                .add_any_attr(
-                    leptos::ev::on(leptos::ev::drop, move |ev: web_sys::DragEvent| {
-                        ev.prevent_default();
-                        let Some(from) = dragging.get_untracked() else {
-                            return;
-                        };
-                        dragging.set(None);
-                        if let Some(to) = re_parent(&from, "") {
-                            emit(json!({"op": "move", "from": from, "to": to}));
-                        }
-                    })
-                    .into_any_attr(),
-                )
-                .into_any()
+            container.into_any()
         }
     };
 
     let view = div()
         .class(class)
         .attr("data-tree", tree_id)
+        .attr("data-tree-token", tree_token)
         .attr("style", format!("--tree-indent: {indent}"))
         // The closure, not its result: `rows_view()` would draw once and never read `roots` or
         // `collapsed` again, which is a tree that cannot fold and never shows a written slot.

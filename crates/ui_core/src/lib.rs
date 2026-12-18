@@ -31,6 +31,7 @@
 pub mod components;
 pub mod ctx;
 pub mod dom;
+pub mod gesture;
 pub mod hooks;
 pub mod hover;
 pub mod render;
