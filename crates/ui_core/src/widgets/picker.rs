@@ -4,6 +4,7 @@ use crate::hooks::{
     bind_list, field_changed, locked, use_common_css, use_source_untracked, value_of,
 };
 use crate::rough;
+use crate::top_layer::{next_anchor_name, top_layer_hide, top_layer_show};
 use crate::widgets::color::color_;
 use accrete::{Accrete, AccreteOps, Dir, Picker, PickerKind, PickerStated, classify::Classify};
 use leptos::ev;
@@ -138,16 +139,24 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
                 )
             }
         };
+        let anchor = next_anchor_name("picker");
+        let menu_ref = NodeRef::<Div>::new();
+        let scrim_ref = NodeRef::<Div>::new();
         let menu = {
             let ctx = ctx.clone();
             let accrete = accrete.clone();
             let tag = tag.clone();
             // The fold is a box like any other: a surface with an edge and a shadow in the plain skin, and the
             // same box drawn by the pen under the skin (`is-border` + `is-shadow` are the stylesheet's handles
-            // for exactly that swap). The positioning sits on a wrapper, because the skin gives `.is-border`
-            // `position: relative` and an absolutely positioned menu has to stay where it was put.
-            let place =
-                "position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 100%;";
+            // for exactly that swap). The menu is a top-layer popover anchored to this picker, so a row inside
+            // a table (`.tiles > *` carries `translate`, a stacking context and fixed containing block) cannot
+            // paint its next row over the menu. The positioning sits on the popover wrapper, while `.is-border`
+            // on the inner box keeps its own relative geometry.
+            let place = format!(
+                "position: fixed; inset: auto; position-anchor: {anchor}; position-area: bottom span-right; \
+                 margin: 4px 0 0 0; min-width: anchor-size(width); padding: 0; border: 0; \
+                 background: transparent; overflow: visible;"
+            );
             let box_style = format!(
                 "padding: 4px; display: flex; {direction} background: var(--surface); \
                  border-radius: var(--round);"
@@ -156,7 +165,10 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
                 open.get().then(|| {
                     let ctx_box = ctx.clone();
                     div()
-                        .style(place)
+                        .class("picker-pop")
+                        .attr("popover", "manual")
+                        .style(place.clone())
+                        .node_ref(menu_ref)
                         .child(
                             div()
                                 .class("picker-menu is-border is-shadow")
@@ -172,6 +184,29 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             }
         };
 
+        // The scrim and the menu are top-layer popovers: the scrim must cover the whole viewport even
+        // when the picker lives inside an ancestor with translate/transform (fixed alone still binds to
+        // that ancestor). Showing the scrim first and the menu second keeps the menu above it.
+        {
+            Effect::new(move |_| {
+                if open.get() {
+                    if let Some(el) = scrim_ref.get() {
+                        top_layer_show(&el);
+                    }
+                    if let Some(el) = menu_ref.get() {
+                        top_layer_show(&el);
+                    }
+                } else {
+                    if let Some(el) = menu_ref.get() {
+                        top_layer_hide(&el);
+                    }
+                    if let Some(el) = scrim_ref.get() {
+                        top_layer_hide(&el);
+                    }
+                }
+            });
+        }
+
         // ADR 0049: Escape closes the fold — the scrim is pointer-only, so the keyboard needs its own leg.
         let esc =
             leptos::leptos_dom::helpers::window_event_listener(leptos::ev::keydown, move |ev| {
@@ -181,7 +216,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             });
         on_cleanup(move || esc.remove());
         div()
-            .style("position: relative;")
+            .style(format!("position: relative; anchor-name: {anchor};"))
             .child(
                 div()
                     .class("picker-trigger flex row as-stretch")
@@ -194,7 +229,12 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
                 open.get().then(|| {
                     div()
                         .class("picker-scrim")
-                        .style("position: fixed; inset: 0; z-index: 20;")
+                        .attr("popover", "manual")
+                        .style(
+                            "position: fixed; inset: 0; width: 100vw; height: 100vh; margin: 0; \
+                             padding: 0; border: 0; background: transparent; overflow: visible;",
+                        )
+                        .node_ref(scrim_ref)
                         .on(ev::click, close)
                         .into_any()
                 })

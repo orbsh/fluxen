@@ -1,0 +1,311 @@
+# Fluxen 组件使用说明（给 AI 编写者）
+
+本文件面向为 Fluxen **编写帧**的人（不管你是人还是模型）——即产生 UI 状态变化的 agent。它是 Accrete 节点词表、承载节点的动作，以及让一帧正确渲染的规则的实用参考。设计理由在 `docs/decisions/`；可运行示例在 `examples/yaml/`；精确的 JSON Schema 用 `cargo run -p stage -- schema` 获取。
+
+## 1. 什么是帧
+
+一帧下行数据是一个有序动作列表（JSON 或 CBOR 数组），没有外层信封：
+
+```json
+[{"action": "set", "slot": "intro", "data": {"type": "text", "source": {"default": "hello"}}}]
+```
+
+所有动作：
+
+| action | fields | 含义 |
+|:--|:--|:--|
+| `create` | `slot: ""`、`data: <node>` | 替换布局根（整个页面骨架） |
+| `set` | `slot`、`data` | 写入整个槽；载荷形状决定表：`{type: ...}` = 一个节点（数据表），`[{type: ...}]` = 列表行，`[]` = 空列表（占位），`null`/缺省 = 从所有表中删掉该名字（容器重新显示其 `children`） |
+| `append` | `slot`、`data`（一行或行数组）、`position?` | 向列表槽添加行；`data.id` 是行的身份标识；重复 id 会被拒绝；`position` 0 = 末尾（默认），`+n` 从尾部数，`-n` 从头部数 |
+| `remove` | `slot`、`id` | 按 `id` 删掉一行 |
+| `move` | `slot`、`id`、`position` | 在不重建该行的前提下调整它在列表中的位置；`position` 在把该行抽走后计算 |
+| `patch` | `slot`、`id?`、`path`、`op`、`value` | 用 JSON Pointer（RFC 6901）修改一个值；`op`：`replace`（默认）或 `append`（字符串拼接 / 数组追加）；`slot: ""` 指向布局根，`id` 指向该列表行，否则指向命名数据槽；`path` 使用 serde 的 wire 字段名 |
+| `tmpl` | `name`、`params?`、`data` | 注册 stamp 定义；`data` 里的 `"$name"` 值在 `create`/`set`/`append` 时整体替换 |
+| `empty` | — | 空操作 |
+
+经验规则：
+
+- `create` 只替换布局根；数据槽/列表槽保留。
+- Patch 只能修改节点 wire 形状里已经存在的键；它可以替换整个节点（variant 可以改变），但不能创建缺失的键或越界的数组下标。
+- 向已有节点流式写入文本：`patch`，`slot` = 数据槽名，`path` 例如 `/source/default`，`op: "append"`。流式写入行：对列表槽用 `append`。
+- 一个数据槽是单值的：同一批里两次 `set` 同一槽只有最后一次可见。
+- 页面上行的形态是 `{dest, id?, data}`，`dest` 是节点/loom 的 `sink.dest`，`id` 是发出节点的 `id`。
+
+## 2. 节点形状
+
+每个节点是一个带 `"type"` 的对象，并且只带该类型声明的字段：
+
+```yaml
+type: text
+id: greeting            # 可选，在可寻址的列表里唯一；"" = 无身份
+attrs: {...}            # 类型专属属性（见下文）
+source: {...}           # 读通道（值从哪里来）
+sink: {...}             # 写通道（交互往哪里去）
+children: [{...}, ...]  # 内容树 / 默认项 / 标签节点（按类型而定）
+```
+
+### 读通道 —— `Source`
+
+```yaml
+source:
+  slot: intro           # 槽名；缺省 = 无槽（把 default 当字面量）
+  scope: remote         # remote（默认，由帧写入）、local（仅本页，vals 表）、both
+  path: /title          # 可选的 JSON Pointer，指向槽值内部
+  default: "untitled"   # 槽为空时显示什么；容器上不允许
+```
+
+带 `source.slot` 的节点会在该槽被写入时自行重渲染。`source.default` 是承载值的节点（`text`、`image`、`path`、`addon`、各种字段）的字面量默认值；内容容器用 `children` 作为默认内容。
+
+### 写通道 —— `Sink`
+
+```yaml
+sink:
+  dest: chat.send       # 上行发往哪里（真正发送时必填）
+  scope: local          # local：写入页内 vals 槽；both/remote：按声明
+  path: /field          # local 写入合并到该成员；"/" 合并到根对象
+```
+
+字段（`input`、`picker`、`upload`）**没有** `sink`。出口归外层 `loom` 所有：字段带 `tag`（打包对象里的名字），由 loom 打包并发送它们。
+
+## 3. 不是 HTML：用节点、槽和动作，不用标签和属性
+
+fluxen 的帧不是 DOM 树。渲染器画的是带 CSS class 的普通盒子；它从不生成 `table`/`thead`/`tr`/`td`/`th`、`form`、`select`，也不生成带 `name` 的浏览器表单 `input`。不要把 HTML 结构一个标签一个标签地翻译成节点——把**行为**翻译成槽、字段和 loom。如果你熟悉 HTML，下面是映射关系（每一行都是真实的概念差异，不只是换个标签名）：
+
+| HTML 直觉 | 在 fluxen 里 | 关键差异 |
+|:--|:--|:--|
+| `<table>`、`<thead>`、`<tbody>`、`<tr>`、`<td>`、`<th>` | `tiles` 配 `attrs.fields`（二维网格），数据来自 `entry` 行的列表槽；表头单元格带 `attrs.header.selector` | 完全没有 table 标签：单元格是块，字段是 `entry` 里按 `attrs.selector` 命名的子节点的投影，表头层由 `fields[].key` 生成；没有 `colspan`/`rowspan`——层级行用嵌套的 `entry` 子节点表达，两层表头用 `group/leaf` 键表示分组。样式靠 class/selector，不靠 UA 的 table 规则。 |
+| `<form action="/x" method="post">` | `loom` 配 `sink: {dest}`，内部字段各自带 `tag` | 没有 form 元素、URL、method 或原生 submit 事件。`sink.dest` 是上行地址；`tag` 是字段在打包对象里的键；loom 拥有何时发送（`attrs.submit`）、发送后是否 reset、能发几次（`sends`）。 |
+| `<input name>` / `<textarea>` / `<select>` / `<input type=file>` | `input` / `picker` / `upload` 字段 | 字段没有 `sink`，没有自己的上行；它有 `tag`（选择加入某个 loom）、`source`（显示什么）和 `kind`（是什么控制件）。没有 `name`——loom 的打包对象用 `tag` 作为键。 |
+| `<button type="submit">` | `button` 节点 | 它提交最近的外层 `loom`，前提是该 loom 的 `attrs.submit` 包含 `button`；不在这种 loom 里它什么都不画。`input` 的 `kind: button/submit` 只是原始 input 元素类型，不是表单提交机制。 |
+| `<ul><li>` / 卡片墙 | 不带 `attrs.fields` 的 `tiles`（节点的一维列表） | 项来自列表槽，用行的 `id` 作键（否则回退 `#index`）；没有 `li` 元素，用 `items` 模板按 `selector` 复用。 |
+| AJAX 表单 + JSON POST | 一次 `loom` 提交 → 一个 Outflow `{dest, id?, data}` | 数据是一个打包 JSON 对象 `{tag: value, ...}`；带 `tag` 的嵌套 loom 贡献一个键，值为它自己的对象；`flatten: true` 把直属子 loom 的键拉进同一个作用域（一层）。 |
+
+两个容易犯的思维错误：(1) 动态值是槽（`source`），不是你去改写的 DOM 节点——把内容放进槽并 patch/append 槽，而不是改元素；(2) 交互出口属于容器（字段归 `loom`，一次性事件归 frame/button/tree 的 `sink`），从不属于单个输入控件。
+
+## 4. 组件
+
+### 容器
+
+**`frame`** —— 通用盒子；也是数据区域。
+
+```yaml
+type: frame
+attrs:
+  class: [box, is-card, pad-x-md, pad-y-md, gap, flex, col]
+  grid: {grid-template-columns: "repeat(3, minmax(0, 1fr))"}   # 切换为 display:grid
+  style: {"width": "100%"}                                     # 内联样式，非必要避免
+  horizontal: true                                             # 去掉自动加的 .col
+  draggable: {tag: card}                                       # 拖动源
+  accept: {tag: card}                                          # 投放目标（需要 sink）
+source: {slot: main}                                           # 非空时画该节点而非 children
+sink: {dest: moved}                                            # 投放落点的上行
+children: [...]                                                # 默认内容
+```
+
+**`panel`** —— 一个出现/消失的内容区域。它的两根轴是 `attrs.place` 和 `shown` 是否存在：
+
+| place | shown | 行为 |
+|:--|:--|:--|
+| `inline`（默认） | 忽略（把 `shown.default` 当初始展开） | 在文档流中，把后续内容向下推；整行可切换 |
+| `anchor` | 缺省 | 浮在触发器旁边，本地开关（点触发器切换，Esc/点外部关闭） |
+| `anchor` | 存在 | 浮层的存在跟随槽（自动补全）；打开是写槽，关闭是清槽 |
+| `viewport` | 存在 | 覆盖视口的 modal；dismiss 清槽（dismiss 默认 false） |
+| `viewport` | 缺省 | 从边缘滑出的 drawer；本地开关，Esc/遮罩关闭（dismiss 默认 true） |
+
+```yaml
+type: panel
+id: login_layer
+attrs:
+  place: viewport        # inline | anchor | viewport
+  direction: D           # U/D/L/R；anchor：浮层在哪侧；viewport drawer：哪条边（默认 L）
+  dismiss: true
+  width: 24rem           # drawer 主体宽度
+  left: 1rem             # viewport 角落定位（展开的 PositionAttr：left/right/top/bottom）
+  bottom: 0.2rem
+  class: [...]
+shown: {slot: login_modal, scope: local}   # 存在通道；空 = 面板不存在
+children:
+  - {...}                # children[0] = 触发器，children[1] = 主体（anchor/viewport）
+  - {...}
+```
+
+- `inline`：所有子节点都是主体；整行是开关。
+- `anchor` / `viewport`（drawer）：`children[0]` 触发器，`children[1]` 主体；`viewport + shown`（modal）所有子节点都是内容，触发器可省略。
+- 触发器通常是 `text`/`frame`；`button` 在 loom 外什么都不画，所以不要把它当作唯一触发器。
+- 浮动面板（`anchor`、`viewport`）渲染在浏览器 top layer 里，所以不管节点在树里的什么位置，它都在所有内容之上。`anchor` 浮层按 `direction` 相对触发器定位；页面可以通过 `.popup > .body` 上的 `position-area` 覆盖位置。
+- 内容不存在面板里：当存在性和内容都由数据驱动时，绑定一个 `shown` 槽，并在里面放一个绑定的 `frame`（`panel(shown: s) > frame(source: s)`）。
+
+**`tiles`** —— 列表槽项的容器，由 `attrs.fields` 决定两种形态：节点的**一维列表**，或**二维网格**（这就是以前所有页面用 `<table>` 搭的表，现在由数据搭出来）。
+
+```yaml
+type: tiles
+attrs:
+  class: [box, gap, ac-stretch, scrolly]   # class 负责布局（flex/grid、滚动）；见第 5 节
+  selector: my-list                  # 可选的 selector 钩子
+  dir: col               # 项的轴向：row | row-reverse | col（默认） | col-reverse
+  wrap: wrap             # wrap（默认） | wrap-reverse | nowrap
+  window: {size: 1}      # 可选：同时上台的连续 N 项（缺省 = 全部铺开）
+  step: {timer: 4000}    # 推进窗口：{timer: ms} 或 {slot: "page"}；只能与 window 同用
+  fields:                # 存在 = 二维网格；每个 item 必须是 `entry`
+    - {key: area, title: 地区, width: 6rem, align: start, selectors: [area-cell]}
+    - {key: sale, title: 销量, width: 4rem}
+  header: {selector: hd, layers: 1}   # 可选的表头钩子；layers 为 1 或 2
+source: {slot: rows}     # 列表槽；每行一个 item（节点，存在 fields 时是 entry）
+children: [...]          # 默认项，在 source 槽从未被写过时显示
+items:                   # 行模板：每个 attrs.selector 一个，外加一个默认模板
+  - {type: frame, attrs: {selector: ask, class: [as-end, box]}}
+  - {type: frame, attrs: {class: [as-stretch, box]}}
+```
+
+- **一维列表（无 `fields`）**：每个 item 就是一个节点，原样画成一个块。`dir` + `wrap` 安排这些块（纵向列表、横向条带、卡片墙）；`children` 是默认项，`items` 行模板替换某一行的外壳（`attrs.selector` 选中模板，未带 selector 的模板兜底其余行）。
+- **二维网格（有 `fields`）**：每个 item 是一个 `entry`；每个 `fields[].key` 把 `entry` 中 `attrs.selector` 等于该 key 的子节点投影成一个单元格（按名字投影，不按位置）。`fields` 的顺序定义字段轴。每个字段有 `title`（表头文字，缺省用 key 的叶子段）、`width`（任意 CSS track 尺寸，例如 `12rem`、`minmax(0, 2fr)`；默认 `minmax(0, 1fr)`）、`align: start（默认）| center | end` 和 `selectors`（该字段单元格上的额外 CSS class token）。
+- **轴向**：`dir` 是 **item** 的流向。`dir: col`（默认）时 item 从上到下排，每个 entry 的字段横向排开，像表格的一行；`dir: row` 时 item 从左到右排，字段在每个 item 里纵向排开，所以表头变成侧边的一列。`row-reverse` / `col-reverse` 反转 item 到达顺序；`wrap-reverse` 同时翻转字段/表头所在的一侧。
+- **表头**：`header: {selector, layers}` 启用生成的表头单元格，它们带 `selector`（不是特殊标签，没有 `<thead>`/`<th>`）。`layers: 1` 是一行；`layers: 2` 在叶子层上再铺一层分组，按 key 里的 `/` 拆分（`price/retail` 位于分组 `price` 下）。没有 `header` 就不画表头单元格。
+- **用层级代替合并单元格**：模型里没有 `colspan`/`rowspan`。如果一个 entry 子节点的直接子节点本身也是 entry，网格会把它们画成该行下面的子行——数据本身已经说明了归属关系；嵌套 `entry` = 缩进的子行。
+- **身份**：行通过 `data.id` 寻址（空字符串 = 位置键 `#n`，在插入时读取一次）；`append`/`remove`/`move` 按 `id` 寻址行。需要在删除/重排后保持身份的数据行要自带 `id`。
+- **Window/step**：没有 `window` 时铺开所有 item；`window: {size: N}` 最多把 N 个连续 item 放在台上，`step: {timer: ms}`（渲染器时钟）或 `{slot: "page"}`（外部槽）决定是哪些 item。这个上台选择是本地视图状态，从不是上行或删除；`step` 不带 `window` 是帧错误。
+- 只装世界（world）行的容器应该不声明 `children`（或只用 `set [...]` 填一次）。
+
+**`tree`** —— 列表槽上的节点编辑器；行的 `id` 是它的路径（`a/b`），嵌套由路径前缀表达，结构性手势通过 `sink` 发出 `{op: "move" | "delete" | "check", ...}`。Attrs：`class`、`selector`、`indent`、`guides`、`draggable`、`deletable`、`check`（指向行的 JSON Pointer）、`collapsed`（初始关闭的路径）。`source` / `children` / `items` 形状与 `tiles` 相同。
+
+**`entry`** —— 带 `fields` 的 `tiles` 的一个 item：它的子节点就是字段，由各自的 `attrs.selector` 命名。
+
+**`addon`** —— 原地挂载外部 ES 模块。`url` **必填**。`tag` 选占位元素（默认 `div`；canvas 用 `canvas`）。`attrs` 是原样应用的自由属性表（`class`、`style`）；`options` 是挂载时一次性的对象，核心从不解释它。`data` 读一个数据槽，里面是 `{type: payload, value: ...}` 节点（或 `source.default`）；`updates` 是列表槽，追加的行是增量 delta；`sink` 接收模块的上行。不画 children。
+
+**`payload`** —— `{type: payload, value: <any>}`；给 addon 的数据专用信封，不渲染 DOM。
+
+**`stamp`** —— `{type: stamp, name, data}`，实例化由 `tmpl` 动作注册的定义。
+
+### 表单
+
+行为单位是 `loom`：它包住字段，把带 tag 的值打包成一个对象，并拥有出口、时机和预算。字段是 `input`、`picker` 或 `upload`；它带 `tag`（打包对象里的键）、`source`（显示什么），没有自己的出口。
+
+```yaml
+type: loom
+id: login-42                 # 请求身份；回包按它匹配
+tag: form                    # 这个 loom 贡献给外层 loom 的键
+attrs:
+  submit: [enter, button]    # enter（默认）| button | change；单个或列表
+  reset: keep                # keep（默认）| clear | default（回到 source.default）
+  sends: 1                   # -1/缺省不限；0 锁定；每次发送减一
+  flatten: true              # 把直属子 loom 的键拉进本 loom 作用域
+sink: {dest: login}
+source: {slot: draft}        # 可选：用本地对象槽填充字段值（一层）
+children:
+  - {type: input, tag: user, source: {default: ""}}
+  - {type: input, tag: pass, kind: password, source: {default: ""}}
+  - {type: button, source: {default: 登录}}
+```
+
+**Loom 的机制：**
+
+- 字段通过携带非空 `tag` 成为 loom 的一部分；没有 tag 的字段没有上行。编辑会立刻写入字段自己的值（屏幕始终即时），并通过镜像更新外层 loom 的打包副本。字段没有出口；只有 loom 负责发送、reset 和计数。
+- `attrs.submit` 是一个集合，不是模式开关：`enter`（默认，输入框/textarea 上按 Enter；多行 textarea 里 Shift+Enter 换行、Enter 提交）、`button`（`button` 节点提交最近的外层、声明了 `button` 的 loom）、`change`（字段变化经过其 `emit` 窗口后）。每种触发都解析到**最近的、声明了该模式的外层 loom**，所以一次交互只发一次；嵌套让内层 loom 按 `change` 发送、外层 loom 按 `enter`/`button` 发送。
+- `emit` 挂在字段上，只影响 `change`：缺省 = `{debounce: 250}` ms（等安静下来，然后把最后一个值送到 loom），`{debounce: 0}` = 每次按键立刻发送，`{throttle: ms}` = 第一次变化立即发送，之后每个窗口最多一次，窗口结束时最后一个值落地。`enter`/`button` 绕过 debounce：直接打包当下屏幕上的内容。
+- 打包（`pack`）是按遍历顺序生成 `{tag: 当前值, ...}`。嵌套 loom 向父级贡献**一个键**——它自己的 `tag`，值是子 loom 的打包对象。没有 `tag` 的嵌套 loom 不向父级打包任何东西（它的字段归它自己，有 sink 就自己发送）。`id` 是 Outflow 上的请求身份，从不是键；`dest` 是 sink 地址，也从不是键。`attrs.flatten: true` 把**直属**子 loom 的键拉进本 loom 自己的作用域（只有一层；每个子 loom 自己决定是否继续展开）；重复键报告错误并保留先出现的键。
+- `sends` 是预算：缺省或 `-1` = 不限，`0` = 一开始就锁定，`n` = 每次发送消耗一个，归零后 loom 的字段被禁用且拒绝发送。loom 的 `id` 变成 Outflow 的 `id?`；loom 的 `sink.dest` 变成 `dest`。字段没有自己的 sink。
+- 发送后由 `reset` 决定被打包字段变成什么：`keep`（默认，保持不动）、`clear`（各字段自己的空值：文本 `""`、数字 `null`、布尔 `false`、单文件 upload `null`、多文件 upload `[]`、多选 picker `[]`）、`default`（回到 `source.default` 在构建时给的值）。Reset 作用到该 loom 打包的整个子树（包括嵌套 loom），并取消未决的 debounce/throttle 定时器，避免迟到的按键把清掉的值复活。嵌套 loom 自己发送时，只对自己子树应用自己的 reset。
+- loom 上的 `source: {slot: draft}` 用值平面的对象槽填字段（由 `scope: local` sink 或 `vals` 写入），每次一层：字段读自己 `tag` 下的条目，嵌套 loom 读自己 `tag` 下的子对象。它只填值，不填结构（`children` 保持帧里的静态形状）；缺失的条目保留字段默认值；不回写任何槽。服务端记录以节点形式从列表/数据平面到达，不走这个槽。
+- `upload` 字段上传期间会把每个外层 loom 标为 busy：提交被拒绝，按钮渲染为禁用，直到这一批结束或失败。
+
+**`input`** —— 一个字段（`id`、`tag`、`attrs: {class, selector}`、`source`、`placeholder`（Source）、`kind`、`multiline`、`emit`）；未知键被拒绝。`kind` 默认 `text`：`text` / `password` 保持字符串，`number` 解析成数字（空或非数字打包 `null`，绝不为 `0`；渲染 `−`/`+` 步进器，点击立即写入，空框从零开始），`bool` 是复选框打包 `true`/`false`，`multiline: true` 渲染 textarea（Enter 提交，Shift+Enter 换行）。`button`/`submit` 只作为原始 input 元素类型存在——提交 loom 请用 `button` 节点。空值打包：number → `null`，bool → `false`，text/password → `""`。显示跟随 `source` 和 loom reset；`change` 提交的 `emit` 默认 `{debounce: 250}`。
+
+**`picker`** —— 一个节点，多种控件，由 `kind` 选择：
+
+```
+(缺省)                                 行菜单
+kind: text                             菜单；行来自 source 槽 `options`
+kind: {type: text, candidates: [...]}  菜单，候选词列表写在帧里
+kind: bool                             无标签开关
+kind: {type: bool, labels: [off, on]}  带标签开关（下标 0 = false）
+kind: {type: number, min, max, step?, unit?, tint?, quick?}
+                                       滑条（给 `unit` 时是刻度阶梯）
+kind: {type: color}                    颜色字段（打包 "L C H"）
+```
+
+Attrs：`class`、`selector`、`expand`（折叠在当前选择后面；展开/收起是渲染器本地状态，从不上线；菜单和遮罩在浏览器 top layer 打开，所以表格行盖不住它们；Esc/点外部关闭）、`dir: row | col`（默认 col；决定常驻行和折叠菜单行的排版）、`multiple`（值变成键列表而不是单个键）、`pill: true`（带滑动 thumb 的水平胶囊，单选、始终展开；与 `multiple`、`expand`、列方向 `dir` 冲突——加载时拒绝）。`options` 是 Source，指向存放选项行的列表槽（列表平面）；`kind: {type: text, candidates: [...]}` 提供帧内封闭词表，空 candidates 表示只用槽里的选项。`emit` 作用于连续控件（数字滑条/阶梯、颜色字段），默认值和 `input` 一样是 `{debounce: 250}` / `{throttle: ms}`；菜单行点击或开关切换在 loom 声明 `change` 时立即发送。数字 picker 必填 `min`/`max`；`step` 缺省或为 0 是连续拖动，正数 step 给出档位；给 `unit`（内联 SVG 标记或图片 URL）把区间画成刻度阶梯而不是滑条（整数，除非另行声明 step 默认为 1），`tint` 是控件的 CSS 颜色（`#...`、`oklch(...)`、`var(--token)`），`quick: true` 让点击头部在本地清空并恢复值。颜色 picker 把三个通道打包成一个 `"L C H"` 字符串。picker 没有 `sink`；没有 tag 时它只显示 source。
+
+**`upload`** —— 一个字段（`id`、`tag`、`attrs`、`source`、`placeholder` 回退标签、`accept`、`multiple`、`children` 标签节点）；没有 `sink`。值是记录信封：单文件 `{name, size?, type?, value?}`，空为 `null`；`multiple` 时是记录数组（空为 `[]`）。`name`/`size`/`type` 来自浏览器的 `File`；`value` 是宿主上传钩子 resolve 出的 JSON（对渲染器不透明，例如 `{key}` 或 `{id, url}`）——字节永远不上线。服务端可以把同一条记录作为 `source.default` 发回来预填；渲染器只存记录，从不存一次性 URL。`accept` 是浏览器选择器提示（实际约束属于宿主/服务端），`placeholder` 是字符串标签回退，`children` 组合选择按钮的标签节点。**上传逻辑**：每次选择是一个事务，并把每个外层 loom 标为 busy——提交被拒绝、按钮渲染为禁用，直到结束；字节走每次 mount 提供的 `hooks.upload(file, {id, signal, onProgress})` 回调（resolve 值成为 `record.value`，reject 显示错误并保留旧值）；只有批次里每个文件都成功才更新字段值，逐文件显示进度，重新选择会 abort 上一批并忽略迟到的回调，移除已有记录立即生效。没有 upload 钩子时控件禁用并警告一次。`sends: 0` 和其它字段一样禁用它；`reset: clear` 得到 `null` / `[]`。
+
+**`button`** —— 提交最近的外层、`submit` 包含 `button` 的 loom；不在这样的 loom 里什么都不画。`source` 是标签回退（缺省 `"Ok"`），`children` 渲染组合标签节点代替；`attrs.oneshot` 接受但无效果（按一次 = 提交一次）。
+
+**`link`** —— `{type: link, attrs: {href: "/chat"}}`；`source` 是标签回退，`children` 是组合标签节点。路径 href 由宿主运行时当作翻页跟随。
+
+**`image`** —— `source` 给 URL；`attrs: {desc, thumb, width, height}`（`attrs` 对象必须存在，图片才会画）。
+
+**`text`** —— `source` 给文本（非字符串值转字符串）；`attrs.format: md`（或 `markdown`）把 GitHub 风格 markdown 渲染成 HTML；否则纯文本。
+
+**`svg` / `path`** —— `svg`：`attrs: {class, selector, width, height}`、`source`、`children`（通常是 `path` 节点）。`path`：`source`（或 `source.default`）携带 SVG 的 `d` 属性。
+
+## 5. 样式词表（`attrs.class`）
+
+class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin（没有 `m-*` 工具类）。
+
+- 结构：`flex`、`grid`、`col`、`row`、`rev`、`wrap`、`wrap-reverse`、`inline`、`box`、`maximize`、`scrolly`、`scrollx`、`nogrow`、`shrink`、`span-all`、`hide`、`absolute`
+- 对齐：`ac-*` / `ai-*` / `as-*` / `jc-*` / `ji-*` / `js-*` 加 `start|end|center|between|around|evenly|stretch|baseline`（例如 `ac-stretch`、`jc-between`、`as-end`）
+- 间距：`gap`、`gap-sm|md|lg|xl|xxl`、`pad-x-sm|md|lg`、`pad-y-sm|md|lg`
+- 文字：`text`、`text-sm|md|lg|xl|xxl`、`bold`、`muted`、`heading-1|2|3`、`danger`
+- 色调（颜色角色）：`accent`、`primary`、`secondary`、`warn`、`error`、`is-disabled`、`tone-clear`、`inverse`；搭配 `text` / `is-border` / `fill` / `is-shadow` / `is-highlight`
+- 表面与效果：`is-card`、`is-border`（+ `round`）、`is-borderless`、`is-shadow`、`is-glass`、`is-highlight`、`is-pointer`、`is-ease`、`is-hover-wash`、`is-hover-line`、`is-hover-fade`、`is-hover-lift`、`is-press`、`is-pulse`、`is-shimmer`、`is-filter-gray`、`is-fade-in-and-out`
+- `.is-*` 是状态/效果，从不是结构。`.round` 是 `.is-border`（或 `.is-card`）旁边的修饰词。
+
+## 6. 模式
+
+聊天行流：
+
+```yaml
+# 布局声明槽和行模板
+- {type: tiles, attrs: {class: [box, gap, scrolly], dir: col}, source: {slot: chat},
+   items: [{type: frame, attrs: {selector: ask, class: [as-end, box, is-card]}},
+           {type: frame, attrs: {class: [as-stretch, box, is-card]}}]}
+# 生产方追加行
+- {action: append, slot: chat, data: {type: text, id: m1, source: {default: hello}}}
+# 稍后向该行的节点流式写入文本
+- {action: patch, slot: chat, id: m1, path: /source/default, op: append, value: " world"}
+```
+
+绑定到槽的 Modal（打开 = 槽非空，关闭 = 清槽）：
+
+```yaml
+- type: panel
+  attrs: {place: viewport, dismiss: true}
+  shown: {slot: login_modal, scope: local}
+  children:
+    - {type: loom, sink: {dest: login}, attrs: {submit: [enter, button]}, children: [...]}
+```
+
+自动补全（浮层跟随槽，输入框在 loom 里，选项行在列表槽）：
+
+```yaml
+- type: loom
+  attrs: {submit: change}
+  sink: {dest: suggest}
+  children:
+    - type: panel
+      attrs: {place: anchor, direction: D, dismiss: true}
+      shown: {slot: suggest.menu}
+      children:
+        - {type: input, tag: q, emit: {debounce: 250}}
+        - {type: picker, tag: pick, options: {slot: suggest.rows}}
+```
+
+拖放：带 `attrs.draggable: {tag}` 的 `frame` 是源；带 `attrs.accept: {tag}` 和 `sink: {dest}` 的 `frame` 是目标；松手上行货物的 `{id?, tag?}`。
+
+## 7. 陷阱
+
+- 不要在字段上放 `sink`：放到外层的 `loom` 上。
+- 不在声明了 `submit: ...button` 的 loom 里的 `button` 什么都不渲染。
+- 空字符串 id 是位置身份（无身份）：要 patch/remove/move 的行必须带非空 `id`。
+- `source`、`sink`、`input`、`picker`、`upload` 里的未知键会被拒绝；其它 attrs 里可能被静默忽略，所以用 `stage tojson` 或 schema 校验生成的帧。
+- 同一批里不要对同一个数据槽重复 `set`——只有最后一个值可见；每个状态一批，或用 `append` 写列表。
+- patch 路径必须在当前节点里存在；省略的可选字段没有键可 patch。整行替换用 `remove` + `append`。
+- modal 的关闭是清掉它的 `shown` 槽；`dismiss` 需要槽绑定（内联 default 会警告）。
+- `panel` 浮层留在浏览器 top layer：其几何不受祖先 overflow/stacking 影响，页面 CSS 可以用 `position-area` 给 `.popup > .body` 重新定位。
+- 每个节点都是纯 JSON 数据：没有处理函数代码、没有带循环的模板、没有表达式。重复用 `tiles` + 槽；组合用 `tmpl`/`stamp`；本地状态用 `scope: local` sink + 读者槽。
+
+## 8. 工具
+
+- `cargo run -p stage -- schema` —— 完整的 `Accrete` JSON Schema（draft 2020-12）。
+- `cargo run -p stage -- tojson examples/yaml/00.main.yaml` —— 校验一个 YAML 帧载体。
+- `cargo run -p stage -- serve` —— 开发镜像/服务器；把帧列表 POST 到 `/send`。
+- `examples/yaml/` —— 每个特性一个可运行示例（主壳、tiles、forms、panel、compose、addon、……）。

@@ -34,29 +34,14 @@ use crate::components::addon::{HIDDEN_STYLE, payload_is_empty};
 use crate::ctx::{render_accrete, render_children};
 use crate::hooks::{extract, use_common_css};
 use crate::rough;
+use crate::top_layer::{next_anchor_name, top_layer_hide, top_layer_show};
 use accrete::{AccreteOps, Direction, Panel, PanelAttr, PanelPlace, Source};
 use leptos::ev::{click, keydown};
 use leptos::html::*;
 use leptos::leptos_dom::helpers::window_event_listener;
 use leptos::prelude::*;
 use serde_json::Value;
-use std::cell::Cell;
 use wasm_bindgen::JsCast;
-
-thread_local! {
-    /// One anchor-name per anchor panel: the name lives in the document's anchor registry, so two
-    /// panels sharing one would make each other's float land on the wrong trigger. Monotonic and
-    /// renderer-internal — never on the wire.
-    static NEXT_ANCHOR: Cell<u64> = const { Cell::new(1) };
-}
-
-fn next_anchor_name() -> String {
-    NEXT_ANCHOR.with(|n| {
-        let id = n.get();
-        n.set(id + 1);
-        format!("--fx-panel-{id}")
-    })
-}
 
 /// The direction word for CSS (`[data-dir]`): absent behaves as `D`, the historical default
 /// (`.popup > .body` used to sit at `top: 100%`).
@@ -66,29 +51,6 @@ fn dir_key(direction: Option<&Direction>) -> &'static str {
         Some(Direction::R) => "r",
         Some(Direction::L) => "l",
         _ => "d",
-    }
-}
-
-/// A floating cell draws in the top layer (the Popover API), not in the page's stacking order:
-/// a panel inside a tile row (`.tiles > *` carries `translate`, which makes a stacking context
-/// and a fixed containing block) or inside any ancestor that creates one was painted under the
-/// following siblings and clipped by scroll containers — the z-index never left that context.
-/// Top layer is the browser's own "above every stacking context" surface, whatever the ancestors do.
-fn top_layer_show(el: &web_sys::HtmlElement) {
-    if el.matches(":popover-open").unwrap_or(false) {
-        return;
-    }
-    if let Err(err) = el.show_popover() {
-        tracing::warn!("panel: showPopover failed: {err:?}");
-    }
-}
-
-fn top_layer_hide(el: &web_sys::HtmlElement) {
-    if !el.matches(":popover-open").unwrap_or(false) {
-        return;
-    }
-    if let Err(err) = el.hide_popover() {
-        tracing::warn!("panel: hidePopover failed: {err:?}");
     }
 }
 
@@ -172,7 +134,7 @@ fn anchor_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {
     let base = css.join(" ");
     // The float body lives in the top layer and is placed by CSS anchor positioning against
     // this root (the trigger's box): the name is per-instance, the direction word is data-dir.
-    let anchor = next_anchor_name();
+    let anchor = next_anchor_name("panel");
     let mut style = attrs.direction_style();
     if !style.is_empty() {
         style.push_str("; ");
@@ -331,7 +293,7 @@ fn anchor_shown_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> Any
     let mut css = vec!["popup", "flex"];
     use_common_css(&mut css, &accrete);
     let base = css.join(" ");
-    let anchor = next_anchor_name();
+    let anchor = next_anchor_name("panel");
     let mut style = attrs.direction_style();
     if !style.is_empty() {
         style.push_str("; ");

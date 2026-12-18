@@ -73,7 +73,22 @@ sink:
 Fields (`input`, `picker`, `upload`) have NO `sink`. The enclosing `loom` owns the exit: fields carry `tag`
 (names inside the packed object), the loom packs and sends them.
 
-## 3. Components
+## 3. Not HTML: nodes, slots and actions, not tags and attributes
+
+A fluxen frame is not a DOM tree. The renderer draws plain boxes with CSS classes; it never emits `table`/`thead`/`tr`/`td`/`th`, `form`, `select` or a browser-submitted `input` form field with a `name`. Do not translate HTML structure into nodes one tag at a time — translate the *behaviour* into slots, fields and looms. If you know HTML, this is the mapping (each row is a real conceptual difference, not just a renamed tag):
+
+| HTML instinct | In fluxen | Difference that matters |
+|:--|:--|:--|
+| `<table>`, `<thead>`, `<tbody>`, `<tr>`, `<td>`, `<th>` | `tiles` with `attrs.fields` (a 2D grid) over a list slot of `entry` rows; header cells carry `attrs.header.selector` | No table tags at all: cells are blocks, a field is a projection of an `entry` child named by `attrs.selector`, header layers are generated from `fields[].key`; there is no `colspan`/`rowspan` — hierarchical rows are nested `entry` children, and a 2-level header names groups with `group/leaf` keys. Styling is by class/selector, not UA table rules. |
+| `<form action="/x" method="post">` | `loom` with `sink: {dest}`, containing fields that each carry `tag` | No form element, URL, method or native submit event. `sink.dest` is the uplink address; `tag` is the field name in the packed object; the loom owns when to send (`attrs.submit`), whether to reset and how many times (`sends`). |
+| `<input name>` / `<textarea>` / `<select>` / `<input type=file>` | `input` / `picker` / `upload` fields | A field has no `sink` and no uplink of its own; it has `tag` (opt-in to its loom), `source` (what it shows) and `kind` (what control it is). `name` is gone — the loom's packed object uses `tag` as the key. |
+| `<button type="submit">` | `button` node | It submits the nearest enclosing `loom` whose `attrs.submit` includes `button`; outside such a loom it renders nothing. `input kind: button/submit` are input element types, not the form-submit mechanism. |
+| `<ul><li>` / card wall | `tiles` without `attrs.fields` (1D list of nodes) | Items come from a list slot, keyed by row `id` (or `#index` fallback); no `li` element, reuse `items` templates by `selector`. |
+| AJAX form + JSON POST | one `loom` submit → an Outflow `{dest, id?, data}` | Data is one packed JSON object `{tag: value, ...}`; a nested loom with a `tag` contributes one key holding its own object; `flatten: true` pulls direct child looms' keys into one scope (one level). |
+
+The two mental traps: (1) a dynamic value is a slot (`source`), not a DOM node you rewrite — put content in slots and patch/append the slot, not an element; (2) interaction exits belong to containers (`loom` for fields, `sink` on frames/buttons/trees for one-shot events), never to individual input controls.
+
+## 4. Components
 
 ### Containers
 
@@ -132,29 +147,35 @@ children:
 - Content does not live in the panel: bind a `shown` slot and put a bound `frame` inside
   (`panel(shown: s) > frame(source: s)`) when both presence and content are data-driven.
 
-**`tiles`** — one container for a list slot's items.
+**`tiles`** — one container for a list slot's items, in two shapes decided by `attrs.fields`: a **1D list** of nodes, or a **2D grid** (the table every page used to build from `<table>`, now built from data).
 
 ```yaml
 type: tiles
 attrs:
-  class: [box, gap, ac-stretch, scrolly]
-  dir: col               # row | row-reverse | col (default) | col-reverse — the items' axis
+  class: [box, gap, ac-stretch, scrolly]   # class does layout (flex/grid, scrolling); see section 5
+  selector: my-list                  # optional selector hook
+  dir: col               # item axis: row | row-reverse | col (default) | col-reverse
   wrap: wrap             # wrap (default) | wrap-reverse | nowrap
-  window: {size: 1}      # optional: N items on stage at once (absent = all laid out)
-  step: {timer: 4000}    # advances the window: {timer: ms} or {slot: "page"}
-  fields:                # optional grid projection of `entry` rows
-    - {key: area, title: 地区, width: 6rem, align: start}
+  window: {size: 1}      # optional: N consecutive items on stage at once (absent = all laid out)
+  step: {timer: 4000}    # advances the window: {timer: ms} or {slot: "page"}; only with window
+  fields:                # present = 2D grid; each item must be an `entry`
+    - {key: area, title: 地区, width: 6rem, align: start, selectors: [area-cell]}
     - {key: sale, title: 销量, width: 4rem}
-  header: {selector: hd, layers: 1}   # optional; layers 1 or 2
-source: {slot: chat}     # list slot
-children: [...]          # default items (cast into the slot at first draw)
-items:                   # row templates; one per selector plus one default
+  header: {selector: hd, layers: 1}   # optional header hook; layers 1 or 2
+source: {slot: rows}     # list slot; each row is one item (node, or entry when fields is present)
+children: [...]          # default items, shown while the source slot has never been written
+items:                   # row templates: one per attrs.selector plus one default
   - {type: frame, attrs: {selector: ask, class: [as-end, box]}}
   - {type: frame, attrs: {class: [as-stretch, box]}}
 ```
 
-- Row identity is `data.id` (empty string = positional `#n` key). `append`/`remove`/`move` address rows by `id`.
-- `fields[].key` matches a cell by its `selector`; nested `entry` children become nested rows.
+- **1D list (no `fields`)**: each item is a node drawn as it is, one block per item. `dir` + `wrap` arrange the blocks (a column list, a horizontal strip, a card wall); `children` are the default items and `items` row templates replace a row's shell (`attrs.selector` picks a template, the untagged template catches the rest).
+- **2D grid (with `fields`)**: each item is an `entry`; each `fields[].key` projects the entry child whose `attrs.selector` equals that key into a cell (projection is by name, not position). `fields` order defines the field axis. Each field has `title` (header text, falls back to the key's leaf), `width` (any CSS track size, e.g. `12rem`, `minmax(0, 2fr)`; default `minmax(0, 1fr)`), `align: start (default) | center | end`, and `selectors` (extra CSS class tokens on that field's cells).
+- **Axes**: `dir` is the ITEMS' flow. With `dir: col` (default) items run top to bottom and an entry's fields run across it like a table row; with `dir: row` items run left to right and fields run down each item, so the header becomes a column on the side. `row-reverse` / `col-reverse` reverse item arrival order; `wrap-reverse` also flips which side the fields/header sit on.
+- **Header**: `header: {selector, layers}` enables generated header cells carrying `selector` (no special tag, no `<thead>`/`<th>`). `layers: 1` is one line; `layers: 2` lays a group layer over a leaf layer derived from keys split on `/` (`price/retail` sits under group `price`). Without `header`, no header cells are drawn.
+- **Hierarchy instead of spans**: there is no `colspan`/`rowspan` in the model. If an entry child has direct children that are themselves entries, the grid draws them as child rows under that row — the data already says what belongs to what; nested `entry` = indented child rows.
+- **Identity**: rows are addressed by `data.id` (empty string = positional `#n` key, read once at insertion); `append`/`remove`/`move` address rows by `id`. A data row that must survive removal/reorder carries its own `id`.
+- **Window/step**: absent `window` lays out every item; `window: {size: N}` puts at most N consecutive items on stage, and `step: {timer: ms}` (renderer clock) or `{slot: "page"}` (external slot) chooses which ones. This stage choice is local view state, never an uplink or a deletion; `step` without `window` is a frame error.
 - A container that must hold only world rows should declare no `children` (or be filled once with `set [...]`).
 
 **`tree`** — a node editor over a list slot; row `id` is its path (`a/b`), nesting is the path prefix, and
@@ -197,10 +218,18 @@ children:
   - {type: button, source: {default: 登录}}
 ```
 
-**`input`** — `id`, `tag`, `attrs` (`class`, `selector`), `source`, `placeholder` (Source),
-`kind: text (default) | number | password | bool | button | submit`, `multiline: true` for textarea,
-`emit: {debounce: 250 (default)} | {throttle: ms}`. Unknown keys are refused. Empty values pack:
-number → `null`, bool → `false`, text/password → `""`. Number inputs render a stepper (`−` / `+`).
+**How a loom works (the mechanism):**
+
+- A field is part of a loom by carrying a non-empty `tag`; a field with no tag has no uplink. Editing writes the field's own value at once (the screen is always instant) and updates enclosing looms' packed copies through mirrors. The field has no exit; only the loom sends, resets and counts.
+- `attrs.submit` is a set, not a mode switch: `enter` (default, Enter on an input/textarea; in a multiline textarea Shift+Enter inserts a newline and Enter submits), `button` (the `button` node submits the nearest enclosing loom that declares `button`), and `change` (a field change after its `emit` window). Each trigger resolves to the **nearest enclosing loom that declares that mode**, so one interaction is one send; nesting lets an inner loom send on `change` while an outer loom sends on `enter`/`button`.
+- `emit` lives on the field and only affects `change`: absent = `{debounce: 250}` ms (wait for quiet, then the last value reaches the loom), `{debounce: 0}` = every keystroke at once, `{throttle: ms}` = first change immediately and later ones at most once per window with the window's last value landing at the end. `enter`/`button` bypass debounce: they pack what is on screen now.
+- Packing (`pack`) is `{tag: current value, ...}` in walk order. A nested loom contributes **one key** to its parent — its own `tag`, whose value is the child's packed object. A nested loom with no `tag` packs nothing into its parent (its fields stay its own, and it sends itself if it has a sink). `id` is request identity on the Outflow and never a key; `dest` is a sink address and never a key. `attrs.flatten: true` pulls the keys of **direct** child looms into this loom's own scope (one level only; each child decides whether it flattens further); duplicate keys report an error and the first key stays.
+- `sends` is the budget: absent or `-1` = unlimited, `0` = locked from the start, `n` = each send takes one and at zero the loom's fields are disabled and it refuses to send. The loom `id` becomes the Outflow `id?`; the loom's `sink.dest` becomes `dest`. Fields have no sink of their own.
+- After a send `reset` decides what the packed fields become: `keep` (default, leave them), `clear` (each field's own empty value: text `""`, number `null`, bool `false`, single upload `null`, multiple upload `[]`, multiple picker `[]`), or `default` (back to what `source.default` gave at build). Reset applies to the whole subtree the loom packed, including nested looms, and cancels pending debounce/throttle timers so a late keystroke cannot resurrect the cleared value. A nested loom sending on its own applies its own reset only to its own subtree.
+- `source: {slot: draft}` on a loom fills its fields from a value-plane object slot (written by a `scope: local` sink or `vals` writes), one level at a time: a field reads the entry under its `tag`, a nested loom reads the sub-object under its `tag`. It fills values only, never structure (`children` stay the frame's shape); missing entries keep field defaults; nothing is written back. Server records arrive as nodes in the list/data plane, not through this slot.
+- While an `upload` field is uploading it marks every enclosing loom busy: submit refuses and buttons render disabled until the batch finishes or fails.
+
+**`input`** — a field (`id`, `tag`, `attrs: {class, selector}`, `source`, `placeholder` (Source), `kind`, `multiline`, `emit`); unknown keys are refused. `kind` defaults to `text`: `text` / `password` keep a string, `number` parses to a number (empty or non-numeric packs `null`, never `0`; renders a `−`/`+` stepper that writes immediately and starts an empty box at zero), `bool` is a checkbox packing `true`/`false`, and `multiline: true` renders a textarea (Enter submits, Shift+Enter newline). `button`/`submit` exist only as raw input element types — to submit a loom use the `button` node. Empty values pack: number → `null`, bool → `false`, text/password → `""`. Display follows `source` and loom reset; `emit` defaults to `{debounce: 250}` for `change` submits.
 
 **`picker`** — one node, several controls, chosen by `kind`:
 
@@ -215,14 +244,9 @@ kind: {type: number, min, max, step?, unit?, tint?, quick?}
 kind: {type: color}                    colour field (packs "L C H")
 ```
 
-Attrs: `class`, `selector`, `expand` (fold behind current choice), `dir: row | col` (default col),
-`multiple`, `pill: true` (horizontal capsule menu: single choice, always open; conflicts with `multiple`,
-`expand`, and column `dir`). `options` is a Source naming the list slot holding option rows (list plane).
-`emit` works as on `input`. `min`/`max` are required on a number picker.
+Attrs: `class`, `selector`, `expand` (fold behind current choice; open/closed is renderer-local state, never on the wire; menu and scrim open in the browser top layer so a table row cannot cover them; Esc/outside click closes), `dir: row | col` (default col; lays out standing rows and a fold's rows), `multiple` (value is a list of keys instead of one key), `pill: true` (horizontal capsule with a sliding thumb, single-choice, always open; conflicts with `multiple`, `expand`, and column `dir` — refused at load). `options` is a Source naming the list slot holding option rows (list plane); `kind: {type: text, candidates: [...]}` supplies a closed word list in the frame and an empty candidates list means slot-only options. `emit` applies to continuous controls (number slider/ladder, colour field) with the same default `{debounce: 250}` / `{throttle: ms}` as `input`; a menu row click or switch toggle sends immediately when the loom declares `change`. `min`/`max` are required on a number picker; `step` absent or 0 is a continuous drag, a positive step gives detents; giving `unit` (inline SVG markup or an image URL) draws the interval as a notch ladder instead of a slider (whole numbers, step 1 unless set), `tint` is a CSS colour (`#...`, `oklch(...)`, `var(--token)`) for the control, and `quick: true` lets a head click clear and restore the value locally. A colour picker packs the three channels as one `"L C H"` string. A picker has no `sink`; without a tag it only displays its source.
 
-**`upload`** — `tag`, `attrs`, `source`, `placeholder` (choose-button label fallback), `accept`,
-`multiple`, `children` (label nodes). Packs one record `{name, size?, type?, value?}`, a list with
-`multiple` (`[]` when empty), or `null`; bytes travel through the host's upload hook, never the wire.
+**`upload`** — a field (`id`, `tag`, `attrs`, `source`, `placeholder` fallback label, `accept`, `multiple`, `children` label nodes); no `sink`. The value is a record envelope `{name, size?, type?, value?}` for one file or `null` when empty, and a list of records for `multiple` (`[]` when empty). `name`/`size`/`type` come from the browser `File`; `value` is the JSON the host's upload hook resolved to (opaque to the renderer, e.g. `{key}` or `{id, url}`) — bytes never travel on the wire. A server can send the same record back as `source.default` to prefill; the renderer stores only the record, never a one-time URL. `accept` is a browser picker hint (enforcement belongs to the host/server), `placeholder` is the string label fallback and `children` composes the choose button's label nodes. **Upload logic**: each selection is one transaction and marks every enclosing loom busy — `submit` refuses and buttons render disabled until it finishes; bytes go through the per-mount `hooks.upload(file, {id, signal, onProgress})` callback (resolve value becomes `record.value`, reject shows the error and keeps the old value); success updates the value only when every file in the batch succeeds, progress is shown per file, a new selection aborts the previous batch and ignores late callbacks, and removing an existing record is immediate. With no upload hook the control is disabled and warns once. `sends: 0` disables it like other fields; `reset: clear` gives `null` / `[]`.
 
 **`button`** — submits the nearest enclosing loom whose `submit` includes `button`; outside such a loom it
 draws NOTHING. `source` is the label fallback (`"Ok"` if absent), `children` renders composed label nodes
@@ -240,7 +264,7 @@ renders GitHub-flavoured markdown HTML; otherwise plain text.
 **`svg` / `path`** — `svg`: `attrs: {class, selector, width, height}`, `source`, `children` (usually
 `path` nodes). `path`: `source` (or `source.default`) carries the SVG `d` attribute.
 
-## 4. Style vocabulary (`attrs.class`)
+## 5. Style vocabulary (`attrs.class`)
 
 Classes compose; layout is flex/grid by default. Components add padding, never margin (there are no `m-*`
 utilities).
@@ -258,7 +282,7 @@ utilities).
   `is-hover-lift`, `is-press`, `is-pulse`, `is-shimmer`, `is-filter-gray`, `is-fade-in-and-out`
 - `.is-*` is state/effect, never structure. `.round` is a modifier beside `.is-border` (or `.is-card`).
 
-## 5. Patterns
+## 6. Patterns
 
 Chat row stream:
 
@@ -301,7 +325,7 @@ Autocomplete (float follows a slot, input inside a loom, rows on a list slot):
 Drag and drop: a `frame` with `attrs.draggable: {tag}` is the source; a `frame` with
 `attrs.accept: {tag}` and `sink: {dest}` is the target; the drop uplinks `{id?, tag?}` of the cargo.
 
-## 6. Pitfalls
+## 7. Pitfalls
 
 - Do not put a `sink` on a field: put it on the enclosing `loom`.
 - A `button` outside a loom that declares `submit: ...button` renders nothing.
@@ -318,7 +342,7 @@ Drag and drop: a `frame` with `attrs.draggable: {tag}` is the source; a `frame` 
 - Every node is pure JSON data: no handler code, no templates with loops, no expressions. Repetition is
   `tiles` + slots; composition is `tmpl`/`stamp`; local state is a `scope: local` sink + a reader slot.
 
-## 7. Tools
+## 8. Tools
 
 - `cargo run -p stage -- schema` — the full JSON Schema for `Accrete` (draft 2020-12).
 - `cargo run -p stage -- tojson examples/yaml/00.main.yaml` — validate a YAML frame carrier.
