@@ -1655,7 +1655,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.35em;
-        padding: 0.2rem 0.5rem;
+        padding: 0.2em 0.5em;
         border-radius: var(--input-round);
         cursor: pointer;
 
@@ -2157,7 +2157,7 @@
         justify-content: center;
         align-items: center;
         gap: 0.35em;
-        padding: 0.2rem 0.5rem;
+        padding: 0.2em 0.5em;
         font-size: 1rem;
         font-weight: normal;
         --button-bg: var(--bg);
@@ -2194,7 +2194,7 @@
         -moz-appearance: none;
         appearance: none;
         box-sizing: inherit;
-        padding: 0.2rem 0.5rem;
+        padding: 0.2em 0.5em;
         font-size: 1rem;
         color: var(--fg);
         background-color: var(--bg);
