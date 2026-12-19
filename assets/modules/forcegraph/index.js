@@ -2,7 +2,7 @@
 // 实例化 wasm，并把 Addon 契约转发进去：
 //   mount(el, data, host, options) -> ctx
 //   update(ctx, data) / apply(ctx, delta) / resize(ctx, w, h) / unmount(ctx)
-// data 与 delta 是宿主编码的 acc 值层字节（ADR 0080）；事件经 host.send(event, bytes) 上行。
+// data 与 delta 是宿主在边界交来的 JS 值（ADR 0081）；事件经 host.send(event, value) 上行。
 // 部署：同目录放 forcegraph_module.js + forcegraph_module_bg.wasm（构建配方见 Cargo.toml）。
 import init, * as wasm from "./forcegraph_module.js";
 
@@ -23,7 +23,7 @@ export function update(id, data) {
   wasm.update(id, data);
 }
 
-// 增量行：每行是 CBOR 编码的 Snapshot 片段，wasm 侧合并到累积快照后重绘。
+// 增量行：每行是一个 Snapshot 片段的 JS 值，wasm 侧合并到累积快照后重绘。
 export function apply(id, delta) {
   wasm.apply(id, delta);
 }

@@ -14,8 +14,8 @@ use wasm_bindgen::prelude::*;
 /// visualization host:
 ///
 /// The core does not know what a module is: the url points to an ES module that must export
-/// mount/update/resize/unmount, four functions; the data area is pushed to the module as `acc` generic value-layer bytes (ADR 0080),
-/// and the semantics belong entirely to the module. The placeholder element is named by `tag`; its
+/// mount/update/resize/unmount, four functions; the data area crosses the boundary as a plain JS
+/// value (object, ADR 0081), and the semantics belong entirely to the module. The placeholder element is named by `tag`; its
 /// attributes are the dynamic `attrs` bag applied verbatim. The render loop and input events belong
 /// to the module itself; the host only provides the container, payload-change notification and size.
 pub fn addon_(accrete: Addon, ctx: &Ctx, id: String) -> AnyView {
@@ -168,7 +168,7 @@ fn mount_module(
     let url = url.to_string();
     // Module-private options (ADR 0017): the wire Value is serialised verbatim as JSON text, and only at the mount hop
     // is it `JSON.parse`d into a JS object (fourth argument). No value-layer wrapper — this is one-off configuration at mount time, not streaming,
-    // so modules need not carry a decoder for it; the data plane (data) is still the `acc` value layer, the two legs have different jobs.
+    // so modules need not carry a decoder for it; the data plane (data) crosses as a plain JS value (ADR 0081), the two legs have different jobs.
     // Absent/Null = `{}`: the module applies its own defaults, the host guesses no keys.
     let options_json = match options {
         None | Some(Value::Null) => "{}".to_string(),
@@ -300,20 +300,22 @@ fn mount_module(
             let observer_slot = observer_slot.clone();
             let sink0 = sink.clone();
             leptos::task::spawn_local(async move {
-                // Initial data (`acc` value-layer bytes) — the data argument of mount
-                let data0 = encode(&mounted_payload);
+                // Initial data (plain JS value, ADR 0081) — the data argument of mount
+                let data0 = to_js(&mounted_payload);
 
-                // Host channel: host.send(event, accBytes) → the existing action frame uplink.
+                // Host channel: host.send(event, value) → the existing action frame uplink.
                 // The closure holds Rc<Ctx> + id, and hands the event name plus the decoded JSON to
                 // ctx.send (the same uplink as a form submit).
                 let host = js_sys::Object::new();
-                let cb = Closure::<dyn FnMut(String, js_sys::Uint8Array)>::new({
+                let cb = Closure::<dyn FnMut(String, JsValue)>::new({
                     let ctx = ctx2.clone();
                     let id = id.clone();
                     let sink = sink0.clone();
-                    move |ev: String, bytes: js_sys::Uint8Array| {
-                        let buf = bytes.to_vec();
-                        let decoded: Value = acc::decode_value_bytes(&buf).unwrap_or(Value::Null);
+                    move |ev: String, payload: JsValue| {
+                        let decoded: Value = from_js(&payload).unwrap_or_else(|e| {
+                            tracing::warn!("addon {id}: host.send({ev}) payload: {e}");
+                            Value::Null
+                        });
                         let ctx = ctx.clone();
                         let id = id.clone();
                         let sink = sink.clone();
@@ -374,7 +376,7 @@ fn mount_module(
                 };
                 let args = js_sys::Array::new();
                 args.push(&JsValue::from(el.clone()));
-                args.push(&data0.into());
+                args.push(&data0);
                 args.push(&JsValue::from(host));
                 args.push(&opts);
                 let ret = match js_sys::Reflect::apply(&mount, &JsValue::UNDEFINED, &args) {
@@ -427,10 +429,10 @@ fn mount_module(
                                             row.get_source().and_then(|b| b.default.clone())
                                         })
                                         .unwrap_or(Value::Null);
-                                    let d = encode(&delta);
+                                    let d = to_js(&delta);
                                     let a = js_sys::Array::new();
                                     a.push(&cid);
-                                    a.push(&d.into());
+                                    a.push(&d);
                                     if let Err(e) =
                                         js_sys::Reflect::apply(&apply, &JsValue::UNDEFINED, &a)
                                     {
@@ -542,15 +544,29 @@ async fn import_module(url: &str) -> Option<JsValue> {
     }
 }
 
-/// Value → `acc` generic value bytes (JS Uint8Array → wasm Vec<u8>); hand data across the boundary, not objects.
-fn encode(v: &Value) -> js_sys::Uint8Array {
-    match acc::encode_value_bytes(v) {
-        Ok(out) => js_sys::Uint8Array::from(&out[..]),
+/// Value → plain JS value at the module boundary (ADR 0081): JSON text is the bridge, one
+/// `JSON.parse`. The module and its internal components receive an object, never wire bytes —
+/// no module carries an acc decoder of its own.
+fn to_js(v: &Value) -> JsValue {
+    match serde_json::to_string(v)
+        .map_err(|e| e.to_string())
+        .and_then(|text| js_sys::JSON::parse(&text).map_err(|e| format!("{e:?}")))
+    {
+        Ok(js) => js,
         Err(e) => {
             tracing::warn!("addon: payload encode failed: {e}");
-            js_sys::Uint8Array::new(&JsValue::NULL)
+            JsValue::NULL
         }
     }
+}
+
+/// JS value → `serde_json::Value` for the uplink (`host.send`): one `JSON.stringify`.
+fn from_js(v: &JsValue) -> Result<Value, String> {
+    let text = js_sys::JSON::stringify(v)
+        .map_err(|e| format!("stringify: {e:?}"))?
+        .as_string()
+        .ok_or_else(|| "JSON.stringify returned a non-string".to_string())?;
+    serde_json::from_str(&text).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

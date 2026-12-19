@@ -1,6 +1,6 @@
 # 0059 — An addon is a transparent module host, and `payload` is the data envelope
 
-Status: **Accepted** (2026-12-09).
+Status: **Accepted** (2026-12-09). Payload/uplink representation amended by ADR 0081: the boundary passes plain JS values, not encoded bytes.
 
 ## Background
 
@@ -70,8 +70,8 @@ Downlink: the producer `set`s a complete `data` once as initialisation; afterwar
 ordinary list slot `updates`, one `append` per delta row, and the host hands only the new rows to the
 module's `apply` by cursor (ADR 0060). The `data` slot is no longer re-pushed whole after the mount.
 
-Uplink: the module calls `host.send(event, bytes)`; the host decodes the CBOR and calls
-`ctx.emit(sink, id, payload)` through `Addon.sink`. The module names no slot and no dest; `sink.scope`
+Uplink: the module calls `host.send(event, value)` (a plain JS value, ADR 0081); the host converts
+it to `Value` and calls `ctx.emit(sink, id, payload)` through `Addon.sink`. The module names no slot and no dest; `sink.scope`
 decides local / remote / both.
 
 With no `sink`, the module's uplink is dropped with a warn, with no fallback to "the event name is the

@@ -101,7 +101,6 @@ RUN cd assets/modules/forcegraph \
 ENV G2_VERSION=5.4.8
 RUN mkdir -p crates/ui_leptos/assets/g2chart \
     && cp assets/modules/g2chart/index.js \
-          assets/modules/g2chart/acc.js \
           crates/ui_leptos/assets/g2chart/ \
     && curl -fsSL "https://unpkg.com/@antv/g2@${G2_VERSION}/dist/g2.min.js" \
          -o crates/ui_leptos/assets/g2chart/g2.min.js \
@@ -116,7 +115,6 @@ RUN mkdir -p crates/ui_leptos/assets/g2chart \
 ENV MERMAID_VERSION=11.6.0
 RUN mkdir -p crates/ui_leptos/assets/diagram \
     && cp assets/modules/diagram/index.js \
-          assets/modules/diagram/acc.js \
           crates/ui_leptos/assets/diagram/ \
     && curl -fsSL "https://unpkg.com/mermaid@${MERMAID_VERSION}/dist/mermaid.min.js" \
          -o crates/ui_leptos/assets/mermaid.min.js \
@@ -140,7 +138,6 @@ ENV MONACO_VERSION=0.55.1
 ENV MONACO_SHA1=e74c6fe5a6bf985b817d2de3eb88d56afc494a1b
 RUN mkdir -p crates/ui_leptos/assets/editor crates/ui_leptos/assets/monaco \
     && cp assets/modules/editor/index.js \
-          assets/modules/editor/acc.js \
           crates/ui_leptos/assets/editor/ \
     && curl -fsSL \
          "https://registry.npmjs.org/monaco-editor/-/monaco-editor-${MONACO_VERSION}.tgz" \
@@ -168,7 +165,6 @@ RUN mkdir -p crates/ui_leptos/assets/editor crates/ui_leptos/assets/monaco \
 ARG FLUXEN_ASSETS_RELEASE=assets
 RUN mkdir -p crates/ui_leptos/assets/splatviewer \
     && cp assets/modules/splatviewer/index.js \
-         assets/modules/splatviewer/acc.js \
          crates/ui_leptos/assets/splatviewer/ \
     && curl -fsSL \
       "https://github.com/orbsh/fluxen/releases/download/${FLUXEN_ASSETS_RELEASE}/truck.ksplat" \

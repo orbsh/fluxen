@@ -1,6 +1,6 @@
 # ADR 0059: Addon 是透明的模块宿主，payload 是数据信封
 
-状态：已接受
+状态：已接受（payload/上行表示已被 ADR 0081 修改：边界传普通 JS 值，不传编码字节）
 日期：2026-12-09
 仓库：fluxen
 
@@ -55,7 +55,7 @@ value: { ... }
 
 下行：生产者 `set` 一次完整的 `data` 初始化；后续走普通 list 槽 `updates`，每次 `append` 一行 delta，宿主按游标只把新行交给模块的 `apply`（ADR 0060）。`data` 槽不再在挂载后被全量重推。
 
-上行：模块调用 `host.send(event, bytes)`；宿主解码 CBOR，通过 `Addon.sink` 调用 `ctx.emit(sink, id, payload)`。模块不命名 slot，也不命名 dest；`sink.scope` 决定 local / remote / both。
+上行：模块调用 `host.send(event, value)`（普通 JS 值，ADR 0081）；宿主转成 `Value` 后通过 `Addon.sink` 调用 `ctx.emit(sink, id, payload)`。模块不命名 slot，也不命名 dest；`sink.scope` 决定 local / remote / both。
 
 `sink` 缺省时模块的上行被丢弃并 warn，不回退到“事件名就是 dest”。绑定必须在 Addon 节点里声明。
 

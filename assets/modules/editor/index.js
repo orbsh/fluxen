@@ -1,12 +1,12 @@
 // editor —— ADR 0016 的代码编辑器封装模块：ADR 0007 契约的 ES module 入口。
 // 宿主 Editor 组件 import 本文件（url 默认 /assets/editor/index.js）。
 //
-// 数据区（`bind["value"]` 的 acc 值层字节，ADR 0080）载荷 = {code, lang?, event?}：
+// 数据区（宿主在边界解好的 JS 值，ADR 0081）载荷 = {code, lang?, event?}：
 //   code   源码文本（"代码作为参数"）
 //   lang   Monaco 语言 id（缺省 plaintext；basic-languages 的 tokenizer 高亮）
 //   event  保存时上行的对事件名（缺省 "submit"；生产者可配）
 //
-// 保存：编辑器里 Ctrl/Cmd+S → host.send(event, acc({code, lang}))——走宿主
+// 保存：编辑器里 Ctrl/Cmd+S → host.send(event, {code, lang})——走宿主
 // 现有的 uplink 腿（ctx.send，带本节点 id），与表单 submit 同一条通道。
 // 按键**不用 Monaco 的 addCommand**（standalone 的 keybinding service 是全局单例，
 // 多个编辑器同 chord 时最后注册的那个包场，上行会带错节点 id）：改为在本宿主容器上
@@ -32,8 +32,6 @@
 // 四块与 vs/language/*/monaco.contribution.js 必须留**——editor.main.js 的 define
 // 头把它们写成了 eager 依赖，删掉 editor.main 就加载不了（实测，2026-10-15）；
 // 它们只是 2–5 KB 的默认值块，重的是 worker 本体。
-import { decode, encode } from "./acc.js";
-
 // Monaco 根：按【本模块的 URL】解析（相对 src 会按文档 base 解析，页面在 / 时
 // 会指错地方——g2chart 那条实测教训同款）。
 const MONACO = new URL("../monaco/", import.meta.url).href.replace(/\/+$/, "");
@@ -70,15 +68,13 @@ function ensureMonaco() {
 const views = new Map(); // id -> { editor, box, host, lang, code, event }
 let nextId = 1;
 
-function specOf(bytes) {
-  if (!bytes || !bytes.length) return {};
-  const v = decode(bytes);
-  return v && typeof v === "object" ? v : {};
+function specOf(data) {
+  return data && typeof data === "object" && !Array.isArray(data) ? data : {};
 }
 
 const str = (v, dflt) => (typeof v === "string" && v.length ? v : dflt);
 
-export async function mount(el, data /* ArrayBuffer(acc value layer) */, host) {
+export async function mount(el, data /* JS value (ADR 0081) */, host) {
   const spec = specOf(data);
   const monaco = await ensureMonaco();
 
@@ -136,7 +132,7 @@ function save(id) {
   const text = v.editor.getValue();
   v.code = text; // 记住"已上行的那份"，同载荷回显不会把用户手改抹掉
   if (v.host && typeof v.host.send === "function") {
-    v.host.send(v.event, encode({ code: text, lang: v.lang }));
+    v.host.send(v.event, { code: text, lang: v.lang });
   }
 }
 

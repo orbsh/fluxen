@@ -48,9 +48,13 @@ struct PrimSpec {
 }
 
 fn decode(data: &JsValue) -> Result<Spec, JsError> {
-    let bytes = Uint8Array::new(data).to_vec();
-    let value = acc::decode_value_bytes(&bytes)
-        .map_err(|e| JsError::new(&format!("3dbrowser: bad acc payload: {e}")))?;
+    // Plain JS value at the Addon boundary (ADR 0081); JSON text is the bridge.
+    let text = js_sys::JSON::stringify(data)
+        .ok()
+        .and_then(|s| s.as_string())
+        .ok_or_else(|| JsError::new("3dbrowser: payload not serializable"))?;
+    let value: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|e| JsError::new(&format!("3dbrowser: bad payload JSON: {e}")))?;
     let spec: Spec = serde_json::from_value(value)
         .map_err(|e| JsError::new(&format!("3dbrowser: bad spec: {e}")))?;
     Ok(spec)
@@ -330,7 +334,7 @@ pub fn decode_model(url: &str, bytes: &[u8]) -> Result<Uint8Array, JsError> {
     Ok(Uint8Array::from(out.as_slice()))
 }
 
-/// Contract mount: canvas + custom data area (acc value layer, ADR 0080) + host channel (unused in this example, kept as a hook).
+/// Contract mount: canvas + custom data area (JS value, ADR 0081) + host channel (unused in this example, kept as a hook).
 #[wasm_bindgen]
 pub fn mount(canvas: web_sys::HtmlCanvasElement, data: JsValue, _host: JsValue) -> Result<u32, JsError> {
     install_panic_hook();

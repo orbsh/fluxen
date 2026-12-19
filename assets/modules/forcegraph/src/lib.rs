@@ -5,7 +5,7 @@
 //! entry (`index.js`) only instantiates this module and forwards the contract;
 //! the graph, camera, picking and WebGL loop stay in Rust/wasm.
 //!
-//! Data is the `acc` generic value layer at the boundary (ADR 0080), like every Addon: the initial `data` is one
+//! Data crosses the boundary as a plain JS value (ADR 0081), like every Addon: the initial `data` is one
 //! snapshot, and each `apply` is a delta. A delta is merged into the accumulated
 //! snapshot here, so the host never resends the graph's history.
 
@@ -168,12 +168,16 @@ fn err(message: impl Into<String>) -> JsValue {
     JsValue::from_str(&message.into())
 }
 
-fn decode(bytes: &[u8]) -> Result<(Snapshot, Option<ThemeOption>), JsValue> {
-    // The host writes the `acc` generic value layer (ADR 0080); decode through
-    // `Value` so integer numbers can land in f32 fields exactly as they do on
+fn decode(data: &JsValue) -> Result<(Snapshot, Option<ThemeOption>), JsValue> {
+    // The host hands a plain JS value (ADR 0081); JSON text is the bridge, and decoding
+    // through `Value` keeps integer numbers landing in f32 fields exactly as they do on
     // the native JSON path (`weight: 5` is legal in YAML/JSON).
+    let text = js_sys::JSON::stringify(data)
+        .ok()
+        .and_then(|s| s.as_string())
+        .ok_or_else(|| err("forcegraph payload: not serializable"))?;
     let mut value: Value =
-        acc::decode_value_bytes(bytes).map_err(|e| err(format!("forcegraph payload: {e}")))?;
+        serde_json::from_str(&text).map_err(|e| err(format!("forcegraph payload: {e}")))?;
     // `theme` is a renderer control, not a data-slot field: a delta may carry
     // `{"theme":"light"}` with no nodes or links. Pull it out before the
     // Snapshot decoder (which intentionally ignores unknown fields).
@@ -193,20 +197,17 @@ fn decode(bytes: &[u8]) -> Result<(Snapshot, Option<ThemeOption>), JsValue> {
     Ok((snapshot, theme))
 }
 
-fn encode(value: &Value) -> Vec<u8> {
-    // `Value` is always encodable (an error here would mean an encoder bug).
-    acc::encode_value_bytes(value).unwrap_or_default()
-}
-
-/// Forward a renderer event to the Addon host (`host.send(event, accBytes)`).
+/// Forward a renderer event to the Addon host (`host.send(event, value)`).
 fn send(host: &JsValue, event: &str, data: Value) {
     let Ok(Some(send)) = js_sys::Reflect::get(host, &JsValue::from_str("send"))
         .map(|v| v.dyn_into::<js_sys::Function>().ok())
     else {
         return;
     };
-    let bytes = encode(&data);
-    let payload = js_sys::Uint8Array::from(bytes.as_slice());
+    let payload = serde_json::to_string(&data)
+        .ok()
+        .and_then(|text| js_sys::JSON::parse(&text).ok())
+        .unwrap_or(JsValue::NULL);
     let args = js_sys::Array::new();
     args.push(&JsValue::from_str(event));
     args.push(&payload);
@@ -249,11 +250,11 @@ fn with_context<R>(id: u32, f: impl FnOnce(&mut Context) -> R) -> Result<R, JsVa
 #[wasm_bindgen]
 pub fn mount(
     host: HtmlElement,
-    data: &[u8],
+    data: JsValue,
     hooks: JsValue,
     options: JsValue,
 ) -> Result<u32, JsValue> {
-    let (snapshot, theme) = decode(data)?;
+    let (snapshot, theme) = decode(&data)?;
     let style = style_of(options);
     host.remove_attribute("data-forcegraph-failed").ok();
     let emit_hooks = hooks.clone();
@@ -286,8 +287,8 @@ pub fn mount(
 /// Contract compatibility: a full replacement. The Addon host only calls this
 /// for modules without `updates`; it is not the incremental path.
 #[wasm_bindgen]
-pub fn update(id: u32, data: &[u8]) -> Result<(), JsValue> {
-    let (snapshot, theme) = decode(data)?;
+pub fn update(id: u32, data: JsValue) -> Result<(), JsValue> {
+    let (snapshot, theme) = decode(&data)?;
     with_context(id, |context| {
         context.snapshot = snapshot.clone();
         if let Some(theme) = theme {
@@ -301,8 +302,8 @@ pub fn update(id: u32, data: &[u8]) -> Result<(), JsValue> {
 /// row is never replayed. A row may also carry `theme`; it changes presentation
 /// only and is not part of the accumulated snapshot.
 #[wasm_bindgen]
-pub fn apply(id: u32, delta: &[u8]) -> Result<(), JsValue> {
-    let (delta, theme) = decode(delta)?;
+pub fn apply(id: u32, delta: JsValue) -> Result<(), JsValue> {
+    let (delta, theme) = decode(&delta)?;
     with_context(id, |context| {
         merge(&mut context.snapshot, delta);
         if let Some(theme) = theme {

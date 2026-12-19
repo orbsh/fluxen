@@ -16,8 +16,6 @@
 // 宿主经动态 import 加载本模块，import() 的相对说明符按本文件 URL 解析，
 // 故裸包名需要运行时 import map 或完整 URL。这里直接用完整 CDN URL，
 // 不依赖页面级 import map（宿主页面无 <script type="importmap"> 的控制权）。
-import { decode } from "./acc.js";
-
 const THREE_URL = "https://esm.sh/three@0.170.0";
 const GS3D_URL = "https://esm.sh/@mkkellogg/gaussian-splats-3d@0.4.7?deps=three@0.170.0";
 
@@ -78,10 +76,10 @@ async function loadScene(ctx, url) {
   }
 }
 
-export async function mount(el, data /* ArrayBuffer(acc 值层) */, _host) {
-  // 数据区是 acc 值层的 {assets:{...}}（ADR 0080）；解码用 ./acc.js。
-  const spec = decode(new Uint8Array(data));
-  const assets = (spec && spec.assets) || {};
+export async function mount(el, data /* JS value (ADR 0081) */, _host) {
+  // 数据区是宿主在边界解好的 JS 对象 {assets:{...}}。
+  const spec = data && typeof data === "object" ? data : {};
+  const assets = spec.assets || {};
 
   // 库在这里才下载（模块求值零下载）：宿主 import 本模块 ≠ 拉 three.js。
   const { GS3D: GaussianSplats3D } = await ensureLibs();
@@ -126,8 +124,8 @@ export async function mount(el, data /* ArrayBuffer(acc 值层) */, _host) {
 export function update(ctx, data) {
   const s = scenes.get(ctx);
   if (!s) return;
-  const spec = decode(new Uint8Array(data));
-  const assets = (spec && spec.assets) || {};
+  const spec = data && typeof data === "object" ? data : {};
+  const assets = spec.assets || {};
   applyCamera(ctx, spec && spec.camera);
   for (const [k, v] of Object.entries(assets)) {
     if (typeof v === "string") {

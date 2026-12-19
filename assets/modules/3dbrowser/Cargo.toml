@@ -19,7 +19,6 @@ crate-type = ["cdylib"]
 [dependencies]
 three-d = { version = "0.19", default-features = false }
 three-d-asset = { version = "0.10", features = ["gltf", "http", "image", "serde"] }
-acc = { path = "../../../crates/acc" }
 # ciborium 只用于 worker → 主线程的 Model 传输（不是宿主线，ADR 0080）。
 ciborium = "0.2"
 glow = "0.17"

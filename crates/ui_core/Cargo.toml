@@ -7,7 +7,6 @@ edition = "2024"
 crate-type = ["rlib"]
 
 [dependencies]
-acc.workspace = true
 accrete = { workspace = true, features = ["classify", "ops"] }
 content.workspace = true
 futures.workspace = true
