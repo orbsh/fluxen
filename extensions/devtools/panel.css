@@ -88,7 +88,7 @@ main { display: flex; flex: 1; min-height: 0; }
 #detail { flex: 1; overflow: auto; padding: 8px 12px; font: 12px/1.45 var(--mono-font); }
 .row {
   display: grid;
-  grid-template-columns: 84px 16px minmax(72px, max-content) 1fr;
+  grid-template-columns: 84px 16px max-content minmax(0, 1fr) 56px;
   gap: 6px;
   padding: 2px 8px;
   border-bottom: 1px solid var(--rowline);
@@ -105,7 +105,8 @@ main { display: flex; flex: 1; min-height: 0; }
 .row .badge.acc { color: var(--accent); }
 .row .badge.json { color: var(--ok); }
 .row .badge.err { color: var(--err); }
-.row .main { overflow: hidden; text-overflow: ellipsis; }
+.row .main { overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.row .size { color: var(--muted); text-align: right; }
 .empty { color: var(--muted); font-family: var(--ui-font); }
 .detail-head { margin-bottom: 6px; color: var(--muted); word-break: break-all; }
 .detail-head b { color: var(--fg); font-weight: 500; }

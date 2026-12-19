@@ -165,15 +165,10 @@ function renderList() {
     row.title = [f.url, summarize(f, d)].filter(Boolean).join(" · ");
     row.appendChild(el("span", "time", timeText(f.time)));
     row.appendChild(el("span", "dir " + (f.dir || ""), f.dir === "in" ? "↓" : f.dir === "out" ? "↑" : "·"));
-    row.appendChild(
-      el(
-        "span",
-        "badge " + b.cls,
-        `${b.text}${typeof f.len === "number" ? ` ${f.len}B` : ""}`,
-      ),
-    );
-    const main = el("span", "main", summarize(f, d));
-    row.appendChild(main);
+    // Order: time · arrow · dest/summary (right after the arrow) · method+codec · bytes at the end.
+    row.appendChild(el("span", "main", summarize(f, d)));
+    row.appendChild(el("span", "badge " + b.cls, b.text));
+    row.appendChild(el("span", "size", typeof f.len === "number" ? `${f.len}B` : ""));
     row.addEventListener("click", () => selectFrame(f.seq));
     listEl.appendChild(row);
   }
