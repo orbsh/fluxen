@@ -1196,7 +1196,8 @@ impl View {
                         st.camera.target += basis.up * (dy * per_px);
                         if pd > 1.0 && now.2 > 1.0 {
                             let factor = pd / now.2;
-                            st.camera.distance = (st.camera.distance * factor).clamp(1.0, 100_000.0);
+                            st.camera.distance =
+                                (st.camera.distance * factor).clamp(1.0, 100_000.0);
                         }
                     }
                     drop(guard);

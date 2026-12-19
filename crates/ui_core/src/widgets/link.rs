@@ -15,7 +15,11 @@ pub fn link_(accrete: Link, ctx: &Ctx) -> AnyView {
     let mut css = vec!["link"];
     use_common_css(&mut css, &accrete);
     let css = css.join(" ");
-    let href = accrete.attrs.as_ref().map(|a| a.href.clone()).unwrap_or_default();
+    let href = accrete
+        .attrs
+        .as_ref()
+        .map(|a| a.href.clone())
+        .unwrap_or_default();
     let id = accrete.id.clone();
     let children = accrete.children.clone();
 
@@ -27,7 +31,10 @@ pub fn link_(accrete: Link, ctx: &Ctx) -> AnyView {
             None => String::new(),
         };
         let label = label_view(&ctx, &children, fallback);
-        let el = a().class(css.clone()).attr("href", href.clone()).child(label);
+        let el = a()
+            .class(css.clone())
+            .attr("href", href.clone())
+            .child(label);
         match id.clone() {
             Some(id) => el.attr("id", id).into_any(),
             None => el.into_any(),

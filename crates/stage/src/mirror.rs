@@ -11,15 +11,15 @@
 //! socket is that frame's action list — the renderer decodes nothing else
 //! (ADR 0021 decision 6).
 
-use axum::Router;
-use axum::extract::State;
 use axum::extract::ws::Message;
 use axum::extract::ws::{WebSocket, WebSocketUpgrade};
+use axum::extract::State;
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
+use axum::Router;
 use futures::{SinkExt, StreamExt};
 use std::sync::Arc;
-use tokio::sync::{Mutex, mpsc};
+use tokio::sync::{mpsc, Mutex};
 
 type Peer = mpsc::UnboundedSender<Message>;
 type Peers = Arc<Mutex<Vec<Peer>>>;

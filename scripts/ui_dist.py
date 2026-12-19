@@ -18,7 +18,7 @@ What ships, and what deliberately does not:
   which means knowing the hashed wasm name and the shape of `init({module_or_path})` — the two things
   only the build knows (trunk renames the default `ui_leptos_bg.wasm`). Shipping it makes the release
   self-sufficient: copy the five files into a static root and `/` is a working page — the
-  `<div id="fluxen">` default, which boots on `path: /channel`, `codec: json`.
+  `<div id="fluxen">` default, which boots on `path: /channel`, `codec: acc`.
   What it is NOT: a contract. The boot belongs to the host (ADR 0045), so a host that configures its
   own mount replaces `index.html` with its own page and ignores this one. Two facts a host that keeps
   it must know — its references are ABSOLUTE (`/ui_leptos-…`), so it is correct where the bundle IS the

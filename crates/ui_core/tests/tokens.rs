@@ -184,7 +184,11 @@ fn base_and_derived() -> (String, String) {
         blocks.push(rest[start..end].to_string());
         rest = &rest[end..];
     }
-    assert_eq!(blocks.len(), 2, "the semantic layer carries exactly a base block and a derived block");
+    assert_eq!(
+        blocks.len(),
+        2,
+        "the semantic layer carries exactly a base block and a derived block"
+    );
     (blocks.remove(0), blocks.remove(0))
 }
 

@@ -77,8 +77,15 @@ fn every_variant_draws_what_its_name_says() {
 #[test]
 fn the_reading_rhythm_comes_from_the_line_height_token() {
     let text = block(CORE, ":where(.text) {");
-    assert!(text.contains("line-height: var(--line-height)"), "body text reads --line-height: {text}");
-    for (name, delta) in [("heading-1", "0.3"), ("heading-2", "0.25"), ("heading-3", "0.2")] {
+    assert!(
+        text.contains("line-height: var(--line-height)"),
+        "body text reads --line-height: {text}"
+    );
+    for (name, delta) in [
+        ("heading-1", "0.3"),
+        ("heading-2", "0.25"),
+        ("heading-3", "0.2"),
+    ] {
         let v = variant(&text, name);
         assert!(
             v.contains(&format!("line-height: calc(var(--line-height) - {delta})")),

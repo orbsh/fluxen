@@ -279,7 +279,10 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
     let dragging: RwSignal<Option<String>> = ctx.owner.with(|| RwSignal::new(None));
     let tree_token = gesture::next_token().to_string();
 
-    let indent = attrs.indent.clone().unwrap_or_else(|| "var(--indent, 1rem)".to_string());
+    let indent = attrs
+        .indent
+        .clone()
+        .unwrap_or_else(|| "var(--indent, 1rem)".to_string());
     let check = attrs.check.clone();
     let draggable = attrs.draggable.unwrap_or(false);
     let deletable = attrs.deletable.unwrap_or(false);
@@ -499,124 +502,116 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
                 } else {
                     let on_down = {
                         let press = press.clone();
-                        leptos::ev::on(
-                            leptos::ev::pointerdown,
-                            move |ev: web_sys::PointerEvent| {
-                                ev.stop_propagation();
-                                if ev.pointer_type() == "mouse" && ev.button() != 0 {
-                                    return;
-                                }
-                                if gesture::interactive_target(&ev) {
-                                    return;
-                                }
-                                let Some(el) = ev
-                                    .current_target()
-                                    .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
-                                else {
-                                    return;
-                                };
-                                let _ = el.set_pointer_capture(ev.pointer_id());
-                                *press.borrow_mut() = Some(PressDrag::new(
-                                    gesture::is_touch(&ev),
-                                    ev.pointer_id(),
-                                    ev.client_x() as f64,
-                                    ev.client_y() as f64,
-                                    gesture::now_ms(),
-                                ));
-                            },
-                        )
+                        leptos::ev::on(leptos::ev::pointerdown, move |ev: web_sys::PointerEvent| {
+                            ev.stop_propagation();
+                            if ev.pointer_type() == "mouse" && ev.button() != 0 {
+                                return;
+                            }
+                            if gesture::interactive_target(&ev) {
+                                return;
+                            }
+                            let Some(el) = ev
+                                .current_target()
+                                .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+                            else {
+                                return;
+                            };
+                            let _ = el.set_pointer_capture(ev.pointer_id());
+                            *press.borrow_mut() = Some(PressDrag::new(
+                                gesture::is_touch(&ev),
+                                ev.pointer_id(),
+                                ev.client_x() as f64,
+                                ev.client_y() as f64,
+                                gesture::now_ms(),
+                            ));
+                        })
                     };
                     let on_move = {
                         let (press, path) = (press.clone(), path.clone());
-                        leptos::ev::on(
-                            leptos::ev::pointermove,
-                            move |ev: web_sys::PointerEvent| {
-                                ev.stop_propagation();
-                                let mut guard = press.borrow_mut();
-                                // Decided once on pointerdown; later events read the press's flag.
-                                let touch = guard.as_ref().is_some_and(|st| st.touch);
-                                let signal = {
-                                    let Some(st) = guard.as_mut() else {
-                                        return;
-                                    };
-                                    if st.pointer_id != ev.pointer_id() {
-                                        return;
-                                    }
-                                    st.moved(
-                                        ev.client_x() as f64,
-                                        ev.client_y() as f64,
-                                        gesture::now_ms(),
-                                    )
-                                };
-                                match signal {
-                                    DragSignal::Start => {
-                                        dragging.set(Some(path.clone()));
-                                        if let Some(el) = ev.current_target().and_then(|t| {
-                                            t.dyn_into::<web_sys::HtmlElement>().ok()
-                                        }) {
-                                            gesture::drag_ghost_begin(
-                                                &el,
-                                                ev.client_x() as f64,
-                                                ev.client_y() as f64,
-                                                touch,
-                                            );
-                                        }
-                                    }
-                                    DragSignal::Move(_, _) => {
-                                        gesture::drag_ghost_move(
-                                            ev.client_x() as f64,
-                                            ev.client_y() as f64,
-                                        );
-                                    }
-                                    DragSignal::Cancel => {
-                                        *guard = None;
-                                        dragging.set(None);
-                                        gesture::drag_ghost_end();
-                                    }
-                                    DragSignal::None => {}
-                                }
-                            },
-                        )
-                    };
-                    let on_up = {
-                        let (press, token, emit) = (press.clone(), token.clone(), emit_for_up);
-                        leptos::ev::on(
-                            leptos::ev::pointerup,
-                            move |ev: web_sys::PointerEvent| {
-                                ev.stop_propagation();
-                                let Some(mut st) = press.borrow_mut().take() else {
+                        leptos::ev::on(leptos::ev::pointermove, move |ev: web_sys::PointerEvent| {
+                            ev.stop_propagation();
+                            let mut guard = press.borrow_mut();
+                            // Decided once on pointerdown; later events read the press's flag.
+                            let touch = guard.as_ref().is_some_and(|st| st.touch);
+                            let signal = {
+                                let Some(st) = guard.as_mut() else {
                                     return;
                                 };
                                 if st.pointer_id != ev.pointer_id() {
-                                    *press.borrow_mut() = Some(st);
                                     return;
                                 }
-                                let pointer_id = st.pointer_id;
-                                let dragging_now = st.release();
-                                gesture::drag_ghost_end();
-                                if dragging_now {
-                                    let from = dragging.get_untracked();
-                                    let tgt = tree_drop_target(
-                                        &token,
+                                st.moved(
+                                    ev.client_x() as f64,
+                                    ev.client_y() as f64,
+                                    gesture::now_ms(),
+                                )
+                            };
+                            match signal {
+                                DragSignal::Start => {
+                                    dragging.set(Some(path.clone()));
+                                    if let Some(el) = ev
+                                        .current_target()
+                                        .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+                                    {
+                                        gesture::drag_ghost_begin(
+                                            &el,
+                                            ev.client_x() as f64,
+                                            ev.client_y() as f64,
+                                            touch,
+                                        );
+                                    }
+                                }
+                                DragSignal::Move(_, _) => {
+                                    gesture::drag_ghost_move(
                                         ev.client_x() as f64,
                                         ev.client_y() as f64,
                                     );
+                                }
+                                DragSignal::Cancel => {
+                                    *guard = None;
                                     dragging.set(None);
-                                    if let Some(from) = from
-                                        && let Some(to_path) = tgt
-                                        && let Some(to) = re_parent(&from, &to_path)
-                                    {
-                                        emit(json!({"op": "move", "from": from, "to": to}));
-                                    }
+                                    gesture::drag_ghost_end();
                                 }
-                                if let Some(el) = ev
-                                    .current_target()
-                                    .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+                                DragSignal::None => {}
+                            }
+                        })
+                    };
+                    let on_up = {
+                        let (press, token, emit) = (press.clone(), token.clone(), emit_for_up);
+                        leptos::ev::on(leptos::ev::pointerup, move |ev: web_sys::PointerEvent| {
+                            ev.stop_propagation();
+                            let Some(mut st) = press.borrow_mut().take() else {
+                                return;
+                            };
+                            if st.pointer_id != ev.pointer_id() {
+                                *press.borrow_mut() = Some(st);
+                                return;
+                            }
+                            let pointer_id = st.pointer_id;
+                            let dragging_now = st.release();
+                            gesture::drag_ghost_end();
+                            if dragging_now {
+                                let from = dragging.get_untracked();
+                                let tgt = tree_drop_target(
+                                    &token,
+                                    ev.client_x() as f64,
+                                    ev.client_y() as f64,
+                                );
+                                dragging.set(None);
+                                if let Some(from) = from
+                                    && let Some(to_path) = tgt
+                                    && let Some(to) = re_parent(&from, &to_path)
                                 {
-                                    let _ = el.release_pointer_capture(pointer_id);
+                                    emit(json!({"op": "move", "from": from, "to": to}));
                                 }
-                            },
-                        )
+                            }
+                            if let Some(el) = ev
+                                .current_target()
+                                .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+                            {
+                                let _ = el.release_pointer_capture(pointer_id);
+                            }
+                        })
                     };
                     let on_cancel = {
                         let press = press.clone();
@@ -637,29 +632,19 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
                     };
                     let on_touch = {
                         let press = press.clone();
-                        leptos::ev::on(
-                            leptos::ev::touchmove,
-                            move |ev: web_sys::TouchEvent| {
-                                if press
-                                    .borrow()
-                                    .as_ref()
-                                    .is_some_and(|st| st.is_dragging())
-                                {
-                                    ev.prevent_default();
-                                }
-                            },
-                        )
+                        leptos::ev::on(leptos::ev::touchmove, move |ev: web_sys::TouchEvent| {
+                            if press.borrow().as_ref().is_some_and(|st| st.is_dragging()) {
+                                ev.prevent_default();
+                            }
+                        })
                     };
                     let on_menu = {
                         let press = press.clone();
-                        leptos::ev::on(
-                            leptos::ev::contextmenu,
-                            move |ev: web_sys::MouseEvent| {
-                                if press.borrow().is_some() {
-                                    ev.prevent_default();
-                                }
-                            },
-                        )
+                        leptos::ev::on(leptos::ev::contextmenu, move |ev: web_sys::MouseEvent| {
+                            if press.borrow().is_some() {
+                                ev.prevent_default();
+                            }
+                        })
                     };
                     (
                         on_down.into_any_attr(),

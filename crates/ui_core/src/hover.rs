@@ -13,12 +13,14 @@ const HOVER_TRAITS: &str = ".is-hover-wash, .is-hover-line";
 /// Install one delegated listener pair on this region's root. Hosts that write their own boot call
 /// this once beside `rough::watch_skin`; the stylesheet still works from the centre without it.
 pub fn watch_pointer(root: &web_sys::HtmlElement) {
-    let on_over = Closure::<dyn FnMut(web_sys::PointerEvent)>::new(|event: web_sys::PointerEvent| {
-        set_origin(&event);
-    });
-    let on_down = Closure::<dyn FnMut(web_sys::PointerEvent)>::new(|event: web_sys::PointerEvent| {
-        set_origin(&event);
-    });
+    let on_over =
+        Closure::<dyn FnMut(web_sys::PointerEvent)>::new(|event: web_sys::PointerEvent| {
+            set_origin(&event);
+        });
+    let on_down =
+        Closure::<dyn FnMut(web_sys::PointerEvent)>::new(|event: web_sys::PointerEvent| {
+            set_origin(&event);
+        });
     let _ = root.add_event_listener_with_callback("pointerover", on_over.as_ref().unchecked_ref());
     let _ = root.add_event_listener_with_callback("pointerdown", on_down.as_ref().unchecked_ref());
     // The root lives for the whole mount; keeping the closures alive is the listener lifetime.

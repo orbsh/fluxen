@@ -67,7 +67,7 @@ jobs:
             The renderer bundle, built from `${{ github.sha }}` with `trunk build --release`.
 
             Copy the six files `manifest.json` names into your static root, or take the tarball; `/`
-            is then a working page (`<div id="fluxen">`, path `/channel`, codec json). `fluxen-host.js`
+            is then a working page (`<div id="fluxen">`, path `/channel`, codec acc). `fluxen-host.js`
             is the optional JS host library (mount + upload adapters, ADR 0074). That page is a
             DEFAULT — a host that configures its own boot replaces `index.html`.
             `assets/3dbrowser`、`assets/splatviewer`、`assets/monaco`、`assets/mermaid.min.js`、
