@@ -61,7 +61,9 @@ host this interaction calls. It is deliberately not `slot`; the two directions a
 never appears on this wire (ADR 0023).
 
 Codec: CBOR by default; the reading side auto-detects the format per frame from its first byte, and
-`?codec=` pins only what the client SENDS. A host may mix them freely.
+`?codec=` pins only what the client SENDS. A host may mix them freely. Pending (ADR 0080): a
+schema-driven private binary encoding replaces CBOR; the text form stays JSON, and both formats
+above remain current until that lands.
 
 Discipline: the frame's shape is checked at the producer, not hoped for at the renderer. An action
 whose fields are wrong is a decode failure with a log, never a partial draw. `reflux/wire.py` in the

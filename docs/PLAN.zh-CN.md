@@ -156,6 +156,16 @@
 - [x] 触屏能力 CSS：`touch-action: manipulation`、`-webkit-tap-highlight-color: transparent`、`@media (pointer: coarse)` 最小点击区域、`.drag-source` 关 callout/选择；`tree` 补进 stage 的 sink 写者白名单
 - [x] addon 手势：3dbrowser 单指环绕 + 双指平移/捏合，forcegraph 单指节点/环绕 + 双指平移/捏合，splatviewer 用内置控件；Chromium 159 CDP 触摸仿真实测（frame 与 tree 上行、幽灵出现/移除），`cargo test --workspace` 全绿（ui-core 库 112 例）
 
+## 二进制线上格式（待落地）— 2026-12-19
+
+- [ ] 1 — 定格式名与 crate 落点；写进 ADR 0080 状态行
+- [ ] 2 — `accrete_macro`：二进制 Encode/Decode 加静态词表（kind id、闭合枚举 id、每变体必选/可选字段顺序），与 serde 同出一份声明；一个 `stage` 风格的表导出命令
+- [ ] 3 — `content::codec`：用二进制格式取代 `Cbor`；`decode_auto` 按版本字节；编解码测试套里补规范字节与往返测试
+- [ ] 4 — `ui_core` / `transport-ws`：codec 枚举与帧类型跟随；JSON 路径不动（文本线仍是兼容形态）
+- [ ] 5 — 模块 payload 边界：各模块的最小 `cbor.js` 换成通用值层解码器；forcegraph 与 3dbrowser 的 Rust wasm 模块用同一个 crate
+- [ ] 6 — 从 content/ui_core/模块里移除 `ciborium`；扫掉 external-integration（双语）、why-not-json-render（双语）、README、llms.txt / llms.zh-CN.md 里关于 CBOR 的陈述
+- [ ] 7 — 与 JSON 的 e2e 对照：walkthrough 与 addon 模块渲染；记录 43 帧语料上实测的帧大小差
+
 ## 已修 — 这条路付过的代价
 
 - [x] 浮动面板会画在其它组件下面、点不到：`.tiles > *` 带 `translate: 0 0`（祖先的 transform / isolation / opacity 也造同样的陷阱），行因此成为 stacking context 与 `position: fixed` 的包含块，内联 `z-index: 100` 出不了这个上下文，浮层还会被列表滚动容器裁掉。修前实测：放在聊天行里的 modal 矩形是 `[11, 11, 963, 657]` 而不是视口 `[0, 0, 1000, 657]`，`elementFromPoint(中心)` 命中的是 `"OTHER COMPONENT"` 而不是 modal。2026-12-18 修：所有浮动面板格改走浏览器 top layer（Popover API，`popover="manual"` + `showPopover`/`hidePopover`，由同一份槽/本地开关驱动）：`viewport` 根与 drawer 视口是 popover；`anchor` 的 body 是 popover 并用 CSS anchor positioning 贴在触发器上（每实例唯一 `anchor-name`、`data-dir` 选 `position-area` 对应 D/U/R/L、`min-width: anchor-size(width)`），UA 的 popover 默认外观在 core.css 的 `reset` 层归零，组件类照常上色。Chromium 159 / :3102 实测：tile 行里的 modal 矩形 `[0, 0, 1000, 657]`、`:popover-open` 为真、中心 `elementFromPoint` 落在 modal 内；行内 anchor 浮层在触发器下方 `[13, 218.6, 974, 66]`，后面有行重叠时中心仍命中 `SUGGESTION B`，Esc 关闭、写槽重开；`00.main` 角浮层向上右对齐命中 `drawn borders`；`17.login` 回车开 modal、点遮罩关；行内 drawer 铺满视口、Esc 关；`cargo clippy --workspace --all-targets` 无新增警告，`cargo test --workspace` 全绿（含 ui-core 108 例）。未修（同一陷阱，仅记录）：颜色面板仍在行内用 `fixed`/`absolute`，留待后续同样改 top layer。给 AI 的组件说明新增仓库根 `llms.txt`。

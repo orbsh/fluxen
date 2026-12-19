@@ -1,0 +1,36 @@
+# 0080 — 二进制线上格式是 schema 驱动的私有编码；文本形态是 JSON
+
+状态：**Accepted**（2026-12-19）。待落地。
+
+## 背景
+
+现在的线上格式是同一组闭合类型（`Content<T>`，8 个动作 kind；`Accrete`，18 个节点 kind）上挂的两种 serde 编码：文本 JSON，和经 `ciborium` 的 CBOR（bincode 已在 fluxora ADR 001 否决——内部标签枚举需要 `deserialize_any`）。在 43 个示例帧上实测（`stage tojson` → `serde_json` / `ciborium`）：JSON 52 910 B，CBOR 41 361 B，CBOR 省 21.8%，而其中 11 827 B（28.6%）是字段名加它们的 1 字节键头。四个布局型帧里名字占比 41–59%（00.main CBOR 1 941 B，名字+键头 900 B；00.radar 7 834 / 3 226；05.form 591 / 346；06.table 1 726 / 1 016）。
+
+用户裁决：这种协议经年累月使用，传输和存储都受影响，字节值得优化；wire 命名契约（schema、JSON Pointer、llms.txt、示例）可以随之改。词表是闭合的、编译进产物的，这正是 schema 驱动二进制可行之处——20 个闭合枚举、78 个变体（动作 8、`PatchKind` 2、节点 kind 18、`InputKind` 6、`PickerKind` 2、`PickerBare` 2、`PickerStated` 4、`Scope` 3、`PosH` 2、`PosV` 2、`Direction` 4、`PanelPlace` 3、`SubmitMode` 3、`SubmitSet` 2、`Emit` 2、`ResetMode` 3、`Step` 2、`Dir` 4、`Wrap` 3、`Align` 3）；其中 15 个变体数 ≤4，2 位就装下。
+
+postcard 对真实类型做过探针，不改类型模型就用不了：00.main 编码失败 `The length of a sequence must be known`（serde `flatten` / 未知长度 map），四个帧解码全部失败 `This is a feature that PostCard will never implement`（`deserialize_any`；内部标签枚举、`untagged` 枚举、`flatten`、`serde_json::Value` 字段全需要它）。CBOR 的整数键在 CBOR 本身合法（map key 可以是任意 data item），但 serde derive 永远把 struct 字段名写成文本键；要发整数键就得手写编解码，而 CBOR 仍然给每个值包一层 major type 字节。
+
+## 决定
+
+**只留两种编码：文本 = JSON（不变），二进制 = 私有的 schema 驱动编码。CBOR 退役。**
+
+- `CodecType` 保留 `Json` 与二进制格式；JSON 继续是可读/调试形态和外部生产者的兼容形态。默认是二进制。`decode_auto` 仍按帧首字节自适应：`[` 是 JSON 动作数组；二进制以自身的格式/版本字节开头（绝不会是空白或 `[`）。WebSocket 帧类型随编码走，不变（JSON → Text，二进制 → Binary）。
+- **静态词表，编译期。** 只给闭合枚举分配 id：节点 kind、动作 kind 和上面列出的每个小枚举（untagged 联合在二进制里给显式 id）。字段名完全没有 id——字段在变体内按 schema 声明顺序位置化。id append-only；词表可与 schema 并列导出（`stage` 风格命令），供 JS 模块和其他语言使用。
+- **头字节把 kind 与 presence 拼在一起。** 节点头 = 5 位 kind + 3 位 presence bitmap；变体可选字段超过 3 个时，第二个头字节装剩余的位。动作头 = 3 位动作 kind + 它的可选字段位（有 `PatchKind` 的地方含它）。单独占一字节时浪费的位花在位图上。
+- **必选字段位置化，可选字段走 presence bitmap。** `Accrete` 每个变体的必选字段只有 `type`，它就是 kind id 本身；变体级必选字段只在少数几处（`Addon.url`、`Field.key`、`LinkAttr.href`、`Stamp.{data,name}`、`Window.size`、`Debounce.debounce`、`Throttle.throttle`、`Header.selector`）。可选字段（每变体最多 8 个）在 `ceil(m/8)` 字节位图里占一位；置位字段的值按声明顺序紧随其后，缺省字段取 JSON 省略规则给出的同一默认值。编码器遵循与 JSON 相同的跳过规则，保证一个值只有一种规范字节。
+- **声明字段不带类型、不带字段长度。** 类型来自 schema；变长值自定界（字符串/字节用 varint 长度，数组用 varint 个数）。整数用无符号 varint，有符号整数用 zigzag varint（−64..63 占 1 字节；长度 127 以内 1 字节）；拒绝 overlong varint。
+- **通用值层**（任意 `Value`：动态 `attrs` map 如 CSS grid 键、`payload`、`set`/`patch` 的 data 与值、chart spec、模块 payload）：1 字节类型标签，沿用 CBOR major type 的思路，然后 varint 长度/个数；map 的键是字符串（长度 + UTF-8）。这一层就是 JS 模块解码的部分，替换各模块自带的最小 `cbor.js`。
+- **为什么用 presence bitmap 而不是逐字段 id 标签（nV）。** 在 43 个示例帧的 443 个节点上实测：平均每节点 2.02 个存在可选字段（直方图 0: 12、1: 98、2: 231、3: 82、4: 16、6: 4）。presence bitmap 总计 443 B；每个存在可选字段一个 id 字节总计 894 B。逐字段标签只在 0–1 个存在可选字段的 110 个节点上胜出，且最多省 1 字节。所以闭合 struct 用位置/偏移形态，id 标签（nV）只留给运行期键的 map。
+- **nV 与 nTLV，一次说清。** nV（id + 值，无 T 无 L）只在 schema 固定字段类型、且值能自定界时可行（闭合 struct；`String` 的长度前缀就是它的字节，`VarInt` 自定界）。读方面对运行期类型时（开放 map、OKM 的动态段），T + L 必须保留：不知道某类型的读者仍要能跳过它。
+- **小型枚举值不做位打包。** 小枚举字段（变体数 ≤4 的都只要 2 位）在 43 个示例帧里总共出现 50 次；打包整个语料最多省 37 B，代价是 bit 游标和难读的 hex。值保持字节对齐，只有每个对象的头字节做打包。
+- **通用值层的 per-frame 键串表：记录，不作要求。** 00.radar 实测：动态键出现 399 次、唯一键 29 个；内联名字 2 012 B，每帧一张表（29 个键 228 B）加 1 字节引用约 627 B——该帧省约 1.4 KB。以后可以在值层里加，不碰 schema 驱动的部分。
+- **实现形态。** serde 表达不了位置字段和 presence bitmap——卡住 postcard 的那些 serde 特性（内部标签、untagged、flatten、Value）正是一个 serde 编解码器要穿过的路径。所以二进制编解码由 `accrete_macro` 生成（Encode/Decode 加描述表，和 serde derive 同一份声明），与 `content` 并列；JSON 继续走 serde。crate 落点与格式名在动代码前定。
+- **调试不需要 Chrome 扩展。** JSON 继续是可读形态，`decode_auto` 逐帧自适应，所以把 mount 翻成 `codec: 'json'` 就是查看器；`stage` 风格的 `decode` 子命令把 hex/base64 帧转成 JSON 动作数组。若真要在浏览器侧解码，用同一份 Rust 编码器编成 wasm——第二份 JS 实现是 ADR 0040 在 boot 上已经否决过的漂移风险。
+- **版本。** 帧头带格式版本字节；词表 id append-only；旧解码器对未知版本大声拒绝（闭合词表的纪律，不跳过）。给变体加字段会改变位置布局，所以跟版本升级走；JSON 仍是兼容形态。
+
+## 后果
+
+- 布局型帧的二进制预计约是 CBOR 的一半（还没把枚举字符串也换成 id 算进去）；payload 重的帧的动态键仍是名字，除非加上键串表。
+- 所有二进制说话者一起改：渲染器 wasm、Rust 宿主（stage、prism、reflux），以及模块 payload 边界（三个 JS 模块自带最小解码器，forcegraph 与 3dbrowser 是 Rust wasm）。
+- 格式落地时同步更新 `external-integration`（§2）、`why-not-json-render`、README 与 `llms.txt` 里关于 CBOR 的陈述；在落地之前当前仍是 CBOR 线，本 ADR 处于待落地状态。
+- 否决：postcard/bincode（serde 模型不兼容，已实测）；CBOR 整数键（serde derive 发不出，且 CBOR 的每值头还在）；全字段 nTLV/nV（位图在本语料实测更省）；缺省字段用 null 占位（每缺一字段 1 字节 vs 1 位）；小型枚举位打包（50 次出现，约 37 B）。
