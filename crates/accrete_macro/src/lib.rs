@@ -88,7 +88,7 @@ pub fn classify_variant(input: TokenStream) -> TokenStream {
 }
 
 /// The `acc` binary wire codec (ADR 0080): Encode, Decode, Fields and the schema descriptor.
-#[proc_macro_derive(AccWire, attributes(acc))]
+#[proc_macro_derive(AccWire, attributes(acc, ui_acrete))]
 pub fn acc_wire(input: TokenStream) -> TokenStream {
     let ast = parse_macro_input!(input as DeriveInput);
     into_ts(wire::derive_wire(&ast))
