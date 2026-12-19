@@ -22,7 +22,7 @@ The wasm ABI is hand-rolled (no wasm-bindgen): `alloc`, `release`, `decode(ptr, 
 |---|---|
 | `manifest.json` | MV3 manifest: `devtools_page`, service worker, MAIN-world hook + isolated-world bridge content scripts, `'wasm-unsafe-eval'` CSP |
 | `devtools.js` / `devtools.html` | registers the "Fluxen acc" DevTools panel |
-| `hook.js` | page MAIN world, `document_start`: wraps `window.WebSocket` (all sent/received frames) **and** `window.fetch` (frame-shaped request/response bodies, e.g. reflux's static/HTTP deployment: GET cached frame blobs, POST uplinks); binary as byte arrays, text as strings; payloads over 2 MiB are flagged truncated |
+| `hook.js` | page MAIN world, `document_start`: wraps `window.WebSocket` (all sent/received frames) **and** `window.fetch` (frame-shaped request/response bodies, e.g. reflux's static/HTTP deployment: GET cached frame blobs, POST uplinks); binary as byte arrays, text as strings; payloads over 2 MiB are flagged truncated. A followed redirect reports the final URL (e.g. `/_reflux/frame/...` 302 → `/cache/<hash>.acc`), with `entry` and `redirected: true` in the detail pane |
 | `bridge.js` | isolated world: relays `window.postMessage` traffic to the background worker |
 | `background.js` | service worker: per-tab ring buffer (last 400 messages) fanned out to open panels |
 | `panel.html` / `panel.css` / `panel.js` | the panel: frame list (direction / codec badge / bytes / summary), filters, JSON tree, copy JSON, raw hex on errors; light/dark follows DevTools via `chrome.devtools.panels.themeName` |

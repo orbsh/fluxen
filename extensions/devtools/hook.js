@@ -11,8 +11,6 @@
   if (window.__fluxenAccHook) return;
   window.__fluxenAccHook = true;
   const Orig = window.WebSocket;
-  if (typeof Orig !== "function") return;
-
   const TAG = "fluxen-acc";
   const MAX_BYTES = 2 * 1024 * 1024;
   let seq = 0;
@@ -90,11 +88,17 @@
     }
   }
 
-  function postHttpFrame(dir, method, url, status, payload) {
-    post(Object.assign({ kind: "frame", channel: "http", dir, method, url, status, time: Date.now() }, payload));
+  function postHttpFrame(dir, method, url, status, payload, extra) {
+    post(
+      Object.assign(
+        { kind: "frame", channel: "http", dir, method, url, status, time: Date.now() },
+        payload,
+        extra || {},
+      ),
+    );
   }
 
-  function captureHttpBinary(dir, method, url, status, view) {
+  function captureHttpBinary(dir, method, url, status, view, extra) {
     if (!view || view.byteLength === 0) return;
     if (view[0] !== 0x01) return; // acc frame version byte; note: no magic beyond this
     const truncated = view.byteLength > MAX_BYTES;
@@ -104,10 +108,10 @@
       bytes: Array.from(slice),
       len: view.byteLength,
       truncated,
-    });
+    }, extra);
   }
 
-  function captureHttpText(dir, method, url, status, text) {
+  function captureHttpText(dir, method, url, status, text, extra) {
     if (!isFrameJson(text)) return;
     const truncated = text.length > MAX_BYTES;
     postHttpFrame(dir, method, url, status, {
@@ -115,7 +119,7 @@
       text: truncated ? text.slice(0, MAX_BYTES) : text,
       len: text.length,
       truncated,
-    });
+    }, extra);
   }
 
   function captureHttpBody(dir, method, url, status, body) {
@@ -153,18 +157,28 @@
         promise.then((res) => {
           try {
             if (!res || typeof res.clone !== "function") return;
+            const finalUrl = normalizeUrl(res.url || url);
             const ct = String((res.headers && res.headers.get("content-type")) || "").toLowerCase();
-            if (!ct.includes("application/octet-stream") && !ct.includes("json")) return;
+            const looksBinaryOrJson =
+              ct.includes("application/octet-stream") ||
+              ct.includes("json") ||
+              /\.(?:acc|json)(?:$|[?#])/i.test(finalUrl) ||
+              finalUrl.includes("/cache/");
+            if (!looksBinaryOrJson) return;
+            const extra =
+              finalUrl !== url || res.redirected
+                ? { entry: url, redirected: true }
+                : undefined;
             res
               .clone()
               .arrayBuffer()
               .then((buf) => {
                 const view = new Uint8Array(buf);
                 if (view.length && view[0] === 0x01) {
-                  captureHttpBinary("in", method, url, res.status, view);
+                  captureHttpBinary("in", method, finalUrl, res.status, view, extra);
                 } else {
                   const text = new TextDecoder().decode(view);
-                  captureHttpText("in", method, url, res.status, text);
+                  captureHttpText("in", method, finalUrl, res.status, text, extra);
                 }
               })
               .catch(() => {});
@@ -177,25 +191,27 @@
     window.fetch = WrappedFetch;
   }
 
-  function WrappedWebSocket(url, protocols) {
-    const ws =
-      protocols === undefined ? new Orig(url) : new Orig(url, protocols);
-    const id = ++seq;
-    post({ kind: "open", id, url: String(url), time: Date.now() });
-    ws.addEventListener("message", (ev) => capture(id, "in", ev.data));
-    ws.addEventListener("close", () => post({ kind: "close", id, time: Date.now() }));
-    const send = ws.send.bind(ws);
-    ws.send = (data) => {
-      capture(id, "out", data);
-      return send(data);
-    };
-    return ws;
-  }
+  if (typeof Orig === "function") {
+    function WrappedWebSocket(url, protocols) {
+      const ws =
+        protocols === undefined ? new Orig(url) : new Orig(url, protocols);
+      const id = ++seq;
+      post({ kind: "open", id, url: String(url), time: Date.now() });
+      ws.addEventListener("message", (ev) => capture(id, "in", ev.data));
+      ws.addEventListener("close", () => post({ kind: "close", id, time: Date.now() }));
+      const send = ws.send.bind(ws);
+      ws.send = (data) => {
+        capture(id, "out", data);
+        return send(data);
+      };
+      return ws;
+    }
 
-  WrappedWebSocket.prototype = Orig.prototype;
-  for (const k of ["CONNECTING", "OPEN", "CLOSING", "CLOSED"]) {
-    WrappedWebSocket[k] = Orig[k];
+    WrappedWebSocket.prototype = Orig.prototype;
+    for (const k of ["CONNECTING", "OPEN", "CLOSING", "CLOSED"]) {
+      WrappedWebSocket[k] = Orig[k];
+    }
+    Object.defineProperty(WrappedWebSocket, "name", { value: "WebSocket" });
+    window.WebSocket = WrappedWebSocket;
   }
-  Object.defineProperty(WrappedWebSocket, "name", { value: "WebSocket" });
-  window.WebSocket = WrappedWebSocket;
 })();

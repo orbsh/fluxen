@@ -229,6 +229,8 @@ function renderDetail() {
     ["time", timeText(f.time)],
     ["url", f.url || "-"],
   ];
+  if (f.entry) parts.push(["from", f.entry]);
+  if (f.redirected) parts.push(["redirected", "yes"]);
   for (const [k, v] of parts) {
     const b = el("b", "", `${k}: `);
     head.appendChild(b);
