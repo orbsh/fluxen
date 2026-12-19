@@ -11,7 +11,7 @@
 
 use acc::{Decode, Encode};
 use content::codec::{ActiveCodec, CodecType};
-use content::{AppendOp, Content, Influx, MoveOp, PatchKind, PatchOp, RemoveOp, SetOp};
+use content::{AppendOp, Content, Influx, MoveOp, PatchKind, PatchOp, RemoveOp, SetData, SetOp};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -82,9 +82,12 @@ fn acc_roundtrip_preserves_the_action_list() {
 fn action_wire_names_are_lowercase() {
     let cases = [
         (
-            Content::Set(SetOp {
+            Content::Set(SetOp::<Payload> {
                 slot: "e".into(),
-                data: Some(json!({ "n": 1, "s": "x" })),
+                data: Some(SetData::Node(Payload {
+                    n: 1,
+                    s: "x".into(),
+                })),
             }),
             "set",
         ),

@@ -5,7 +5,7 @@
 // payloads are capped (2 MiB) and flagged truncated — the panel shows them as raw, not decoded.
 //
 // WebSocket: every text/binary frame on the socket.
-// fetch: only bodies that look like a frame — an acc value/frame (first byte 0x01) or JSON that
+// fetch: only bodies that look like a frame — an acc value/frame (first byte 0x02) or JSON that
 // parses to an action list / an Outflow {dest, …}; ordinary HTML/JS/CSS/boot config is skipped.
 (() => {
   if (window.__fluxenAccHook) return;
@@ -100,7 +100,7 @@
 
   function captureHttpBinary(dir, method, url, status, view, extra) {
     if (!view || view.byteLength === 0) return;
-    if (view[0] !== 0x01) return; // acc frame version byte; note: no magic beyond this
+    if (view[0] !== 0x02) return; // acc frame version byte; note: no magic beyond this
     const truncated = view.byteLength > MAX_BYTES;
     const slice = truncated ? view.subarray(0, MAX_BYTES) : view;
     postHttpFrame(dir, method, url, status, {
@@ -174,7 +174,7 @@
               .arrayBuffer()
               .then((buf) => {
                 const view = new Uint8Array(buf);
-                if (view.length && view[0] === 0x01) {
+                if (view.length && view[0] === 0x02) {
                   captureHttpBinary("in", method, finalUrl, res.status, view, extra);
                 } else {
                   const text = new TextDecoder().decode(view);

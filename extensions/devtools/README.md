@@ -46,16 +46,16 @@ before the panel opens are already in the per-tab buffer (last 400).
 ## How a frame is decoded
 
 - Text frame: `JSON.parse`; shown as a tree when it parses, as raw text otherwise.
-- Binary frame: byte 0 is the acc version byte (`0x01`). Anything else is reported as "not an acc
+- Binary frame: byte 0 is the acc version byte (`0x02`). Anything else is reported as "not an acc
   frame" with the first byte and a hex preview — there is no magic number to sniff.
-- A binary frame that starts with `0x01` is decoded in AUTO mode: the action-list root first,
+- A binary frame that starts with `0x02` is decoded in AUTO mode: the action-list root first,
   then the uplink `Outflow` root (the panel knows the expected root by direction, and AUTO also
   copes with a directionless capture). The decoded JSON has the same shape as `stage decode`.
 - `acc` itself carries no field names or schema; the wasm carries the schema, because it is the
   typed Rust decoder. There is no vocab file to ship or refresh.
 
 The hook observes every WebSocket on the inspected tab (not just fluxen's `/channel`) and every
-`fetch` whose body looks like a frame (binary first byte `0x01` for acc, or JSON that parses to an
+`fetch` whose body looks like a frame (binary first byte `0x02` for acc, or JSON that parses to an
 action list / `Outflow {dest, …}`); HTML/JS/CSS and boot config are skipped. This is how the
 static/HTTP deployment decodes too: its GET frame blobs are text JSON action lists, and its POST
 uplinks are acc binary requests with acc binary action-list responses — the panel marks them

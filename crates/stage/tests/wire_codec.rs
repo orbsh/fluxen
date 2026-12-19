@@ -113,6 +113,46 @@ fn the_vocab_dump_walks_every_nested_type_from_the_roots() {
 }
 
 #[test]
+fn set_payloads_use_the_typed_node_encoding_not_value_maps() {
+    let node: accrete::Accrete = serde_json::from_value(serde_json::json!({
+        "type": "frame",
+        "id": "card",
+        "children": [{
+            "type": "text",
+            "id": "title",
+            "source": {"default": "hi"}
+        }]
+    }))
+    .unwrap();
+    let frame = vec![
+        content::Content::Set(content::SetOp {
+            slot: "routes".to_string(),
+            data: Some(content::SetData::Node(node.clone())),
+        }),
+        content::Content::Set(content::SetOp {
+            slot: "rows".to_string(),
+            data: Some(content::SetData::Rows(vec![node.clone(), node])),
+        }),
+    ];
+    let bytes = ActiveCodec::Acc.encode(&frame).unwrap();
+    assert_eq!(bytes.first(), Some(&2), "the acc version byte");
+    for name in [
+        "children", "source", "default", "scope", "type", "id", "attrs",
+    ] {
+        assert!(
+            !bytes.windows(name.len()).any(|window| window == name.as_bytes()),
+            "set payload leaked schema field name {name:?}: {bytes:02x?}"
+        );
+    }
+    let back: Vec<content::Content<accrete::Accrete>> =
+        ActiveCodec::Acc.decode(&bytes).expect("decode set frame");
+    assert_eq!(
+        serde_json::to_value(&back).unwrap(),
+        serde_json::to_value(&frame).unwrap()
+    );
+}
+
+#[test]
 fn stage_decode_prints_the_same_action_list() {
     let path =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/yaml/00.main.yaml");

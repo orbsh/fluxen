@@ -2,7 +2,7 @@ use crate::hooks::LoomState;
 use crate::render::dispatch;
 use accrete::{Accrete, AccreteOps};
 use content::codec::ActiveCodec;
-use content::{Content, PatchKind};
+use content::{Content, PatchKind, SetData};
 use leptos::prelude::*;
 use serde_json::{Map, Value, to_value};
 use std::collections::HashMap;
@@ -681,10 +681,10 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                 }
             }
             Content::Set(x) => {
-                // One action, three forms, decided by the payload's shape (ADR 0067):
-                // a node → the data slot, an array → the list slot, nothing at all → the name ends.
-                // Empty and never-written are one state, so the third form is what `drop` used to be.
-                let Some(value) = x.data.as_ref().filter(|v| !v.is_null()) else {
+                // One action, three forms, decided by the shell (ADR 0067): a node → the data
+                // slot, rows → the list slot, nothing at all → the name ends. The closed
+                // `SetData` enum keeps the node tree on the typed `Accrete` encoding.
+                let Some(data) = x.data.as_ref() else {
                     // Clearing resets the slot handles IN PLACE. Dropping the map entries would
                     // leave every mounted reader holding a stale signal that never hears the clear
                     // (a `shown` panel stayed open) and hand the next write a new handle the reader
@@ -705,17 +705,8 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                     .tmpl
                     .read()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if value.is_array() {
-                    let nodes: Vec<Accrete> = match serde_json::from_value(value.clone()) {
-                        Ok(v) => v,
-                        Err(e) => {
-                            tracing::warn!(
-                                "set rejected: slot {:?} rows do not decode: {e}",
-                                x.slot
-                            );
-                            continue;
-                        }
-                    };
+                if let SetData::Rows(nodes) = data {
+                    let nodes = nodes.clone();
                     let rows: Vec<std::sync::Arc<Accrete>> = nodes
                         .into_iter()
                         .map(|mut d| {
@@ -762,13 +753,10 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                     });
                     continue;
                 }
-                let mut d: Accrete = match serde_json::from_value(value.clone()) {
-                    Ok(d) => d,
-                    Err(e) => {
-                        tracing::warn!("set rejected: slot {:?} does not decode: {e}", x.slot);
-                        continue;
-                    }
+                let SetData::Node(node) = data else {
+                    unreachable!("SetData has only node and rows");
                 };
+                let mut d = node.clone();
                 for w in d.expand(&env) {
                     tracing::warn!("{w}");
                 }
@@ -1353,7 +1341,7 @@ mod slots_seam_tests {
     };
     use accrete::{Accrete, AccreteOps};
     use content::codec::ActiveCodec;
-    use content::{AppendOp, Content, PatchKind, PatchOp, SetOp};
+    use content::{AppendOp, Content, PatchKind, PatchOp, SetData, SetOp};
     use leptos::prelude::*;
     use serde_json::{Value, json};
     use std::collections::HashMap;
@@ -1378,6 +1366,7 @@ mod slots_seam_tests {
     /// A `set` carrying one node or a list of them: the wire is JSON, so a node goes through its own
     /// shape (ADR 0067).
     fn set(slot: &str, data: serde_json::Value) -> Content<Accrete> {
+        let data: SetData<Accrete> = serde_json::from_value(data).unwrap();
         Content::Set(SetOp {
             slot: slot.to_string(),
             data: Some(data),
@@ -1385,7 +1374,10 @@ mod slots_seam_tests {
     }
 
     fn set_node(slot: &str, node: Accrete) -> Content<Accrete> {
-        set(slot, serde_json::to_value(node).unwrap())
+        Content::Set(SetOp {
+            slot: slot.to_string(),
+            data: Some(SetData::Node(node)),
+        })
     }
 
     /// An `append` carrying one row or a batch: the verb says *add*, the payload's shape says how

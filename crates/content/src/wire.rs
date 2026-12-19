@@ -7,7 +7,8 @@
 //! or count prefix.
 
 use crate::{
-    AppendOp, Content, Influx, InfluxTmpl, MoveOp, Outflow, PatchKind, PatchOp, RemoveOp, SetOp,
+    AppendOp, Content, Influx, InfluxTmpl, MoveOp, Outflow, PatchKind, PatchOp, RemoveOp, SetData,
+    SetOp,
 };
 use acc::{Decode, Encode, Error, FieldDesc, Reader, Schema, TypeDesc, VariantDesc, Writer};
 use serde_json::Value;
@@ -99,27 +100,48 @@ impl Decode for InfluxTmpl {
     }
 }
 
-impl Encode for SetOp {
-    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
-        let bits = u64::from(self.data.is_some());
-        acc::write_bits(w, bits, 1);
-        self.slot.encode(w)?;
-        if let Some(data) = &self.data {
-            data.encode(w)?;
-        }
-        Ok(())
+const SET_NONE: u8 = 0;
+const SET_NODE: u8 = 1;
+const SET_ROWS: u8 = 2;
+
+fn set_shape<T>(set: &SetOp<T>) -> u8 {
+    match &set.data {
+        None => SET_NONE,
+        Some(SetData::Node(_)) => SET_NODE,
+        Some(SetData::Rows(_)) => SET_ROWS,
     }
 }
 
-impl Decode for SetOp {
+fn encode_set_data<T: Encode>(w: &mut Writer, data: &Option<SetData<T>>) -> Result<(), Error> {
+    match data {
+        None => Ok(()),
+        Some(SetData::Node(node)) => node.encode(w),
+        Some(SetData::Rows(rows)) => rows.encode(w),
+    }
+}
+
+fn decode_set_data<T: Decode>(r: &mut Reader<'_>, shape: u8) -> Result<Option<SetData<T>>, Error> {
+    match shape {
+        SET_NONE => Ok(None),
+        SET_NODE => Ok(Some(SetData::Node(T::decode(r)?))),
+        SET_ROWS => Ok(Some(SetData::Rows(Vec::<T>::decode(r)?))),
+        other => Err(Error::Variant(other, "SetData")),
+    }
+}
+
+impl<T: Encode> Encode for SetOp<T> {
+    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
+        w.put_u8(set_shape(self));
+        self.slot.encode(w)?;
+        encode_set_data(w, &self.data)
+    }
+}
+
+impl<T: Decode> Decode for SetOp<T> {
     fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
-        let bits = acc::read_bits(r, 1)?;
+        let shape = r.get_u8()?;
         let slot = String::decode(r)?;
-        let data = if bits & 1 != 0 {
-            Some(Value::decode(r)?)
-        } else {
-            None
-        };
+        let data = decode_set_data(r, shape)?;
         Ok(SetOp { slot, data })
     }
 }
@@ -230,13 +252,9 @@ impl<T: Encode> Encode for Content<T> {
                 tmpl.encode(w)
             }
             Content::Set(set) => {
-                let bits = u64::from(set.data.is_some());
-                w.put_u8(KIND_SET | ((bits as u8) << 3));
+                w.put_u8(KIND_SET | (set_shape(set) << 3));
                 set.slot.encode(w)?;
-                if let Some(data) = &set.data {
-                    data.encode(w)?;
-                }
-                Ok(())
+                encode_set_data(w, &set.data)
             }
             Content::Append(append) => {
                 let bits = u64::from(append.position != 0);
@@ -283,12 +301,9 @@ impl<T: Decode> Decode for Content<T> {
             KIND_CREATE => Ok(Content::Create(Influx::<T>::decode(r)?)),
             KIND_TMPL => Ok(Content::Tmpl(InfluxTmpl::decode(r)?)),
             KIND_SET => {
+                let shape = head >> 3;
                 let slot = String::decode(r)?;
-                let data = if bits & 1 != 0 {
-                    Some(Value::decode(r)?)
-                } else {
-                    None
-                };
+                let data = decode_set_data(r, shape)?;
                 Ok(Content::Set(SetOp { slot, data }))
             }
             KIND_APPEND => {
@@ -350,7 +365,15 @@ impl Schema for Content<()> {
                 },
                 VariantDesc {
                     name: "set",
-                    fields: &[req("slot", "String"), opt("data", "Option<Value>")],
+                    fields: &[
+                        req("slot", "String"),
+                        FieldDesc {
+                            name: "data",
+                            ty: "Option<SetData<T>>",
+                            optional: true,
+                            child: Some(set_data_desc),
+                        },
+                    ],
                     payloads: &[],
                 },
                 VariantDesc {
@@ -419,6 +442,27 @@ const fn opt(name: &'static str, ty: &'static str) -> FieldDesc {
         optional: true,
         child: None,
     }
+}
+
+fn set_data_desc() -> &'static TypeDesc {
+    static DESC: TypeDesc = TypeDesc {
+        name: "SetData",
+        is_enum: true,
+        fields: &[],
+        variants: &[
+            VariantDesc {
+                name: "node",
+                fields: &[req("0", "T")],
+                payloads: &[],
+            },
+            VariantDesc {
+                name: "rows",
+                fields: &[req("0", "Vec<T>")],
+                payloads: &[],
+            },
+        ],
+    };
+    &DESC
 }
 
 impl Schema for PatchKind {

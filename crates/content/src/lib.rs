@@ -30,7 +30,7 @@ pub enum Content<T> {
     Tmpl(InfluxTmpl),
 
     #[serde(rename = "set")]
-    Set(SetOp),
+    Set(SetOp<T>),
 
     /// Append a row to the list slot `slot` (ADR 0005, ex-join minus its
     /// merge role). Row identity lives in the data (`data.id`); the renderer
@@ -61,6 +61,17 @@ pub enum Content<T> {
     Empty,
 }
 
+/// The payload of a `set`: one node, a whole list of rows, or absence. The three forms are a
+/// closed enum in the schema, not an open `Value` — the node trees inside use the typed
+/// `Accrete` encoding (positional fields, kind ids), never field-name maps.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+#[serde(bound(serialize = "T: Serialize", deserialize = "T: Deserialize<'de>"))]
+pub enum SetData<T> {
+    Rows(Vec<T>),
+    Node(T),
+}
+
 /// One slot written whole (ADR 0005, ADR 0067). The payload's shape names the table, so the action
 /// needs no kind of its own:
 ///
@@ -74,12 +85,13 @@ pub enum Content<T> {
 /// The third form is what `drop` used to be: an empty slot and a slot nobody wrote are one state,
 /// because the drawing fills both with its default content.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-pub struct SetOp {
+#[serde(bound(serialize = "T: Serialize", deserialize = "T: Deserialize<'de>"))]
+pub struct SetOp<T> {
     /// `create` addresses the layout root with `slot: ""` (the same convention `patch` uses);
     /// `set` names a slot — which table it lands in is the payload's business.
     pub slot: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub data: Option<Value>,
+    pub data: Option<SetData<T>>,
 }
 
 /// Which table a name lives in. A name can exist in more than one domain at once (`list`, `data`,

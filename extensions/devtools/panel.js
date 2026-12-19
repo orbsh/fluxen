@@ -90,7 +90,7 @@ function decodeOne(f) {
   if (bytes[0] !== 1) {
     f.__decoded = {
       ok: false,
-      error: `not an acc frame (first byte 0x${bytes[0].toString(16).padStart(2, "0")}, expected 0x01)`,
+      error: `not an acc frame (first byte 0x${bytes[0].toString(16).padStart(2, "0")}, expected 0x02)`,
     };
     return f.__decoded;
   }
