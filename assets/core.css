@@ -1977,14 +1977,22 @@
         }
 
         50% {
-            background-color: var(--accent);
+            background-color: var(--fade-in-out-color);
         }
 
         100% {
         }
     }
 
+    /* A generic one-shot content-change cue: any container can carry this class; a slot-bound
+       frame adds it automatically when its data area draws. The tint is computed from the page
+       ground's lightness alone — toward mid-grey and with chroma dropped — so a light ground
+       flashes a light grey and a dark ground a lighter dark grey, with no hue cast from a theme
+       accent. The keyframes animate the direct children, so it replays when a child is rebuilt
+       (a frame's slot value replaced, or a container's children re-rendered). */
     .is-fade-in-and-out {
+        --fade-in-out-color: oklch(from var(--bg) calc(l + (0.5 - l) * 0.22) 0 h);
+
         & > * {
             animation-name: fadeInThenOut;
             animation-duration: var(--frame-fade-duration);

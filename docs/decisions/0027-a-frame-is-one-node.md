@@ -41,11 +41,17 @@ now.
    id, add a class and remove it again. Its timing and easing are the semantic tokens
    `--frame-fade-duration` (600ms) and `--frame-fade-easing` (ease), exposed in hosts' settings
    surfaces; `--frame-fade-duration: 0ms` turns the flash off, and reduced motion stops it.
-   `.is-fade-in-and-out` is also a public opt-in utility: any container can carry it via `class`
-   (a slot-backed frame adds it automatically), and when a background update rebuilds that
-   container's direct children the animation replays — the same "content changed" cue Discourse
-   gives for live updates. A slot-backed frame is the simplest way to trigger it from server
-   writes: bind the frame to a slot and update the slot from the background task.
+   The flash tint is not an accent colour: `--fade-in-out-color` computes a neutral grey from
+   `--bg`'s lightness (`oklch(from var(--bg) calc(l + (0.5 - l) * 0.22) 0 h)`) — a light ground
+   moves toward light grey, a dark ground toward a lighter dark grey, and chroma is dropped so a
+   themed ground cannot cast a hue.
+   `.is-fade-in-and-out` is a general, public utility, not a frame-only behaviour: any container
+   can carry it via `class` (a slot-backed frame adds it automatically), and when a background
+   update rebuilds that container's direct children the animation replays — the same "content
+   changed" cue Discourse gives for live updates. A slot-backed frame is the simplest way to
+   trigger it from server writes: bind the frame to a slot and update the slot from the
+   background task. It is one-shot on rebuild, not a persistent state style: the children must
+   be replaced/re-rendered for the keyframes to run again.
 
 ## Migration
 

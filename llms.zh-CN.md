@@ -247,6 +247,7 @@ class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin�
 - 文字：`text`、`text-sm|md|lg|xl|xxl`、`bold`、`muted`、`heading-1|2|3`、`danger`
 - 色调（颜色角色）：`accent`、`primary`、`secondary`、`warn`、`error`、`is-disabled`、`tone-clear`、`inverse`；搭配 `text` / `is-border` / `fill` / `is-shadow` / `is-highlight`
 - 表面与效果：`is-card`、`is-border`（+ `round`）、`is-borderless`、`is-shadow`、`is-glass`、`is-highlight`、`is-pointer`、`is-ease`、`is-hover-wash`、`is-hover-line`、`is-hover-fade`、`is-hover-lift`、`is-press`、`is-pulse`、`is-shimmer`、`is-filter-gray`、`is-fade-in-and-out`
+- `is-fade-in-and-out` 是容器直接子节点的一次性变化提示（槽绑定 frame 自动加）：闪动颜色按 `--bg` 亮度算中性灰（浅底→浅灰，深底→稍亮的深灰），不带强调色色偏。
 - `.is-*` 是状态/效果，从不是结构。`.round` 是 `.is-border`（或 `.is-card`）旁边的修饰词。
 
 ## 6. 模式
