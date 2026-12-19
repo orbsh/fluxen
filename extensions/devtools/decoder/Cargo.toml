@@ -1,0 +1,26 @@
+[package]
+name = "acc-decoder"
+version = "0.7.1"
+edition = "2024"
+publish = false
+description = "fluxen's acc codec compiled to wasm for the DevTools extension (ADR 0080: one decoder, no JS copy)."
+
+[lib]
+name = "acc_decoder"
+crate-type = ["cdylib"]
+
+[dependencies]
+acc = { path = "../../../crates/acc" }
+accrete = { path = "../../../crates/accrete" }
+content = { path = "../../../crates/content" }
+serde_json = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Standalone: not a member of the workspace, built with --target wasm32-unknown-unknown.
+[workspace]

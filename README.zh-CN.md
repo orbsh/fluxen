@@ -147,6 +147,8 @@ UI 的 WS 地址默认取页面 origin，无需配置。接收侧逐帧自适应
 `[` = JSON 数组，`0x01` = `acc` 帧），网关可混发两种格式；`?codec=json` 只
 决定 UI 自身*发送*（用户事件）的格式——方便在 devtools 里读。发送默认为 `acc`。
 
+要在浏览器里查看抓到的 WebSocket 帧，加载 `extensions/devtools/` 的 Chrome DevTools 扩展（见其 README.md）：它在被检查页面里包住 `window.WebSocket`，用 fluxen 自己的 Rust 编解码器编译的 wasm 解二进制帧，没有第二套 JS 格式实现。
+
 console REPL 把每一帧回显成 YAML——单独一行 `<-`，其后是缩进正文，JSON 与 `acc` 上行皆然——包括 UI 上报的事件：既是发送端也是事件监视器。命令：`/send <file.yaml>`、`/raw <json>`（发送裸 `Message<Accrete>`）、`/quit`。
 
 推送任意帧批次（YAML 文件 = 一个 Content 项或其数组；action 头被保留：create/set/append/move/remove/drop/patch/tmpl/empty，见 docs/decisions/0005-operation-layer-value-patch.md。KDL 载体已于 2026-10-02 退役，只维护 YAML/JSON）：

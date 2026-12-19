@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fluxen acc</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header>
+    <span class="brand">fluxen <b>acc</b></span>
+    <span id="status" class="status">loading decoder…</span>
+    <select id="dir" title="Direction filter">
+      <option value="all">all</option>
+      <option value="in">↓ received</option>
+      <option value="out">↑ sent</option>
+    </select>
+    <input id="urlFilter" type="search" placeholder="filter by socket URL" spellcheck="false">
+    <button id="clear" title="Clear captured frames">clear</button>
+  </header>
+  <main>
+    <section id="list" aria-label="WebSocket frames"></section>
+    <section id="detail">
+      <p class="empty">Open a page that uses the fluxen acc wire (or ?codec=json) and frames will appear here.</p>
+    </section>
+  </main>
+  <script type="module" src="panel.js"></script>
+</body>
+</html>

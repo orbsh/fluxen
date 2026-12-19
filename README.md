@@ -180,6 +180,11 @@ frame), so the gateway can mix encodings freely; `?codec=json`
 only pins what the UI itself *sends* (user events) — handy for reading them
 in devtools. Default send format is `acc`.
 
+To decode captured WebSocket frames, load the Chrome DevTools extension in
+`extensions/devtools/` (see its README.md): it wraps `window.WebSocket` in the
+inspected page and decodes binary frames with fluxen's own Rust codec compiled to
+wasm — no second JS implementation of the format.
+
 The console REPL streams every frame back as YAML — a bare `<-` line, then the
 indented body — for both JSON and `acc` uplinks, including events the UI emits:
 both sender and event monitor. Commands: `/send <file.yaml>`,

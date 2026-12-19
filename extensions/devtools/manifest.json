@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Fluxen acc inspector",
+  "version": "0.1.0",
+  "description": "Decode fluxen acc WebSocket frames (downlink action lists and uplink Outflows) with fluxen's own Rust codec compiled to wasm.",
+  "devtools_page": "devtools.html",
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}
