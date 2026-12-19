@@ -129,9 +129,9 @@ loom 可以嵌在 loom 里：内层按自己的时机打包（比如自动补全
 
 启动后的端点（默认端口 3002）：
 
-- `GET /channel` —— UI 渲染端连接此处（Fluxen 的 `WsTransport` 路径）
-- `GET /cli` —— 程序化 peer（console、curl-ws、你自己的工具）
-- `POST /send` —— 请求体为 KDL；解析成 `Content::Create` 帧后广播
+- `GET /channel` —— UI 渲染端连接此处（Fluxen 的 `WsTransport` 路径）；下行缺省 `acc` 二进制，`?codec=json` 固定文本（渲染端两种都自适应）
+- `GET /cli` —— 程序化 peer（console、curl-ws、你自己的工具）；缺省 JSON 文本，`?codec=acc` 固定二进制；未知 codec 返回 400
+- `POST /send` —— 请求体为 YAML（或 JSON）；解析成动作列表后逐 peer 按各自 codec 广播
 - 其余路径 —— UI 本体：启动时若 trunk 端口（默认 8281）可达则反向代理过去，
   否则静态托管 trunk 产物目录（默认 `crates/ui_leptos/dist`）。探测仅看 TCP
   且一次定终身（sticky）——先起 trunk 再起 stage；中途启动 trunk 需重启 stage。

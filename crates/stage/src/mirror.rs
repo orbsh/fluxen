@@ -9,19 +9,29 @@
 //! The mirror does not parse accrete/content for routing; POST /send is the one
 //! place that converts (YAML → the action list), and what it puts on the
 //! socket is that frame's action list — the renderer decodes nothing else
-//! (ADR 0021 decision 6).
+//! (ADR 0021 decision 6). Each UI peer gets that action list in its own codec:
+//! `acc` (binary, ADR 0080) unless the socket says `?codec=json`; CLI peers
+//! default to JSON text because the console prints it. The renderer's receive
+//! side auto-detects either format, so the query only pins the send format.
 
 use axum::extract::ws::Message;
 use axum::extract::ws::{WebSocket, WebSocketUpgrade};
-use axum::extract::State;
-use axum::response::IntoResponse;
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::Router;
+use content::codec::{ActiveCodec, CodecType};
 use futures::{SinkExt, StreamExt};
+use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{mpsc, Mutex};
 
-type Peer = mpsc::UnboundedSender<Message>;
+/// One connected peer: the codec its downlink frames are encoded in, and its queue.
+struct Peer {
+    codec: ActiveCodec,
+    tx: mpsc::UnboundedSender<Message>,
+}
 type Peers = Arc<Mutex<Vec<Peer>>>;
 
 #[derive(Clone)]
@@ -66,12 +76,49 @@ pub async fn serve(port: u16, trunk_port: u16, dist: std::path::PathBuf) -> anyh
     Ok(())
 }
 
-async fn ws_ui(ws: WebSocketUpgrade, State(ctx): State<Ctx>) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| run_peer(socket, ctx, true))
+/// The codec a peer's downlink frames are encoded in.
+///
+/// A UI socket defaults to `acc` (the renderer's own default, ADR 0080) and may pin `?codec=json`;
+/// a CLI socket defaults to JSON text (the console prints it) and may pin `?codec=acc`. Anything
+/// else in the query is refused — a silent fallback would hide a typo'd session setting.
+fn pick_codec(is_ui: bool, query: Option<&str>) -> Result<ActiveCodec, String> {
+    match query {
+        Some(s) => s
+            .parse::<CodecType>()
+            .map(ActiveCodec::new)
+            .map_err(|_| format!("codec must be `json` or `acc`, got {s:?}")),
+        None => Ok(ActiveCodec::new(if is_ui {
+            CodecType::Acc
+        } else {
+            CodecType::Json
+        })),
+    }
 }
 
-async fn ws_cli(ws: WebSocketUpgrade, State(ctx): State<Ctx>) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| run_peer(socket, ctx, false))
+async fn ws_ui(
+    ws: WebSocketUpgrade,
+    State(ctx): State<Ctx>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
+    match pick_codec(true, q.get("codec").map(String::as_str)) {
+        Ok(codec) => ws
+            .on_upgrade(move |socket| run_peer(socket, ctx, true, codec))
+            .into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, format!("{e}\n")).into_response(),
+    }
+}
+
+async fn ws_cli(
+    ws: WebSocketUpgrade,
+    State(ctx): State<Ctx>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
+    match pick_codec(false, q.get("codec").map(String::as_str)) {
+        Ok(codec) => ws
+            .on_upgrade(move |socket| run_peer(socket, ctx, false, codec))
+            .into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, format!("{e}\n")).into_response(),
+    }
 }
 
 /// POST /send: body is YAML (Content item or array), converted to a
@@ -81,23 +128,45 @@ async fn http_send(State(ctx): State<Ctx>, body: String) -> impl IntoResponse {
     let frame = crate::proto::parse_yaml_to_frame(&body);
     match frame {
         Ok(frame) => {
-            // The renderer only takes an action list (ADR 0021 decision 6) — this is that one.
-            let text = match serde_json::to_string(&frame) {
-                Ok(t) => t,
-                Err(e) => {
-                    return (
-                        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                        format!("error: {e}\n"),
-                    )
-                        .into_response();
-                }
-            };
+            // The renderer only takes an action list (ADR 0021 decision 6) — this is that one,
+            // encoded per peer in that peer's codec (ADR 0080).
             let mut ui = ctx.ui.lock().await;
             let mut cli = ctx.cli.lock().await;
             let all = ui.iter_mut().chain(cli.iter_mut());
             let mut sent = 0;
             for p in all {
-                if p.send(Message::text(text.clone())).is_ok() {
+                let msg = match p.codec {
+                    ActiveCodec::Acc => match p.codec.encode(&frame) {
+                        Ok(bytes) => Message::binary(bytes),
+                        Err(e) => {
+                            return (
+                                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                                format!("error: {e}\n"),
+                            )
+                                .into_response();
+                        }
+                    },
+                    ActiveCodec::Json => match p.codec.encode(&frame) {
+                        Ok(bytes) => match String::from_utf8(bytes) {
+                            Ok(text) => Message::text(text),
+                            Err(e) => {
+                                return (
+                                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                                    format!("error: {e}\n"),
+                                )
+                                    .into_response();
+                            }
+                        },
+                        Err(e) => {
+                            return (
+                                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                                format!("error: {e}\n"),
+                            )
+                                .into_response();
+                        }
+                    },
+                };
+                if p.tx.send(msg).is_ok() {
                     sent += 1;
                 }
             }
@@ -107,13 +176,13 @@ async fn http_send(State(ctx): State<Ctx>, body: String) -> impl IntoResponse {
     }
 }
 
-async fn run_peer(socket: WebSocket, ctx: Ctx, is_ui: bool) {
+async fn run_peer(socket: WebSocket, ctx: Ctx, is_ui: bool, codec: ActiveCodec) {
     let (tx, mut rx) = mpsc::unbounded_channel::<Message>();
     let tx_for_cleanup = tx.clone();
     let tx_for_broadcast = tx.clone();
     {
         let list = if is_ui { &ctx.ui } else { &ctx.cli };
-        list.lock().await.push(tx);
+        list.lock().await.push(Peer { codec, tx });
     }
 
     let (mut sink, mut stream) = socket.split();
@@ -137,8 +206,8 @@ async fn run_peer(socket: WebSocket, ctx: Ctx, is_ui: bool) {
             let mut cli_list = cli_b.lock().await;
             let all = ui_list.iter_mut().chain(cli_list.iter_mut());
             for p in all {
-                if !p.same_channel(&tx_for_broadcast) {
-                    let _ = p.send(msg.clone());
+                if !p.tx.same_channel(&tx_for_broadcast) {
+                    let _ = p.tx.send(msg.clone());
                 }
             }
         }
@@ -155,9 +224,42 @@ async fn run_peer(socket: WebSocket, ctx: Ctx, is_ui: bool) {
     ctx.cli
         .lock()
         .await
-        .retain(|p| !p.same_channel(&tx_for_cleanup));
+        .retain(|p| !p.tx.same_channel(&tx_for_cleanup));
     ctx.ui
         .lock()
         .await
-        .retain(|p| !p.same_channel(&tx_for_cleanup));
+        .retain(|p| !p.tx.same_channel(&tx_for_cleanup));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ui_defaults_to_acc_and_cli_to_json() {
+        assert!(matches!(pick_codec(true, None), Ok(ActiveCodec::Acc)));
+        assert!(matches!(pick_codec(false, None), Ok(ActiveCodec::Json)));
+    }
+
+    #[test]
+    fn the_query_pins_either_codec() {
+        assert!(matches!(
+            pick_codec(true, Some("json")),
+            Ok(ActiveCodec::Json)
+        ));
+        assert!(matches!(
+            pick_codec(false, Some("acc")),
+            Ok(ActiveCodec::Acc)
+        ));
+        assert!(matches!(
+            pick_codec(true, Some(" acc ")),
+            Ok(ActiveCodec::Acc)
+        ));
+    }
+
+    #[test]
+    fn an_unknown_codec_is_refused_not_defaulted() {
+        assert!(pick_codec(true, Some("cbor")).is_err());
+        assert!(pick_codec(true, Some("")).is_err());
+    }
 }

@@ -157,8 +157,8 @@ never inspects payloads; it routes raw frames between peers.
 
 Endpoints once running (default port 3002):
 
-- `GET /channel` — UI renderer connects here (Fluxen's `WsTransport` path)
-- `GET /cli` — programmatic peers (the console, curl-ws, your own tools)
+- `GET /channel` — UI renderer connects here (Fluxen's `WsTransport` path); frames go out as `acc` Binary by default, `?codec=json` pins text (the renderer auto-detects either)
+- `GET /cli` — programmatic peers (the console, curl-ws, your own tools); JSON text by default, `?codec=acc` pins binary; an unknown codec is 400
 - `POST /send` — body is YAML (or JSON — YAML is a superset); parsed into a
   frame and broadcast to all peers. The action head is honored:
   create/set/append/move/remove/drop/patch/tmpl/empty files are all first-class
