@@ -1,7 +1,7 @@
 // diagram —— mermaid 封装模块：ADR 0007 契约的 ES module 入口（mermaid 由本模块
 // 按需加载，ADR 0015：模块求值期零下载，到 mount() 才拉）。
 //
-// 载荷（`bind["value"]` 的 CBOR 字节）语义归本模块：
+// 载荷（`bind["value"]` 的 acc 值层字节，ADR 0080）语义归本模块：
 //
 //   "sequenceDiagram\n  A->>B: hi"        纯字符串，或
 //   {"code": "<mermaid 源码>"}            对象形态（给以后带主题/方向的写法留位）
@@ -12,7 +12,7 @@
 //
 // 部署：本目录整体拷入 <assets>/diagram/，mermaid.min.js 放 assets 根
 // （与原来的 /assets/mermaid.min.js 同一份，页面其它地方也在用）。
-import { decode } from "./cbor.js";
+import { decode } from "./acc.js";
 
 // 相对本模块解析：模块在 /assets/diagram/，库在 /assets/mermaid.min.js。
 const LIB_URL = new URL("../mermaid.min.js", import.meta.url).href;

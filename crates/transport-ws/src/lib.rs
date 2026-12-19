@@ -86,7 +86,7 @@ impl Transport for WsTransport {
         // The codec only picks the WebSocket frame type; the bytes were encoded once by the boot (ADR 0040 §1).
         let msg = match &self.codec {
             ActiveCodec::Json => Message::Text(String::from_utf8(bytes).unwrap_or_default()),
-            ActiveCodec::Cbor => Message::Bytes(bytes),
+            ActiveCodec::Acc => Message::Bytes(bytes),
         };
         let write = Rc::clone(&self.write);
         Box::pin(async move {

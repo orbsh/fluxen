@@ -2,8 +2,8 @@
 // 宿主 Addon 组件 import 本文件（url 指向 /assets/g2chart/index.js）。
 // G2 库是 UMD（不可 import，只能 globalThis.G2），由本模块以 <script>
 // 标签自举加载——onload 门控，浏览器按 URL 缓存，多实例/重复挂载共享
-// 一次下载。spec 载荷 = 数据区的 CBOR 字节（宿主统一编码），
-// 解码用 ./cbor.js（最小 RFC 8949 实现，覆盖 ciborium 产出子集）。
+// 一次下载。spec 载荷 = 数据区的 `acc` 值层字节（宿主统一编码，ADR 0080），
+// 解码用 ./acc.js（ADR 0080 通用值层的最小实现）。
 // 部署：同目录放 g2.min.js（tarball dist）——@antv/g2 5.4.8，
 // https://unpkg.com/@antv/g2@5.4.8/dist/g2.min.js
 // sha256 7e7d346cab68c002a889dc6145bfc1f9ae1391be82ce8d514fb106ef3a6e6412
@@ -19,7 +19,7 @@
 //   - 形态是 child 的 `type`，颜色是 child 的 `style.fill` / `style.stroke` 定值
 //     （实测：fill 画出 #e11d48、stroke 画出 #2563eb，同一坐标系同一次 render）；
 //   - 坐标是整图的一根轴，不是序列的：右上角一个显示当前坐标的图标按钮，点一下切下一个。
-import { decode } from "./cbor.js";
+import { decode } from "./acc.js";
 
 // UMD 只能 script 标签加载；src 必须按【本模块的 URL】解析
 // （new URL + import.meta.url）——script 的相对 src 按文档 base 解析，

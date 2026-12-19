@@ -39,6 +39,10 @@ enum Cmd {
     Tojson { file: String },
     /// Print the JSON Schema (draft 2020-12) of the Accrete wire shape
     Schema,
+    /// Print the `acc` wire vocabulary: enum variant ids, field order and optional bits (ADR 0080)
+    Vocab,
+    /// Offline: decode an `acc` binary frame file (a layout frame or an uplink outflow) to JSON
+    Decode { file: String },
 }
 
 #[tokio::main]
@@ -75,6 +79,25 @@ async fn main() -> anyhow::Result<()> {
                 "{}",
                 serde_json::to_string_pretty(&stage::schema::exported())?
             );
+            Ok(())
+        }
+        Cmd::Vocab => {
+            let v = serde_json::json!({
+                "accrete": accrete::wire_vocab(),
+                "content": content::wire_vocab(),
+            });
+            println!("{}", serde_json::to_string_pretty(&v)?);
+            Ok(())
+        }
+        Cmd::Decode { file } => {
+            let bytes = std::fs::read(&file)?;
+            let codec = content::codec::ActiveCodec::Acc;
+            if let Ok(frame) = codec.decode::<Vec<content::Content<accrete::Accrete>>>(&bytes) {
+                println!("{}", serde_json::to_string_pretty(&frame)?);
+                return Ok(());
+            }
+            let out = codec.decode::<content::Outflow>(&bytes)?;
+            println!("{}", serde_json::to_string_pretty(&out)?);
             Ok(())
         }
     }

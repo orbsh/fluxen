@@ -49,8 +49,10 @@ struct PrimSpec {
 
 fn decode(data: &JsValue) -> Result<Spec, JsError> {
     let bytes = Uint8Array::new(data).to_vec();
-    let spec: Spec = ciborium::de::from_reader(std::io::Cursor::new(&bytes[..]))
-        .map_err(|e| JsError::new(&format!("3dbrowser: bad CBOR payload: {e}")))?;
+    let value = acc::decode_value_bytes(&bytes)
+        .map_err(|e| JsError::new(&format!("3dbrowser: bad acc payload: {e}")))?;
+    let spec: Spec = serde_json::from_value(value)
+        .map_err(|e| JsError::new(&format!("3dbrowser: bad spec: {e}")))?;
     Ok(spec)
 }
 
@@ -318,6 +320,7 @@ fn overlay_hide_if_idle(ctx: u32) {
 /// lifetime is the cancellation signal: terminating it drops the in-flight load.
 #[wasm_bindgen]
 pub fn decode_model(url: &str, bytes: &[u8]) -> Result<Uint8Array, JsError> {
+    // worker → main thread transfer of the decoded Model (not the host wire): still CBOR/serde here.
     install_panic_hook();
     let model: three_d_asset::Model = three_d_asset::io::deserialize(url, bytes.to_vec())
         .map_err(|e| JsError::new(&format!("3dbrowser: decode failed: {e:?} {url}")))?;
@@ -327,7 +330,7 @@ pub fn decode_model(url: &str, bytes: &[u8]) -> Result<Uint8Array, JsError> {
     Ok(Uint8Array::from(out.as_slice()))
 }
 
-/// Contract mount: canvas + custom data area (CBOR) + host channel (unused in this example, kept as a hook).
+/// Contract mount: canvas + custom data area (acc value layer, ADR 0080) + host channel (unused in this example, kept as a hook).
 #[wasm_bindgen]
 pub fn mount(canvas: web_sys::HtmlCanvasElement, data: JsValue, _host: JsValue) -> Result<u32, JsError> {
     install_panic_hook();

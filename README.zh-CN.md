@@ -2,7 +2,7 @@
 
 > 本文是 [README.md](README.md) 的中文镜像；表述冲突时以英文版为准。
 
-AI 原生 UI 渲染库：Accrete DSL + Leptos 渲染 + 操作协议（create/set/rows/append/move/remove/drop/patch/tmpl/empty）+ CBOR 编码。自 Fluxora 拆出（事件总线/Gateway 半区成为 [Prism](../prism/)；Fluxora 本体迁向 Leptos 并保留原名）。
+AI 原生 UI 渲染库：Accrete DSL + Leptos 渲染 + 操作协议（create/set/rows/append/move/remove/drop/patch/tmpl/empty）+ `acc` 二进制编码（ADR 0080）。自 Fluxora 拆出（事件总线/Gateway 半区成为 [Prism](../prism/)；Fluxora 本体迁向 Leptos 并保留原名）。
 
 设计文档：[Fluxora 架构](https://github.com/orbsh/wiki/blob/main/projects/fluxora-architecture.md)（wiki —— Accrete DSL、操作协议、codec 决策均在彼处）。
 
@@ -12,7 +12,7 @@ AI 原生 UI 渲染库：Accrete DSL + Leptos 渲染 + 操作协议（create/set
 
 - **Accrete DSL**（`accrete` / `accrete_macro`）：闭合类型 enum，`#[serde(tag = "type")]`，Bind 系统，面向 AI 生成的 JsonSchema 校验
 - **操作协议**（ADR 0005，取代原流式合并）：create/set/append/move/remove/patch/tmpl/empty 动作；`set` 整槽写——一个节点、一张列表的行、或什么都不写（名字就此结束，ADR 0067）；`move` 把已在列表里的行挪位、行本身不重建；`patch` 以 JSON Pointer 寻址任意节点的线上形状；`tmpl` 注册 stamp 定义——一棵节点树，`"$name"` 整值在实例化时填进去（ADR 0037）
-- **编码**（`codec`）：`ActiveCodec` 枚举分发（Json/CBOR），URL 参数握手定版，`encode_ws()` 辅助函数
+- **编码**（`codec`）：`ActiveCodec` 枚举分发（Json/Acc），URL 参数握手定版，`encode_ws()` 辅助函数
 
 ## 定位
 
@@ -26,10 +26,10 @@ Fluxen 是三层栈的渲染层：reSKILL 应用跑在 Reflux 上，Reflux 产�
 
 - `accrete` / `accrete_macro`：闭合的强类型节点词表（`#[serde(tag = "type")]`），面向生成的 UI 提供 schema 校验。节点是数据；只有渲染器知道怎么把它画出来。
 - Leptos 渲染内核：Rust 编译到 WebAssembly，细粒度响应式，没有虚拟 DOM；release wasm 约 3 MB。
-- `codec`：JSON 与 CBOR 编解码，收到的每一帧按首字节识别，所以网关可以自由混用；`codec` 也承载页面自己发出去的编码。
+- `codec`：`acc`（schema 驱动的二进制编码，ADR 0080）与 JSON 编解码，收到的每一帧按首字节识别，所以网关可以自由混用；`codec` 也承载页面自己发出去的编码。
 - `assets/modules/*`：Addon 渲染器（g2chart、editor、diagram、3dbrowser、splatviewer、forcegraph）。它们按需加载，且只在载荷非空时加载，不编进核心包。
 
-一帧**就是**动作数组——JSON 或 CBOR 数组，外面没有信封。动作有八个：
+一帧**就是**动作数组——JSON 数组或 `acc` 二进制帧，外面没有信封。动作有八个：
 
 - `create`：替换唯一的布局根（`slot: ""`）——整页重建。
 - `set`：写一个槽。载荷的形状决定落在哪张表、是什么意思（ADR 0067）：
@@ -73,7 +73,7 @@ Fluxen 的组件只用 padding 撑开自己，不用 margin。布局词表里有
 
 - `host` —— socket 去哪；不写即文档自身的 host。
 - `path` —— socket 路径（缺省 `/channel`），必须以 `/` 开头。
-- `codec` —— 这个页面**发出去**的编码：`cbor`（缺省）或 `json`。收到的帧按首字节逐帧识别，所以网关可以自由混用。
+- `codec` —— 这个页面**发出去**的编码：`acc`（缺省）或 `json`。收到的帧按首字节逐帧识别，所以网关可以自由混用。
 - `hooks` —— 四个口子：连接开/关（`open`/`close`）、整页重铺（`create`）、槽观察（`slots`）、上行改写（`dests`）。全部语义（何时触发、合并、异常隔离）见 ADR 0047。
 - `query` —— 额外拼进 socket 地址的参数（`Record<string, string>`），保序、逐项转义；键名的含义是宿主的，不是渲染器的。**token 就在这里**：它是一个普通查询参数，不再是一个特殊设置。
 - `config` —— 本页选项所在的槽（缺省 `__CONFIG__`）；空串表示本页没有选项槽（ADR 0038）。
@@ -82,7 +82,7 @@ Fluxen 的组件只用 padding 撑开自己，不用 margin。布局词表里有
 
 `<div id="fluxen">` 的意思是"用缺省挂我"，有它在时，加载模块就是全部集成——`init` 会走这条路。它是我们的 id，不是页面的地标：宿主的 `#main` 什么都不挂，所以"这页有渲染器"和"这页配置了渲染器"不会重叠，也就不需要撤销开关来仲裁。
 
-值给了但不可用是拒绝，不是降级：未知键、既不是 `json` 也不是 `cbor` 的 codec、不以 `/` 开头的 `path`、`dead` 写成 0 以外的无意义值。`mount` 抛出原因；在 `#fluxen` 那条路上，同一句话还会写进元素——空白页面加一行 devtools 日志，正是把配置错误读成渲染 bug 的方式。
+值给了但不可用是拒绝，不是降级：未知键、既不是 `json` 也不是 `acc` 的 codec、不以 `/` 开头的 `path`、`dead` 写成 0 以外的无意义值。`mount` 抛出原因；在 `#fluxen` 那条路上，同一句话还会写进元素——空白页面加一行 devtools 日志，正是把配置错误读成渲染 bug 的方式。
 
 上行走 `mount()` 返回的句柄——`handle.send(event, data)`——或者由宿主自己的 runtime 驱动：reflux 用它的客户端 runtime 驱动渲染器，从不碰这个句柄。
 
@@ -144,10 +144,10 @@ cargo run -p stage -- serve --trunk 8281 --dist crates/ui_leptos/dist   # 显式
 ```
 
 UI 的 WS 地址默认取页面 origin，无需配置。接收侧逐帧自适应识别编码（首字节
-`{` = JSON，CBOR map 主类型 = CBOR），网关可混发两种格式；`?codec=json` 只
-决定 UI 自身*发送*（用户事件）的格式——方便在 devtools 里读。发送默认为 CBOR。
+`[` = JSON 数组，`0x01` = `acc` 帧），网关可混发两种格式；`?codec=json` 只
+决定 UI 自身*发送*（用户事件）的格式——方便在 devtools 里读。发送默认为 `acc`。
 
-console REPL 把每一帧回显成 YAML——单独一行 `<-`，其后是缩进正文，JSON 与 CBOR 上行皆然——包括 UI 上报的事件：既是发送端也是事件监视器。命令：`/send <file.yaml>`、`/raw <json>`（发送裸 `Message<Accrete>`）、`/quit`。
+console REPL 把每一帧回显成 YAML——单独一行 `<-`，其后是缩进正文，JSON 与 `acc` 上行皆然——包括 UI 上报的事件：既是发送端也是事件监视器。命令：`/send <file.yaml>`、`/raw <json>`（发送裸 `Message<Accrete>`）、`/quit`。
 
 推送任意帧批次（YAML 文件 = 一个 Content 项或其数组；action 头被保留：create/set/append/move/remove/drop/patch/tmpl/empty，见 docs/decisions/0005-operation-layer-value-patch.md。KDL 载体已于 2026-10-02 退役，只维护 YAML/JSON）：
 
@@ -210,7 +210,7 @@ python3 scripts/ui_dist.py --no-build # 装配已有的 crates/ui_leptos/dist
 
 按 tag 取用（例如 `https://github.com/orbsh/fluxen/releases/download/v0.3.3/manifest.json`），把五件
 拷进你的静态根，`/` 就是一个能用的页面：入口文档把 fluxen 挂到 `<div id="fluxen">`，用它的默认值
-（`path: /channel`，`codec` 取地址上的 `?codec=`、缺省 `cbor`），宿主什么都不用配。
+（`path: /channel`，`codec` 取地址上的 `?codec=`、缺省 `acc`），宿主什么都不用配。
 
 `index.html` 是**默认值**，不是唯一入口。boot 属于宿主（ADR 0045）：要自己配置的宿主用自己那页替换它
 （reflux 那页是 `#main` 加一句 `mount(el, {codec, path})`）。保留这份自带的页面时有两件事要知道：它的

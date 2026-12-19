@@ -37,7 +37,7 @@ fluxen splits read and write into two shapes: `Source` reads only, `Sink` writes
 
 json-render is a family of front-end libraries: the renderer is a component inside the host framework, so every extension of the vocabulary or the styling means the host project recompiles, rebundles and realigns versions.
 
-fluxen's renderer is its own wasm (release 3.25 MB, dev 12.7 MB, `crates/ui_leptos/dist`), with its own stylesheet and class tokens, the vocabulary compiled in, and fine-grained reactivity with no virtual DOM. The producer emits frames only: CBOR is the default codec, JSON is accepted too (decided by the first byte, `content::codec`). The same frame lands on the same DOM in any browser, and no front-end project needs to exist on the producer's side.
+fluxen's renderer is its own wasm (release 3.25 MB, dev 12.7 MB, `crates/ui_leptos/dist`), with its own stylesheet and class tokens, the vocabulary compiled in, and fine-grained reactivity with no virtual DOM. The producer emits frames only: `acc` (the schema-driven binary encoding, ADR 0080) is the default codec, JSON is accepted too (decided by the first byte, `content::codec`). The same frame lands on the same DOM in any browser, and no front-end project needs to exist on the producer's side.
 
 ## 5. A region is an instance, and the channel goes with the instance
 
@@ -63,7 +63,7 @@ Ruling (2026-12-09): **mixed deployment is supported as "one region, one instanc
 | state coordinates | one document + JSON Pointer from the root | the three `data` / `list` / `vals` tables + a pointer inside a slot / a row `id` |
 | streaming | SpecStream: RFC 6902 patches as JSONL, pointing inside the spec | eight UI actions: `patch{op: append}` typing, `move` reordering, `tmpl` stamps |
 | input | `$bindState` control-level two-way binding | `Source` read / `Sink` write separated, `loom` packs one submission |
-| runtime | the host framework (React / Vue / Svelte / Solid / RN) | its own wasm + its own stylesheet; CBOR or JSON frames |
+| runtime | the host framework (React / Vue / Svelte / Solid / RN) | its own wasm + its own stylesheet; `acc` or JSON frames |
 | target | one card, one form, one email, one chart | one page (or several regions) with all its regions and interactions |
 
 ## 7. The address shape, on its own
@@ -102,7 +102,7 @@ These choices are not free, and what was paid for them has to be written down:
 
 - **Embed json-render as the render layer, wrapping it in a shim.** Its state is held by the host application by default, while fluxen's host is a remote process; join the two and every region has to invent a synthetic root path — exactly the coordination §1 exists to remove.
 - **Use RFC 6902 as the wire's operation set.** To express "move a row without rebuilding it" and "a name dies with its drawing", the renderer would have to infer from document diffs; a patch saves bytes over the whole tree, but still leaves the intent in the path, and guessing is the last thing the renderer should do.
-- **Speak JSON only.** CBOR is the default codec: fewer bytes for the same payload, and cross-language; JSON is kept so that debugging and hand construction remain possible, not as the main road.
+- **Speak JSON only.** `acc` is the default binary codec: schema-driven, fewer bytes for the same payload; JSON is kept so that debugging and hand construction remain possible, not as the main road.
 - **Make the renderer adapt to the host's front-end project.** Then every vocabulary extension needs a host rebuild, and the producer can promise nothing about the final rendering.
 - **Give up the plane name and patch absolutely only.** Workable through `ctx.root`, but then every producer re-describes the page's structure in paths, rows lose their identity to indices, and a typo in a long path reaches a sibling that never declared a channel.
 

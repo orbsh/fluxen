@@ -16,6 +16,8 @@
 // 宿主经动态 import 加载本模块，import() 的相对说明符按本文件 URL 解析，
 // 故裸包名需要运行时 import map 或完整 URL。这里直接用完整 CDN URL，
 // 不依赖页面级 import map（宿主页面无 <script type="importmap"> 的控制权）。
+import { decode } from "./acc.js";
+
 const THREE_URL = "https://esm.sh/three@0.170.0";
 const GS3D_URL = "https://esm.sh/@mkkellogg/gaussian-splats-3d@0.4.7?deps=three@0.170.0";
 
@@ -76,10 +78,9 @@ async function loadScene(ctx, url) {
   }
 }
 
-export async function mount(el, data /* ArrayBuffer(CBOR) */, _host) {
-  // 数据区是 CBOR 编码的 {assets:{...}}；复用 3dbrowser 的约定，但纯 JS
-  // 模块自带极简 CBOR 解码（只解本模块关心的子集：map/utf8/null/bool/int）。
-  const spec = decodeCbor(new Uint8Array(data));
+export async function mount(el, data /* ArrayBuffer(acc 值层) */, _host) {
+  // 数据区是 acc 值层的 {assets:{...}}（ADR 0080）；解码用 ./acc.js。
+  const spec = decode(new Uint8Array(data));
   const assets = (spec && spec.assets) || {};
 
   // 库在这里才下载（模块求值零下载）：宿主 import 本模块 ≠ 拉 three.js。
@@ -125,7 +126,7 @@ export async function mount(el, data /* ArrayBuffer(CBOR) */, _host) {
 export function update(ctx, data) {
   const s = scenes.get(ctx);
   if (!s) return;
-  const spec = decodeCbor(new Uint8Array(data));
+  const spec = decode(new Uint8Array(data));
   const assets = (spec && spec.assets) || {};
   applyCamera(ctx, spec && spec.camera);
   for (const [k, v] of Object.entries(assets)) {
@@ -169,83 +170,4 @@ export function unmount(ctx) {
   scenes.delete(ctx);
   try { s.viewer.dispose(); } catch (_e) { /* 已释放 */ }
   s.el.replaceChildren();
-}
-
-// ---- 极简 CBOR 解码（RFC 8949 子集）--------------------------------
-// 只覆盖本模块数据区会出现的形式：map(1..n)、utf8 string、null、
-// 16/32-bit int。数组/浮点/tag/其他 major type 一律抛错——数据区 schema
-// 漂移时宁可响亮失败，不要静默错配。
-function decodeCbor(buf) {
-  let i = 0;
-  const read = (n) => {
-    const v = buf.subarray(i, i + n);
-    i += n;
-    return v;
-  };
-  const uint = (n) => read(n).reduce((a, b) => (a << 8) | b, 0) >>> 0;
-  const head = () => {
-    const ib = buf[i++];
-    const mt = ib >> 5;
-    const ai = ib & 0x1f;
-    let arg;
-    if (ai < 24) arg = ai;
-    else if (ai === 24) arg = uint(1);
-    else if (ai === 25) arg = uint(2);
-    else if (ai === 26) arg = uint(4);
-    else throw new Error(`cbor: unsupported additional info ${ai}`);
-    return [mt, arg];
-  };
-  const value = () => {
-    // 先窥头字节：mt 7（简单值 / 浮点）要按 additional info 分派，且
-    // f32(ai=26)/f64(ai=27) 必须按 IEEE754 解读——serde 的 CBOR 编码把
-    // f64 写成 ai=27，而 head() 只认 ai ≤ 26，遇小数即抛
-    // "unsupported additional info 27"（camera 的小数就是踩在这上面）。
-    const ib = buf[i];
-    const mt7 = ib >> 5;
-    const ai7 = ib & 0x1f;
-    if (mt7 === 7) {
-      i += 1;
-      const ieee = (n, get) => {
-        const v = read(n);
-        return new DataView(v.buffer, v.byteOffset, n)[get](0);
-      };
-      if (ai7 === 20) return false;
-      if (ai7 === 21) return true;
-      if (ai7 === 22) return null;
-      if (ai7 === 26) return ieee(4, "getFloat32");
-      if (ai7 === 27) return ieee(8, "getFloat64");
-      throw new Error(`cbor: unsupported simple value ${ai7}`);
-    }
-    const [mt, arg] = head();
-    if (mt === 0) return arg;
-    if (mt === 1) return -1 - arg; // 负整数：truck 的 camera 有 -5 / -1
-    if (mt === 2) return read(arg); // byte string（不该出现在数据区，透传）
-    if (mt === 3) return new TextDecoder().decode(read(arg));
-    if (mt === 4) {
-      // array：camera 的 up/position/lookAt 都是 [x,y,z]
-      const arr = [];
-      for (let k = 0; k < arg; k++) arr.push(value());
-      return arr;
-    }
-    if (mt === 5) {
-      // map：数据区里 assets 的值就是一层嵌套 map，
-      // {assets:{scene:"/…"}} 的 assets 分支必须能解
-      const out = {};
-      for (let k = 0; k < arg; k++) {
-        const key = value();
-        out[key] = value();
-      }
-      return out;
-    }
-    throw new Error(`cbor: unsupported major type ${mt}`);
-  };
-  // 顶层就是 map（0xa0 = 空 map，循环零次即 {}）
-  const top = head();
-  if (top[0] !== 5) throw new Error(`cbor: top-level must be a map, got major type ${top[0]}`);
-  const out = {};
-  for (let k = 0; k < top[1]; k++) {
-    const key = value();
-    out[key] = value();
-  }
-  return out;
 }

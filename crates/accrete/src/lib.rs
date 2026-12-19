@@ -6,6 +6,7 @@ pub mod classify;
 use classify::Classify;
 #[cfg(feature = "ops")]
 pub mod template;
+use accrete_macro::AccWire;
 #[cfg(any(feature = "ops", feature = "classify"))]
 use accrete_macro::AccreteOps;
 #[cfg(any(feature = "ops", feature = "classify"))]
@@ -52,6 +53,7 @@ pub trait WrapOps {
 /// covers several *different* components.
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[derive(AccWire)]
 pub enum InputKind {
     #[allow(non_camel_case_types)]
     bool,
@@ -118,6 +120,7 @@ impl InputKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(untagged)]
+#[derive(AccWire)]
 pub enum PickerKind {
     /// Nothing to declare: which component it is, is the whole answer.
     Bare(PickerBare),
@@ -129,6 +132,7 @@ pub enum PickerKind {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[derive(AccWire)]
 pub enum PickerBare {
     /// A menu of options — the picker as it has always been. Which options is the `options` slot's
     /// business, not the kind's.
@@ -142,6 +146,7 @@ pub enum PickerBare {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(tag = "type", rename_all = "lowercase")]
+#[derive(AccWire)]
 pub enum PickerStated {
     /// An interval — the slider. `min` and `max` are not optional: a slider that does not say which
     /// numbers it takes is the control that quietly accepts 99.5 and loses it later.
@@ -286,6 +291,7 @@ impl PickerKind {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[derive(AccWire)]
 pub enum Scope {
     #[default]
     Remote,
@@ -318,6 +324,7 @@ impl Scope {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
+#[derive(AccWire)]
 pub struct Source {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slot: Option<String>,
@@ -340,6 +347,7 @@ pub struct Source {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
+#[derive(AccWire)]
 pub struct Sink {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dest: Option<String>,
@@ -354,6 +362,7 @@ pub struct Sink {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
 pub struct ClassAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
@@ -369,6 +378,7 @@ pub struct ClassAttr {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
 pub struct SizeAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
@@ -382,6 +392,7 @@ pub struct SizeAttr {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[derive(AccWire)]
 pub enum PosH {
     #[allow(non_camel_case_types)]
     left(String),
@@ -391,6 +402,7 @@ pub enum PosH {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[derive(AccWire)]
 pub enum PosV {
     #[allow(non_camel_case_types)]
     top(String),
@@ -401,6 +413,7 @@ pub enum PosV {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
 pub struct PositionAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
@@ -414,6 +427,7 @@ pub struct PositionAttr {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[derive(AccWire)]
 pub enum Direction {
     U,
     D,
@@ -427,6 +441,7 @@ pub enum Direction {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(transparent)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[derive(AccWire)]
 pub struct AddonAttrs(pub Map<String, Value>);
 
 #[cfg(feature = "classify")]
@@ -456,6 +471,7 @@ impl classify::Classify for AddonAttrs {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Addon {
     /// The address of the ES module on the CDN (exports the mount/update/resize/unmount contract).
     pub url: String,
@@ -496,6 +512,7 @@ pub struct Addon {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Payload {
     #[serde(default)]
     pub value: Value,
@@ -505,6 +522,7 @@ pub struct Payload {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[derive(AccWire)]
 pub enum PanelPlace {
     /// In the flow: opening it pushes the rest of the page down. (Was `fold`, `float_body: false`.)
     #[default]
@@ -519,6 +537,7 @@ pub enum PanelPlace {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
 pub struct PanelAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
@@ -566,6 +585,7 @@ fn is_default_place(p: &PanelPlace) -> bool {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Panel {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -589,6 +609,7 @@ pub struct Panel {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[derive(AccWire)]
 pub enum SubmitMode {
     #[default]
     Enter,
@@ -602,6 +623,7 @@ pub enum SubmitMode {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(untagged)]
+#[derive(AccWire)]
 pub enum SubmitSet {
     One(SubmitMode),
     Many(Vec<SubmitMode>),
@@ -639,6 +661,7 @@ impl SubmitSet {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(untagged)]
+#[derive(AccWire)]
 pub enum Emit {
     Debounce(Debounce),
     Throttle(Throttle),
@@ -676,6 +699,7 @@ impl Emit {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
+#[derive(AccWire)]
 pub struct Debounce {
     pub debounce: u32,
 }
@@ -686,6 +710,7 @@ pub struct Debounce {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
+#[derive(AccWire)]
 pub struct Throttle {
     pub throttle: u32,
 }
@@ -700,6 +725,7 @@ fn submit_is_default(s: &SubmitSet) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[derive(AccWire)]
 pub enum ResetMode {
     #[default]
     Keep,
@@ -718,6 +744,7 @@ fn is_false(b: &bool) -> bool {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
 pub struct LoomAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
@@ -750,6 +777,7 @@ pub struct LoomAttr {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Loom {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -781,6 +809,7 @@ pub struct Loom {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Svg {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -796,6 +825,7 @@ pub struct Svg {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Path {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -816,6 +846,7 @@ pub struct Path {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
+#[derive(AccWire)]
 pub struct Window {
     #[serde(deserialize_with = "size_at_least_one")]
     #[cfg_attr(feature = "schema", schemars(range(min = 1)))]
@@ -839,6 +870,7 @@ fn size_at_least_one<'de, D: serde::Deserializer<'de>>(d: D) -> Result<usize, D:
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(untagged, deny_unknown_fields)]
+#[derive(AccWire)]
 pub enum Step {
     /// `{timer: 4000}` — ms between turns. One clock per node, stopped when the node goes away:
     /// rotation, dwell and "newest on top" are all this.
@@ -859,6 +891,7 @@ pub enum Step {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
+#[derive(AccWire)]
 pub enum Dir {
     Row,
     RowReverse,
@@ -872,6 +905,7 @@ pub enum Dir {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
+#[derive(AccWire)]
 pub enum Wrap {
     #[default]
     Wrap,
@@ -887,6 +921,7 @@ pub enum Wrap {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Tiles {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -907,6 +942,7 @@ pub struct Tiles {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
 pub struct TilesAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
@@ -949,6 +985,7 @@ pub struct TilesAttr {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Tree {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -970,6 +1007,7 @@ pub struct Tree {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
 pub struct TreeAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
@@ -1009,6 +1047,7 @@ pub struct TreeAttr {
 /// the two would be a lie half the time. `field` names the thing itself.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[derive(AccWire)]
 pub struct Field {
     pub key: String,
     /// The header text; absent falls back to the key's leaf.
@@ -1030,6 +1069,7 @@ pub struct Field {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[derive(AccWire)]
 pub enum Align {
     #[default]
     Start,
@@ -1042,6 +1082,7 @@ pub enum Align {
 /// layer, both read off the fields' keys; there is no second shape to say the same thing.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[derive(AccWire)]
 pub struct Header {
     pub selector: String,
     /// `1` (default) or `2`: how many LINES of header cells there are along the field axis. A
@@ -1081,6 +1122,7 @@ fn layers_1_or_2<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u8, D::Error>
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
 pub struct ButtonAttr {
     #[serde(default)]
     pub oneshot: bool,
@@ -1094,6 +1136,7 @@ pub struct ButtonAttr {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Button {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -1110,6 +1153,7 @@ pub struct Button {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
 pub struct LinkAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
@@ -1128,6 +1172,7 @@ pub struct LinkAttr {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Link {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -1144,6 +1189,7 @@ pub struct Link {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
 pub struct ImageAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
@@ -1163,6 +1209,7 @@ pub struct ImageAttr {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Image {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -1181,6 +1228,7 @@ pub struct Image {
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
 #[serde(deny_unknown_fields)]
+#[derive(AccWire)]
 pub struct Input {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -1228,6 +1276,7 @@ impl Input {
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
 #[serde(deny_unknown_fields)]
+#[derive(AccWire)]
 pub struct Upload {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -1260,6 +1309,7 @@ pub struct Upload {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
 pub struct PickerAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
@@ -1291,6 +1341,7 @@ pub struct PickerAttr {
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
 #[serde(deny_unknown_fields)]
+#[derive(AccWire)]
 pub struct Picker {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -1335,6 +1386,7 @@ pub struct Picker {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Entry {
     /// The item's key (ADR 0031 §4, "Every item has a key"): an entry that names itself keeps that
     /// name across removals and re-sorts; one that does not is addressed by where it arrived.
@@ -1351,6 +1403,7 @@ pub struct Entry {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
 pub struct TextAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
@@ -1364,6 +1417,7 @@ pub struct TextAttr {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Text {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -1379,6 +1433,7 @@ pub struct Text {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
 pub struct FrameAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
@@ -1408,6 +1463,7 @@ pub struct FrameAttr {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
+#[derive(AccWire)]
 pub struct Draggable {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
@@ -1417,6 +1473,7 @@ pub struct Draggable {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
+#[derive(AccWire)]
 pub struct Accept {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
@@ -1426,6 +1483,7 @@ pub struct Accept {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Frame {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -1450,6 +1508,7 @@ pub struct Frame {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
 pub struct Stamp {
     name: String,
     data: Map<String, Value>,
@@ -1461,6 +1520,8 @@ pub struct Stamp {
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyVariant))]
 #[serde(tag = "type")]
+#[derive(AccWire)]
+#[acc(packed)]
 pub enum Accrete {
     /// A box (ADR 0027/0034). It reads a slot and it is the only place cargo lives:
     /// `attrs.draggable` makes it a drag source, `attrs.accept` + `sink` a landing.
@@ -1682,4 +1743,12 @@ impl Accrete {
             _ => None,
         })
     }
+}
+
+/// ADR 0080: the dumpable static vocabulary of accrete's wire. The walk starts at the one wire
+/// root (`Accrete`) and follows the descriptors the derive emitted for every nested type, so a
+/// new node kind or field joins the dump with no second list to keep in sync. `stage vocab`
+/// prints this beside `content::wire_vocab()`.
+pub fn wire_vocab() -> Value {
+    acc::vocab_json(&[<Accrete as acc::Schema>::desc])
 }

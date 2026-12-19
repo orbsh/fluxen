@@ -156,15 +156,15 @@
 - [x] 触屏能力 CSS：`touch-action: manipulation`、`-webkit-tap-highlight-color: transparent`、`@media (pointer: coarse)` 最小点击区域、`.drag-source` 关 callout/选择；`tree` 补进 stage 的 sink 写者白名单
 - [x] addon 手势：3dbrowser 单指环绕 + 双指平移/捏合，forcegraph 单指节点/环绕 + 双指平移/捏合，splatviewer 用内置控件；Chromium 159 CDP 触摸仿真实测（frame 与 tree 上行、幽灵出现/移除），`cargo test --workspace` 全绿（ui-core 库 112 例）
 
-## 二进制线上格式（待落地）— 2026-12-19
+## 二进制线上格式（已落地；浏览器 e2e 待验）— 2026-12-19
 
-- [ ] 1 — 定格式名与 crate 落点；写进 ADR 0080 状态行
-- [ ] 2 — `accrete_macro`：二进制 Encode/Decode 加静态词表（kind id、闭合枚举 id、每变体必选/可选字段顺序），与 serde 同出一份声明；一个 `stage` 风格的表导出命令
-- [ ] 3 — `content::codec`：用二进制格式取代 `Cbor`；`decode_auto` 按版本字节；编解码测试套里补规范字节与往返测试
-- [ ] 4 — `ui_core` / `transport-ws`：codec 枚举与帧类型跟随；JSON 路径不动（文本线仍是兼容形态）
-- [ ] 5 — 模块 payload 边界：各模块的最小 `cbor.js` 换成通用值层解码器；forcegraph 与 3dbrowser 的 Rust wasm 模块用同一个 crate
-- [ ] 6 — 从 content/ui_core/模块里移除 `ciborium`；扫掉 external-integration（双语）、why-not-json-render（双语）、README、llms.txt / llms.zh-CN.md 里关于 CBOR 的陈述
-- [ ] 7 — 与 JSON 的 e2e 对照：walkthrough 与 addon 模块渲染；记录 43 帧语料上实测的帧大小差
+- [x] 1 — 格式名 `acc`、crate `crates/acc`；已写进 ADR 0080 状态行
+- [x] 2 — `accrete_macro` `#[derive(AccWire)]`：与 serde 同出一份声明的 Encode/Decode/Fields/Schema，presence 位图、节点/动作头字节打包、闭合枚举 id；`stage vocab` 从线上根类型（`Accrete`、`Content`、`Outflow`，没有手写类型表）可达性遍历导出词表，`stage decode <file.acc>` 输出 JSON 动作列表
+- [x] 3 — `content::codec`：`CodecType::{Json, Acc}`（缺省 `Acc`，帧版本字节 `0x01`），`decode_auto`（`[` JSON / `0x01` acc）；测试在 `crates/acc`、`content/tests/codec.rs`、`stage/tests/wire_codec.rs`（43 个示例帧全部往返到同一 JSON 值，字节规范）
+- [x] 4 — `ui_core` / `transport-ws` / `ui_leptos` / `stage`：codec 枚举与帧类型跟随（acc → Binary 帧）；JSON 路径不动
+- [x] 5 — 模块 payload 边界：`assets/modules/{g2chart,diagram,editor,splatviewer}/acc.js`（通用值层解码器 + 编辑器编码器；替换 `cbor.js` 副本，Dockerfile 拷贝已改）；forcegraph 与 3dbrowser 的 Rust wasm 按 `crates/acc` 重编（3dbrowser 的 `ciborium` 只留在 worker → 主线程的 `Model` 传输）
+- [x] 6 — content/ui_core/forcegraph 已去掉 `ciborium`（3dbrowser worker 边界如上）；CBOR 陈述已清扫 external-integration、data-areas、why-not-json-render、README、llms.txt / llms.zh-CN.md、Dockerfile
+- [ ] 7 — 与 JSON 的 e2e 对照：walkthrough 与 addon 模块渲染（浏览器 e2e 尚未跑）。43 帧语料实测帧大小：JSON 52 910 B → acc 28 187 B（JSON 的 53.3%；CBOR 为 41 361 B）；布局型帧 0.2–0.4（00.main 1 239 B），payload 重型 0.83–0.92（00.radar 8 099 B）
 
 ## 已修 — 这条路付过的代价
 

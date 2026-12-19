@@ -109,7 +109,7 @@ Adding a source later does not reshape the node: the templates stay in `items`, 
 
 ## addon — another interface, not another data area
 
-An `addon` mounts an external ES module in place. The source is the module's payload, pushed as CBOR:
+An `addon` mounts an external ES module in place. The source is the module's payload, pushed as an `acc` generic value-layer payload (ADR 0080):
 
     mount(host, data, api, options) / update(id, data) / resize(id, w, h) / unmount(id)
 

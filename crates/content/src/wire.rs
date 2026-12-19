@@ -1,0 +1,467 @@
+//! The `acc` wire codec for the action list and the uplink outflow (ADR 0080).
+//!
+//! The action list is the one hand-written schema-driven type: a leading byte carries the
+//! action kind in its low 3 bits and the payload's optional-field presence bits above it (the
+//! same packing the `Accrete` node header uses), followed by the payload fields in declaration
+//! order. Every declared value carries no type byte; a variable value carries its own length
+//! or count prefix.
+
+use crate::{
+    AppendOp, Content, Influx, InfluxTmpl, MoveOp, Outflow, PatchKind, PatchOp, RemoveOp, SetOp,
+};
+use acc::{Decode, Encode, Error, FieldDesc, Reader, Schema, TypeDesc, VariantDesc, Writer};
+use serde_json::Value;
+
+const KIND_CREATE: u8 = 0;
+const KIND_TMPL: u8 = 1;
+const KIND_SET: u8 = 2;
+const KIND_APPEND: u8 = 3;
+const KIND_REMOVE: u8 = 4;
+const KIND_MOVE: u8 = 5;
+const KIND_PATCH: u8 = 6;
+const KIND_EMPTY: u8 = 7;
+
+impl Encode for PatchKind {
+    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
+        w.put_u8(match self {
+            PatchKind::Replace => 0,
+            PatchKind::Append => 1,
+        });
+        Ok(())
+    }
+}
+
+impl Decode for PatchKind {
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        match r.get_u8()? {
+            0 => Ok(PatchKind::Replace),
+            1 => Ok(PatchKind::Append),
+            other => Err(Error::Variant(other, "PatchKind")),
+        }
+    }
+}
+
+impl Encode for Outflow {
+    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
+        let bits = u64::from(self.id.is_some());
+        acc::write_bits(w, bits, 1);
+        self.dest.encode(w)?;
+        if let Some(id) = &self.id {
+            id.encode(w)?;
+        }
+        self.data.encode(w)
+    }
+}
+
+impl Decode for Outflow {
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        let bits = acc::read_bits(r, 1)?;
+        let dest = String::decode(r)?;
+        let id = if bits & 1 != 0 {
+            Some(String::decode(r)?)
+        } else {
+            None
+        };
+        let data = Value::decode(r)?;
+        Ok(Outflow { dest, id, data })
+    }
+}
+
+impl<T: Encode> Encode for Influx<T> {
+    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
+        self.slot.encode(w)?;
+        self.data.encode(w)
+    }
+}
+
+impl<T: Decode> Decode for Influx<T> {
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        let slot = String::decode(r)?;
+        let data = T::decode(r)?;
+        Ok(Influx { slot, data })
+    }
+}
+
+impl Encode for InfluxTmpl {
+    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
+        self.name.encode(w)?;
+        self.params.encode(w)?;
+        self.data.encode(w)
+    }
+}
+
+impl Decode for InfluxTmpl {
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        let name = String::decode(r)?;
+        let params = Vec::<String>::decode(r)?;
+        let data = Value::decode(r)?;
+        Ok(InfluxTmpl { name, params, data })
+    }
+}
+
+impl Encode for SetOp {
+    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
+        let bits = u64::from(self.data.is_some());
+        acc::write_bits(w, bits, 1);
+        self.slot.encode(w)?;
+        if let Some(data) = &self.data {
+            data.encode(w)?;
+        }
+        Ok(())
+    }
+}
+
+impl Decode for SetOp {
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        let bits = acc::read_bits(r, 1)?;
+        let slot = String::decode(r)?;
+        let data = if bits & 1 != 0 {
+            Some(Value::decode(r)?)
+        } else {
+            None
+        };
+        Ok(SetOp { slot, data })
+    }
+}
+
+impl<T: Encode> Encode for AppendOp<T> {
+    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
+        let bits = u64::from(self.position != 0);
+        acc::write_bits(w, bits, 1);
+        self.slot.encode(w)?;
+        if self.position != 0 {
+            self.position.encode(w)?;
+        }
+        self.data.encode(w)
+    }
+}
+
+impl<T: Decode> Decode for AppendOp<T> {
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        let bits = acc::read_bits(r, 1)?;
+        let slot = String::decode(r)?;
+        let position = if bits & 1 != 0 { i64::decode(r)? } else { 0 };
+        let data = Vec::<T>::decode(r)?;
+        Ok(AppendOp {
+            slot,
+            position,
+            data,
+        })
+    }
+}
+
+impl Encode for RemoveOp {
+    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
+        self.slot.encode(w)?;
+        self.id.encode(w)
+    }
+}
+
+impl Decode for RemoveOp {
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        let slot = String::decode(r)?;
+        let id = String::decode(r)?;
+        Ok(RemoveOp { slot, id })
+    }
+}
+
+impl Encode for MoveOp {
+    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
+        self.slot.encode(w)?;
+        self.id.encode(w)?;
+        self.position.encode(w)
+    }
+}
+
+impl Decode for MoveOp {
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        let slot = String::decode(r)?;
+        let id = String::decode(r)?;
+        let position = i64::decode(r)?;
+        Ok(MoveOp { slot, id, position })
+    }
+}
+
+impl Encode for PatchOp {
+    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
+        let bits = u64::from(self.id.is_some());
+        acc::write_bits(w, bits, 1);
+        self.slot.encode(w)?;
+        if let Some(id) = &self.id {
+            id.encode(w)?;
+        }
+        self.path.encode(w)?;
+        self.op.encode(w)?;
+        self.value.encode(w)
+    }
+}
+
+impl Decode for PatchOp {
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        let bits = acc::read_bits(r, 1)?;
+        let slot = String::decode(r)?;
+        let id = if bits & 1 != 0 {
+            Some(String::decode(r)?)
+        } else {
+            None
+        };
+        let path = String::decode(r)?;
+        let op = PatchKind::decode(r)?;
+        let value = Value::decode(r)?;
+        Ok(PatchOp {
+            slot,
+            id,
+            path,
+            op,
+            value,
+        })
+    }
+}
+
+impl<T: Encode> Encode for Content<T> {
+    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
+        match self {
+            Content::Create(influx) => {
+                w.put_u8(KIND_CREATE);
+                influx.encode(w)
+            }
+            Content::Tmpl(tmpl) => {
+                w.put_u8(KIND_TMPL);
+                tmpl.encode(w)
+            }
+            Content::Set(set) => {
+                let bits = u64::from(set.data.is_some());
+                w.put_u8(KIND_SET | ((bits as u8) << 3));
+                set.slot.encode(w)?;
+                if let Some(data) = &set.data {
+                    data.encode(w)?;
+                }
+                Ok(())
+            }
+            Content::Append(append) => {
+                let bits = u64::from(append.position != 0);
+                w.put_u8(KIND_APPEND | ((bits as u8) << 3));
+                append.slot.encode(w)?;
+                if append.position != 0 {
+                    append.position.encode(w)?;
+                }
+                append.data.encode(w)
+            }
+            Content::Remove(remove) => {
+                w.put_u8(KIND_REMOVE);
+                remove.encode(w)
+            }
+            Content::Move(mv) => {
+                w.put_u8(KIND_MOVE);
+                mv.encode(w)
+            }
+            Content::Patch(patch) => {
+                let bits = u64::from(patch.id.is_some());
+                w.put_u8(KIND_PATCH | ((bits as u8) << 3));
+                patch.slot.encode(w)?;
+                if let Some(id) = &patch.id {
+                    id.encode(w)?;
+                }
+                patch.path.encode(w)?;
+                patch.op.encode(w)?;
+                patch.value.encode(w)
+            }
+            Content::Empty => {
+                w.put_u8(KIND_EMPTY);
+                Ok(())
+            }
+        }
+    }
+}
+
+impl<T: Decode> Decode for Content<T> {
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        let head = r.get_u8()?;
+        let kind = head & 0x07;
+        let bits = (head >> 3) as u64;
+        match kind {
+            KIND_CREATE => Ok(Content::Create(Influx::<T>::decode(r)?)),
+            KIND_TMPL => Ok(Content::Tmpl(InfluxTmpl::decode(r)?)),
+            KIND_SET => {
+                let slot = String::decode(r)?;
+                let data = if bits & 1 != 0 {
+                    Some(Value::decode(r)?)
+                } else {
+                    None
+                };
+                Ok(Content::Set(SetOp { slot, data }))
+            }
+            KIND_APPEND => {
+                let slot = String::decode(r)?;
+                let position = if bits & 1 != 0 { i64::decode(r)? } else { 0 };
+                let data = Vec::<T>::decode(r)?;
+                Ok(Content::Append(AppendOp {
+                    slot,
+                    position,
+                    data,
+                }))
+            }
+            KIND_REMOVE => Ok(Content::Remove(RemoveOp::decode(r)?)),
+            KIND_MOVE => Ok(Content::Move(MoveOp::decode(r)?)),
+            KIND_PATCH => {
+                let slot = String::decode(r)?;
+                let id = if bits & 1 != 0 {
+                    Some(String::decode(r)?)
+                } else {
+                    None
+                };
+                let path = String::decode(r)?;
+                let op = PatchKind::decode(r)?;
+                let value = Value::decode(r)?;
+                Ok(Content::Patch(PatchOp {
+                    slot,
+                    id,
+                    path,
+                    op,
+                    value,
+                }))
+            }
+            KIND_EMPTY => Ok(Content::Empty),
+            other => Err(Error::Variant(other, "Content")),
+        }
+    }
+}
+
+impl Schema for Content<()> {
+    fn desc() -> &'static TypeDesc {
+        static DESC: TypeDesc = TypeDesc {
+            name: "Content",
+            is_enum: true,
+            fields: &[],
+            variants: &[
+                VariantDesc {
+                    name: "create",
+                    fields: &[req("slot", "String"), req("data", "T")],
+                    payloads: &[],
+                },
+                VariantDesc {
+                    name: "tmpl",
+                    fields: &[
+                        req("name", "String"),
+                        req("params", "Vec<String>"),
+                        req("data", "Value"),
+                    ],
+                    payloads: &[],
+                },
+                VariantDesc {
+                    name: "set",
+                    fields: &[req("slot", "String"), opt("data", "Option<Value>")],
+                    payloads: &[],
+                },
+                VariantDesc {
+                    name: "append",
+                    fields: &[
+                        req("slot", "String"),
+                        opt("position", "i64"),
+                        req("data", "Vec<T>"),
+                    ],
+                    payloads: &[],
+                },
+                VariantDesc {
+                    name: "remove",
+                    fields: &[req("slot", "String"), req("id", "String")],
+                    payloads: &[],
+                },
+                VariantDesc {
+                    name: "move",
+                    fields: &[
+                        req("slot", "String"),
+                        req("id", "String"),
+                        req("position", "i64"),
+                    ],
+                    payloads: &[],
+                },
+                VariantDesc {
+                    name: "patch",
+                    fields: &[
+                        req("slot", "String"),
+                        opt("id", "Option<String>"),
+                        req("path", "String"),
+                        FieldDesc {
+                            name: "op",
+                            ty: "PatchKind",
+                            optional: false,
+                            child: Some(<PatchKind as Schema>::desc),
+                        },
+                        req("value", "Value"),
+                    ],
+                    payloads: &[],
+                },
+                VariantDesc {
+                    name: "empty",
+                    fields: &[],
+                    payloads: &[],
+                },
+            ],
+        };
+        &DESC
+    }
+}
+
+const fn req(name: &'static str, ty: &'static str) -> FieldDesc {
+    FieldDesc {
+        name,
+        ty,
+        optional: false,
+        child: None,
+    }
+}
+
+const fn opt(name: &'static str, ty: &'static str) -> FieldDesc {
+    FieldDesc {
+        name,
+        ty,
+        optional: true,
+        child: None,
+    }
+}
+
+impl Schema for PatchKind {
+    fn desc() -> &'static TypeDesc {
+        static DESC: TypeDesc = TypeDesc {
+            name: "PatchKind",
+            is_enum: true,
+            fields: &[],
+            variants: &[
+                VariantDesc {
+                    name: "replace",
+                    fields: &[],
+                    payloads: &[],
+                },
+                VariantDesc {
+                    name: "append",
+                    fields: &[],
+                    payloads: &[],
+                },
+            ],
+        };
+        &DESC
+    }
+}
+
+impl Schema for Outflow {
+    fn desc() -> &'static TypeDesc {
+        static DESC: TypeDesc = TypeDesc {
+            name: "Outflow",
+            is_enum: false,
+            fields: &[
+                req("dest", "String"),
+                opt("id", "Option<String>"),
+                req("data", "Value"),
+            ],
+            variants: &[],
+        };
+        &DESC
+    }
+}
+
+/// The dumpable vocabulary of the content layer: the two wire roots (the action list and the
+/// uplink outflow); every nested type is reached through the descriptors.
+pub fn wire_vocab() -> Value {
+    acc::vocab_json(&[<Content<()> as Schema>::desc, <Outflow as Schema>::desc])
+}

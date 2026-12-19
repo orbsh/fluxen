@@ -5,7 +5,7 @@
 //! entry (`index.js`) only instantiates this module and forwards the contract;
 //! the graph, camera, picking and WebGL loop stay in Rust/wasm.
 //!
-//! Data is CBOR at the boundary, like every Addon: the initial `data` is one
+//! Data is the `acc` generic value layer at the boundary (ADR 0080), like every Addon: the initial `data` is one
 //! snapshot, and each `apply` is a delta. A delta is merged into the accumulated
 //! snapshot here, so the host never resends the graph's history.
 
@@ -169,12 +169,11 @@ fn err(message: impl Into<String>) -> JsValue {
 }
 
 fn decode(bytes: &[u8]) -> Result<(Snapshot, Option<ThemeOption>), JsValue> {
-    // The host writes CBOR; decode through `Value` so integer numbers can land
-    // in f32 fields exactly as they do on the native JSON path (`weight: 5`
-    // is legal in YAML/JSON, and ciborium's integer visitor is stricter than
-    // serde_json's when deserialising directly into `Option<f32>`).
+    // The host writes the `acc` generic value layer (ADR 0080); decode through
+    // `Value` so integer numbers can land in f32 fields exactly as they do on
+    // the native JSON path (`weight: 5` is legal in YAML/JSON).
     let mut value: Value =
-        ciborium::from_reader(bytes).map_err(|e| err(format!("forcegraph payload: {e}")))?;
+        acc::decode_value_bytes(bytes).map_err(|e| err(format!("forcegraph payload: {e}")))?;
     // `theme` is a renderer control, not a data-slot field: a delta may carry
     // `{"theme":"light"}` with no nodes or links. Pull it out before the
     // Snapshot decoder (which intentionally ignores unknown fields).
@@ -195,13 +194,11 @@ fn decode(bytes: &[u8]) -> Result<(Snapshot, Option<ThemeOption>), JsValue> {
 }
 
 fn encode(value: &Value) -> Vec<u8> {
-    let mut out = Vec::new();
-    // `Value` is always encodable (an error here would mean a ciborium bug).
-    let _ = ciborium::into_writer(value, &mut out);
-    out
+    // `Value` is always encodable (an error here would mean an encoder bug).
+    acc::encode_value_bytes(value).unwrap_or_default()
 }
 
-/// Forward a renderer event to the Addon host (`host.send(event, cborBytes)`).
+/// Forward a renderer event to the Addon host (`host.send(event, accBytes)`).
 fn send(host: &JsValue, event: &str, data: Value) {
     let Ok(Some(send)) = js_sys::Reflect::get(host, &JsValue::from_str("send"))
         .map(|v| v.dyn_into::<js_sys::Function>().ok())

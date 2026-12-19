@@ -50,11 +50,11 @@ impl Boot {
         let o = opts.unwrap_or(&empty);
 
         let codec = match o.codec.as_deref() {
-            None => CodecType::Cbor,
+            None => CodecType::Acc,
             Some(c) => c
                 .trim()
                 .parse::<CodecType>()
-                .map_err(|_| format!("fluxen: codec {c:?} is neither json nor cbor"))?,
+                .map_err(|_| format!("fluxen: codec {c:?} is neither json nor acc"))?,
         };
 
         let path = match o.path.as_deref() {
@@ -138,13 +138,13 @@ mod tests {
     fn the_scheme_follows_the_page_protocol() {
         let q: Vec<(String, String)> = vec![];
         assert_eq!(
-            ws_url("h", "/channel", "cbor", &q, true),
-            "wss://h/channel?codec=cbor",
+            ws_url("h", "/channel", "acc", &q, true),
+            "wss://h/channel?codec=acc",
             "an https page gets wss, not a blocked ws://"
         );
         assert_eq!(
-            ws_url("h", "/channel", "cbor", &q, false),
-            "ws://h/channel?codec=cbor"
+            ws_url("h", "/channel", "acc", &q, false),
+            "ws://h/channel?codec=acc"
         );
     }
 
@@ -169,7 +169,7 @@ mod tests {
         let b = Boot::resolve(None).expect("resolve");
         assert_eq!(b.host, None);
         assert_eq!(b.path, "/channel");
-        assert_eq!(b.codec, CodecType::Cbor);
+        assert_eq!(b.codec, CodecType::Acc);
         assert!(b.query.is_empty());
         assert_eq!(b.config.as_deref(), Some(ui_core::ctx::DEFAULT_CONFIG_SLOT));
         assert_eq!(b.policy, Policy::default());

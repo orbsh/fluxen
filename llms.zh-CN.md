@@ -4,7 +4,7 @@
 
 ## 1. 什么是帧
 
-一帧下行数据是一个有序动作列表（JSON 或 CBOR 数组），没有外层信封：
+一帧下行数据是一个有序动作列表（JSON 数组，或承载同一列表的 `acc` 二进制帧），没有外层信封：
 
 ```json
 [{"action": "set", "slot": "intro", "data": {"type": "text", "source": {"default": "hello"}}}]

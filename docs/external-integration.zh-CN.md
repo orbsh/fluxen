@@ -14,7 +14,7 @@ reflux（Python，钉住发布产物）。
 | crate | 内容 |
 |:--|:--|
 | `accrete`（+ `accrete_macro`） | 节点词汇与九个动作 |
-| `content`（+ `codec`） | `Outflow` / 动作结构体；JSON 与 CBOR 编解码 |
+| `content`（+ `codec`） | `Outflow` / 动作结构体；JSON 与 `acc` 编解码 |
 | `ui-core`（今天的 `ui_leptos` 去掉 boot） | `Ctx`（layout/data/list/vals/drag 信号）、`render::dispatch`、组件、widgets |
 | —（仓库根 `assets/modules/forcegraph`） | 三维图 Addon 模块（相机、布局、拾取）——不认框架、不认 DSL、不认协议 |
 | ——（仓库根 `assets/`） | 样式表与模块：静态源，不是 crate。`ui-assets` 只为 `manganis` 包过一层，而那张登记表在 dioxus 后端退场时就失去了唯一读者 |
@@ -40,7 +40,7 @@ crate 里，因为它是调试**工具**而不是示例。核心不依赖这两�
 `Outflow`；宿主只有在「帧不止一类」时才需要信封——prism 有（`connected`、`init.error`、
 `echo.result`），`stage` 与 reflux 各只有一个动词，所以都没有。
 
-所以一帧永远是数组——单条动作也是「一个元素的数组」——线上要么是 JSON 数组，要么是 CBOR 数组。其余
+所以一帧永远是数组——单条动作也是「一个元素的数组」——线上要么是 JSON 数组，要么是 `acc` 二进制帧。其余
 形状在入口就被拒，并且说清理由：旧的信封形状（JSON 对象或 CBOR map）解出来是
 `frame is an envelope (map), not an action list`，于是还在发 `Message` 的宿主看得到原因，而不是一片
 空白。
@@ -51,7 +51,7 @@ crate 里，因为它是调试**工具**而不是示例。核心不依赖这两�
 上行（页面 → 宿主）：`content::Outflow { dest, id?, data }`——**目标**：这次交互调起宿主上的哪个
 处理器。它刻意不叫 `slot`，两个方向不对称。`event` 在这条线上根本不出现（ADR 0023）。
 
-编解码：默认 CBOR；读侧按帧首字节逐帧自适应，`?codec=` 只钉客户端**发**什么。宿主可以自由混用。待落地（ADR 0080）：schema 驱动的私有二进制编码取代 CBOR；文本形态仍是 JSON，落地前上面两种格式照旧有效。
+编解码：默认 `acc`（schema 驱动的二进制编码，ADR 0080）；读侧按帧首字节逐帧自适应，`?codec=` 只钉客户端**发**什么。宿主可以自由混用。文本形态是 JSON。
 
 纪律：帧的形状在生产端检查，不在渲染器里碰运气。字段不对的动作是解码失败加一条日志，绝不是
 画出一半。reflux 仓的 `reflux/wire.py` 是这道闸的完整例子——词汇封闭性加取值域检查，都发生在
@@ -73,7 +73,7 @@ crate 里，因为它是调试**工具**而不是示例。核心不依赖这两�
    是语义，队列把它守住。socket 因此在渲染路径之外，调度归 Leptos。
 3. **解码。** 该队列上一个 `Effect` 取走整批，逐帧调
    `ActiveCodec::decode_auto::<Vec<Content<Accrete>>>`：首字节定格式——`[` 是 JSON 数组，
-   `0x80..=0x9F` 是 CBOR 数组——与页面为上行为钉住的编码无关，所以宿主可以在同一路数据里换格式。
+   `0x01` 是 `acc` 版本字节——与页面为上行为钉住的编码无关，所以宿主可以在同一路数据里换格式。
    解不出的帧记日志后丢弃，绝不半应用。
 4. **应用。** 动作列表按序应用，每个动作只写一个信号：
 
@@ -135,7 +135,7 @@ data: { type: text, source: {default: "hello"} }
    时钟到达 loom（`emit`：缺省 250ms 静默，另有 `{throttle: ms}` 与 `{debounce: 0}`，ADR 0032 §8），所以
    `submit: [change]` 发几帧是生产端选的速率，不是击键次数。
 2. **`Event` 上线。** `ctx.send` → `Transport::emit(transport::Event)` → `WsTransport::emit`：组装
-   `content::Outflow { dest, id?, data }`，用页面构建时钉住的编码（JSON → text 帧，CBOR → 二进制
+   `content::Outflow { dest, id?, data }`，用页面构建时钉住的编码（JSON → text 帧，`acc` → 二进制
    帧）编码后发出。`send` 是 future：socket 尚在连接时 gloo 的 sink 挂起、open 时唤醒，所以抢在
    `open` 之前的发射不会丢。
 3. **`scope: local` 不出页面。** 带 `path` 的本地写只改那个槽里值的一个成员（合并写，ADR 0031 §2）；
@@ -253,7 +253,7 @@ root.style.setProperty(`--${member}`, value);
 最常见的混合部署：角落一个悬浮聊天窗口连对话后端，导航栏一条状态连监控后端。两块区域不共享任何东西——没有状态、没有回合、没有 socket——而这是一次挂载的参数，不是一道网关：
 
 ```js
-mount(document.getElementById('chat'), { host: 'talk.example:443', path: '/ui', codec: 'cbor' });
+mount(document.getElementById('chat'), { host: 'talk.example:443', path: '/ui', codec: 'acc' });
 mount(document.getElementById('nav'),  { host: 'ops.example:443',  path: '/ui', codec: 'json' });
 ```
 
@@ -304,7 +304,7 @@ reflux 是"钉住产物"这条路的参考宿主：Python 生产端用 SDK 节�
 ## 7. 本文不是
 
 - 不是第二种协议。渲染器的词汇**就是**线上词汇；宿主需要更多东西就发更多 Accrete，不发新帧型。
-- 不是对生产端语言的限定。Python、Rust，或任何能写 JSON/CBOR 的东西。
+- 不是对生产端语言的限定。Python、Rust，或任何能写 JSON / `acc`（ADR 0080）的东西。
 - 不是允许你教会核心认你的 transport、你的认证、你的数据库。那些以帧、动词、文档的形式到达。
 
 参见：`docs/decisions/0021-external-integration.md`（本文件解释的那条决定）、`docs/PLAN.md`

@@ -531,7 +531,7 @@ fn boot(
     };
     let codec_str = match boot.codec {
         CodecType::Json => "json",
-        CodecType::Cbor => "cbor",
+        CodecType::Acc => "acc",
     };
     // THE ADDRESS IS THE HOST'S (ADR-0046). We do not look at `document.location`: the host read
     // whatever it had to read (a token in storage, a query parameter, nothing) and handed us the

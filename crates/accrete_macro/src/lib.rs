@@ -14,6 +14,7 @@
 mod classify;
 mod ops;
 mod utils;
+mod wire;
 
 use classify::{impl_classify_accrete, impl_classify_attrs, impl_classify_variant};
 use ops::{impl_accrete_ops, impl_accrete_ops_variant, impl_accrete_wrap_variant};
@@ -84,6 +85,13 @@ pub fn classify_variant(input: TokenStream) -> TokenStream {
         Ok(output_stream2) => output_stream2.into(),
         Err(err) => err.into_compile_error().into(),
     }
+}
+
+/// The `acc` binary wire codec (ADR 0080): Encode, Decode, Fields and the schema descriptor.
+#[proc_macro_derive(AccWire, attributes(acc))]
+pub fn acc_wire(input: TokenStream) -> TokenStream {
+    let ast = parse_macro_input!(input as DeriveInput);
+    into_ts(wire::derive_wire(&ast))
 }
 
 #[cfg(test)]

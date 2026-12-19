@@ -2,7 +2,7 @@
 // 实例化 wasm，并把 Addon 契约转发进去：
 //   mount(el, data, host, options) -> ctx
 //   update(ctx, data) / apply(ctx, delta) / resize(ctx, w, h) / unmount(ctx)
-// data 与 delta 是宿主编码的 CBOR 字节；事件经 host.send(event, cbor) 上行。
+// data 与 delta 是宿主编码的 acc 值层字节（ADR 0080）；事件经 host.send(event, bytes) 上行。
 // 部署：同目录放 forcegraph_module.js + forcegraph_module_bg.wasm（构建配方见 Cargo.toml）。
 import init, * as wasm from "./forcegraph_module.js";
 

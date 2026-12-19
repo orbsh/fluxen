@@ -3,6 +3,9 @@
 //! (stage / prism / reflux) each have their own, and they align only at the `Content` layer.
 
 pub mod codec;
+mod wire;
+
+pub use wire::wire_vocab;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

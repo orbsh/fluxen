@@ -69,7 +69,7 @@ export function mount(el, data, _host, options) {
 }
 
 // Nothing arrives while nothing is drawn; both are here because the contract has four functions.
-export function update(_cid, _cbor) {}
+export function update(_cid, _payload) {}
 export function resize(_cid, _w, _h) {}
 
 export function unmount(cid) {

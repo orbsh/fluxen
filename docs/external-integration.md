@@ -15,7 +15,7 @@ Reuse — the core, no I/O, no browser assumptions:
 | crate | holds |
 |:--|:--|
 | `accrete` (+ `accrete_macro`) | the node vocabulary and the nine actions |
-| `content` (+ `codec`) | `Outflow` / the action structs; JSON + CBOR codecs |
+| `content` (+ `codec`) | `Outflow` / the action structs; JSON + `acc` codecs |
 | `ui-core` (today `ui_leptos` minus boot) | `Ctx` (layout/data/list/vals/drag signals), `render::dispatch`, components, widgets |
 | — (repo `assets/modules/forcegraph`) | the 3-D graph Addon module (camera, layout, picking) — no framework, no DSL, no protocol |
 | — (repo `assets/`) | the sheets and the modules: static sources, not a crate. `ui-assets` only ever wrapped them for `manganis`, and that registry lost its reader when the dioxus backend went |
@@ -48,8 +48,8 @@ envelope only when it has more than one kind of frame to categorise — prism do
 `init.error`, `echo.result`); `stage` and reflux have a single verb each, so neither has one.
 
 A frame is therefore an array, always — one action is a one-element array — and it arrives as either
-a JSON array or a CBOR array. Anything else is refused where it enters, with a message that names the
-reason: the old envelope shape (a JSON object or a CBOR map) decodes to `frame is an envelope (map),
+a JSON array or an `acc` binary frame. Anything else is refused where it enters, with a message that
+names the reason: the old envelope shape (a JSON object or a CBOR map) decodes to `frame is an envelope (map),
 not an action list`, so a host that still sends `Message` sees why instead of a blank page.
 
 Host verbs (`connected`, `login.result`, `turn.delta`) ride the host's own envelope, on the host's
@@ -60,10 +60,9 @@ Upstream (page → host): `content::Outflow { dest, id?, data }` — the *destin
 host this interaction calls. It is deliberately not `slot`; the two directions are asymmetric. `event`
 never appears on this wire (ADR 0023).
 
-Codec: CBOR by default; the reading side auto-detects the format per frame from its first byte, and
-`?codec=` pins only what the client SENDS. A host may mix them freely. Pending (ADR 0080): a
-schema-driven private binary encoding replaces CBOR; the text form stays JSON, and both formats
-above remain current until that lands.
+Codec: `acc` (the schema-driven binary encoding, ADR 0080) by default; the reading side
+auto-detects the format per frame from its first byte, and `?codec=` pins only what the client
+SENDS. A host may mix them freely. The text form is JSON.
 
 Discipline: the frame's shape is checked at the producer, not hoped for at the renderer. An action
 whose fields are wrong is a decode failure with a log, never a partial draw. `reflux/wire.py` in the
@@ -89,7 +88,7 @@ directions pass through one seam: everything below is `ui-core` plus the transpo
    socket is therefore never on the render path — Leptos does the scheduling.
 3. **Decode.** An `Effect` on that queue drains the batch and decodes each frame with
    `ActiveCodec::decode_auto::<Vec<Content<Accrete>>>`. The first byte picks the format — `[` = JSON
-   array, `0x80..=0x9F` = CBOR array — regardless of the codec the page pinned for its uplink, so a
+   array, `0x01` = `acc` version byte — regardless of the codec the page pinned for its uplink, so a
    host may switch formats mid-stream. A frame that does not decode is logged and dropped; it is
    never half-applied.
 4. **Apply.** The action list applies in order, and each action writes exactly one signal:
@@ -159,7 +158,7 @@ appending does not remount the rows above it.
    `submit: [change]` frame count is a rate the producer chose, not a keystroke count.
 2. **`Event` goes on the wire.** `ctx.send` → `Transport::emit(transport::Event)` →
    `WsTransport::emit`, which builds `content::Outflow { dest, id?, data }`, encodes it with the
-   codec the page was built with (JSON → text frame, CBOR → binary frame) and sends. `send` is a
+   codec the page was built with (JSON → text frame, `acc` → binary frame) and sends. `send` is a
    future: gloo's sink suspends while the socket is still connecting and wakes when it opens, so an
    emit fired before `open` is not lost.
 3. **`scope: local` never leaves the page.** A local write with a `path` changes one member of the
@@ -298,7 +297,7 @@ root.style.setProperty(`--${member}`, value);
 The ordinary mixed deployment: a floating chat window in a corner wired to the conversation backend, a status strip in the nav bar wired to the monitoring one. The two regions share nothing — no state, no turn, no socket — and that is a mount option, not a gateway:
 
 ```js
-mount(document.getElementById('chat'), { host: 'talk.example:443', path: '/ui', codec: 'cbor' });
+mount(document.getElementById('chat'), { host: 'talk.example:443', path: '/ui', codec: 'acc' });
 mount(document.getElementById('nav'),  { host: 'ops.example:443',  path: '/ui', codec: 'json' });
 ```
 
@@ -362,7 +361,7 @@ Two adjustments it owes to the current standard:
 - Not a second protocol. The renderer's vocabulary IS the wire's vocabulary; a host that needs
   something else sends more Accrete, not a new frame type.
 - Not a prescription for the producer's language. Python, Rust, or anything that can write JSON or
-  CBOR.
+  `acc` (ADR 0080).
 - Not permission to teach the core about your transport, your auth, or your database. Those arrive
   as frames, verbs, and documents.
 

@@ -7,6 +7,7 @@ edition = "2024"
 crate-type = ["rlib"]
 
 [dependencies]
+acc.workspace = true
 accrete = { workspace = true, features = ["classify", "ops"] }
 content.workspace = true
 futures.workspace = true
@@ -19,7 +20,6 @@ roughr.workspace = true
 send_wrapper.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-ciborium.workspace = true
 # The seam: core knows the `Transport` trait, never an implementation.
 transport.workspace = true
 tracing.workspace = true

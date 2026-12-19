@@ -105,7 +105,7 @@ data:
 #[test]
 fn the_wire_decodes_as_the_renderers_frame_type() {
     // The last link of the end-to-end chain: the bytes stage sends out must be exactly the frame the renderer decodes
-    // (ADR 0021 decision 6). Use the real example file, going both the JSON and the CBOR way.
+    // (ADR 0021 decision 6). Use the real example file, going both the JSON and the acc way.
     let src = std::fs::read_to_string("../../examples/yaml/00.main.yaml").unwrap();
     let frame = stage::proto::parse_yaml_to_frame(&src).unwrap();
     let wire = frame.as_slice();
@@ -114,10 +114,10 @@ fn the_wire_decodes_as_the_renderers_frame_type() {
         .decode_auto(&json_bytes)
         .expect("json wire decodes");
     assert!(!frame.is_empty());
-    let cbor_bytes = content::codec::ActiveCodec::Cbor.encode(&wire).unwrap();
-    let frame: Vec<content::Content<accrete::Accrete>> = content::codec::ActiveCodec::Cbor
-        .decode_auto(&cbor_bytes)
-        .expect("cbor wire decodes");
+    let acc_bytes = content::codec::ActiveCodec::Acc.encode(&wire).unwrap();
+    let frame: Vec<content::Content<accrete::Accrete>> = content::codec::ActiveCodec::Acc
+        .decode_auto(&acc_bytes)
+        .expect("acc wire decodes");
     assert!(!frame.is_empty());
 }
 

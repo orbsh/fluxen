@@ -36,7 +36,7 @@ pub async fn run(port: u16) -> anyhow::Result<()> {
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
     tokio::spawn(async move {
         while let Some(Ok(msg)) = stream.next().await {
-            // The UI sends CBOR by default: decode the Binary frame back to JSON before printing, otherwise the event stream
+            // The UI sends acc by default: decode the Binary frame back to JSON before printing, otherwise the event stream
             // vanishes silently under the default config (auto-detect on the first byte, no codec pinning needed).
             let text = match &msg {
                 Message::Text(t) => serde_json::from_str::<serde_json::Value>(t)
@@ -44,9 +44,16 @@ pub async fn run(port: u16) -> anyhow::Result<()> {
                     .and_then(|v| serde_yaml::to_string(&v).ok())
                     // Text frames that are not JSON are shown as they are
                     .or_else(|| Some(t.clone())),
-                Message::Binary(b) => content::codec::ActiveCodec::Cbor
-                    .decode_auto::<serde_json::Value>(b)
+                Message::Binary(b) => content::codec::ActiveCodec::Acc
+                    .decode::<content::Outflow>(b)
                     .ok()
+                    .and_then(|o| serde_json::to_value(&o).ok())
+                    .or_else(|| {
+                        content::codec::ActiveCodec::Acc
+                            .decode::<Vec<content::Content<accrete::Accrete>>>(b)
+                            .ok()
+                            .and_then(|f| serde_json::to_value(&f).ok())
+                    })
                     .and_then(|v| serde_yaml::to_string(&v).ok()),
                 _ => None,
             };

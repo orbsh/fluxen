@@ -243,8 +243,8 @@ fn send_bytes(shared: &Shared, codec: &ActiveCodec, bytes: &[u8]) -> bool {
         ActiveCodec::Json => std::str::from_utf8(bytes)
             .map(|text| ws.send_with_str(text).is_ok())
             .unwrap_or(false),
-        // `binaryType = arraybuffer` is set at connect, so a `Uint8Array` here is the CBOR frame itself.
-        ActiveCodec::Cbor => ws.send_with_u8_array(bytes).is_ok(),
+        // `binaryType = arraybuffer` is set at connect, so a `Uint8Array` here is the `acc` binary frame itself.
+        ActiveCodec::Acc => ws.send_with_u8_array(bytes).is_ok(),
     };
     if sent {
         shared.frames_out.set(shared.frames_out.get() + 1);
@@ -312,13 +312,13 @@ fn connect(
             let pending: Vec<Vec<u8>> = shared.outbox.borrow_mut().drain(..).collect();
             let mut lost = 0u64;
             for (i, bytes) in pending.iter().enumerate() {
-                // The flush honours the codec like `send_bytes`: a JSON frame goes as text, a CBOR
+                // The flush honours the codec like `send_bytes`: a JSON frame goes as text, an `acc`
                 // frame as bytes. Sending both as binary broke a JSON host on reconnect.
                 let sent = match &codec {
                     ActiveCodec::Json => std::str::from_utf8(bytes)
                         .map(|text| ws_open.send_with_str(text).is_ok())
                         .unwrap_or(false),
-                    ActiveCodec::Cbor => ws_open.send_with_u8_array(bytes).is_ok(),
+                    ActiveCodec::Acc => ws_open.send_with_u8_array(bytes).is_ok(),
                 };
                 if sent {
                     shared.frames_out.set(shared.frames_out.get() + 1);

@@ -14,7 +14,7 @@ use wasm_bindgen::prelude::*;
 /// visualization host:
 ///
 /// The core does not know what a module is: the url points to an ES module that must export
-/// mount/update/resize/unmount, four functions; the data area is pushed to the module as CBOR bytes,
+/// mount/update/resize/unmount, four functions; the data area is pushed to the module as `acc` generic value-layer bytes (ADR 0080),
 /// and the semantics belong entirely to the module. The placeholder element is named by `tag`; its
 /// attributes are the dynamic `attrs` bag applied verbatim. The render loop and input events belong
 /// to the module itself; the host only provides the container, payload-change notification and size.
@@ -167,8 +167,8 @@ fn mount_module(
     let ctx2 = ctx.clone();
     let url = url.to_string();
     // Module-private options (ADR 0017): the wire Value is serialised verbatim as JSON text, and only at the mount hop
-    // is it `JSON.parse`d into a JS object (fourth argument). No CBOR — this is one-off configuration at mount time, not streaming,
-    // so modules need not carry a decoder for it; the data plane (data) is still CBOR, the two legs have different jobs.
+    // is it `JSON.parse`d into a JS object (fourth argument). No value-layer wrapper — this is one-off configuration at mount time, not streaming,
+    // so modules need not carry a decoder for it; the data plane (data) is still the `acc` value layer, the two legs have different jobs.
     // Absent/Null = `{}`: the module applies its own defaults, the host guesses no keys.
     let options_json = match options {
         None | Some(Value::Null) => "{}".to_string(),
@@ -300,10 +300,10 @@ fn mount_module(
             let observer_slot = observer_slot.clone();
             let sink0 = sink.clone();
             leptos::task::spawn_local(async move {
-                // Initial data (CBOR bytes) — the data argument of mount
+                // Initial data (`acc` value-layer bytes) — the data argument of mount
                 let data0 = encode(&mounted_payload);
 
-                // Host channel: host.send(event, cborBytes) → the existing action frame uplink.
+                // Host channel: host.send(event, accBytes) → the existing action frame uplink.
                 // The closure holds Rc<Ctx> + id, and hands the event name plus the decoded JSON to
                 // ctx.send (the same uplink as a form submit).
                 let host = js_sys::Object::new();
@@ -313,9 +313,7 @@ fn mount_module(
                     let sink = sink0.clone();
                     move |ev: String, bytes: js_sys::Uint8Array| {
                         let buf = bytes.to_vec();
-                        let decoded: Value = content::codec::ActiveCodec::Cbor
-                            .decode(&buf)
-                            .unwrap_or(Value::Null);
+                        let decoded: Value = acc::decode_value_bytes(&buf).unwrap_or(Value::Null);
                         let ctx = ctx.clone();
                         let id = id.clone();
                         let sink = sink.clone();
@@ -544,11 +542,10 @@ async fn import_module(url: &str) -> Option<JsValue> {
     }
 }
 
-/// Value → CBOR bytes (JS Uint8Array → wasm Vec<u8>); hand data across the boundary, not objects.
+/// Value → `acc` generic value bytes (JS Uint8Array → wasm Vec<u8>); hand data across the boundary, not objects.
 fn encode(v: &Value) -> js_sys::Uint8Array {
-    let mut out = Vec::new();
-    match ciborium::ser::into_writer(v, &mut out) {
-        Ok(()) => js_sys::Uint8Array::from(&out[..]),
+    match acc::encode_value_bytes(v) {
+        Ok(out) => js_sys::Uint8Array::from(&out[..]),
         Err(e) => {
             tracing::warn!("addon: payload encode failed: {e}");
             js_sys::Uint8Array::new(&JsValue::NULL)

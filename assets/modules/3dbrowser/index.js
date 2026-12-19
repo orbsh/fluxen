@@ -163,10 +163,10 @@ export async function mount(el, data, host) {
   canvas.addEventListener("pointercancel", endDrag);
   // 右键不弹系统菜单，否则平移拖拽会被上下文菜单打断
   canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
-  // 上行走 host 通道（ADR 0007 留口的最小验证）：payload 是 CBOR 字节，
-  // 0xA0 = 空 map，宿主 ActiveCodec::Cbor 解成 `{}` 后交 ctx.send 上行。
+  // 上行走 host 通道（ADR 0007 留口的最小验证）：payload 是 acc 值层字节（ADR 0080），
+  // [0x09, 0x00] = acc 值层空 map；宿主 acc::decode_value_bytes 解成 `{}` 后交 ctx.send 上行。
   canvas.addEventListener("dblclick", () => {
-    host.send("pick", new Uint8Array([0xa0]));
+    host.send("pick", new Uint8Array([0x09, 0x00])); // acc 值层空 map
   });
   canvas.addEventListener(
     "wheel",

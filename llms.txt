@@ -7,7 +7,7 @@ make a frame render correctly. Design rationale lives in `docs/decisions/`; runn
 
 ## 1. What a frame is
 
-A downlink frame is an ordered action list (a JSON or CBOR array), with no envelope:
+A downlink frame is an ordered action list (a JSON array, or an `acc` binary frame carrying the same list), with no envelope:
 
 ```json
 [{"action": "set", "slot": "intro", "data": {"type": "text", "source": {"default": "hello"}}}]

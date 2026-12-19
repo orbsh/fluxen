@@ -156,15 +156,15 @@ What landed after a full-repo audit (gates + defect sweep, four read-only review
 - [x] touch capability CSS: `touch-action: manipulation`, `-webkit-tap-highlight-color: transparent`, `@media (pointer: coarse)` minimum hit areas, `.drag-source` callout/selection off; `tree` added to stage's sink-writer whitelist
 - [x] addon gestures: 3dbrowser one-finger orbit + two-finger pan/pinch, forcegraph one-finger node/orbit + two-finger pan/pinch, splatviewer built-in controls; verified in Chromium 159 CDP touch emulation (frame and tree uplinks + ghost present/removed), `cargo test --workspace` green (112 ui-core lib tests)
 
-## Binary wire format (pending) — 2026-12-19
+## Binary wire format (landed; browser e2e pending) — 2026-12-19
 
-- [ ] 1 — settle the format name and crate home; record in ADR 0080's status line
-- [ ] 2 — `accrete_macro`: binary Encode/Decode plus the static vocabulary (kind ids, closed-enum ids, per-variant required/optional field order), emitted from the same declaration as serde; a `stage`-style dump command for the table
-- [ ] 3 — `content::codec`: replace `Cbor` with the binary format; `decode_auto` by version byte; canonical-byte and roundtrip tests beside the codec suite
-- [ ] 4 — `ui_core` / `transport-ws`: codec enum and frame type follow; JSON path untouched (the text wire stays the compatibility form)
-- [ ] 5 — module payload boundary: replace the minimal `cbor.js` copies with the generic value-layer decoder; forcegraph and 3dbrowser Rust wasm modules use the same crate
-- [ ] 6 — remove `ciborium` from content/ui_core/modules; sweep CBOR statements in external-integration (both), why-not-json-render (both), READMEs, llms.txt / llms.zh-CN.md
-- [ ] 7 — e2e parity against JSON: walkthrough + addon module rendering; record the measured frame-size delta on the 43-frame corpus
+- [x] 1 — format name `acc`, crate `crates/acc`; recorded in ADR 0080's status line
+- [x] 2 — `accrete_macro` `#[derive(AccWire)]`: Encode/Decode/Fields/Schema from the same declaration as serde, presence bitmaps, packed node/action headers, closed-enum ids; `stage vocab` dumps the vocabulary by reachability from the wire roots (`Accrete`, `Content`, `Outflow` — no hand-kept type list), `stage decode <file.acc>` prints the JSON action list
+- [x] 3 — `content::codec`: `CodecType::{Json, Acc}` (default `Acc`, frame version byte `0x01`), `decode_auto` (`[` JSON / `0x01` acc); tests in `crates/acc`, `content/tests/codec.rs`, `stage/tests/wire_codec.rs` (all 43 example frames roundtrip to the JSON value, canonical bytes)
+- [x] 4 — `ui_core` / `transport-ws` / `ui_leptos` / `stage`: codec enum and frame type follow (acc → Binary frame); JSON path untouched
+- [x] 5 — module payload boundary: `assets/modules/{g2chart,diagram,editor,splatviewer}/acc.js` (generic value-layer decoder + editor encoder; replaced the `cbor.js` copies, Dockerfile copies updated); forcegraph and 3dbrowser Rust wasm rebuilt against `crates/acc` (3dbrowser keeps `ciborium` only for the worker → main `Model` transfer)
+- [x] 6 — `ciborium` removed from content/ui_core/forcegraph (3dbrowser worker boundary as above); CBOR statements swept in external-integration, data-areas, why-not-json-render, READMEs, llms.txt / llms.zh-CN.md, Dockerfile
+- [ ] 7 — e2e parity against JSON: walkthrough + addon module rendering (browser e2e not run yet). Measured frame sizes on the 43-frame corpus: JSON 52 910 B → acc 28 187 B (53.3% of JSON; CBOR was 41 361 B); layout frames 0.2–0.4 of JSON (00.main 1 239 B), payload-heavy frames 0.83–0.92 (00.radar 8 099 B)
 
 ## Fixed — what this road cost
 

@@ -105,7 +105,7 @@ h.tiles(
 
 ## addon——另一种接口，不是另一种数据区
 
-`addon` 在原地挂载一个外部 ES 模块。source 是模块的 payload，以 CBOR 推送：
+`addon` 在原地挂载一个外部 ES 模块。source 是模块的 payload，以 `acc` 通用值层字节推送（ADR 0080）：
 
     mount(host, data, api, options) / update(id, data) / resize(id, w, h) / unmount(id)
 

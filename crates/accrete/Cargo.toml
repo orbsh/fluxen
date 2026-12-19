@@ -4,10 +4,11 @@ version = "0.6.2"
 edition = "2024"
 
 [dependencies]
+acc.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 schemars = { version = "1.2.1", optional = true, features = ["chrono04"] }
-accrete_macro = { path = "../accrete_macro", optional = true }
+accrete_macro = { path = "../accrete_macro" }
 
 [dev-dependencies]
 accrete = { path = ".", features = ["ops", "classify"] }
@@ -15,8 +16,8 @@ serde_json.workspace = true
 
 [features]
 schema = ["dep:schemars"]
-classify = ["dep:accrete_macro"]
-ops = ["dep:accrete_macro"]
+classify = []
+ops = []
 
 [lints]
 workspace = true

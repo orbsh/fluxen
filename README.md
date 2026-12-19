@@ -2,7 +2,7 @@
 
 [中文版](README.zh-CN.md)
 
-AI-native UI rendering library: Accrete DSL + Leptos rendering + operation protocol (create/set/append/move/remove/drop/patch/tmpl/empty) + CBOR codec. Carved out of Fluxora (the event-bus/Gateway half became [Prism](../prism/); Fluxora itself is migrating to Leptos and keeps its name).
+AI-native UI rendering library: Accrete DSL + Leptos rendering + operation protocol (create/set/append/move/remove/drop/patch/tmpl/empty) + `acc` binary codec (ADR 0080). Carved out of Fluxora (the event-bus/Gateway half became [Prism](../prism/); Fluxora itself is migrating to Leptos and keeps its name).
 
 Design: [Fluxora 架构](https://github.com/orbsh/wiki/blob/main/projects/fluxora-architecture.md) (wiki — Accrete DSL, operation protocol, codec decisions all documented there).
 
@@ -12,7 +12,7 @@ Component guide for AI frame authors: [llms.txt](llms.txt).
 
 - **Accrete DSL** (`accrete` / `accrete_macro`): closed typed enum, `#[serde(tag = "type")]`, Bind system, JsonSchema validation for AI generation
 - **Operation protocol** (ADR 0005, replaced the original streaming merge): create/set/append/move/remove/patch/tmpl/empty actions; `set` writes a slot whole — one node, a list's rows, or nothing (the name ends, ADR 0067); `move` reorders a row already in a list, without rebuilding it; `patch` addresses any node by JSON Pointer into its wire shape; `tmpl` registers a stamp definition — a node tree whose `"$name"` values are filled in whole (ADR 0037)
-- **Codec** (`codec`): `ActiveCodec` enum dispatch (Json/CBOR), URL-param handshake pinning, `encode_ws()` helper
+- **Codec** (`codec`): `ActiveCodec` enum dispatch (Json/Acc), URL-param handshake pinning, `encode_ws()` helper
 
 ## Position
 
@@ -42,10 +42,10 @@ The engine is four pieces:
 
 - `accrete` / `accrete_macro`: the closed typed node vocabulary (`#[serde(tag = "type")]`) with schema validation for generated UI. A node is data; the renderer is the only thing that knows how to draw it.
 - The Leptos renderer: Rust compiled to WebAssembly, fine-grained reactivity with no virtual DOM; the release wasm is about 3 MB.
-- `codec`: JSON and CBOR codecs selected per frame from the first byte of each incoming frame, so a gateway may mix encodings; `codec` also carries the page's own send format.
+- `codec`: `acc` (the schema-driven binary encoding, ADR 0080) and JSON codecs selected per frame from the first byte of each incoming frame, so a gateway may mix encodings; `codec` also carries the page's own send format.
 - `assets/modules/*`: the Addon renderers (g2chart, editor, diagram, 3dbrowser, splatviewer, forcegraph). They are loaded on demand and only when their payload is non-empty; they are not compiled into the core bundle.
 
-A frame **is** the action list — a JSON or CBOR array, with no envelope around it. There are eight actions:
+A frame **is** the action list — a JSON array or an `acc` binary frame, with no envelope around it. There are eight actions:
 
 - `create`: replace the one layout root (`slot: ""`) — the whole page, rebuilt.
 - `set`: write a slot. The payload's shape says which table and which meaning (ADR 0067):
@@ -89,7 +89,7 @@ Every field is optional:
 
 - `host` — where the socket goes; absent means the document's own host.
 - `path` — the socket's path (default `/channel`), which must start with `/`.
-- `codec` — what this page *sends*: `cbor` (default) or `json`. What arrives is detected per frame, so a gateway may mix encodings freely.
+- `codec` — what this page *sends*: `acc` (default) or `json`. What arrives is detected per frame, so a gateway may mix encodings freely.
 - `hooks` — four seams: the socket's `open`/`close`, a whole-page rebuild (`create`), slot observation (`slots`), and uplink rewriting (`dests`). The semantics (when they fire, coalescing, error isolation) are ADR 0047.
 - `query` — extra parameters for the socket's address (`Record<string, string>`), order kept, each escaped; what the keys mean is the host's business. A **token** rides here: one more query parameter, not a special setting.
 - `config` — the slot this page's options live in (`__CONFIG__` by default); an empty string says this page has no option slot at all (ADR 0038).
@@ -98,7 +98,7 @@ Every field is optional:
 
 `<div id="fluxen">` means "mount me with the defaults", and there loading the module is the whole integration — `init` runs that path. It is our id, not a page landmark: a host's `#main` mounts nothing, so "this page has a renderer" and "this page configures a renderer" never overlap and no opt-out flag exists to arbitrate them.
 
-A value that is present and unusable is a refusal, not a fallback: an unknown key, a codec that is neither `json` nor `cbor`, a `path` without a leading `/`, a policy whose dead window sits inside its probe window. `mount` throws with the reason, and on the `#fluxen` path the same text also lands in the element — a blank page plus one devtools line is how a configuration mistake gets read as a renderer bug.
+A value that is present and unusable is a refusal, not a fallback: an unknown key, a codec that is neither `json` nor `acc`, a `path` without a leading `/`, a policy whose dead window sits inside its probe window. `mount` throws with the reason, and on the `#fluxen` path the same text also lands in the element — a blank page plus one devtools line is how a configuration mistake gets read as a renderer bug.
 
 Uplinks go through the handle `mount()` returns — `handle.send(event, data)` — or through the host's own runtime: reflux drives the renderer from its client runtime and never touches that handle.
 
@@ -175,13 +175,13 @@ cargo run -p stage -- serve --trunk 8281 --dist crates/ui_leptos/dist   # overri
 ```
 
 The UI's WS host defaults to the page origin, so no `?token`-style config is
-needed. Receivers auto-detect per frame (first byte: `{` = JSON, CBOR map
-major type = CBOR), so the gateway can mix encodings freely; `?codec=json`
+needed. Receivers auto-detect per frame (first byte: `[` = JSON array, `0x01` = `acc`
+frame), so the gateway can mix encodings freely; `?codec=json`
 only pins what the UI itself *sends* (user events) — handy for reading them
-in devtools. Default send format is CBOR.
+in devtools. Default send format is `acc`.
 
 The console REPL streams every frame back as YAML — a bare `<-` line, then the
-indented body — for both JSON and CBOR uplinks, including events the UI emits:
+indented body — for both JSON and `acc` uplinks, including events the UI emits:
 both sender and event monitor. Commands: `/send <file.yaml>`,
 `/raw <json>` (send a bare `Message<Accrete>`), `/quit`.
 
@@ -204,7 +204,7 @@ nu -c 'use x.nu *; send 02.concat.yaml'
 python3 examples/push_demo.py
 ```
 
-A frame is the action list itself — a JSON (or CBOR) array, nothing wrapped around it
+A frame is the action list itself — a JSON array or an `acc` frame, nothing wrapped around it
 (ADR 0021 decision 6). An envelope-shaped object is refused by name, not ignored.
 
 To stream updates against a running layout, use `/raw` in the console,
@@ -258,7 +258,7 @@ A `v*` tag runs the same script in CI (`.github/workflows/ui-release.yml`) and p
 
 Fetch by tag — e.g. `https://github.com/orbsh/fluxen/releases/download/v0.3.3/manifest.json` — copy
 the six files into your static root and `/` is a working page: the entry document mounts fluxen into
-`<div id="fluxen">` on its defaults (`path: /channel`, `codec: cbor`), so the host configures nothing.
+`<div id="fluxen">` on its defaults (`path: /channel`, `codec: acc`), so the host configures nothing.
 
 `index.html` is a DEFAULT, not the way in. The boot belongs to the host (ADR 0045): a host that
 configures its own mount replaces that file with its own page — reflux's is `#main` plus a

@@ -1,4 +1,4 @@
-//! Codec wire-format contract: Json/CBOR round-trips of the action list,
+//! Codec wire-format contract: Json/acc round-trips of the action list,
 //! plus the receive-side auto-detect that tells an action list apart from a
 //! host envelope (ADR 0021 decision 6).
 #![allow(
@@ -9,6 +9,7 @@
     clippy::panic_in_result_fn
 )]
 
+use acc::{Decode, Encode};
 use content::codec::{ActiveCodec, CodecType};
 use content::{AppendOp, Content, Influx, MoveOp, PatchKind, PatchOp, RemoveOp, SetOp};
 use serde::{Deserialize, Serialize};
@@ -18,6 +19,21 @@ use serde_json::{Value, json};
 struct Payload {
     n: i64,
     s: String,
+}
+
+impl Encode for Payload {
+    fn encode(&self, w: &mut acc::Writer) -> Result<(), acc::Error> {
+        self.n.encode(w)?;
+        self.s.encode(w)
+    }
+}
+
+impl Decode for Payload {
+    fn decode(r: &mut acc::Reader<'_>) -> Result<Self, acc::Error> {
+        let n = i64::decode(r)?;
+        let s = String::decode(r)?;
+        Ok(Self { n, s })
+    }
 }
 
 /// A frame is the action list itself — there is no envelope in this crate.
@@ -51,8 +67,8 @@ fn json_roundtrip_preserves_the_action_list() {
 }
 
 #[test]
-fn cbor_roundtrip_preserves_the_action_list() {
-    let c = codec(CodecType::Cbor);
+fn acc_roundtrip_preserves_the_action_list() {
+    let c = codec(CodecType::Acc);
     let m = sample();
     let bytes = c.encode(&m).expect("encode");
     let back: Frame<Payload> = c.decode(&bytes).expect("decode");
@@ -180,19 +196,19 @@ fn an_envelope_is_not_a_frame() {
 fn cross_codec_strict_decode_still_errors() {
     // explicit decode() stays strict: wrong codec must fail loudly
     let bytes = codec(CodecType::Json).encode(&sample()).unwrap();
-    let r = codec(CodecType::Cbor).decode::<Frame<Payload>>(&bytes);
+    let r = codec(CodecType::Acc).decode::<Frame<Payload>>(&bytes);
     assert!(r.is_err());
 }
 
 #[test]
-fn decode_auto_accepts_json_and_cbor_regardless_of_self() {
+fn decode_auto_accepts_json_and_acc_regardless_of_self() {
     // receiver-side auto-detect: frame shape decides, not the pinned codec
     let json_bytes = codec(CodecType::Json).encode(&sample()).unwrap();
-    let cbor_bytes = codec(CodecType::Cbor).encode(&sample()).unwrap();
-    for self_variant in [CodecType::Json, CodecType::Cbor] {
+    let acc_bytes = codec(CodecType::Acc).encode(&sample()).unwrap();
+    for self_variant in [CodecType::Json, CodecType::Acc] {
         let c = codec(self_variant);
         let a: Frame<Payload> = c.decode_auto(&json_bytes).expect("json auto");
-        let b: Frame<Payload> = c.decode_auto(&cbor_bytes).expect("cbor auto");
+        let b: Frame<Payload> = c.decode_auto(&acc_bytes).expect("acc auto");
         assert_eq!(
             serde_json::to_value(&a).unwrap(),
             serde_json::to_value(sample()).unwrap()
@@ -206,7 +222,7 @@ fn decode_auto_accepts_json_and_cbor_regardless_of_self() {
 
 #[test]
 fn decode_auto_rejects_garbage() {
-    let c = codec(CodecType::Cbor);
+    let c = codec(CodecType::Acc);
     assert!(c.decode_auto::<Frame<Payload>>(b"not a frame").is_err());
     assert!(c.decode_auto::<Frame<Payload>>(b"[\"nope\"]").is_err());
 }
@@ -214,12 +230,12 @@ fn decode_auto_rejects_garbage() {
 #[test]
 fn decode_auto_skips_leading_whitespace_on_json() {
     // A JSON frame may arrive with leading whitespace (a hand-written or pretty-printed
-    // sender). serde_json accepts it, so auto-detect must not refuse it as "not json/cbor".
+    // sender). serde_json accepts it, so auto-detect must not refuse it as "not json/acc".
     let json_bytes = codec(CodecType::Json).encode(&sample()).unwrap();
     let mut padded = Vec::new();
     padded.extend_from_slice(b"\n\t ");
     padded.extend_from_slice(&json_bytes);
-    let c = codec(CodecType::Cbor);
+    let c = codec(CodecType::Acc);
     let decoded: Frame<Payload> = c.decode_auto(&padded).expect("leading whitespace");
     assert_eq!(
         serde_json::to_value(&decoded).unwrap(),
@@ -230,13 +246,13 @@ fn decode_auto_skips_leading_whitespace_on_json() {
 #[test]
 fn codec_type_from_str_accepts_both_names() {
     assert_eq!("json".parse::<CodecType>().unwrap(), CodecType::Json);
-    assert_eq!("cbor".parse::<CodecType>().unwrap(), CodecType::Cbor);
+    assert_eq!("acc".parse::<CodecType>().unwrap(), CodecType::Acc);
     assert!("bincode".parse::<CodecType>().is_err());
 }
 
 #[test]
 fn codec_as_type_roundtrips() {
-    for t in [CodecType::Json, CodecType::Cbor] {
+    for t in [CodecType::Json, CodecType::Acc] {
         assert_eq!(codec(t).as_type(), t);
     }
 }
