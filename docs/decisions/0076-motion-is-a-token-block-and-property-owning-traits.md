@@ -12,7 +12,7 @@ traits beside the hover traits: lift, press and loading states were ad-hoc CSS w
 
 ## Decision
 
-1. **A fourth base block: motion.** `@layer semantic` base has two new leaves (29 total, up from 27):
+1. **A fourth base block: motion.** `@layer semantic` base starts with two new leaves (27 → 29):
    `--motion-duration: 180ms` and `--motion-easing: ease`, plus two frame mount fade leaves
    `--frame-fade-duration: 600ms` and `--frame-fade-easing: ease` (31 total; 2026-12-19, ADR 0027's
    slot-backed frame flash). Derived `:root` gains `--motion-fast:
