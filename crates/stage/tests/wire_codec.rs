@@ -136,6 +136,28 @@ fn stage_decode_prints_the_same_action_list() {
 }
 
 #[test]
+fn stage_toacc_prints_the_binary_frame_as_hex() {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/yaml/00.main.yaml");
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_stage"))
+        .args(["toacc", path.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "toacc failed: {:?}", out.stderr);
+    let hex = String::from_utf8(out.stdout).unwrap();
+    let hex = hex.trim();
+    let src = std::fs::read_to_string(&path).unwrap();
+    let frame = stage::proto::parse_yaml_to_frame(&src).unwrap();
+    let want: String = ActiveCodec::Acc
+        .encode(&frame)
+        .unwrap()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(hex, want);
+}
+
+#[test]
 fn strict_decode_rejects_a_json_frame_and_the_wrong_version() {
     let path =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/yaml/00.main.yaml");

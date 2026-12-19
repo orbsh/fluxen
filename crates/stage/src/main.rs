@@ -37,6 +37,8 @@ enum Cmd {
     /// Offline: parse a YAML frame file and print the wire JSON — the action list
     /// itself; stage has no envelope to print
     Tojson { file: String },
+    /// Offline: parse a YAML frame file and print its `acc` binary frame as lowercase hex
+    Toacc { file: String },
     /// Print the JSON Schema (draft 2020-12) of the Accrete wire shape
     Schema,
     /// Print the `acc` wire vocabulary: enum variant ids, field order and optional bits (ADR 0080)
@@ -79,6 +81,14 @@ async fn main() -> anyhow::Result<()> {
                 "{}",
                 serde_json::to_string_pretty(&stage::schema::exported())?
             );
+            Ok(())
+        }
+        Cmd::Toacc { file } => {
+            let src = std::fs::read_to_string(&file)?;
+            let frame = stage::proto::parse_yaml_to_frame(&src)?;
+            let bytes = content::codec::ActiveCodec::Acc.encode(&frame)?;
+            let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+            println!("{hex}");
             Ok(())
         }
         Cmd::Vocab => {
