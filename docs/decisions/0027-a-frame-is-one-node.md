@@ -41,6 +41,11 @@ now.
    id, add a class and remove it again. Its timing and easing are the semantic tokens
    `--frame-fade-duration` (600ms) and `--frame-fade-easing` (ease), exposed in hosts' settings
    surfaces; `--frame-fade-duration: 0ms` turns the flash off, and reduced motion stops it.
+   `.is-fade-in-and-out` is also a public opt-in utility: any container can carry it via `class`
+   (a slot-backed frame adds it automatically), and when a background update rebuilds that
+   container's direct children the animation replays — the same "content changed" cue Discourse
+   gives for live updates. A slot-backed frame is the simplest way to trigger it from server
+   writes: bind the frame to a slot and update the slot from the background task.
 
 ## Migration
 

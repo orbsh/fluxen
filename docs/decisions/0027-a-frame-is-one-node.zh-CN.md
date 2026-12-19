@@ -38,6 +38,10 @@
    槽值重建，动画自己重播，不再需要 JS 去找 id 加类再删类。时长与缓动是语义令牌
    `--frame-fade-duration`（600ms）与 `--frame-fade-easing`（ease），由宿主的设置面暴露；
    `--frame-fade-duration: 0ms` 关闭闪动，reduced motion 下也不播放。
+   `.is-fade-in-and-out` 同时是公开的效果类：任何容器都可以经 `class` 带上它（槽绑定 frame
+   会自动加），后台更新重建该容器的直接子节点时动画重播——就是 Discourse 那种“内容变了”的
+   实时提示。要让服务端写槽触发它，最省事的形态是槽绑定 frame：把 frame 绑到槽上，后台任务
+   更新槽即可。
 
 ## 迁移
 
