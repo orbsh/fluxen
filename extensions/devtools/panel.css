@@ -88,7 +88,7 @@ main { display: flex; flex: 1; min-height: 0; }
 #detail { flex: 1; overflow: auto; padding: 8px 12px; font: 12px/1.45 var(--mono-font); }
 .row {
   display: grid;
-  grid-template-columns: 84px 16px 128px 1fr;
+  grid-template-columns: 84px 16px minmax(72px, max-content) 1fr;
   gap: 6px;
   padding: 2px 8px;
   border-bottom: 1px solid var(--rowline);

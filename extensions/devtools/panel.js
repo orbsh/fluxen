@@ -107,10 +107,9 @@ function summarize(f, d) {
   if (!d) return f.kind;
   if (!d.ok) return d.error;
   const v = d.value;
-  if (Array.isArray(v)) {
-    const names = v.map((a) => (a && (a.action || a.type)) || "?").join(", ");
-    return `${v.length} action(s): ${names}`;
-  }
+  // Action lists carry no list-row summary: nearly all frames are one action, and the
+  // detail tree already shows the full action list (the panel's left pane stays quiet).
+  if (Array.isArray(v)) return "";
   if (v && typeof v === "object") {
     if (typeof v.dest === "string") return `Outflow → ${v.dest}`;
     return Object.keys(v).slice(0, 5).join(", ");
