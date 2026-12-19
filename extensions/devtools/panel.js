@@ -111,9 +111,8 @@ function summarize(f, d) {
   // detail tree already shows the full action list (the panel's left pane stays quiet).
   if (Array.isArray(v)) return "";
   if (v && typeof v === "object") {
-    // Outflow: direction is carried by the coloured ↑/↓ arrow (same colours as WS frames),
-    // so no list-row text; the destination stays in the detail tree.
-    if (typeof v.dest === "string") return "";
+    // Outflow: direction is the coloured ↑/↓ arrow; keep just the dest name as its own column.
+    if (typeof v.dest === "string") return v.dest;
     return Object.keys(v).slice(0, 5).join(", ");
   }
   return String(v);
