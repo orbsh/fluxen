@@ -1,6 +1,6 @@
 [package]
 name = "acc-decoder"
-version = "0.7.1"
+version = "0.8.0"
 edition = "2024"
 publish = false
 description = "fluxen's acc codec compiled to wasm for the DevTools extension (ADR 0080: one decoder, no JS copy)."
