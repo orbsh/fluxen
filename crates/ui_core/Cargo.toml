@@ -1,6 +1,6 @@
 [package]
 name = "ui-core"
-version = "0.8.0"
+version = "0.7.2"
 edition = "2024"
 
 [lib]
