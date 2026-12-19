@@ -451,6 +451,11 @@ fn set_data_desc() -> &'static TypeDesc {
         fields: &[],
         variants: &[
             VariantDesc {
+                name: "absent",
+                fields: &[],
+                payloads: &[],
+            },
+            VariantDesc {
                 name: "node",
                 fields: &[req("0", "T")],
                 payloads: &[],
