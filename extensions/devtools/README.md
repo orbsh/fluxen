@@ -22,10 +22,10 @@ The wasm ABI is hand-rolled (no wasm-bindgen): `alloc`, `release`, `decode(ptr, 
 |---|---|
 | `manifest.json` | MV3 manifest: `devtools_page`, service worker, MAIN-world hook + isolated-world bridge content scripts, `'wasm-unsafe-eval'` CSP |
 | `devtools.js` / `devtools.html` | registers the "Fluxen acc" DevTools panel |
-| `hook.js` | page MAIN world, `document_start`: wraps `window.WebSocket` to report opened sockets and sent/received frames (binary as byte arrays, text as strings; payloads over 2 MiB are flagged truncated) |
+| `hook.js` | page MAIN world, `document_start`: wraps `window.WebSocket` (all sent/received frames) **and** `window.fetch` (frame-shaped request/response bodies, e.g. reflux's static/HTTP deployment: GET cached frame blobs, POST uplinks); binary as byte arrays, text as strings; payloads over 2 MiB are flagged truncated |
 | `bridge.js` | isolated world: relays `window.postMessage` traffic to the background worker |
 | `background.js` | service worker: per-tab ring buffer (last 400 messages) fanned out to open panels |
-| `panel.html` / `panel.css` / `panel.js` | the panel: frame list (direction / codec badge / bytes / summary), filters, JSON tree, copy JSON, raw hex on errors |
+| `panel.html` / `panel.css` / `panel.js` | the panel: frame list (direction / codec badge / bytes / summary), filters, JSON tree, copy JSON, raw hex on errors; light/dark follows DevTools via `chrome.devtools.panels.themeName` |
 | `decoder.js` | loads `acc_decoder.wasm` and wraps its ABI |
 | `decoder/` | Rust source of the wasm (`cargo build --release --target wasm32-unknown-unknown`) |
 | `acc_decoder.wasm` | prebuilt decoder (committed so "Load unpacked" works without a build) |
@@ -54,5 +54,13 @@ before the panel opens are already in the per-tab buffer (last 400).
 - `acc` itself carries no field names or schema; the wasm carries the schema, because it is the
   typed Rust decoder. There is no vocab file to ship or refresh.
 
-The hook observes every WebSocket on the inspected tab (not just fluxen's `/channel`); the URL
-filter narrows the list. Nothing leaves the browser — there is no network request and no storage.
+The hook observes every WebSocket on the inspected tab (not just fluxen's `/channel`) and every
+`fetch` whose body looks like a frame (binary first byte `0x01` for acc, or JSON that parses to an
+action list / `Outflow {dest, …}`); HTML/JS/CSS and boot config are skipped. This is how the
+static/HTTP deployment decodes too: its GET frame blobs are text JSON action lists, and its POST
+uplinks are acc binary requests with acc binary action-list responses — the panel marks them
+`GET`/`POST` with `via: http …`. XHR uploads are file bytes, not frames, and are not captured.
+The hook is page-side API interception (not a network-interface tap and not fluxen-internal): any
+page code sending frames through `WebSocket` or `fetch` is seen. Nothing leaves the browser —
+there is no network request and no storage. The UI follows DevTools' light/dark theme
+(`chrome.devtools.panels.themeName`, polled) and falls back to `prefers-color-scheme` in a tab.

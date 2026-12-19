@@ -3,6 +3,28 @@
 // as JSON when they parse, as text otherwise.
 import { AUTO, createDecoder } from "./decoder.js";
 
+// Follow DevTools' appearance (chrome.devtools.panels.themeName is "default" or "dark").
+// Plain-tab smoke tests fall back to the OS preference.
+function applyTheme() {
+  let name = null;
+  try {
+    name = chrome.devtools && chrome.devtools.panels && chrome.devtools.panels.themeName;
+  } catch (e) {}
+  const dark =
+    name === "dark" ||
+    (!name && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const theme = dark ? "dark" : "light";
+  const root = document.documentElement;
+  if (root.dataset.theme !== theme) root.dataset.theme = theme;
+}
+applyTheme();
+setInterval(applyTheme, 800);
+if (window.matchMedia) {
+  try {
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+  } catch (e) {}
+}
+
 const statusEl = document.getElementById("status");
 const dirEl = document.getElementById("dir");
 const urlEl = document.getElementById("urlFilter");
@@ -111,17 +133,22 @@ function timeText(t) {
 }
 
 function frameBadge(f, d) {
-  if (f.kind === "open") return { text: "open", cls: "" };
-  if (f.kind === "close") return { text: "close", cls: "" };
-  if (d && d.ok) return { text: d.codec, cls: d.codec };
+  if (f.kind === "open") return { text: "ws open", cls: "" };
+  if (f.kind === "close") return { text: "ws close", cls: "" };
+  const prefix = f.channel === "http" ? `${f.method || "HTTP"} ` : "";
+  if (d && d.ok) return { text: prefix + d.codec, cls: d.codec };
   if (f.transport === "binary") {
     const first = f.bytes && f.bytes[0];
     return {
-      text: first === 1 ? "acc?" : `bin 0x${first === undefined ? "??" : first.toString(16).padStart(2, "0")}`,
+      text:
+        prefix +
+        (first === 1
+          ? "acc?"
+          : `bin 0x${first === undefined ? "??" : first.toString(16).padStart(2, "0")}`),
       cls: first === 1 ? "" : "err",
     };
   }
-  return { text: "text", cls: "" };
+  return { text: prefix + "text", cls: "" };
 }
 
 function renderList() {
@@ -194,9 +221,15 @@ function renderDetail() {
   detailEl.textContent = "";
   const head = el("div", "detail-head");
   const dirText = f.dir === "in" ? "↓ received" : f.dir === "out" ? "↑ sent" : f.kind;
+  const via =
+    f.channel === "http"
+      ? `http ${f.method || ""}${typeof f.status === "number" ? ` ${f.status}` : ""}`.trim()
+      : f.kind === "frame"
+        ? "ws"
+        : "ws " + f.kind;
   const parts = [
+    ["via", via],
     ["dir", dirText],
-    ["kind", f.kind],
     ["bytes", typeof f.len === "number" ? String(f.len) : "-"],
     ["time", timeText(f.time)],
     ["url", f.url || "-"],

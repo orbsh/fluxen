@@ -1,7 +1,12 @@
 // Runs in the page's MAIN world at document_start (manifest content_scripts world: MAIN).
-// Wraps window.WebSocket so every opened socket reports its frames to the isolated-world bridge
-// via window.postMessage. Frames are copied to arrays of bytes; strings stay strings. Oversized
+// Wraps window.WebSocket and window.fetch so every fluxen frame — WebSocket frames and the
+// static/HTTP deployment's GET+POST frames — reports itself to the isolated-world bridge via
+// window.postMessage. Frames are copied to arrays of bytes; strings stay strings. Oversized
 // payloads are capped (2 MiB) and flagged truncated — the panel shows them as raw, not decoded.
+//
+// WebSocket: every text/binary frame on the socket.
+// fetch: only bodies that look like a frame — an acc value/frame (first byte 0x01) or JSON that
+// parses to an action list / an Outflow {dest, …}; ordinary HTML/JS/CSS/boot config is skipped.
 (() => {
   if (window.__fluxenAccHook) return;
   window.__fluxenAccHook = true;
@@ -61,6 +66,115 @@
         .then((buf) => postBinary(id, dir, time, new Uint8Array(buf)))
         .catch(() => {});
     }
+  }
+
+  function normalizeUrl(url) {
+    try {
+      return new URL(String(url), location.href).href;
+    } catch (e) {
+      return String(url);
+    }
+  }
+
+  function isFrameJson(text) {
+    const t = text.trim();
+    if (!t || (t[0] !== "[" && t[0] !== "{")) return false;
+    try {
+      const v = JSON.parse(t);
+      if (Array.isArray(v)) {
+        return v.length > 0 && v.every((x) => x && typeof x === "object" && typeof x.action === "string");
+      }
+      return !!v && typeof v === "object" && typeof v.dest === "string";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function postHttpFrame(dir, method, url, status, payload) {
+    post(Object.assign({ kind: "frame", channel: "http", dir, method, url, status, time: Date.now() }, payload));
+  }
+
+  function captureHttpBinary(dir, method, url, status, view) {
+    if (!view || view.byteLength === 0) return;
+    if (view[0] !== 0x01) return; // acc frame version byte; note: no magic beyond this
+    const truncated = view.byteLength > MAX_BYTES;
+    const slice = truncated ? view.subarray(0, MAX_BYTES) : view;
+    postHttpFrame(dir, method, url, status, {
+      transport: "binary",
+      bytes: Array.from(slice),
+      len: view.byteLength,
+      truncated,
+    });
+  }
+
+  function captureHttpText(dir, method, url, status, text) {
+    if (!isFrameJson(text)) return;
+    const truncated = text.length > MAX_BYTES;
+    postHttpFrame(dir, method, url, status, {
+      transport: "text",
+      text: truncated ? text.slice(0, MAX_BYTES) : text,
+      len: text.length,
+      truncated,
+    });
+  }
+
+  function captureHttpBody(dir, method, url, status, body) {
+    if (body === null || body === undefined) return;
+    if (typeof body === "string") {
+      captureHttpText(dir, method, url, status, body);
+      return;
+    }
+    if (body instanceof ArrayBuffer) {
+      captureHttpBinary(dir, method, url, status, new Uint8Array(body));
+      return;
+    }
+    if (ArrayBuffer.isView(body)) {
+      captureHttpBinary(dir, method, url, status, new Uint8Array(body.buffer, body.byteOffset, body.byteLength));
+      return;
+    }
+    if (typeof Blob !== "undefined" && body instanceof Blob) {
+      body
+        .arrayBuffer()
+        .then((buf) => captureHttpBinary(dir, method, url, status, new Uint8Array(buf)))
+        .catch(() => {});
+    }
+  }
+
+  const OrigFetch = window.fetch;
+  if (typeof OrigFetch === "function") {
+    function WrappedFetch(input, init) {
+      const url = normalizeUrl(input && typeof input === "object" && "url" in input ? input.url : input);
+      const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+      if (init && init.body !== undefined && init.body !== null) {
+        captureHttpBody("out", method, url, null, init.body);
+      }
+      const promise = OrigFetch.apply(this, arguments);
+      if (promise && typeof promise.then === "function") {
+        promise.then((res) => {
+          try {
+            if (!res || typeof res.clone !== "function") return;
+            const ct = String((res.headers && res.headers.get("content-type")) || "").toLowerCase();
+            if (!ct.includes("application/octet-stream") && !ct.includes("json")) return;
+            res
+              .clone()
+              .arrayBuffer()
+              .then((buf) => {
+                const view = new Uint8Array(buf);
+                if (view.length && view[0] === 0x01) {
+                  captureHttpBinary("in", method, url, res.status, view);
+                } else {
+                  const text = new TextDecoder().decode(view);
+                  captureHttpText("in", method, url, res.status, text);
+                }
+              })
+              .catch(() => {});
+          } catch (e) {}
+        }).catch(() => {});
+      }
+      return promise;
+    }
+    Object.defineProperty(WrappedFetch, "name", { value: "fetch" });
+    window.fetch = WrappedFetch;
   }
 
   function WrappedWebSocket(url, protocols) {
