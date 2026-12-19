@@ -111,7 +111,9 @@ function summarize(f, d) {
   // detail tree already shows the full action list (the panel's left pane stays quiet).
   if (Array.isArray(v)) return "";
   if (v && typeof v === "object") {
-    if (typeof v.dest === "string") return `Outflow → ${v.dest}`;
+    // Outflow: direction is carried by the coloured ↑/↓ arrow (same colours as WS frames),
+    // so no list-row text; the destination stays in the detail tree.
+    if (typeof v.dest === "string") return "";
     return Object.keys(v).slice(0, 5).join(", ");
   }
   return String(v);
@@ -161,7 +163,7 @@ function renderList() {
     const d = decodeOne(f);
     const b = frameBadge(f, d);
     const row = el("div", "row" + (f.seq === selectedSeq ? " sel" : ""));
-    row.title = f.url || "";
+    row.title = [f.url, summarize(f, d)].filter(Boolean).join(" · ");
     row.appendChild(el("span", "time", timeText(f.time)));
     row.appendChild(el("span", "dir " + (f.dir || ""), f.dir === "in" ? "↓" : f.dir === "out" ? "↑" : "·"));
     row.appendChild(

@@ -98,7 +98,7 @@ main { display: flex; flex: 1; min-height: 0; }
 .row:hover { background: var(--hover); }
 .row.sel { background: var(--sel); }
 .row .time { color: var(--muted); }
-.row .dir { color: var(--muted); }
+.row .dir { color: var(--muted); font-weight: 700; }
 .row .dir.in { color: var(--accent); }
 .row .dir.out { color: var(--ok); }
 .row .badge { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
