@@ -140,7 +140,9 @@ fn set_payloads_use_the_typed_node_encoding_not_value_maps() {
         "children", "source", "default", "scope", "type", "id", "attrs",
     ] {
         assert!(
-            !bytes.windows(name.len()).any(|window| window == name.as_bytes()),
+            !bytes
+                .windows(name.len())
+                .any(|window| window == name.as_bytes()),
             "set payload leaked schema field name {name:?}: {bytes:02x?}"
         );
     }
