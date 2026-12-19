@@ -8,7 +8,7 @@
 
 ## 决定
 
-1. **第四块基础令牌：motion。** `@layer semantic` 基础段新增两个叶子（共 29 个，原为 27 个）：`--motion-duration: 180ms` 与 `--motion-easing: ease`。派生 `:root` 新增 `--motion-fast: calc(var(--motion-duration) * 0.5)` 和 `--motion-slow: calc(var(--motion-duration) * 2)`（派生共 17 个）。reduced motion 不是令牌：`prefers-reduced-motion: reduce` 仍是媒体查询，因为系统偏好不能被主题覆盖。`tests/tokens.rs` 数 29/17。
+1. **第四块基础令牌：motion。** `@layer semantic` 基础段新增两个叶子（共 29 个，原为 27 个）：`--motion-duration: 180ms` 与 `--motion-easing: ease`，以及两个 frame 挂载闪烁叶子 `--frame-fade-duration: 600ms` 与 `--frame-fade-easing: ease`（共 31 个；2026-12-19，ADR 0027 的槽绑定 frame 一次性闪动）。派生 `:root` 新增 `--motion-fast: calc(var(--motion-duration) * 0.5)` 和 `--motion-slow: calc(var(--motion-duration) * 2)`（派生共 17 个）。reduced motion 不是令牌：`prefers-reduced-motion: reduce` 仍是媒体查询，因为系统偏好不能被主题覆盖。`tests/tokens.rs` 数 31/17。
 2. **现有效果默认读 motion 令牌，局部覆盖照旧。** `--hover-duration/easing`、`--fade-duration/easing`、`--pill-duration/easing` 默认改为 `var(--motion-duration)` / `var(--motion-easing)`；tiles 入场过渡也用它们，`--leave-ms` 默认改为 `var(--motion-slow)`。类仍可单独覆盖某个效果的变量。easing 对径向展开有效：`clip-path: circle(0% → 150%)` 插值的是半径，所以 `--hover-easing`（默认 `ease`）决定展开快慢曲线——`linear` 匀速，`ease-out` 快起慢收，`cubic-bezier(...)` 任意曲线。
 3. **新动效特质放 `@layer utilities`，各自只拥有一个属性族**（不新增层，不做通用动画类——ADR 0073 的属性归属规则仍成立）：
    - `.is-hover-lift`——hover/focus-visible 时独立的 `translate: 0 calc(-1 * var(--lift-distance))`；`--lift-distance: 2px`、`--lift-duration: var(--motion-duration)`、`--lift-easing: var(--motion-easing)`。
@@ -20,10 +20,10 @@
 
 ## 后果
 
-- 语义基础段四块：主题 13、排版 7、装饰 7、动效 2；宿主设 `--motion-duration` / `--motion-easing` 即改变所有未单独覆盖的效果节奏。
+- 语义基础段四块：主题 13、排版 7、装饰 7、动效 4（两个全局动效缺省加两个 frame 挂载闪烁令牌）；宿主设 `--motion-duration` / `--motion-easing` 即改变所有未单独覆盖的效果节奏。
 - 胶囊默认从 240ms 并到共享的 180ms（`--motion-duration`）；宿主类可用 `--pill-duration: 240ms` 恢复。
 - `examples/yaml/26.motion.yaml` 以普通类演示 lift、press、shimmer、pulse；`motion_traits.rs` 守门钉住令牌、特质、共用过渡列表和 reduced-motion 规则。
-- 发布包（v0.5.3）带新 CSS。reflux 设置页（`examples/{zh,en}/demo_settings.py` 与 `www/static/reflux.js` 的 `TOKENS`）和 reSKILL 的 settings 扩展把语义基础段分成 29 个叶子、四组，新增 `duration`／`easing` 两种控件种类并把 `motion-fast`／`motion-slow` 列进 `DERIVED`；它们已 vendor v0.5.3 并断言与 `core.css` 一致。prism 没有 CSS 令牌设置表——它的 `ui::tokens()` 是 variant→class 预设表，不受影响；reflux 的 `profile.tokens` 同样是类预设，不是 CSS 变量。
+- 发布包（v0.5.3）带了第一版动效 CSS；当前树另有 frame 挂载闪烁令牌，reflux 设置页（`examples/{zh,en}/demo_settings.py` 与 `www/static/reflux.js` 的 `TOKENS`）和 reSKILL 的 settings 扩展把语义基础段分成 31 个叶子、四组，`duration`／`easing` 两种控件种类并把 `motion-fast`／`motion-slow` 列进 `DERIVED`；它们 vendor 这份样式表并断言与 `core.css` 一致。prism 没有 CSS 令牌设置表——它的 `ui::tokens()` 是 variant→class 预设表，不受影响；reflux 的 `profile.tokens` 同样是类预设，不是 CSS 变量。
 
 ## 明确不采用
 

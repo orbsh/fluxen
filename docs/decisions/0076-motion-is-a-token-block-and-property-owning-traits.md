@@ -13,10 +13,12 @@ traits beside the hover traits: lift, press and loading states were ad-hoc CSS w
 ## Decision
 
 1. **A fourth base block: motion.** `@layer semantic` base has two new leaves (29 total, up from 27):
-   `--motion-duration: 180ms` and `--motion-easing: ease`. Derived `:root` gains `--motion-fast:
+   `--motion-duration: 180ms` and `--motion-easing: ease`, plus two frame mount fade leaves
+   `--frame-fade-duration: 600ms` and `--frame-fade-easing: ease` (31 total; 2026-12-19, ADR 0027's
+   slot-backed frame flash). Derived `:root` gains `--motion-fast:
    calc(var(--motion-duration) * 0.5)` and `--motion-slow: calc(var(--motion-duration) * 2)` (17 derived
    tokens). Reduced motion is not a token: `prefers-reduced-motion: reduce` stays a media query, because
-   an OS preference must not be overridden by a theme. `tests/tokens.rs` counts 29/17.
+   an OS preference must not be overridden by a theme. `tests/tokens.rs` counts 31/17.
 2. **Existing effects read the motion tokens by default, locally overridable as before.**
    `--hover-duration/easing`, `--fade-duration/easing` and `--pill-duration/easing` default to
    `var(--motion-duration)` / `var(--motion-easing)`; tiles' arrival transition uses them and
@@ -48,18 +50,20 @@ traits beside the hover traits: lift, press and loading states were ad-hoc CSS w
 
 ## Consequences
 
-- The semantic base has four blocks (theme 13, typography 7, decoration 7, motion 2); a host setting
+- The semantic base has four blocks (theme 13, typography 7, decoration 7, motion 4 — the two global
+  motion defaults plus the two frame mount fade tokens); a host setting
   `--motion-duration` / `--motion-easing` retimes every trait whose local variable was not overridden.
 - Existing pill default moves from 240ms to the shared 180ms (`--motion-duration`); a host class can
   restore 240ms with `--pill-duration: 240ms`.
 - `examples/yaml/26.motion.yaml` demonstrates lift, press, shimmer and pulse as ordinary classes; the
   `motion_traits.rs` guard pins the tokens, traits, shared transition list and reduced-motion rules.
-- The shipped release (v0.5.3) carries the new CSS. reflux's settings page (`examples/{zh,en}/demo_settings.py`
-  + `www/static/reflux.js` `TOKENS`) and reSKILL's settings extension partition the semantic base
-  into 29 leaves in four groups, with `duration`/`easing` kinds and `motion-fast`/`motion-slow` in
-  `DERIVED`; they vendor the v0.5.3 sheet and assert equality with it. prism has no CSS-token
-  settings table — its `ui::tokens()` is the variant→class preset map and is unaffected; reflux's
-  `profile.tokens` is likewise class presets, not CSS variables.
+- The shipped release (v0.5.3) carried the first motion CSS; the tree now also has the frame mount
+  fade tokens, and reflux's settings page (`examples/{zh,en}/demo_settings.py` + `www/static/reflux.js`
+  `TOKENS`) and reSKILL's settings extension partition the semantic base into 31 leaves in four
+  groups, with `duration`/`easing` kinds and `motion-fast`/`motion-slow` in `DERIVED`; they vendor the
+  sheet and assert equality with it. prism has no CSS-token settings table — its `ui::tokens()` is the
+  variant→class preset map and is unaffected; reflux's `profile.tokens` is likewise class presets, not
+  CSS variables.
 
 ## Alternatives, explicitly not done
 

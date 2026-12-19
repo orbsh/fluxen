@@ -9,7 +9,7 @@
 
 ## 决定
 
-1. **语义基础段分四块**（二十九个叶子，全部是可设置令牌）：
+1. **语义基础段分四块**（三十一个叶子，全部是可设置令牌）：
    - **主题**（13 色）：`primary`/`on-primary`、`secondary`/`on-secondary`、`accent`/`on-accent`、
      `disabled`/`on-disabled`、`warn`/`on-warn`、`error`/`on-error`、`border-color`。主题只拥有颜色
      角色；装饰与排版从不自写颜色。
@@ -17,7 +17,8 @@
      `font-family`、`line-height`、`indent`、`pad`（留白）。
    - **装饰**（7）：`round`、`input-round`、`border-width`、`border-style`、`focus-width`、
      `shadow-opacity`、`blur`。
-   - **动效**（2，ADR 0076）：`motion-duration`、`motion-easing`——所有效果特质读取的缺省节奏。
+   - **动效**（4，ADR 0076）：`motion-duration`、`motion-easing`——所有效果特质读取的缺省节奏；
+     以及 `frame-fade-duration`、`frame-fade-easing`，槽绑定 frame 的一次性闪动（ADR 0027）。
    派生段十七个：`surface`、`muted-fg`、`wash`、`ring`、`ink`、`gloss`、`shadow-color`、
    `shadow-ink`、`pad-sm`、`pad-md`、五个字号台阶与 `motion-fast`／`motion-slow`。
 2. **留白归排版。** 全面禁用 `margin`。`padding` 是排版特质：文字、按排版壳包裹的图标+文字组合、
@@ -29,8 +30,8 @@
    Markdown，不做 HTML table。
 4. **阴影与模糊是装饰令牌。** `--shadow-ink` 读 `--shadow-opacity`；`.is-glass` 读 `--blur`，弹层遮罩
    取它的 0.6 倍。`--border` 简写保持删除：边框直接拼宽、线型、颜色。
-5. **测试与设置面一致。** `tests/tokens.rs` 数出 29 个基础叶子和 17 个派生名；`type_variants.rs` 读
-   行距令牌；设置表把 29 个叶子分进四组，共 30 个控件（含 `sketch`）。基础叶子喂派生值时，浏览器侧
+5. **测试与设置面一致。** `tests/tokens.rs` 数出 31 个基础叶子和 17 个派生名；`type_variants.rs` 读
+   行距令牌；设置表把 31 个叶子分进四组，共 32 个控件（含 `sketch`）。基础叶子喂派生值时，浏览器侧
    表在区域根上重算对应派生值。
 
 ## 后果

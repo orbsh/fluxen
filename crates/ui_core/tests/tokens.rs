@@ -217,9 +217,10 @@ fn a_semantic_base_is_a_leaf_a_host_can_swap() {
     let option_names: Vec<&str> = base.iter().map(|(n, _)| n.as_str()).collect();
     assert_eq!(
         option_names.len(),
-        29,
-        "the semantic base states twenty-nine settable leaves (thirteen theme colour roles, seven \
-         typography tokens including --bg/--fg, seven decoration tokens, two motion tokens); it has {}: {:?}",
+        31,
+        "the semantic base states thirty-one settable leaves (thirteen theme colour roles, seven \
+         typography tokens including --bg/--fg, seven decoration tokens, four motion tokens: two \
+         shared defaults and two frame mount fade tokens); it has {}: {:?}",
         option_names.len(),
         option_names
     );

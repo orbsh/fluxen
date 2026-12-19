@@ -11,7 +11,7 @@ strength or blur.
 
 ## Decision
 
-1. **Four blocks in the semantic base** (twenty-nine leaves, all settings):
+1. **Four blocks in the semantic base** (thirty-one leaves, all settings):
    - **Theme** (13 colours): `primary`/`on-primary`, `secondary`/`on-secondary`, `accent`/`on-accent`,
      `disabled`/`on-disabled`, `warn`/`on-warn`, `error`/`on-error`, `border-color`. Theme owns colour
      roles only; decoration and typography never write a colour of their own.
@@ -19,8 +19,9 @@ strength or blur.
      `font-family`, `line-height`, `indent`, `pad` (whitespace).
    - **Decoration** (7): `round`, `input-round`, `border-width`, `border-style`, `focus-width`,
      `shadow-opacity`, `blur`.
-   - **Motion** (2, ADR 0076): `motion-duration`, `motion-easing` — the default timing every effect
-     trait reads.
+   - **Motion** (4, ADR 0076): `motion-duration`, `motion-easing` — the default timing every effect
+     trait reads — plus `frame-fade-duration`, `frame-fade-easing` for the slot-backed frame's
+     one-shot highlight (ADR 0027).
    The derived section holds seventeen tokens (`surface`, `muted-fg`, `wash`, `ring`, `ink`, `gloss`,
    `shadow-color`, `shadow-ink`, `pad-sm`, `pad-md`, the five size steps and `motion-fast`/`motion-slow`).
 2. **Whitespace belongs to typography.** No `margin` anywhere. `padding` is a typography trait:
@@ -36,9 +37,9 @@ strength or blur.
 4. **Shadow and blur are decoration tokens.** `--shadow-ink` uses `--shadow-opacity`; `.is-glass`
    reads `--blur` and the modal backdrop scales it by 0.6. The old `--border` shorthand stays deleted:
    borders compose width, style and colour directly.
-5. **Tests and the settings surface agree.** `tests/tokens.rs` counts 29 base leaves and 17 derived
-   names; `type_variants.rs` reads the line-height token; the settings tables partition the 29 leaves
-   into the four groups and expose 30 controls (including `sketch`). When a base leaf feeds a derived
+5. **Tests and the settings surface agree.** `tests/tokens.rs` counts 31 base leaves and 17 derived
+   names; `type_variants.rs` reads the line-height token; the settings tables partition the 31 leaves
+   into the four groups and expose 32 controls (including `sketch`). When a base leaf feeds a derived
    token, the browser table recomputes that derived token on the region root.
 
 ## Consequences

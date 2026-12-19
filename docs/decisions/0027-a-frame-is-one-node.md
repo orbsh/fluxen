@@ -36,9 +36,11 @@ now.
 
 3. `attrs` uniformly uses `FrameAttr` (`class`/`selector`/`horizontal`/`grid`), so grid layouts
    that `placeholder` could not support now work the same way.
-4. The fade is now a one-off CSS animation (`core.css`'s `.fade-in-and-out`): the element is
+4. The fade is now a one-off CSS animation (`core.css`'s `.is-fade-in-and-out`): the element is
    rebuilt with the slot value and the animation replays itself, with no JS having to find the
-   id, add a class and remove it again.
+   id, add a class and remove it again. Its timing and easing are the semantic tokens
+   `--frame-fade-duration` (600ms) and `--frame-fade-easing` (ease), exposed in hosts' settings
+   surfaces; `--frame-fade-duration: 0ms` turns the flash off, and reduced motion stops it.
 
 ## Migration
 

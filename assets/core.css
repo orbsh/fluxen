@@ -130,7 +130,7 @@
              decoration   shape, edge, shadow and blur; colours always come from theme/typography
              motion       timing: the standard duration and easing every effect trait reads
 
-           All twenty-nine leaves are settings; `--bg`/`--fg` are a light-dark pair by default
+           All thirty-one leaves are settings; `--bg`/`--fg` are a light-dark pair by default
            and are replaced as single values when a settings member is given. */
 
         /* ---- Theme: colour roles ---------------------------------------------- */
@@ -183,12 +183,17 @@
         --blur: 10px;
 
         /* ---- Motion: timing --------------------------------------------------- */
-        /* Duration and easing for effects, not a component's own face. A host swaps these two
-           leaves and every motion trait's default timing follows; one effect can still override
-           its own `--<effect>-duration` / `--<effect>-easing` on a class. Reduced motion stays a
-           media query, never a token — the OS preference cannot be overridden by a theme. */
+        /* Duration and easing for effects, not a component's own face. A host swaps the two
+           `motion-*` leaves and every motion trait's default timing follows; one effect can
+           still override its own `--<effect>-duration` / `--<effect>-easing` on a class.
+           `frame-fade-*` belong to the slot-backed frame's data area (ADR 0027): the one-shot
+           highlight it replays when the slot rebuilds it, 600ms ease by default. Setting
+           `--frame-fade-duration: 0ms` turns that flash off. Reduced motion stays a media
+           query, never a token — the OS preference cannot be overridden by a theme. */
         --motion-duration: 180ms;
         --motion-easing: ease;
+        --frame-fade-duration: 600ms;
+        --frame-fade-easing: ease;
     }
 
     :root {
@@ -1982,10 +1987,14 @@
     .is-fade-in-and-out {
         & > * {
             animation-name: fadeInThenOut;
-            animation-duration: 0.6s;
+            animation-duration: var(--frame-fade-duration);
             animation-iteration-count: 1;
             animation-fill-mode: forwards;
-            transition-timing-function: ease;
+            animation-timing-function: var(--frame-fade-easing);
+
+            @media (prefers-reduced-motion: reduce) {
+                animation: none;
+            }
         }
     }
 }
