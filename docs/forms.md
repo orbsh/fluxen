@@ -85,6 +85,8 @@ and prints the message. `reset: clear` writes the node's own empty (`null` / `[]
 
 **Label-bearing controls compose their label as nodes (ADR 0077).** `upload`, `button` and `link` take `children`; when present (non-empty) the nodes are rendered inside the clickable element — the `upload-choose` button, the `<button>`, the `<a>`. The string channel (`placeholder` on `upload`, `source` on `button`/`link`) remains the fallback when `children` is absent or empty. Icon plus text is a small composition, not a new attribute: `children: [{type: text, source: {default: "↑"}}, {type: text, source: {default: "Upload"}}]`, optionally inside a `frame` with `flex ac gap`. For a dynamic label, put a `frame` with `source` in `children`; `upload.source` stays the file record value and is never a tree. The label is a fragment of the control, not a content area (ADR 0077; `docs/data-areas.md`).
 
+**An input carries inline content inside its box (ADR 0082).** `input` takes `children`; when non-empty the nodes render inside the field's box, before the editable element — a tag row (autocomplete picks landed as removable chips), a prefix glyph. The value channel is untouched: `source`/`tag` still hold the typed value and children never enter packing or `reset`. A runtime tag list is a slot-bound `tiles`/`frame` child; removing a tag is the page's composition — a chip's × is a small `loom` (`id` + `sink`, `submit: [button]`) around a `button`, sending `Outflow {dest, id, data: {}}` so the producer rewrites the slot. `24.compose.yaml` and `28.input-tags.yaml` show the menu and the chips.
+
 ## Several behaviours, one control
 
 A text box that pops suggestions while you type and submits on Enter or a button is one component in most

@@ -1,0 +1,85 @@
+# Input children (ADR 0082): nodes drawn inside the field's box, before the editable element —
+# tags/chips, a prefix glyph. They are content, not the field's value: `source`/`tag` still own the
+# value, and packing / `reset` never touch the children.
+#
+# Each chip is an ordinary node; its × is a small `loom` (id + sink) around a `button`, so a press
+# uplinks `Outflow {dest: tags.remove, id, data: {}}` and the producer answers by rewriting the
+# list the chips came from. The menu is a `panel place: anchor` with `shown`: the popup body
+# paints its own surface (ADR 0082), so the list covers what is behind it instead of letting the
+# page show through — the text under the menu is there to see it. The last frame opens the menu by
+# writing its `shown` slot.
+# Prerequisites: send 00.main.yaml first.
+- action: append
+  slot: chat
+  data:
+    type: frame
+    attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap]}
+    children:
+    - type: text
+      source: {default: "标签输入框 — children 在盒内、键入区之前；菜单浮层盖住后面的文字。"}
+    - type: loom
+      attrs: {submit: [change]}
+      sink: {dest: tags.pick}
+      children:
+      - type: panel
+        attrs: {place: anchor, direction: D, dismiss: true}
+        shown: {slot: tags.menu, scope: remote}
+        children:
+        - type: input
+          tag: q
+          placeholder: {default: 输入以搜索…}
+          children:
+          - type: frame
+            attrs:
+              horizontal: true
+              class: [flex, ac, gap-sm]
+            children:
+            - type: frame
+              attrs:
+                horizontal: true
+                class: [flex, ac, gap-sm, is-card, round, pad-x-sm, pad-y-sm, text-sm]
+              children:
+              - type: text
+                source: {default: rust}
+              - type: loom
+                id: rm-rust
+                sink: {dest: tags.remove}
+                attrs: {submit: [button]}
+                children:
+                - type: button
+                  children:
+                  - type: text
+                    source: {default: "×"}
+            - type: frame
+              attrs:
+                horizontal: true
+                class: [flex, ac, gap-sm, is-card, round, pad-x-sm, pad-y-sm, text-sm]
+              children:
+              - type: text
+                source: {default: wasm}
+              - type: loom
+                id: rm-wasm
+                sink: {dest: tags.remove}
+                attrs: {submit: [button]}
+                children:
+                - type: button
+                  children:
+                  - type: text
+                    source: {default: "×"}
+        - type: frame
+          attrs: {class: [pad-x-sm, pad-y-sm]}
+          children:
+          - type: picker
+            tag: pick
+            kind: {type: text, candidates: [rust, wasm, acc]}
+            source: {default: ""}
+    - type: text
+      source: {default: "这段字在菜单浮层下面：浮层画的是 surface + 圆角 + 阴影，不透明。"}
+    - type: text
+      attrs: {class: [muted, text-sm]}
+      source: {default: "点 × 上行 tags.remove（id 是 chip 的名字）；点选项上行 tags.pick。"}
+- action: set
+  slot: tags.menu
+  data:
+    type: text
+    source: {default: open}

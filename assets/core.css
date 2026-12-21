@@ -845,6 +845,47 @@
         }
     }
 
+    /* A field's box when the node carries `children` (ADR 0082): inline content (tags, chips, a
+       prefix glyph) stands before the editable element inside one box. The box takes the paint the
+       text-input element rule gives a plain field, the editable element inside drops its own edge,
+       and `:focus-within` carries the focus border a bare input shows on itself. */
+    :where(.input-box) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        padding: 0.2em 0.5em;
+        font-size: 1rem;
+        color: var(--fg);
+        background-color: var(--bg);
+        border: var(--border-width) var(--border-style) var(--border-color);
+        border-radius: var(--input-round);
+        font-family: Helvetica, Arial, sans-serif;
+
+        &:focus-within {
+            border: var(--border-width) solid var(--disabled);
+        }
+
+        & > input,
+        & > textarea,
+        & > .stepper > input {
+            flex: 1 1 6ch;
+            min-width: 6ch;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            outline: none;
+            background-color: transparent;
+            color: inherit;
+            font: inherit;
+        }
+
+        & > textarea {
+            resize: vertical;
+        }
+    }
+
     /* A labelled switch (ADR 0050 §three): the two words flank the control, off first — the order
        the `labels` array itself carries. The word that is not current is dimmed by an inline style
        (it tracks the value), so nothing here decides which one is lit. */
@@ -1319,7 +1360,18 @@
             position: fixed;
             inset: auto;
             position-area: bottom span-right;
+            align-items: flex-start;
             min-width: anchor-size(width);
+            max-height: 100%;
+            overflow: auto;
+            overscroll-behavior: contain;
+            background-color: var(--surface);
+            border-radius: var(--round);
+            box-shadow: 0 4px 12px var(--shadow-ink);
+        }
+
+        & > .body > * {
+            max-width: 100%;
         }
 
         &[data-dir="u"] > .body {
@@ -2384,6 +2436,7 @@
     }
 
     [data-sketch="true"] .rough-host > input,
+    [data-sketch="true"] .rough-host > .input-box,
     [data-sketch="true"] .rough-host > textarea,
     [data-sketch="true"] .rough-host > select {
         flex: 1 1 auto;
@@ -2494,6 +2547,7 @@
 
 
     [data-sketch="true"] .rough-host[data-rough="ready"] > input,
+    [data-sketch="true"] .rough-host[data-rough="ready"] > .input-box,
     [data-sketch="true"] .rough-host[data-rough="ready"] > textarea,
     [data-sketch="true"] .rough-host[data-rough="ready"] > select {
         border-color: transparent;

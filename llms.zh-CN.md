@@ -209,7 +209,7 @@ children:
 - loom 上的 `source: {slot: draft}` 用值平面的对象槽填字段（由 `scope: local` sink 或 `vals` 写入），每次一层：字段读自己 `tag` 下的条目，嵌套 loom 读自己 `tag` 下的子对象。它只填值，不填结构（`children` 保持帧里的静态形状）；缺失的条目保留字段默认值；不回写任何槽。服务端记录以节点形式从列表/数据平面到达，不走这个槽。
 - `upload` 字段上传期间会把每个外层 loom 标为 busy：提交被拒绝，按钮渲染为禁用，直到这一批结束或失败。
 
-**`input`** —— 一个字段（`id`、`tag`、`attrs: {class, selector}`、`source`、`placeholder`（Source）、`kind`、`multiline`、`emit`）；未知键被拒绝。`kind` 默认 `text`：`text` / `password` 保持字符串，`number` 解析成数字（空或非数字打包 `null`，绝不为 `0`；渲染 `−`/`+` 步进器，点击立即写入，空框从零开始），`bool` 是复选框打包 `true`/`false`，`multiline: true` 渲染 textarea（Enter 提交，Shift+Enter 换行）。`button`/`submit` 只作为原始 input 元素类型存在——提交 loom 请用 `button` 节点。空值打包：number → `null`，bool → `false`，text/password → `""`。显示跟随 `source` 和 loom reset；`change` 提交的 `emit` 默认 `{debounce: 250}`。
+**`input`** —— 一个字段（`id`、`tag`、`attrs: {class, selector}`、`source`、`placeholder`（Source）、`kind`、`multiline`、`emit`、`children`）；未知键被拒绝。`kind` 默认 `text`：`text` / `password` 保持字符串，`number` 解析成数字（空或非数字打包 `null`，绝不为 `0`；渲染 `−`/`+` 步进器，点击立即写入，空框从零开始），`bool` 是复选框打包 `true`/`false`，`multiline: true` 渲染 textarea（Enter 提交，Shift+Enter 换行）。`button`/`submit` 只作为原始 input 元素类型存在——提交 loom 请用 `button` 节点。空值打包：number → `null`，bool → `false`，text/password → `""`。显示跟随 `source` 和 loom reset；`change` 提交的 `emit` 默认 `{debounce: 250}`。`children` 在字段盒内、可编辑元素之前画内联内容（ADR 0082）——标签/chip 行（自动补全选中的值作为可删除标签落进来）、前缀图标；它是内容不是值（`source`/`tag` 持有值，打包与 `reset` 不碰 children）。动态标签列表是绑定槽的 `tiles`/`frame` 子节点；chip 的 × 是 `button` 外面套一个小 `loom`（`id` + `sink`、`submit: [button]`），上行 `Outflow {dest, id, data: {}}`，生产者据此回写槽。
 
 **`picker`** —— 一个节点，多种控件，由 `kind` 选择：
 

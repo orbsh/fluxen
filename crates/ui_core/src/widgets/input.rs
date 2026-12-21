@@ -1,4 +1,5 @@
 use crate::Ctx;
+use crate::ctx::render_children;
 use crate::hooks::{enter_pressed, field_changed, locked, use_common_css, value_of};
 use crate::rough;
 use accrete::{AccreteOps, Input, InputKind};
@@ -7,6 +8,23 @@ use leptos::html::*;
 use leptos::prelude::*;
 use serde_json::Value;
 use wasm_bindgen::JsCast;
+
+/// ADR 0082: the field's box holds its inline `children` and the editable element. The box carries
+/// the node's own classes (`input`, `is-shadow`, `flex`, the page's `attrs.class`); the editable
+/// element inside is `.input-inner`, drawn without its own edge by core.css.
+fn field_box(
+    ctx: &Ctx,
+    box_css: &str,
+    children: Option<&[accrete::Accrete]>,
+    el: AnyView,
+) -> AnyView {
+    let mut kids = match children {
+        Some(nodes) => render_children(ctx, nodes),
+        None => Vec::new(),
+    };
+    kids.push(el);
+    div().class(box_css).child(kids).into_any()
+}
 
 fn default_option_jskind(v: &Option<InputKind>) -> Value {
     v.as_ref()
@@ -196,6 +214,23 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     use_common_css(&mut css, &accrete);
     let css = css.join(" ");
 
+    // ADR 0082: non-empty children draw inside the field's box, before the editable element. The
+    // box is the wrapper then, so the editable element inside drops its own edge (`.input-inner`)
+    // and the page's classes move to the box — one control, one border. A switch (`bool`) has no
+    // field box of its own: its content sits before the checkbox instead.
+    let children = accrete.children.clone().filter(|nodes| !nodes.is_empty());
+    let boxed = children.is_some() && !is_bool;
+    let el_css = if boxed {
+        "input-inner".to_owned()
+    } else {
+        css.clone()
+    };
+    let box_css = if boxed {
+        format!("{css} input-box")
+    } else {
+        css.clone()
+    };
+
     // One declaration for both halves: the same `kind` picks the element and parses what is typed into it.
     let kind = accrete.kind.clone();
 
@@ -320,7 +355,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
             v => v.as_str().unwrap_or("").to_string(),
         };
         let base = textarea()
-            .class(css.as_str())
+            .class(el_css.as_str())
             .attr("disabled", is_locked)
             .node_ref(node_area)
             .child(text)
@@ -333,7 +368,12 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
             Some(ph) => base.placeholder(ph).into_any(),
             None => base.into_any(),
         };
-        return rough::field_host(&ctx, seed_of(&accrete), false, el);
+        let content = if boxed {
+            field_box(&ctx, &box_css, children.as_deref(), el)
+        } else {
+            el
+        };
+        return rough::field_host(&ctx, seed_of(&accrete), false, content);
     }
 
     let value = move || draft.get();
@@ -342,7 +382,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     // An input states a form, not a domain (ADR 0050): the element type is the whole of it, and an
     // interval belongs to the picker that takes one by dragging.
     let base = input()
-        .class(css.as_str())
+        .class(el_css.as_str())
         .r#type(ty)
         .attr("disabled", is_locked)
         .node_ref(node_el)
@@ -375,9 +415,25 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
             ))
             .child(el)
             .child(step_button("+", 1.0, slot, field, tag.clone(), ctx.clone()));
-        return rough::field_host(&ctx, seed_of(&accrete), false, stepper.into_any());
+        let stepper = stepper.into_any();
+        let content = if boxed {
+            field_box(&ctx, &box_css, children.as_deref(), stepper)
+        } else {
+            stepper
+        };
+        return rough::field_host(&ctx, seed_of(&accrete), false, content);
     }
-    rough::field_host(&ctx, seed_of(&accrete), is_switch, el)
+    let content = if boxed {
+        field_box(&ctx, &box_css, children.as_deref(), el)
+    } else if let Some(nodes) = children.as_deref() {
+        // A switch has no field box of its own: its content sits before the checkbox.
+        let mut parts = render_children(&ctx, nodes);
+        parts.push(el);
+        parts.into_iter().collect_view().into_any()
+    } else {
+        el
+    };
+    rough::field_host(&ctx, seed_of(&accrete), is_switch, content)
 }
 
 #[cfg(test)]

@@ -73,6 +73,8 @@
 
 **带标签的控件用节点组合标签（ADR 0077）。** `upload`、`button`、`link` 接受 `children`；存在且非空时节点渲染进可点击元素——`upload-choose` 按钮、`<button>`、`<a>`。字符串通道（`upload` 的 `placeholder`，`button`/`link` 的 `source`）在 `children` 缺席或为空时作为回退。图标加文字就是一次小组合，不是新属性：`children: [{type: text, source: {default: "↑"}}, {type: text, source: {default: "上传"}}]`，也可以放在带 `flex ac gap` 的 `frame` 里。需要动态标签时，在 `children` 里放一个带 `source` 的 `frame`；`upload.source` 仍是文件记录值，永远不是树。标签是控件的一个片段，不是内容区域（ADR 0077；`docs/data-areas.md`）。
 
+**输入框在自己的盒内携带内联内容（ADR 0082）。** `input` 接受 `children`；存在且非空时，节点渲染在字段盒内、可编辑元素之前——一行标签（自动补全选中的值作为可删除的 chip 落进来）、前缀图标。值通道不变：`source`/`tag` 仍持有键入的值，children 永不进入打包或 `reset`。运行时的标签列表是绑定槽的 `tiles`/`frame` 子节点；删除一个标签是页面的组合——chip 的 × 是 `button` 外面套一个小 `loom`（`id` + `sink`、`submit: [button]`），发出 `Outflow {dest, id, data: {}}`，生产者据此回写槽。`24.compose.yaml` 与 `28.input-tags.yaml` 演示菜单与 chips。
+
 有两件事 loom 做不到，而且两件都是明摆着的、不是藏起来的：
 
 **一个 loom 一个出口。** 一个 loom 一个 `sink`、一个 `id`，而帧里是 `{id, data}`，没有「为什么」。所以「实时送到候选端点、提交送到发送端点」就是两个 loom——不是一个 loom 挂两个目的地。当两次发送无法区分时，组合等于替远端的生产者去猜。

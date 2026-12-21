@@ -8,7 +8,7 @@
     clippy::panic_in_result_fn
 )]
 
-use accrete::{Button, Input, Link, Upload};
+use accrete::{Accrete, Button, Input, Link, Upload};
 use serde_json::json;
 
 #[test]
@@ -66,4 +66,34 @@ fn label_controls_carry_children_and_omit_the_absent_field() {
             .unwrap()
             .contains("children")
     );
+}
+
+/// ADR 0082: an input carries inline content inside its box; the field is `deny_unknown_fields`, so
+/// the wire shape is the only way in, and an absent `children` stays off the wire.
+#[test]
+fn an_input_carries_inline_children_and_omits_the_absent_field() {
+    let tree = json!([{"type": "text", "source": {"default": "tag"}}]);
+    let input: Input = serde_json::from_value(json!({"children": tree})).unwrap();
+    assert_eq!(input.children.as_ref().map(Vec::len), Some(1));
+    assert!(
+        !serde_json::to_string(&Input::default())
+            .unwrap()
+            .contains("children")
+    );
+}
+
+/// ADR 0082: the dead `children` field on `Picker` is gone — a picker frame that still carries one
+/// is refused instead of being decoded and drawn as nothing.
+#[test]
+fn a_picker_no_longer_takes_children() {
+    for wire in [
+        json!({"type": "picker", "children": []}),
+        json!({"type": "picker", "children": [{"type": "text", "source": {"default": "x"}}]}),
+    ] {
+        let err = serde_json::from_value::<Accrete>(wire).unwrap_err();
+        assert!(
+            err.to_string().contains("unknown field `children`"),
+            "{err}"
+        );
+    }
 }

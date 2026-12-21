@@ -1258,6 +1258,12 @@ pub struct Input {
     /// Timing, not addressing: `source`/`tag` say where the value lives, this says when it is heard.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emit: Option<Emit>,
+    /// Inline content drawn inside the field's box, before the editable element (ADR 0082): tags,
+    /// chips, a prefix glyph. Content, not the value — `source`/`tag` still own the value and
+    /// children take no part in packing or reset. A tag list that arrives at runtime is a
+    /// slot-bound `tiles` or `frame` child.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub children: Option<Vec<Accrete>>,
 }
 
 impl Input {
@@ -1366,8 +1372,6 @@ pub struct Picker {
     /// Second value: the option rows (list plane).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<Source>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub children: Option<Vec<Accrete>>,
 }
 
 /// An entry: a group of named data fields, as one item of a list — each field a child node whose

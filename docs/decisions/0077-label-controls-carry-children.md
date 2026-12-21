@@ -56,7 +56,8 @@ record or ignored. The label is **content**, not a value.
   (verified: children text `↗link with children`, `↑button with children`, `⇪upload with children`,
   computed gap `7px` at 20px font).
 - `picker` needs no change: its option rows are already nodes (`row_views`/`pill_views` render the
-  chosen row and the folded face). `picker kind: bool` labels remain strings; `input` stays string-only.
+  chosen row and the folded face). `picker kind: bool` labels remain strings. `input` has no label
+  channel: its `children` is inline content inside the field box (ADR 0082), not a label.
 - The term map: content containers (area/ownership) vs label-bearing controls (composed label). The
   renderer's "container" vocabulary in `docs/data-areas.md` keeps its current scope; no doc renames
   frame/tiles/tree.

@@ -40,7 +40,7 @@
             emit: {debounce: 250}
             placeholder: {default: 搜索}
           - type: frame
-            attrs: {class: [box, is-border, round, is-shadow, pad-x-sm, pad-y-sm]}
+            attrs: {class: [pad-x-sm, pad-y-sm]}
             children:
             - type: picker
               tag: pick
