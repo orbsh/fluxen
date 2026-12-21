@@ -175,7 +175,7 @@ cargo run -p stage -- serve --trunk 8281 --dist crates/ui_leptos/dist   # overri
 ```
 
 The UI's WS host defaults to the page origin, so no `?token`-style config is
-needed. Receivers auto-detect per frame (first byte: `[` = JSON array, `0x06` = `acc`
+needed. Receivers auto-detect per frame (first byte: `[` = JSON array, `0x07` = `acc`
 frame), so the gateway can mix encodings freely; `?codec=json`
 only pins what the UI itself *sends* (user events) — handy for reading them
 in devtools. Default send format is `acc`.

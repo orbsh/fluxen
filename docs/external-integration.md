@@ -88,7 +88,7 @@ directions pass through one seam: everything below is `ui-core` plus the transpo
    socket is therefore never on the render path — Leptos does the scheduling.
 3. **Decode.** An `Effect` on that queue drains the batch and decodes each frame with
    `ActiveCodec::decode_auto::<Vec<Content<Accrete>>>`. The first byte picks the format — `[` = JSON
-   array, `0x06` = `acc` version byte — regardless of the codec the page pinned for its uplink, so a
+   array, `0x07` = `acc` version byte — regardless of the codec the page pinned for its uplink, so a
    host may switch formats mid-stream. A frame that does not decode is logged and dropped; it is
    never half-applied.
 4. **Apply.** The action list applies in order, and each action writes exactly one signal:
