@@ -90,7 +90,7 @@ the action means is looked at.
 - **Wire.** The action header's kind widened from 3 bits to 4 (ids 0..7 were all in use) and the
   presence flags moved above them; the batch's parameter maps travel as one struct array
   (`acc::Records`: field names once, then a value list per row — rows naming different fields are
-  refused). `acc::VERSION` is 5 (the vocabulary map tag of acc v0.3.0). See ADR 0080.
+  refused). `acc::VERSION` is 6 (acc v0.4.0: schema tag 0 + compact schema grammar and the shifted generic value tags). See ADR 0080.
 - **Typed records evaluated, not adopted.** `acc::TypedRecords` would drop the per-cell type tag:
   for the 87-row two-string-field batch it is 2 388 B against `Records`' 2 516 B (128 B, ~5 %).
   The row types would have to be inferred from the values (op template `params` carry names, not

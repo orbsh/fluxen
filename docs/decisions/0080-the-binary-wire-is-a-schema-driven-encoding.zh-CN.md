@@ -1,6 +1,6 @@
 # 0080 — 二进制线上格式是 schema 驱动的私有编码；文本形态是 JSON
 
-状态：**Accepted**（2026-12-19）。2026-12-19 落地：格式 `acc`，crate `crates/acc`。格式现在是独立项目（`github.com/orbsh/acc`，acc ADR-0001）；fluxen 自 2026-12-21 从该仓库钉 `acc` 和 `acc_derive`（acc v0.3.0，wire `VERSION` 5），仓内 `crates/acc` 副本已删除。
+状态：**Accepted**（2026-12-19）。2026-12-19 落地：格式 `acc`，crate `crates/acc`。格式现在是独立项目（`github.com/orbsh/acc`，acc ADR-0001）；fluxen 自 2026-12-21 从该仓库钉 `acc` 和 `acc_derive`（acc v0.4.0，wire `VERSION` 6），仓内 `crates/acc` 副本已删除。
 
 ## 背景
 
@@ -26,9 +26,9 @@ postcard 对真实类型做过探针，不改类型模型就用不了：00.main 
 - **nV 与 nTLV，一次说清。** nV（id + 值，无 T 无 L）只在 schema 固定字段类型、且值能定界时可行——靠类型本身定界（定宽标量、varint 整数），或靠值自带的前缀定界（字符串的长度、数组的个数）；nV 的「无 L」指的是没有帧级的长度，不是没有任何长度前缀。读方面对运行期类型时（开放 map、OKM 的动态段），T + L 必须保留：不知道某类型的读者仍要能跳过它的字节。
 - **小型枚举值不做位打包。** 小枚举字段（变体数 ≤4 的都只要 2 位）在 43 个示例帧里总共出现 50 次；打包整个语料最多省 37 B，代价是 bit 游标和难读的 hex。值保持字节对齐，只有每个对象的头字节做打包。
 - **通用值层的 per-frame 键串表：记录，不作要求。** 00.radar 实测：动态键出现 399 次、唯一键 29 个；内联名字 2 012 B，每帧一张表（29 个键 228 B）加 1 字节引用约 627 B——该帧省约 1.4 KB。以后可以在值层里加，不碰 schema 驱动的部分。
-- **实现形态。** serde 表达不了位置字段和 presence bitmap——卡住 postcard 的那些 serde 特性（内部标签、untagged、flatten、Value）正是一个 serde 编解码器要穿过的路径。所以二进制编解码由 `acc_derive` 生成（`#[derive(AccWire)]`：Encode/Decode/Fields/Schema，和 serde derive 同一份声明）；JSON 继续走 serde。自 2026-12-21 起格式在独立仓库（`github.com/orbsh/acc`，acc ADR-0001）；fluxen 从该仓库钉 `acc` 和 `acc_derive`，`content` 手写它的九个动作；帧头版本字节为 `0x05`（v5：词表键 map tag `TAG_MAP_VOCAB`；v4：`stamp` 的 data 做成 struct array `Records`；v3：`stamp` 动作、kind 扩到 4 位；v2：带类型的 `SetData`；v1 是 `0x01`）；`stage vocab` 导出词表，`stage decode` 把 `.acc` 帧转回 JSON。
-- **调试有两个查看器、只有一份解码器。** JSON 继续是可读形态，`decode_auto` 逐帧自适应，所以把 mount 翻成 `codec: 'json'` 是快捷查看器；`stage decode` 把 hex/base64 帧离线转成 JSON 动作数组。浏览器里则是 `extensions/devtools/` 的 Chrome DevTools 面板，它留在 fluxen，因为它解的是 fluxen 的闭合词表（`Vec<Content<Accrete>>`、`Outflow`，acc ADR-0005）：hook 按类型记录文本帧与二进制帧，解码器检查唯一的版本字节（`0x05`），然后依次尝试下行动作列表根与上行 Outflow 根，用的是同一份 Rust 编解码器编成的 wasm（`acc_decoder.wasm`，`acc` 从其仓库钉版本）。不需要魔数，也不需要词表文件——wasm 本身就是带类型的解码器。acc 自描述层（通用值、`TypedRecords`）的通用解码器在 acc 仓库的 `crates/acc-wasm`。第二份 JS 实现是 ADR 0040 在 boot 上已经否决过的漂移风险。
-- **版本。** 帧头携带格式版本字节；词表 id 只追加；旧解码器遇到未知版本大声拒绝（闭合词表纪律，绝不跳过）。加字段会改变变体的位置布局，所以也走版本升级；JSON 仍是兼容形态。v2 改了 `set` 载荷编码（带类型的 `SetData`）；v3 加了 `stamp` 动作、动作 kind 扩到 4 位（3 位 id 0..7 全占满）；v4 把 `stamp` 的参数行写成 struct array（`Records`——字段名一次，行是值列表）；v5 加了词表键 map tag（`TAG_MAP_VOCAB`，acc ADR-0003）。旧缓存/set 帧会被新解码器拒绝，必须重新物化。
+- **实现形态。** serde 表达不了位置字段和 presence bitmap——卡住 postcard 的那些 serde 特性（内部标签、untagged、flatten、Value）正是一个 serde 编解码器要穿过的路径。所以二进制编解码由 `acc_derive` 生成（`#[derive(AccWire)]`：Encode/Decode/Fields/Schema，和 serde derive 同一份声明）；JSON 继续走 serde。自 2026-12-21 起格式在独立仓库（`github.com/orbsh/acc`，acc ADR-0001）；fluxen 从该仓库钉 `acc` 和 `acc_derive`，`content` 手写它的九个动作；帧头版本字节为 `0x06`（v6：schema tag 0 加自己的紧凑语法，通用值 tag 顺移一位；v5：词表键 map tag `TAG_MAP_VOCAB`；v4：`stamp` 的 data 做成 struct array `Records`；v3：`stamp` 动作、kind 扩到 4 位；v2：带类型的 `SetData`；v1 是 `0x01`）；`stage vocab` 导出词表，`stage decode` 把 `.acc` 帧转回 JSON。
+- **调试有两个查看器、只有一份解码器。** JSON 继续是可读形态，`decode_auto` 逐帧自适应，所以把 mount 翻成 `codec: 'json'` 是快捷查看器；`stage decode` 把 hex/base64 帧离线转成 JSON 动作数组。浏览器里则是 `extensions/devtools/` 的 Chrome DevTools 面板，它留在 fluxen，因为它解的是 fluxen 的闭合词表（`Vec<Content<Accrete>>`、`Outflow`，acc ADR-0005）：hook 按类型记录文本帧与二进制帧，解码器检查唯一的版本字节（`0x06`），然后依次尝试下行动作列表根与上行 Outflow 根，用的是同一份 Rust 编解码器编成的 wasm（`acc_decoder.wasm`，`acc` 从其仓库钉版本）。不需要魔数，也不需要词表文件——wasm 本身就是带类型的解码器。acc 自描述层（通用值、`TypedRecords`）的通用解码器在 acc 仓库的 `crates/acc-wasm`。第二份 JS 实现是 ADR 0040 在 boot 上已经否决过的漂移风险。
+- **版本。** 帧头携带格式版本字节；词表 id 只追加；旧解码器遇到未知版本大声拒绝（闭合词表纪律，绝不跳过）。加字段会改变变体的位置布局，所以也走版本升级；JSON 仍是兼容形态。v2 改了 `set` 载荷编码（带类型的 `SetData`）；v3 加了 `stamp` 动作、动作 kind 扩到 4 位（3 位 id 0..7 全占满）；v4 把 `stamp` 的参数行写成 struct array（`Records`——字段名一次，行是值列表）；v5 加了词表键 map tag（`TAG_MAP_VOCAB`，acc ADR-0003）；v6 把 schema tag 放到值 tag 空间最前（0）并给它自己的紧凑 schema 语法，通用值 tag 顺移一位（acc ADR-0006）。旧缓存/set 帧会被新解码器拒绝，必须重新物化。
 
 ## 后果
 

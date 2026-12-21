@@ -135,7 +135,7 @@ fn set_payloads_use_the_typed_node_encoding_not_value_maps() {
         }),
     ];
     let bytes = ActiveCodec::Acc.encode(&frame).unwrap();
-    assert_eq!(bytes.first(), Some(&5), "the acc version byte");
+    assert_eq!(bytes.first(), Some(&6), "the acc version byte");
     for name in [
         "children", "source", "default", "scope", "type", "id", "attrs",
     ] {

@@ -14,8 +14,8 @@ const hex = (s) => Uint8Array.from(Buffer.from(s, "hex"));
 // A three-action downlink frame (create frame + append row + patch row), printed by
 // `stage toacc` in fluxen/core: the same golden bytes reflux pins in tests/test_acc.py.
 const DOWNLINK_FRAME = hex(
-  "050300000002019008060268690304726f777301200202723101900806036f6e651604726f7773027231" +
-    "1a2f6368696c6472656e2f302f736f757263652f64656661756c7401060121",
+  "060300000002019008070268690304726f777301200202723101900807036f6e651604726f7773027231" +
+    "1a2f6368696c6472656e2f302f736f757263652f64656661756c7401070121",
 );
 const DOWNLINK_VALUE = [
   {
@@ -42,7 +42,7 @@ const DOWNLINK_VALUE = [
   },
 ];
 
-const UPLINK_FRAME = hex("05010268690137090101610302");
+const UPLINK_FRAME = hex("060102686901370a0101610402");
 const UPLINK_VALUE = { dest: "hi", id: "7", data: { a: 1 } };
 
 {
@@ -73,8 +73,8 @@ const UPLINK_VALUE = { dest: "hi", id: "7", data: { a: 1 } };
 }
 {
   // The value layer (what addon modules exchange) decodes the same bytes the JS module decoders read.
-  // `encode_value_bytes` for {"a": 1} is map(1) = tag 9, count 1, key len 1 "a", int tag 3 zigzag 2.
-  const r = dec.decodeValue(Uint8Array.from([0x09, 0x01, 0x01, 0x61, 0x03, 0x02]));
+  // `encode_value_bytes` for {"a": 1} is map(1) = tag 10, count 1, key len 1 "a", int tag 4 zigzag 2.
+  const r = dec.decodeValue(Uint8Array.from([0x0a, 0x01, 0x01, 0x61, 0x04, 0x02]));
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(r.value, { a: 1 });
   assert.equal(dec.decodeValue(Uint8Array.from([0xff])).ok, false);
