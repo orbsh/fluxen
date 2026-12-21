@@ -24,7 +24,33 @@ pub fn exported() -> Value {
     let mut doc = serde_json::to_value(schemars::schema_for!(accrete::Accrete))
         .expect("a schema is JSON by construction");
     normalise(&mut doc);
+    sort_keys(&mut doc);
     doc
+}
+
+/// Object keys in ascending order, recursively. `serde_json`'s maps stop being sorted as soon as
+/// any crate in the build graph enables its `preserve_order` feature — `acc` does, for its ordered
+/// maps — so the export sorts its own: the snapshot's consumers build their field order from this
+/// document, and a feature flag in a dependency must not rewrite every generated class.
+fn sort_keys(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            let mut entries: Vec<(String, Value)> = std::mem::take(map).into_iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(&b.0));
+            let mut sorted = Map::new();
+            for (key, mut inner) in entries {
+                sort_keys(&mut inner);
+                sorted.insert(key, inner);
+            }
+            *map = sorted;
+        }
+        Value::Array(items) => {
+            for item in items {
+                sort_keys(item);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Move every `$ref`-less arm's body into `$defs`, named after its tag.
@@ -123,5 +149,32 @@ mod tests {
             "the tag belongs to the arm, not the body"
         );
         assert_ne!(input["required"], serde_json::json!(["type"]));
+    }
+
+    /// The snapshot's contract is a document with no object-key order of its own (see the module
+    /// comment): a dependency enabling `serde_json/preserve_order` (acc does) must not leak into
+    /// `stage schema`, or every downstream regeneration flips its field order.
+    #[test]
+    fn every_object_in_the_export_has_sorted_keys() {
+        fn check(value: &serde_json::Value, path: &str) {
+            match value {
+                serde_json::Value::Object(map) => {
+                    let keys: Vec<&String> = map.keys().collect();
+                    let mut sorted = keys.clone();
+                    sorted.sort();
+                    assert_eq!(keys, sorted, "keys out of order at {path}");
+                    for (key, inner) in map {
+                        check(inner, &format!("{path}/{key}"));
+                    }
+                }
+                serde_json::Value::Array(items) => {
+                    for (i, item) in items.iter().enumerate() {
+                        check(item, &format!("{path}/{i}"));
+                    }
+                }
+                _ => {}
+            }
+        }
+        check(&exported(), "$");
     }
 }
