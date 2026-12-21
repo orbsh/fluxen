@@ -91,3 +91,10 @@ the action means is looked at.
   presence flags moved above them; the batch's parameter maps travel as one struct array
   (`acc::Records`: field names once, then a value list per row — rows naming different fields are
   refused). `acc::VERSION` is 5 (the vocabulary map tag of acc v0.3.0). See ADR 0080.
+- **Typed records evaluated, not adopted.** `acc::TypedRecords` would drop the per-cell type tag:
+  for the 87-row two-string-field batch it is 2 388 B against `Records`' 2 516 B (128 B, ~5 %).
+  The row types would have to be inferred from the values (op template `params` carry names, not
+  types; a mixed column degrades to `dynamic` and saves nothing while growing the schema header),
+  and the bytes are not compatible with `Records`, so it would cost a wire version bump for a
+  rounding error on most batches. The rows stay `Records` until a format change is needed anyway
+  or template parameters declare types and the schema becomes a declaration.
