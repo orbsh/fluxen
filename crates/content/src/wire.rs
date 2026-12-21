@@ -10,8 +10,10 @@ use crate::{
     AppendOp, Content, Influx, InfluxTmpl, MoveOp, Outflow, PatchKind, PatchOp, RemoveOp, SetData,
     SetOp, StampOp,
 };
-use acc::{Decode, Encode, Error, FieldDesc, Reader, Schema, TypeDesc, VariantDesc, Writer};
-use serde_json::Value;
+use acc::{
+    Decode, Encode, Error, FieldDesc, Reader, Records, Schema, TypeDesc, VariantDesc, Writer,
+};
+use serde_json::{Map, Value};
 
 const KIND_CREATE: u8 = 0;
 const KIND_TMPL: u8 = 1;
@@ -104,16 +106,70 @@ impl Decode for InfluxTmpl {
 impl Encode for StampOp {
     fn encode(&self, w: &mut Writer) -> Result<(), Error> {
         self.name.encode(w)?;
-        self.data.encode(w)
+        stamp_records(self)?.encode(w)
     }
 }
 
 impl Decode for StampOp {
     fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
         let name = String::decode(r)?;
-        let data = Vec::<serde_json::Map<String, Value>>::decode(r)?;
-        Ok(StampOp { name, data })
+        let records = Records::decode(r)?;
+        Ok(StampOp {
+            data: stamp_rows(&name, records)?,
+            name,
+        })
     }
+}
+
+/// A stamp's parameter maps as one struct array: the field names once (from the first row — a
+/// `serde_json::Map` is ordered, so the order is the same on both sides), then one value list per
+/// row in that order. Refused unless every row names the same fields: a batch instantiates one
+/// template, so its rows are one parameter struct; fields that differ are not a batch.
+fn stamp_records(stamp: &StampOp) -> Result<Records, Error> {
+    let Some(first) = stamp.data.first() else {
+        return Ok(Records::default());
+    };
+    let keys: Vec<String> = first.keys().cloned().collect();
+    for (i, row) in stamp.data.iter().enumerate() {
+        if row.len() != keys.len() || keys.iter().any(|k| !row.contains_key(k)) {
+            return Err(Error::Value(format!(
+                "stamp {:?}: data[{i}] does not name the same fields as data[0] ({keys:?}) — a batch is one parameter struct",
+                stamp.name
+            )));
+        }
+    }
+    let rows = stamp
+        .data
+        .iter()
+        .map(|row| keys.iter().map(|k| row[k].clone()).collect())
+        .collect();
+    Ok(Records { keys, rows })
+}
+
+/// The struct array back to parameter maps, each row keyed in the header's field order. A cell
+/// count that does not match the header, or a repeated field name, is refused.
+fn stamp_rows(name: &str, records: Records) -> Result<Vec<Map<String, Value>>, Error> {
+    let Records { keys, rows } = records;
+    let mut out = Vec::with_capacity(rows.len());
+    for (i, cells) in rows.into_iter().enumerate() {
+        if cells.len() != keys.len() {
+            return Err(Error::Value(format!(
+                "stamp {name:?}: data[{i}] has {} cells, the header names {} fields",
+                cells.len(),
+                keys.len()
+            )));
+        }
+        let mut map = Map::new();
+        for (k, v) in keys.iter().zip(cells) {
+            if map.insert(k.clone(), v).is_some() {
+                return Err(Error::Value(format!(
+                    "stamp {name:?}: the header repeats the field {k:?}"
+                )));
+            }
+        }
+        out.push(map);
+    }
+    Ok(out)
 }
 
 const SET_NONE: u8 = 0;
@@ -386,10 +442,7 @@ impl Schema for Content<()> {
                 },
                 VariantDesc {
                     name: "stamp",
-                    fields: &[
-                        req("name", "String"),
-                        req("data", "Vec<Map<String, Value>>"),
-                    ],
+                    fields: &[req("name", "String"), req("data", "Records")],
                     payloads: &[],
                 },
                 VariantDesc {

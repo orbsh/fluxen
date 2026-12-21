@@ -14,7 +14,7 @@ const hex = (s) => Uint8Array.from(Buffer.from(s, "hex"));
 // A three-action downlink frame (create frame + append row + patch row), printed by
 // `stage toacc` in fluxen/core: the same golden bytes reflux pins in tests/test_acc.py.
 const DOWNLINK_FRAME = hex(
-  "030300000002019008060268690304726f777301200202723101900806036f6e651604726f7773027231" +
+  "040300000002019008060268690304726f777301200202723101900806036f6e651604726f7773027231" +
     "1a2f6368696c6472656e2f302f736f757263652f64656661756c7401060121",
 );
 const DOWNLINK_VALUE = [
@@ -42,7 +42,7 @@ const DOWNLINK_VALUE = [
   },
 ];
 
-const UPLINK_FRAME = hex("03010268690137090101610302");
+const UPLINK_FRAME = hex("04010268690137090101610302");
 const UPLINK_VALUE = { dest: "hi", id: "7", data: { a: 1 } };
 
 {

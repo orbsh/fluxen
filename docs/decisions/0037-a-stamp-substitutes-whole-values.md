@@ -88,4 +88,6 @@ the action means is looked at.
   expansion consulting semantics. The action list is the one shape the wire already takes as a
   list of entries, so the batch lives there.
 - **Wire.** The action header's kind widened from 3 bits to 4 (ids 0..7 were all in use) and the
-  presence flags moved above them; `acc::VERSION` is 3. See ADR 0080.
+  presence flags moved above them; the batch's parameter maps travel as one struct array
+  (`acc::Records`: field names once, then a value list per row — rows naming different fields are
+  refused). `acc::VERSION` is 4. See ADR 0080.

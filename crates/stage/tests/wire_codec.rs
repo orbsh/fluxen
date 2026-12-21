@@ -135,7 +135,7 @@ fn set_payloads_use_the_typed_node_encoding_not_value_maps() {
         }),
     ];
     let bytes = ActiveCodec::Acc.encode(&frame).unwrap();
-    assert_eq!(bytes.first(), Some(&3), "the acc version byte");
+    assert_eq!(bytes.first(), Some(&4), "the acc version byte");
     for name in [
         "children", "source", "default", "scope", "type", "id", "attrs",
     ] {
@@ -252,6 +252,50 @@ fn a_stamp_action_carries_its_parameters_one_or_many_and_roundtrips() {
         )])
         .unwrap();
     assert_eq!(stamp[1], 0x08, "stamp is kind 8, no flags");
+    // The batch is one struct array: the field names sit in the header once, each row is a bare
+    // value list (v3 repeated the names on every row's map).
+    let batch = ActiveCodec::Acc
+        .encode(&[content::Content::<accrete::Accrete>::Stamp(
+            content::StampOp {
+                name: "p".into(),
+                data: vec![
+                    serde_json::json!({"slot": "a", "amount": "1"})
+                        .as_object()
+                        .unwrap()
+                        .clone(),
+                    serde_json::json!({"slot": "b", "amount": "2"})
+                        .as_object()
+                        .unwrap()
+                        .clone(),
+                ],
+            },
+        )])
+        .unwrap();
+    for key in [b"slot".as_slice(), b"amount".as_slice()] {
+        assert_eq!(
+            batch.windows(key.len()).filter(|w| *w == key).count(),
+            1,
+            "the field name {:?} is written once for the whole batch",
+            String::from_utf8_lossy(key)
+        );
+    }
+    // Rows that do not name the same fields are not a batch and do not encode.
+    let ragged = ActiveCodec::Acc.encode(&[content::Content::<accrete::Accrete>::Stamp(
+        content::StampOp {
+            name: "price".into(),
+            data: vec![
+                serde_json::json!({"slot": "a", "price": "1"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                serde_json::json!({"slot": "b"})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            ],
+        },
+    )]);
+    assert!(ragged.is_err(), "a ragged batch is refused at encode");
 }
 
 #[test]

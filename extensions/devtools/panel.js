@@ -4,7 +4,7 @@
 import { AUTO, createDecoder } from "./decoder.js";
 
 // The acc wire version byte (crates/acc VERSION): every framed binary message starts with it.
-const ACC_VERSION = 3;
+const ACC_VERSION = 4;
 
 // Follow DevTools' appearance (chrome.devtools.panels.themeName is "default" or "dark").
 // Plain-tab smoke tests fall back to the OS preference.
