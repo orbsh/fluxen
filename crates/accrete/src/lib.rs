@@ -6,7 +6,7 @@ pub mod classify;
 use classify::Classify;
 #[cfg(feature = "ops")]
 pub mod template;
-use accrete_macro::AccWire;
+use acc_derive::AccWire;
 #[cfg(any(feature = "ops", feature = "classify"))]
 use accrete_macro::AccreteOps;
 #[cfg(any(feature = "ops", feature = "classify"))]

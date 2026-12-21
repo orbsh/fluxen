@@ -90,4 +90,4 @@ the action means is looked at.
 - **Wire.** The action header's kind widened from 3 bits to 4 (ids 0..7 were all in use) and the
   presence flags moved above them; the batch's parameter maps travel as one struct array
   (`acc::Records`: field names once, then a value list per row — rows naming different fields are
-  refused). `acc::VERSION` is 4. See ADR 0080.
+  refused). `acc::VERSION` is 5 (the vocabulary map tag of acc v0.3.0). See ADR 0080.

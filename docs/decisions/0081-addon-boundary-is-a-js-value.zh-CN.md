@@ -4,7 +4,7 @@
 
 ## 背景
 
-ADR 0080 把通用值层从 CBOR 换成 `acc` 后，addon 宿主用 `acc::encode_value_bytes` 编码载荷、把 `Uint8Array` 交给模块；每个 JS 模块自带一份 `acc.js`（`assets/modules/{g2chart,diagram,editor,splatviewer}/acc.js`），两个 Rust/wasm 模块（`forcegraph`、`3dbrowser`）用 `crates/acc` 解码。上行同样：模块要先 `acc` 编码 `{code, lang}` 或 `{}`，再调 `host.send(event, bytes)`。
+ADR 0080 把通用值层从 CBOR 换成 `acc` 后，addon 宿主用 `acc::encode_value_bytes` 编码载荷、把 `Uint8Array` 交给模块；每个 JS 模块自带一份 `acc.js`（`assets/modules/{g2chart,diagram,editor,splatviewer}/acc.js`），两个 Rust/wasm 模块（`forcegraph`、`3dbrowser`）用 `acc` crate（现从独立仓库钉版本）解码。上行同样：模块要先 `acc` 编码 `{code, lang}` 或 `{}`，再调 `host.send(event, bytes)`。
 
 这等于在每个模块里再实现一遍线上格式——正是用户在 Python 编码器和 DevTools 解码器上否决过的漂移风险，也违反 ADR 0080「复用 Rust 编码器」那条规则。四份相同的 JS 副本会各自腐烂，每个模块作者还得懂值层标签才能读一个 chart spec。
 
@@ -18,7 +18,7 @@ ADR 0080 把通用值层从 CBOR 换成 `acc` 后，addon 宿主用 `acc::encode
 ## 后果
 
 - 每次跨越边界多一次 JSON 往返（mount + 每行 delta，以及每次 `host.send`）。载荷是小的 chart spec / 图 delta，代价有界，替代了同一条路上完整的 acc 编解码。整数字段经 JSON 文本仍是整数，`weight: 5` 进 `f32` 的行为与本地 JSON 路径一致。
-- 模块保持独立（没有跨模块类型），但不再拥有编解码器：格式只有一份实现（`crates/acc`），浏览器侧需要解码时只有一份 wasm 解码器。
+- 模块保持独立（没有跨模块类型），但不再拥有编解码器：格式只有一份实现（`acc`，不再在 fluxen 内重复），浏览器侧需要解码时只有一份 wasm 解码器。
 - 两个 Rust wasm 模块的契约导出名不变（`mount/update/apply/...`），但数据参数从 `&[u8]` 改成 `JsValue`；glue 用 wasm-bindgen 0.2.129 重新生成。
 - ADR 0059 的上行句子（「`host.send(event, bytes)`；宿主解码 CBOR」）被取代：现在是 `host.send(event, value)`，宿主里没有 codec。
 

@@ -43,4 +43,4 @@ data:
 - **一个注册动作、两种 body。** 两种模板都由 `tmpl` 注册，按 body 的标签区分：body 带 `type` 是节点树（节点表，`accrete::template`），body 带 `action` 是 op 模板（op 表，`ui_core::op_tmpl`）。两边的 `params` ↔ 洞都是一对一。op body 的校验是把每个洞临时换成空字符串再解析成一条动作（`Content<Accrete>`），所以洞填的是字符串能站的位置（`slot`、节点的 `source.default`、patch 的值），整块节点或行留在 body 里写全。
 - **运行期规则。** op 表与节点表一样按连接保存；注册按帧内顺序生效（同一帧里早先的 `tmpl` 对后面的 `stamp` 可见）；嵌套有上限（`MAX_STAMP_DEPTH = 16`）；被拒的实例（名字未注册、拿节点模板当动作用、缺参数、替换后不再是动作）warn 后跳过那一条，帧里其余照常应用。`data: []` 展开成零条动作。
 - **为什么不在节点表里做节点批。** 让 `stamp` 节点展开成多个节点，展开就得依赖 stamp 站的位置（容器的 `children` 要 splice、`set` 载荷要从节点变成行……）——每个节点位置一条规则，也就是展开要查语义。动作列表本来就是线上唯一以条目列表形式存在的形状，批就放在那里。
-- **线上。** 动作头的 kind 从 3 位扩到 4 位（0..7 八个 id 已占满），presence 标志上移；批的参数 map 走一个 struct array（`acc::Records`：字段名一次，然后每行一个值列表——行与行字段不一致被拒收）。`acc::VERSION` 为 4。见 ADR 0080。
+- **线上。** 动作头的 kind 从 3 位扩到 4 位（0..7 八个 id 已占满），presence 标志上移；批的参数 map 走一个 struct array（`acc::Records`：字段名一次，然后每行一个值列表——行与行字段不一致被拒收）。`acc::VERSION` 为 5（acc v0.3.0 的词表 map tag）。见 ADR 0080。

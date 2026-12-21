@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
 members = [
-  "crates/acc",
   "crates/accrete",
   "crates/stage",
   "crates/accrete_macro",
@@ -17,7 +16,8 @@ members = [
 
 [workspace.dependencies]
 anyhow = "1.0.102"
-acc = { path = "crates/acc", version = "^0.7.5" }
+acc = { git = "https://github.com/orbsh/acc", branch = "main" }
+acc_derive = { git = "https://github.com/orbsh/acc", branch = "main" }
 accrete = { path = "crates/accrete", version = "^0.7.5" }
 content = { path = "crates/content", version = "^0.7.5" }
 ui-core = { path = "crates/ui_core", version = "^0.7.5" }

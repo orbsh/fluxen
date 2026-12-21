@@ -6,12 +6,7 @@ as JSON, while `?codec=json` text frames stay readable as before.
 
 ## Why this lives in fluxen
 
-The extension is not a second decoder: `decoder/` is a small Rust crate that depends on the
-workspace's `acc`, `accrete` and `content` crates and is compiled to `acc_decoder.wasm` (ADR 0080:
-"a browser-side decoder reuses the same Rust codec compiled to wasm — a second JS implementation
-of the format is the drift risk"). Keeping the extension in this repository means the wasm is
-rebuilt from the same code the renderer and `stage` use, and a wire change cannot leave the
-DevTools view on an old format.
+The extension is a Fluxen protocol inspector, not a generic acc viewer: its decoder is typed by fluxen's closed vocabulary (`Vec<Content<Accrete>>`, `Outflow`), its summary columns read `action`/`dest`, and it skips `?codec=json` text frames. `decoder/` is a small Rust crate that depends on the `acc` crate from its own repository (`~/world/acc`, pinned by git; acc ADR-0005) plus fluxen's `accrete` and `content`, and is compiled to `acc_decoder.wasm` (ADR 0080: "a browser-side decoder reuses the same Rust codec compiled to wasm — a second JS implementation of the format is the drift risk"). The generic decoder for acc's self-describing layers (value bytes, typed record batches) lives in acc's `crates/acc-wasm` instead; a viewer that cannot decode fluxen's declared frames belongs there, not here.
 
 The wasm ABI is hand-rolled (no wasm-bindgen): `alloc`, `release`, `decode(ptr, len, mode)` and
 `decode_value(ptr, len)`; the reply is length-prefixed JSON `{ok, value}` / `{ok, error}`.
@@ -35,7 +30,7 @@ The wasm ABI is hand-rolled (no wasm-bindgen): `alloc`, `release`, `decode(ptr, 
 ## Build and load
 
 ```
-./extensions/devtools/build.sh          # only after changing fluxen's acc/content/accrete crates
+./extensions/devtools/build.sh          # after changing the pinned acc or fluxen's content/accrete crates
 node extensions/devtools/test/decoder.test.mjs
 ```
 
@@ -46,16 +41,16 @@ before the panel opens are already in the per-tab buffer (last 400).
 ## How a frame is decoded
 
 - Text frame: `JSON.parse`; shown as a tree when it parses, as raw text otherwise.
-- Binary frame: byte 0 is the acc version byte (`0x04`). Anything else is reported as "not an acc
+- Binary frame: byte 0 is the acc version byte (`0x05`). Anything else is reported as "not an acc
   frame" with the first byte and a hex preview — there is no magic number to sniff.
-- A binary frame that starts with `0x04` is decoded in AUTO mode: the action-list root first,
+- A binary frame that starts with `0x05` is decoded in AUTO mode: the action-list root first,
   then the uplink `Outflow` root (the panel knows the expected root by direction, and AUTO also
   copes with a directionless capture). The decoded JSON has the same shape as `stage decode`.
 - `acc` itself carries no field names or schema; the wasm carries the schema, because it is the
   typed Rust decoder. There is no vocab file to ship or refresh.
 
 The hook observes every WebSocket on the inspected tab (not just fluxen's `/channel`) and every
-`fetch` whose body looks like a frame (binary first byte `0x04` for acc, or JSON that parses to an
+`fetch` whose body looks like a frame (binary first byte `0x05` for acc, or JSON that parses to an
 action list / `Outflow {dest, …}`); HTML/JS/CSS and boot config are skipped. This is how the
 static/HTTP deployment decodes too: its GET frame blobs are text JSON action lists, and its POST
 uplinks are acc binary requests with acc binary action-list responses — the panel marks them

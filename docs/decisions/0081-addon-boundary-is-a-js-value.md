@@ -8,7 +8,7 @@ already superseded by 0059.
 After ADR 0080 the generic value layer moved from CBOR to `acc`. The addon host therefore encoded
 each payload with `acc::encode_value_bytes` and handed the module a `Uint8Array`; every JS module
 carried a copy of `acc.js` (`assets/modules/{g2chart,diagram,editor,splatviewer}/acc.js`) and the
-two Rust/wasm modules (`forcegraph`, `3dbrowser`) decoded with `crates/acc`. Uplink worked the same
+two Rust/wasm modules (`forcegraph`, `3dbrowser`) decoded with the `acc` crate (now pinned from its own repository). Uplink worked the same
 way: the module had to `acc`-encode `{code, lang}` or `{}` before `host.send(event, bytes)`.
 
 That is a second implementation of the wire format inside every module — the drift risk the user
@@ -42,7 +42,7 @@ author has to know presence-free value-layer tags to read a chart spec.
   same path. Integer fields stay integers (JSON text is the bridge), so `weight: 5` into `f32`
   keeps working as on the native JSON path.
 - Modules stay independent (no cross-module type) and no longer own a codec: the format has one
-  implementation (`crates/acc`) and one decoder (wasm, if ever needed in the browser).
+  implementation (`acc`, no longer duplicated in fluxen) and one decoder (wasm, if ever needed in the browser).
 - The Rust wasm modules keep their existing wasm-bindgen contract names (`mount/update/apply/...`)
   but take `JsValue` for data instead of `&[u8]`; glue regenerated with wasm-bindgen 0.2.129.
 - ADR 0059's uplink sentence ("`host.send(event, bytes)`; the host decodes the CBOR") is superseded:
