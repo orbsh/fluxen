@@ -1,14 +1,14 @@
 //! The `acc` wire codec for the action list and the uplink outflow (ADR 0080).
 //!
 //! The action list is the one hand-written schema-driven type: a leading byte carries the
-//! action kind in its low 3 bits and the payload's optional-field presence bits above it (the
+//! action kind in its low 4 bits and the payload's optional-field presence bits above it (the
 //! same packing the `Accrete` node header uses), followed by the payload fields in declaration
 //! order. Every declared value carries no type byte; a variable value carries its own length
 //! or count prefix.
 
 use crate::{
     AppendOp, Content, Influx, InfluxTmpl, MoveOp, Outflow, PatchKind, PatchOp, RemoveOp, SetData,
-    SetOp,
+    SetOp, StampOp,
 };
 use acc::{Decode, Encode, Error, FieldDesc, Reader, Schema, TypeDesc, VariantDesc, Writer};
 use serde_json::Value;
@@ -21,6 +21,7 @@ const KIND_REMOVE: u8 = 4;
 const KIND_MOVE: u8 = 5;
 const KIND_PATCH: u8 = 6;
 const KIND_EMPTY: u8 = 7;
+const KIND_STAMP: u8 = 8;
 
 impl Encode for PatchKind {
     fn encode(&self, w: &mut Writer) -> Result<(), Error> {
@@ -97,6 +98,21 @@ impl Decode for InfluxTmpl {
         let params = Vec::<String>::decode(r)?;
         let data = Value::decode(r)?;
         Ok(InfluxTmpl { name, params, data })
+    }
+}
+
+impl Encode for StampOp {
+    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
+        self.name.encode(w)?;
+        self.data.encode(w)
+    }
+}
+
+impl Decode for StampOp {
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        let name = String::decode(r)?;
+        let data = Vec::<serde_json::Map<String, Value>>::decode(r)?;
+        Ok(StampOp { name, data })
     }
 }
 
@@ -251,14 +267,18 @@ impl<T: Encode> Encode for Content<T> {
                 w.put_u8(KIND_TMPL);
                 tmpl.encode(w)
             }
+            Content::Stamp(stamp) => {
+                w.put_u8(KIND_STAMP);
+                stamp.encode(w)
+            }
             Content::Set(set) => {
-                w.put_u8(KIND_SET | (set_shape(set) << 3));
+                w.put_u8(KIND_SET | (set_shape(set) << 4));
                 set.slot.encode(w)?;
                 encode_set_data(w, &set.data)
             }
             Content::Append(append) => {
                 let bits = u64::from(append.position != 0);
-                w.put_u8(KIND_APPEND | ((bits as u8) << 3));
+                w.put_u8(KIND_APPEND | ((bits as u8) << 4));
                 append.slot.encode(w)?;
                 if append.position != 0 {
                     append.position.encode(w)?;
@@ -275,7 +295,7 @@ impl<T: Encode> Encode for Content<T> {
             }
             Content::Patch(patch) => {
                 let bits = u64::from(patch.id.is_some());
-                w.put_u8(KIND_PATCH | ((bits as u8) << 3));
+                w.put_u8(KIND_PATCH | ((bits as u8) << 4));
                 patch.slot.encode(w)?;
                 if let Some(id) = &patch.id {
                     id.encode(w)?;
@@ -295,13 +315,14 @@ impl<T: Encode> Encode for Content<T> {
 impl<T: Decode> Decode for Content<T> {
     fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
         let head = r.get_u8()?;
-        let kind = head & 0x07;
-        let bits = (head >> 3) as u64;
+        let kind = head & 0x0f;
+        let bits = (head >> 4) as u64;
         match kind {
             KIND_CREATE => Ok(Content::Create(Influx::<T>::decode(r)?)),
             KIND_TMPL => Ok(Content::Tmpl(InfluxTmpl::decode(r)?)),
+            KIND_STAMP => Ok(Content::Stamp(StampOp::decode(r)?)),
             KIND_SET => {
-                let shape = head >> 3;
+                let shape = head >> 4;
                 let slot = String::decode(r)?;
                 let data = decode_set_data(r, shape)?;
                 Ok(Content::Set(SetOp { slot, data }))
@@ -360,6 +381,14 @@ impl Schema for Content<()> {
                         req("name", "String"),
                         req("params", "Vec<String>"),
                         req("data", "Value"),
+                    ],
+                    payloads: &[],
+                },
+                VariantDesc {
+                    name: "stamp",
+                    fields: &[
+                        req("name", "String"),
+                        req("data", "Vec<Map<String, Value>>"),
                     ],
                     payloads: &[],
                 },

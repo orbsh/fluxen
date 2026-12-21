@@ -59,6 +59,7 @@ fn test_ctx() -> Ctx {
         loom: None,
         hooks: Hooks::default(),
         tmpl: Default::default(),
+        op_tmpl: Default::default(),
         pending: RwSignal::new(HashMap::new()),
     }
 }

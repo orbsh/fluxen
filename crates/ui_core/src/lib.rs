@@ -34,6 +34,7 @@ pub mod dom;
 pub mod gesture;
 pub mod hooks;
 pub mod hover;
+pub mod op_tmpl;
 pub mod render;
 pub mod rough;
 pub(crate) mod top_layer;

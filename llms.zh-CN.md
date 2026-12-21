@@ -20,7 +20,8 @@
 | `remove` | `slot`、`id` | 按 `id` 删掉一行 |
 | `move` | `slot`、`id`、`position` | 在不重建该行的前提下调整它在列表中的位置；`position` 在把该行抽走后计算 |
 | `patch` | `slot`、`id?`、`path`、`op`、`value` | 用 JSON Pointer（RFC 6901）修改一个值；`op`：`replace`（默认）或 `append`（字符串拼接 / 数组追加）；`slot: ""` 指向布局根，`id` 指向该列表行，否则指向命名数据槽；`path` 使用 serde 的 wire 字段名 |
-| `tmpl` | `name`、`params?`、`data` | 注册 stamp 定义；`data` 里的 `"$name"` 值在 `create`/`set`/`append` 时整体替换 |
+| `tmpl` | `name`、`params?`、`data` | 注册模板；body 带 `type` 是节点树（由 `stamp` 节点实例化），带 `action` 是 op 模板（由 `stamp` 动作实例化）；`data` 里的 `"$name"` 值整体替换 |
+| `stamp` | `name`、`data`（一份参数 map 或 map 数组） | 在动作列表的当前位置实例化注册的 op 模板：一份 map → 一条动作，数组 → 一批，按线上顺序 splice |
 | `empty` | — | 空操作 |
 
 经验规则：
@@ -174,7 +175,7 @@ items:                   # 行模板：每个 attrs.selector 一个，外加一�
 
 **`payload`** —— `{type: payload, value: <any>}`；给 addon 的数据专用信封，不渲染 DOM。
 
-**`stamp`** —— `{type: stamp, name, data}`，实例化由 `tmpl` 动作注册的定义。
+**`stamp`** —— `{type: stamp, name, data}`，实例化由 `tmpl` 动作注册的节点树定义（帧级 `stamp` 动作对 op 模板做同一件事）。
 
 ### 表单
 

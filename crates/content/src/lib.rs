@@ -8,7 +8,7 @@ mod wire;
 pub use wire::wire_vocab;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct Outflow {
@@ -28,6 +28,12 @@ pub enum Content<T> {
 
     #[serde(rename = "tmpl")]
     Tmpl(InfluxTmpl),
+
+    /// Instantiate an op template in the action list (ADR 0037, amended 2026-12-21): `data` is
+    /// one parameter map (one action) or a list of them (a batch, spliced in wire order at this
+    /// position). The definition is an action registered by `tmpl`.
+    #[serde(rename = "stamp")]
+    Stamp(StampOp),
 
     #[serde(rename = "set")]
     Set(SetOp<T>),
@@ -253,11 +259,23 @@ pub struct PatchOp {
     pub value: Value,
 }
 
-/// Registration of a stamp definition (ADR 0037). `data` is the node tree itself — a
-/// definition used to be a JSON *string* with `{{key}}` holes; that form is refused
-/// (see `accrete::template::Templates::register`), because a value with a quote in it
-/// used to break the body and nothing about the text could be checked at registration.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+/// One frame-level template instance: the `name` of a template registered by `tmpl` whose body
+/// is an action, and its parameters — one map for one action, a list of maps for a batch
+/// (`one_or_many`, the same shape `append`'s `data` uses: `{…}` and `[{…}]` are the same thing).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StampOp {
+    pub name: String,
+    #[serde(deserialize_with = "one_or_many", serialize_with = "many_as_one")]
+    pub data: Vec<Map<String, Value>>,
+}
+
+/// Registration of a template definition (ADR 0037). For a node template `data` is the node
+/// tree itself; for an op template it is one action with the same whole-value `$name` holes —
+/// the two are told apart by the body's tag (`type` vs `action`). A definition used to be a
+/// JSON *string* with `{{key}}` holes; that form is refused (see
+/// `accrete::template::Templates::register`), because a value with a quote in it used to break
+/// the body and nothing about the text could be checked at registration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct InfluxTmpl {
     pub name: String,
     /// The names the definition takes: every `$name` in `data` is one of these, and

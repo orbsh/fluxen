@@ -146,6 +146,21 @@ fn skeleton(v: &Value) -> Option<Value> {
     }
 }
 
+/// The `$name` holes written in a JSON tree, deduplicated in order of appearance (ADR 0037).
+///
+/// Shared with the op-level template table (`content::tmpl`): both instantiation sites use the same
+/// hole syntax and the same whole-value rule, so the walk lives here once.
+pub fn holes(value: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    collect(value, &mut out);
+    out
+}
+
+/// Substitute every whole-value `$name` hole in `value` from `data` (a missing name is an error).
+pub fn substitute(value: &mut Value, data: &Map<String, Value>) -> Result<(), String> {
+    fill(value, data)
+}
+
 /// The holes on the tree, deduplicated in order of appearance.
 fn collect(v: &Value, out: &mut Vec<String>) {
     match v {

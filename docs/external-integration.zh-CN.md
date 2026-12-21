@@ -35,7 +35,7 @@ crate 里，因为它是调试**工具**而不是示例。核心不依赖这两�
 
 ## 2. 线上格式
 
-下行，一帧**就是**动作列表——`create` / `set` / `append` / `move` / `remove` / `patch` / `tmpl` / `empty`
+下行，一帧**就是**动作列表——`create` / `set` / `append` / `move` / `remove` / `patch` / `tmpl` / `stamp` / `empty`
 八个动作按序组成的数组；整槽写由 `set` 的三种载荷形态承担（ADR 0067）。渲染器这一侧没有信封（ADR 0021 决策 6）：`content` 只剩动作与
 `Outflow`；宿主只有在「帧不止一类」时才需要信封——prism 有（`connected`、`init.error`、
 `echo.result`），`stage` 与 reflux 各只有一个动词，所以都没有。
@@ -73,13 +73,14 @@ crate 里，因为它是调试**工具**而不是示例。核心不依赖这两�
    是语义，队列把它守住。socket 因此在渲染路径之外，调度归 Leptos。
 3. **解码。** 该队列上一个 `Effect` 取走整批，逐帧调
    `ActiveCodec::decode_auto::<Vec<Content<Accrete>>>`：首字节定格式——`[` 是 JSON 数组，
-   `0x02` 是 `acc` 版本字节——与页面为上行为钉住的编码无关，所以宿主可以在同一路数据里换格式。
+   `0x03` 是 `acc` 版本字节——与页面为上行为钉住的编码无关，所以宿主可以在同一路数据里换格式。
    解不出的帧记日志后丢弃，绝不半应用。
 4. **应用。** 动作列表按序应用，每个动作只写一个信号：
 
    | 动作 | 写入 | 细节 |
    |:--|:--|:--|
-   | `tmpl` | stamp 定义表 | `{name, params, data}`：`data` 就是节点树，`"$name"` 这种整值在 `create`/`set`/`append` 时被替换（ADR 0037） |
+   | `tmpl` | 模板表 | `{name, params, data}`：body 带 `type` 是节点树（由 `stamp` 节点实例化），带 `action` 是 op 模板（由 `stamp` 动作实例化）；`"$name"` 整值替换（ADR 0037） |
+   | `stamp` | —（原地展开） | `{name, data}`：一个参数 map 展开成一条动作，map 数组展开成一批，按线上顺序 splice 到当前位置——动作列表直接变长（ADR 0037） |
    | `create` | `ctx.layout` | 根文档；页面的响应式根重画 |
    | `set` | 数据槽 `slot` | 一个具名节点 |
    | `append` | 列表槽 `slot` | 行身份取自 `data.id`；重复 id 拒收；`position` 从尾往内数（0 = 末尾） |

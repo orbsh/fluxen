@@ -40,8 +40,8 @@ Above it nothing knows where bytes come from; below it nothing knows Accrete.
 
 ## 2. The wire
 
-Downstream, a frame **is** the action list — the eight actions (`create` / `set` / `append` /
-`move` / `remove` / `patch` / `tmpl` / `empty`) as an ordered array; `set` carries the whole-slot
+Downstream, a frame **is** the action list — the nine actions (`create` / `set` / `append` /
+`move` / `remove` / `patch` / `tmpl` / `stamp` / `empty`) as an ordered array; `set` carries the whole-slot
 write in three payload shapes of its own (ADR 0067). There is no envelope on this
 side (ADR 0021 decision 6). `content` keeps only the actions and `Outflow`, and a host keeps an
 envelope only when it has more than one kind of frame to categorise — prism does (`connected`,
@@ -88,14 +88,15 @@ directions pass through one seam: everything below is `ui-core` plus the transpo
    socket is therefore never on the render path — Leptos does the scheduling.
 3. **Decode.** An `Effect` on that queue drains the batch and decodes each frame with
    `ActiveCodec::decode_auto::<Vec<Content<Accrete>>>`. The first byte picks the format — `[` = JSON
-   array, `0x02` = `acc` version byte — regardless of the codec the page pinned for its uplink, so a
+   array, `0x03` = `acc` version byte — regardless of the codec the page pinned for its uplink, so a
    host may switch formats mid-stream. A frame that does not decode is logged and dropped; it is
    never half-applied.
 4. **Apply.** The action list applies in order, and each action writes exactly one signal:
 
    | action | writes | detail |
    |:--|:--|:--|
-   | `tmpl` | the stamp table | `{name, params, data}`: `data` is the node tree itself, `"$name"` values are filled in whole at `create`/`set`/`append` (ADR 0037) |
+   | `tmpl` | the template table | `{name, params, data}`: a body with `type` is a node tree (instantiated by a `stamp` node), one with `action` is an op template (instantiated by a `stamp` action); `"$name"` values are filled in whole (ADR 0037) |
+   | `stamp` | — (expands in place) | `{name, data}`: one parameter map expands to one action, a list of maps to a batch spliced in wire order at this position — the action list simply grows (ADR 0037) |
    | `create` | `ctx.layout` | the root document; the page's reactive root re-renders |
    | `set` | data slot `slot` | one named node |
    | `append` | list slot `slot` | row id read from `data.id`; duplicate ids rejected; `position` counts from the tail (0 = end) |

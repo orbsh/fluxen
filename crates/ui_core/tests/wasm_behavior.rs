@@ -55,6 +55,7 @@ fn test_ctx(loom: Option<Arc<LoomState>>) -> Ctx {
         loom,
         hooks: Hooks::default(),
         tmpl: Default::default(),
+        op_tmpl: Default::default(),
         pending: RwSignal::new(HashMap::new()),
     }
 }

@@ -57,3 +57,35 @@ definition form that is not a tree. Quoting would become the substitute layer's 
 would have to know JSON string contexts), every instance would still re-parse the text, and
 registration would still have nothing to validate. That would fix the quoting bug and leave the
 two costs that matter: a definition that cannot be checked, and a parse per instance.
+
+
+## Amendment 2026-12-21 — op-level templates (`stamp` as an action)
+
+The definition side stays what it is; instantiation gains a second site. The node `stamp`
+expands inside a node tree: one parameter map → one node. The frame's action list gets the same
+thing at its own level — a `stamp` **action** `{action: stamp, name, data}` whose `data` is
+`one_or_many` (the same wire shape `append`'s `data` uses): one parameter map expands to one
+action, a list of maps expands to a batch, spliced in wire order at the stamp's position. The
+expansion is syntactic: the expanded entries are actions (`set` / `append` / …), so the array the
+frame already is simply grows — no node position or table is consulted, and nothing about what
+the action means is looked at.
+
+- **One registration action, two body kinds.** `tmpl` registers both, told apart by the body's
+  tag: a body with `type` is a node tree (the node table, `accrete::template`), a body with
+  `action` is an op template (the op table, `ui_core::op_tmpl`). `params` ↔ holes is one-to-one
+  for both. The op body is validated by standing every hole as an empty string and parsing the
+  result as one action (`Content<Accrete>`), so a hole fills a position a string can stand in for
+  (`slot`, a node's `source.default`, a patch value) and a whole node or rows stays written out
+  in the body.
+- **Runtime rules.** The op table is per connection like the node table; registrations apply in
+  frame order (a `tmpl` earlier in the same frame is visible to a later `stamp`); nesting is
+  capped (`MAX_STAMP_DEPTH = 16`); a refused instance (unregistered name, a node template name
+  used as an action, a missing parameter, a body that no longer parses) warns and drops that
+  instance while the rest of the frame applies. `data: []` expands to no action.
+- **Why not a batch of nodes in the node table.** Expanding a `stamp` node to several nodes
+  would make the expansion depend on where the stamp sits (container `children` spliced, a
+  `set` payload turning from a node into rows, and so on) — a rule per node position, i.e. the
+  expansion consulting semantics. The action list is the one shape the wire already takes as a
+  list of entries, so the batch lives there.
+- **Wire.** The action header's kind widened from 3 bits to 4 (ids 0..7 were all in use) and the
+  presence flags moved above them; `acc::VERSION` is 3. See ADR 0080.

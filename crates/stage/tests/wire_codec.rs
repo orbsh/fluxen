@@ -135,7 +135,7 @@ fn set_payloads_use_the_typed_node_encoding_not_value_maps() {
         }),
     ];
     let bytes = ActiveCodec::Acc.encode(&frame).unwrap();
-    assert_eq!(bytes.first(), Some(&2), "the acc version byte");
+    assert_eq!(bytes.first(), Some(&3), "the acc version byte");
     for name in [
         "children", "source", "default", "scope", "type", "id", "attrs",
     ] {
@@ -197,6 +197,61 @@ fn stage_toacc_prints_the_binary_frame_as_hex() {
         .map(|b| format!("{b:02x}"))
         .collect();
     assert_eq!(hex, want);
+}
+
+#[test]
+fn a_stamp_action_carries_its_parameters_one_or_many_and_roundtrips() {
+    let frame: Vec<content::Content<accrete::Accrete>> = serde_json::from_value(serde_json::json!([
+        {
+            "action": "tmpl",
+            "name": "price",
+            "params": ["slot", "price"],
+            "data": {
+                "action": "set",
+                "slot": "$slot",
+                "data": {"type": "text", "source": {"default": "$price"}}
+            }
+        },
+        {"action": "stamp", "name": "price", "data": {"slot": "a", "price": "1"}},
+        {"action": "stamp", "name": "price", "data": [{"slot": "b", "price": "2"}, {"slot": "c", "price": "3"}]}
+    ]))
+    .unwrap();
+    // One map and a one-element list are the same thing (one_or_many): both come back as one param set.
+    let one: Vec<content::Content<accrete::Accrete>> = serde_json::from_value(serde_json::json!([
+        {"action": "stamp", "name": "price", "data": {"slot": "a", "price": "1"}},
+        {"action": "stamp", "name": "price", "data": [{"slot": "a", "price": "1"}]}
+    ]))
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(&one[0]).unwrap(),
+        serde_json::to_value(&one[1]).unwrap()
+    );
+    let bytes = ActiveCodec::Acc.encode(&frame).unwrap();
+    let back: Vec<content::Content<accrete::Accrete>> = ActiveCodec::Acc.decode(&bytes).unwrap();
+    assert_eq!(
+        serde_json::to_value(&back).unwrap(),
+        serde_json::to_value(&frame).unwrap()
+    );
+    // The action header's low four bits are the kind (stamp = 8), flags live above them: a `set`
+    // with a node payload (shape 1) writes kind 2 | 1 << 4 = 0x12 behind the version byte.
+    let set = ActiveCodec::Acc
+        .encode(&[content::Content::<accrete::Accrete>::Set(content::SetOp {
+            slot: "s".into(),
+            data: Some(content::SetData::Node(
+                serde_json::from_value(serde_json::json!({"type": "text"})).unwrap(),
+            )),
+        })])
+        .unwrap();
+    assert_eq!(set[1], 0x12, "kind 2 in the low nibble, shape 1 above it");
+    let stamp = ActiveCodec::Acc
+        .encode(&[content::Content::<accrete::Accrete>::Stamp(
+            content::StampOp {
+                name: "price".into(),
+                data: vec![serde_json::Map::new()],
+            },
+        )])
+        .unwrap();
+    assert_eq!(stamp[1], 0x08, "stamp is kind 8, no flags");
 }
 
 #[test]

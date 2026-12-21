@@ -23,7 +23,8 @@ Every action:
 | `remove` | `slot`, `id` | drop one list row by `id` |
 | `move` | `slot`, `id`, `position` | reorder a row already in the list without rebuilding it; `position` counts on the list with the row lifted out |
 | `patch` | `slot`, `id?`, `path`, `op`, `value` | change one value by JSON Pointer (RFC 6901); `op`: `replace` (default) or `append` (string concat / array push); `slot: ""` targets the layout root, `id` targets that list row, else it targets the named data slot; `path` uses serde wire field names |
-| `tmpl` | `name`, `params?`, `data` | register a stamp definition; `"$name"` values inside `data` are filled whole at `create`/`set`/`append` |
+| `tmpl` | `name`, `params?`, `data` | register a template; a body with `type` is a node tree (instantiated by a `stamp` node), a body with `action` is an op template (instantiated by a `stamp` action); `"$name"` values inside `data` are filled whole |
+| `stamp` | `name`, `data` (one param map or array of maps) | instantiate a registered op template at this position in the action list: one map → one action, a list → a batch spliced in wire order |
 | `empty` | — | no-op |
 
 Rules of thumb:
@@ -193,7 +194,7 @@ incremental deltas; `sink` receives the module's uplink. Children are not drawn.
 
 **`payload`** — `{type: payload, value: <any>}`; data-only envelope for an addon, renders no DOM.
 
-**`stamp`** — `{type: stamp, name, data}` instantiates a definition registered by a `tmpl` action.
+**`stamp`** — `{type: stamp, name, data}` instantiates a node-tree definition registered by a `tmpl` action (the frame-level `stamp` action does the same for an op template).
 
 ### Forms
 

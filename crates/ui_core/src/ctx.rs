@@ -18,6 +18,10 @@ use wasm_bindgen::closure::Closure;
 /// several instances (one per region, docs/why-not-json-render.md §5) whose producers register the same name independently.
 pub type StampTable = std::sync::Arc<RwLock<accrete::template::Templates>>;
 
+/// The op-level twin of `StampTable` (ADR 0037, amended 2026-12-21): definitions whose bodies are
+/// actions, instantiated by a frame-level `stamp` action.
+pub type OpTable = std::sync::Arc<RwLock<crate::op_tmpl::OpTemplates>>;
+
 /// Globally shared state container: owns layout, data, lists, and transport send/receive.
 ///
 /// The named tables follow one rule — **a table is named by what it holds**: `data` holds display
@@ -144,6 +148,9 @@ pub struct Ctx {
     /// Stamps registered by *this* instance's producer (ADR 0037, docs/why-not-json-render.md §5). Cloned handles share one
     /// table, so a subtree's `Ctx` sees what the instance registered and nothing from another instance.
     pub tmpl: StampTable,
+    /// Op templates registered by *this* instance's producer (ADR 0037, amended 2026-12-21):
+    /// bodies are actions, instantiated by a frame-level `stamp` action.
+    pub op_tmpl: OpTable,
     /// Slot values written since the last drain, one entry per name — the newest (ADR 0047 §4). A map
     /// instead of a queue: a host that watches a slot wants its current value, not every intermediate.
     pub pending: RwSignal<HashMap<String, Arc<Accrete>>>,
@@ -227,6 +234,7 @@ impl Ctx {
             loom: None,
             hooks: Hooks::default(),
             tmpl: Arc::new(RwLock::new(accrete::template::Templates::new())),
+            op_tmpl: Arc::new(RwLock::new(crate::op_tmpl::OpTemplates::new())),
             pending: RwSignal::new(HashMap::new()),
         };
 
@@ -645,170 +653,127 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
     // (ADR 0021 decision 6 — the envelope, along with its ev, belongs to the host). `Influx.slot` is a data slot name,
     // a render-internal address unrelated to the shape of the frame.
     for c in actions {
-        match c {
-            Content::Tmpl(x) => {
-                // Registration is validation (ADR 0037): every `$name` in the tree must match params one to one,
-                // and a definition is a tree parsed once. On rejection the definition does not enter the table — the next registration of the same name is still
-                // a clean attempt, not a silent reuse of the previous one.
-                if let Err(e) = ctx
-                    .tmpl
+        dispatch_op(c, ctx, 0);
+    }
+}
+
+/// The most `stamp` actions one op may nest: a template whose body instantiates itself again
+/// would otherwise expand forever.
+const MAX_STAMP_DEPTH: usize = 16;
+
+/// Dispatch one operation. A frame-level `stamp` expands into its instances and dispatches them
+/// in wire order at this position (ADR 0037, amended 2026-12-21): the expansion is syntactic, the
+/// action list simply grows. Every other operation is one match arm.
+fn dispatch_op(c: &Content<Accrete>, ctx: &Ctx, depth: usize) {
+    match c {
+        Content::Stamp(stamp) => {
+            if depth >= MAX_STAMP_DEPTH {
+                tracing::warn!(
+                    "stamp {:?}: expanded deeper than {MAX_STAMP_DEPTH}; dropped",
+                    stamp.name
+                );
+                return;
+            }
+            let expanded = {
+                let defs = ctx
+                    .op_tmpl
+                    .read()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let mut ops = Vec::with_capacity(stamp.data.len());
+                for params in &stamp.data {
+                    match defs.instance(&stamp.name, params) {
+                        Ok(op) => ops.push(op),
+                        Err(e) => tracing::warn!("stamp: {e}"),
+                    }
+                }
+                ops
+            };
+            for op in &expanded {
+                dispatch_op(op, ctx, depth + 1);
+            }
+        }
+        Content::Tmpl(x) => {
+            // Registration is validation (ADR 0037): every `$name` in the tree must match params one to one,
+            // and a definition is a tree parsed once. On rejection the definition does not enter the table — the next registration of the same name is still
+            // a clean attempt, not a silent reuse of the previous one.
+            // A body naming an action is an op template (instantiated by a frame-level `stamp`); a
+            // node tree goes to the node table. The body's tag tells them apart: `action` vs `type`.
+            let params: Vec<&str> = x.params.iter().map(String::as_str).collect();
+            let result = if x.data.get("action").is_some() {
+                ctx.op_tmpl
                     .write()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .register(
-                        &x.name,
-                        &x.params.iter().map(String::as_str).collect::<Vec<_>>(),
-                        &x.data,
-                    )
-                {
-                    tracing::warn!("{e}");
-                }
+                    .register(&x.name, &params, &x.data)
+            } else {
+                ctx.tmpl
+                    .write()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .register(&x.name, &params, &x.data)
+            };
+            if let Err(e) = result {
+                tracing::warn!("{e}");
             }
-            Content::Create(x) => {
-                let mut d = x.data.clone();
-                let env = ctx
-                    .tmpl
-                    .read()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                for w in d.expand(&env) {
-                    tracing::warn!("{w}");
-                }
-                tracing::info!("create: layout set, root = {:.100?}", d);
-                // Writes to signals inside an Effect are always set/untracked; for tracked reads see the comment above
-                ctx.layout.set(d.clone());
-                // The page was rebuilt: a host that holds DOM references wants to know (ADR 0047 §3).
-                if let Some(announce) = &ctx.hooks.create {
-                    announce(&d);
-                }
+        }
+        Content::Create(x) => {
+            let mut d = x.data.clone();
+            let env = ctx
+                .tmpl
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            for w in d.expand(&env) {
+                tracing::warn!("{w}");
             }
-            Content::Set(x) => {
-                // One action, three forms, decided by the shell (ADR 0067): a node → the data
-                // slot, rows → the list slot, nothing at all → the name ends. The closed
-                // `SetData` enum keeps the node tree on the typed `Accrete` encoding.
-                let Some(data) = x.data.as_ref() else {
-                    // Clearing resets the slot handles IN PLACE. Dropping the map entries would
-                    // leave every mounted reader holding a stale signal that never hears the clear
-                    // (a `shown` panel stayed open) and hand the next write a new handle the reader
-                    // cannot see (the panel then never reopened). Empty and never-written are one
-                    // state because the value is the default, not because the handle is gone.
-                    if let Some(slot) = ctx.list.get_untracked().get(&x.slot).copied() {
-                        slot.set(ListState::default());
-                    }
-                    if let Some(slot) = ctx.data.get_untracked().get(&x.slot).copied() {
-                        slot.set(None);
-                    }
-                    if let Some(slot) = ctx.vals.get_untracked().get(&x.slot).copied() {
-                        slot.set(None);
-                    }
-                    continue;
-                };
-                let env = ctx
-                    .tmpl
-                    .read()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if let SetData::Rows(nodes) = data {
-                    let nodes = nodes.clone();
-                    let rows: Vec<std::sync::Arc<Accrete>> = nodes
-                        .into_iter()
-                        .map(|mut d| {
-                            for w in d.expand(&env) {
-                                tracing::warn!("{w}");
-                            }
-                            std::sync::Arc::new(d)
-                        })
-                        .collect();
-                    // Duplicate row ids are refused at the boundary, the same rule `append` follows:
-                    // two rows with one identity would reach the keyed diff and fight over a key.
-                    let mut seen = std::collections::HashSet::with_capacity(rows.len());
-                    let mut duplicate = None;
-                    for row in &rows {
-                        if let Some(id) = row.get_id().clone().filter(|s| !s.is_empty())
-                            && !seen.insert(id.clone())
-                        {
-                            duplicate = Some(id);
-                            break;
+            tracing::info!("create: layout set, root = {:.100?}", d);
+            // Writes to signals inside an Effect are always set/untracked; for tracked reads see the comment above
+            ctx.layout.set(d.clone());
+            // The page was rebuilt: a host that holds DOM references wants to know (ADR 0047 §3).
+            if let Some(announce) = &ctx.hooks.create {
+                announce(&d);
+            }
+        }
+        Content::Set(x) => {
+            // One action, three forms, decided by the shell (ADR 0067): a node → the data
+            // slot, rows → the list slot, nothing at all → the name ends. The closed
+            // `SetData` enum keeps the node tree on the typed `Accrete` encoding.
+            let Some(data) = x.data.as_ref() else {
+                // Clearing resets the slot handles IN PLACE. Dropping the map entries would
+                // leave every mounted reader holding a stale signal that never hears the clear
+                // (a `shown` panel stayed open) and hand the next write a new handle the reader
+                // cannot see (the panel then never reopened). Empty and never-written are one
+                // state because the value is the default, not because the handle is gone.
+                if let Some(slot) = ctx.list.get_untracked().get(&x.slot).copied() {
+                    slot.set(ListState::default());
+                }
+                if let Some(slot) = ctx.data.get_untracked().get(&x.slot).copied() {
+                    slot.set(None);
+                }
+                if let Some(slot) = ctx.vals.get_untracked().get(&x.slot).copied() {
+                    slot.set(None);
+                }
+                return;
+            };
+            let env = ctx
+                .tmpl
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let SetData::Rows(nodes) = data {
+                let nodes = nodes.clone();
+                let rows: Vec<std::sync::Arc<Accrete>> = nodes
+                    .into_iter()
+                    .map(|mut d| {
+                        for w in d.expand(&env) {
+                            tracing::warn!("{w}");
                         }
-                    }
-                    if let Some(id) = duplicate {
-                        tracing::warn!(
-                            "set rejected: slot {:?} would carry two rows with id {:?}",
-                            x.slot,
-                            id
-                        );
-                        continue;
-                    }
-                    if let Some(path) = slots::note_rows(&x.slot, &rows, true) {
-                        tracing::error!(
-                            "slot cycle {} — the rows would render themselves; set dropped",
-                            path.join(" -> ")
-                        );
-                        continue;
-                    }
-                    // A whole-table write takes the area: it is cast without the drawing's rows
-                    // (ADR 0067), so a container meant to hold only the world's rows needs no
-                    // layout trick — write it once and the default never appears.
-                    ctx.slot_for_list(&x.slot).set(ListState {
-                        rows: std::sync::Arc::new(rows),
-                        cast: true,
-                        cast_rows: 0,
-                    });
-                    continue;
-                }
-                let SetData::Node(node) = data else {
-                    unreachable!("SetData has only node and rows");
-                };
-                let mut d = node.clone();
-                for w in d.expand(&env) {
-                    tracing::warn!("{w}");
-                }
-                // One endpoint of a cycle can appear here (the value references some slot); the other endpoint is written elsewhere.
-                // Every write asks once: would this value make rendering loop back to itself.
-                if let Some(path) = slots::note(&x.slot, &d, true) {
-                    tracing::error!(
-                        "slot cycle {} — the value would render itself; dropped",
-                        path.join(" -> ")
-                    );
-                    continue;
-                }
-                // Through `Ctx::set`, the one write that also feeds the host's slots seam
-                // (ADR 0047 §4): a direct slot write here left `pending` empty and the seam dead.
-                ctx.set(&x.slot, d);
-            }
-            Content::Append(x) => {
-                // One write for one row or for a batch: the verb says add, the shape says how many
-                // (ADR 0067). A batch lands contiguously, in wire order, from the same landing spot.
-                let env = ctx
-                    .tmpl
-                    .read()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                let mut rows: Vec<Accrete> = Vec::with_capacity(x.data.len());
-                for mut d in x.data.clone() {
-                    for w in d.expand(&env) {
-                        tracing::warn!("{w}");
-                    }
-                    rows.push(d);
-                }
-                if rows.is_empty() {
-                    // A producer that batched nothing has nothing to add: not an error, and no
-                    // position to judge (`append` of nothing lands nowhere).
-                    continue;
-                }
-                // untracked read: dispatch_msg runs inside the Effect that consumes frames,
-                // and a tracked read would make the Effect subscribe to slots it writes → self-exciting loop.
-                let slot = ctx.slot_for_list(&x.slot);
-                let state = slot.get_untracked();
-                let mut list = std::sync::Arc::unwrap_or_clone(state.rows);
-                // Row identity lives in the data (ADR 0005: `data.id`); an empty-string id = a positional row
-                // (no identity, may be appended repeatedly), matching the DSL's no-id convention.
-                // Uniqueness is guarded at the boundary for the batch too: a duplicate against the list, or
-                // two of one id inside the batch, keyed the diff the same way it would for two appends.
+                        std::sync::Arc::new(d)
+                    })
+                    .collect();
+                // Duplicate row ids are refused at the boundary, the same rule `append` follows:
+                // two rows with one identity would reach the keyed diff and fight over a key.
                 let mut seen = std::collections::HashSet::with_capacity(rows.len());
                 let mut duplicate = None;
                 for row in &rows {
                     if let Some(id) = row.get_id().clone().filter(|s| !s.is_empty())
-                        && (list
-                            .iter()
-                            .any(|i| i.get_id().as_deref() == Some(id.as_str()))
-                            || !seen.insert(id.clone()))
+                        && !seen.insert(id.clone())
                     {
                         duplicate = Some(id);
                         break;
@@ -816,152 +781,237 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
                 }
                 if let Some(id) = duplicate {
                     tracing::warn!(
-                        "append rejected: event {:?} would carry two rows with id {:?}",
+                        "set rejected: slot {:?} would carry two rows with id {:?}",
                         x.slot,
                         id
                     );
-                    continue;
+                    return;
                 }
-                // Landing spot: 0 = the end; a positive number counts inward from the end (+1 = before the last one); a negative one counts inward from the head
-                // (-1 = the head). Out of range is refused and counted — clamping would put the row where the caller did not ask.
-                let Some(spot) = content::append_index(list.len(), x.position) else {
-                    tracing::warn!(
-                        "append rejected: event {:?} has {} rows, position {} is out of range",
-                        x.slot,
-                        list.len(),
-                        x.position
-                    );
-                    continue;
-                };
-                let rows: Vec<std::sync::Arc<Accrete>> =
-                    rows.into_iter().map(std::sync::Arc::new).collect();
-                if let Some(path) = slots::note_rows(&x.slot, &rows, false) {
+                if let Some(path) = slots::note_rows(&x.slot, &rows, true) {
                     tracing::error!(
-                        "slot cycle {} — the rows would render themselves; append dropped",
+                        "slot cycle {} — the rows would render themselves; set dropped",
                         path.join(" -> ")
                     );
-                    continue;
+                    return;
                 }
-                list.splice(spot..spot, rows);
-                slot.update(|s| s.rows = std::sync::Arc::new(list));
+                // A whole-table write takes the area: it is cast without the drawing's rows
+                // (ADR 0067), so a container meant to hold only the world's rows needs no
+                // layout trick — write it once and the default never appears.
+                ctx.slot_for_list(&x.slot).set(ListState {
+                    rows: std::sync::Arc::new(rows),
+                    cast: true,
+                    cast_rows: 0,
+                });
+                return;
             }
-            Content::Remove(x) => {
-                let slot = ctx.slot_for_list(&x.slot);
-                let state = slot.get_untracked();
-                let mut list = std::sync::Arc::unwrap_or_clone(state.rows);
-                let before = list.len();
-                list.retain(|i| i.get_id().as_deref() != Some(x.id.as_str()));
-                if list.len() != before {
-                    slot.update(|s| s.rows = Arc::new(list));
-                } else {
-                    tracing::warn!("remove: slot {:?} has no row id {:?}", x.slot, x.id);
-                }
+            let SetData::Node(node) = data else {
+                unreachable!("SetData has only node and rows");
+            };
+            let mut d = node.clone();
+            for w in d.expand(&env) {
+                tracing::warn!("{w}");
             }
-            Content::Move(x) => {
-                let slot = ctx.slot_for_list(&x.slot);
-                let state = slot.get_untracked();
-                let mut list = std::sync::Arc::unwrap_or_clone(state.rows);
-                // The row has to be there: `move` reorders, it never inserts (ADR 0005). A miss is
-                // refused and counted, the same boundary `append` draws against a duplicate id.
-                let Some(from) = list
-                    .iter()
-                    .position(|i| i.get_id().as_deref() == Some(x.id.as_str()))
-                else {
-                    tracing::warn!("move rejected: slot {:?} has no row id {:?}", x.slot, x.id);
-                    continue;
-                };
-                // The count is taken with the row lifted, so the domain is one narrower than append's.
-                let Some(spot) = content::move_index(list.len(), x.position) else {
-                    tracing::warn!(
-                        "move rejected: slot {:?} has {} rows, position {} is out of range",
-                        x.slot,
-                        list.len(),
-                        x.position
-                    );
-                    continue;
-                };
-                // Landing back where it started is not a change: writing the slot would rebuild the
-                // list's view for nothing.
-                if spot == from {
-                    continue;
-                }
-                // No new node joins the list, so no cycle can close: the row was already rendered here.
-                let typing = typing();
-                let row = list.remove(from);
-                list.insert(spot, row);
-                slot.update(|s| s.rows = Arc::new(list));
-                // The row's node is reused (the list is keyed), but a DOM move still takes the node
-                // out and puts it back, and a focused element that leaves the document is blurred.
-                resume(typing);
+            // One endpoint of a cycle can appear here (the value references some slot); the other endpoint is written elsewhere.
+            // Every write asks once: would this value make rendering loop back to itself.
+            if let Some(path) = slots::note(&x.slot, &d, true) {
+                tracing::error!(
+                    "slot cycle {} — the value would render itself; dropped",
+                    path.join(" -> ")
+                );
+                return;
             }
-            Content::Patch(x) => {
-                // Plane routing (ADR 0005): "" = the layout root; an id set = a list row;
-                // anything else = a named data slot.
-                let result = if x.slot.is_empty() {
-                    let mut d = ctx.layout.get_untracked();
-                    let r = apply_patch(&mut d, x);
-                    // Write back to the layout signal, otherwise the reactive root (lib.rs tracked get) never rebuilds
-                    if r.is_ok() {
-                        // A patch can plant a stamp; expand before write-back (M12).
-                        expand_warn(&mut d, &ctx.tmpl);
-                        ctx.layout.set(d);
-                    }
-                    r
-                } else if let Some(id) = &x.id {
-                    let slot = ctx.slot_for_list(&x.slot);
-                    let mut list = std::sync::Arc::unwrap_or_clone(slot.get_untracked().rows);
-                    let r = match list
-                        .iter_mut()
-                        .find(|i| i.get_id().as_deref() == Some(id.as_str()))
-                    {
-                        // Rows are shared: change in place when exclusive, clone just this row when someone else still holds it.
-                        Some(row) => {
-                            let row = std::sync::Arc::make_mut(row);
-                            let r = apply_patch(row, x);
-                            if r.is_ok() {
-                                expand_warn(row, &ctx.tmpl);
-                            }
-                            r
-                        }
-                        None => Err(format!("no row {id:?} in {:?}", x.slot)),
-                    };
-                    if r.is_ok() {
-                        slot.update(|s| s.rows = Arc::new(list));
-                    }
-                    r
-                } else {
-                    let slot = ctx.slot_for_data(&x.slot);
-                    match slot.get_untracked().map(std::sync::Arc::unwrap_or_clone) {
-                        Some(mut d) => {
-                            let r = apply_patch(&mut d, x);
-                            if r.is_err() {
-                                r
-                            } else {
-                                // A patch can plant a stamp: expand it before the cycle check and the
-                                // write, or it renders as an empty div (M12).
-                                expand_warn(&mut d, &ctx.tmpl);
-                                if let Some(path) = slots::note(&x.slot, &d, true) {
-                                    // A patch changes the slot's references too: run the same write-time
-                                    // cycle check a `set` runs (M13b). Otherwise a patch installing a
-                                    // self-referencing source is only caught at render depth 64.
-                                    Err(format!("would close a cycle: {}", path.join(" -> ")))
-                                } else {
-                                    // Same seam as `set`: the patched value reaches the host's observer.
-                                    ctx.set(&x.slot, d);
-                                    Ok(())
-                                }
-                            }
-                        }
-                        None => Err(format!("no data slot {:?}", x.slot)),
-                    }
-                };
-                if let Err(e) = result {
-                    // A miss is a legitimate degradation (a patch may arrive before its create); warn keeps it observable.
-                    tracing::warn!("patch {x:?} skipped: {e}");
-                }
-            }
-            Content::Empty => {}
+            // Through `Ctx::set`, the one write that also feeds the host's slots seam
+            // (ADR 0047 §4): a direct slot write here left `pending` empty and the seam dead.
+            ctx.set(&x.slot, d);
         }
+        Content::Append(x) => {
+            // One write for one row or for a batch: the verb says add, the shape says how many
+            // (ADR 0067). A batch lands contiguously, in wire order, from the same landing spot.
+            let env = ctx
+                .tmpl
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut rows: Vec<Accrete> = Vec::with_capacity(x.data.len());
+            for mut d in x.data.clone() {
+                for w in d.expand(&env) {
+                    tracing::warn!("{w}");
+                }
+                rows.push(d);
+            }
+            if rows.is_empty() {
+                // A producer that batched nothing has nothing to add: not an error, and no
+                // position to judge (`append` of nothing lands nowhere).
+                return;
+            }
+            // untracked read: dispatch_msg runs inside the Effect that consumes frames,
+            // and a tracked read would make the Effect subscribe to slots it writes → self-exciting loop.
+            let slot = ctx.slot_for_list(&x.slot);
+            let state = slot.get_untracked();
+            let mut list = std::sync::Arc::unwrap_or_clone(state.rows);
+            // Row identity lives in the data (ADR 0005: `data.id`); an empty-string id = a positional row
+            // (no identity, may be appended repeatedly), matching the DSL's no-id convention.
+            // Uniqueness is guarded at the boundary for the batch too: a duplicate against the list, or
+            // two of one id inside the batch, keyed the diff the same way it would for two appends.
+            let mut seen = std::collections::HashSet::with_capacity(rows.len());
+            let mut duplicate = None;
+            for row in &rows {
+                if let Some(id) = row.get_id().clone().filter(|s| !s.is_empty())
+                    && (list
+                        .iter()
+                        .any(|i| i.get_id().as_deref() == Some(id.as_str()))
+                        || !seen.insert(id.clone()))
+                {
+                    duplicate = Some(id);
+                    break;
+                }
+            }
+            if let Some(id) = duplicate {
+                tracing::warn!(
+                    "append rejected: event {:?} would carry two rows with id {:?}",
+                    x.slot,
+                    id
+                );
+                return;
+            }
+            // Landing spot: 0 = the end; a positive number counts inward from the end (+1 = before the last one); a negative one counts inward from the head
+            // (-1 = the head). Out of range is refused and counted — clamping would put the row where the caller did not ask.
+            let Some(spot) = content::append_index(list.len(), x.position) else {
+                tracing::warn!(
+                    "append rejected: event {:?} has {} rows, position {} is out of range",
+                    x.slot,
+                    list.len(),
+                    x.position
+                );
+                return;
+            };
+            let rows: Vec<std::sync::Arc<Accrete>> =
+                rows.into_iter().map(std::sync::Arc::new).collect();
+            if let Some(path) = slots::note_rows(&x.slot, &rows, false) {
+                tracing::error!(
+                    "slot cycle {} — the rows would render themselves; append dropped",
+                    path.join(" -> ")
+                );
+                return;
+            }
+            list.splice(spot..spot, rows);
+            slot.update(|s| s.rows = std::sync::Arc::new(list));
+        }
+        Content::Remove(x) => {
+            let slot = ctx.slot_for_list(&x.slot);
+            let state = slot.get_untracked();
+            let mut list = std::sync::Arc::unwrap_or_clone(state.rows);
+            let before = list.len();
+            list.retain(|i| i.get_id().as_deref() != Some(x.id.as_str()));
+            if list.len() != before {
+                slot.update(|s| s.rows = Arc::new(list));
+            } else {
+                tracing::warn!("remove: slot {:?} has no row id {:?}", x.slot, x.id);
+            }
+        }
+        Content::Move(x) => {
+            let slot = ctx.slot_for_list(&x.slot);
+            let state = slot.get_untracked();
+            let mut list = std::sync::Arc::unwrap_or_clone(state.rows);
+            // The row has to be there: `move` reorders, it never inserts (ADR 0005). A miss is
+            // refused and counted, the same boundary `append` draws against a duplicate id.
+            let Some(from) = list
+                .iter()
+                .position(|i| i.get_id().as_deref() == Some(x.id.as_str()))
+            else {
+                tracing::warn!("move rejected: slot {:?} has no row id {:?}", x.slot, x.id);
+                return;
+            };
+            // The count is taken with the row lifted, so the domain is one narrower than append's.
+            let Some(spot) = content::move_index(list.len(), x.position) else {
+                tracing::warn!(
+                    "move rejected: slot {:?} has {} rows, position {} is out of range",
+                    x.slot,
+                    list.len(),
+                    x.position
+                );
+                return;
+            };
+            // Landing back where it started is not a change: writing the slot would rebuild the
+            // list's view for nothing.
+            if spot == from {
+                return;
+            }
+            // No new node joins the list, so no cycle can close: the row was already rendered here.
+            let typing = typing();
+            let row = list.remove(from);
+            list.insert(spot, row);
+            slot.update(|s| s.rows = Arc::new(list));
+            // The row's node is reused (the list is keyed), but a DOM move still takes the node
+            // out and puts it back, and a focused element that leaves the document is blurred.
+            resume(typing);
+        }
+        Content::Patch(x) => {
+            // Plane routing (ADR 0005): "" = the layout root; an id set = a list row;
+            // anything else = a named data slot.
+            let result = if x.slot.is_empty() {
+                let mut d = ctx.layout.get_untracked();
+                let r = apply_patch(&mut d, x);
+                // Write back to the layout signal, otherwise the reactive root (lib.rs tracked get) never rebuilds
+                if r.is_ok() {
+                    // A patch can plant a stamp; expand before write-back (M12).
+                    expand_warn(&mut d, &ctx.tmpl);
+                    ctx.layout.set(d);
+                }
+                r
+            } else if let Some(id) = &x.id {
+                let slot = ctx.slot_for_list(&x.slot);
+                let mut list = std::sync::Arc::unwrap_or_clone(slot.get_untracked().rows);
+                let r = match list
+                    .iter_mut()
+                    .find(|i| i.get_id().as_deref() == Some(id.as_str()))
+                {
+                    // Rows are shared: change in place when exclusive, clone just this row when someone else still holds it.
+                    Some(row) => {
+                        let row = std::sync::Arc::make_mut(row);
+                        let r = apply_patch(row, x);
+                        if r.is_ok() {
+                            expand_warn(row, &ctx.tmpl);
+                        }
+                        r
+                    }
+                    None => Err(format!("no row {id:?} in {:?}", x.slot)),
+                };
+                if r.is_ok() {
+                    slot.update(|s| s.rows = Arc::new(list));
+                }
+                r
+            } else {
+                let slot = ctx.slot_for_data(&x.slot);
+                match slot.get_untracked().map(std::sync::Arc::unwrap_or_clone) {
+                    Some(mut d) => {
+                        let r = apply_patch(&mut d, x);
+                        if r.is_err() {
+                            r
+                        } else {
+                            // A patch can plant a stamp: expand it before the cycle check and the
+                            // write, or it renders as an empty div (M12).
+                            expand_warn(&mut d, &ctx.tmpl);
+                            if let Some(path) = slots::note(&x.slot, &d, true) {
+                                // A patch changes the slot's references too: run the same write-time
+                                // cycle check a `set` runs (M13b). Otherwise a patch installing a
+                                // self-referencing source is only caught at render depth 64.
+                                Err(format!("would close a cycle: {}", path.join(" -> ")))
+                            } else {
+                                // Same seam as `set`: the patched value reaches the host's observer.
+                                ctx.set(&x.slot, d);
+                                Ok(())
+                            }
+                        }
+                    }
+                    None => Err(format!("no data slot {:?}", x.slot)),
+                }
+            };
+            if let Err(e) = result {
+                // A miss is a legitimate degradation (a patch may arrive before its create); warn keeps it observable.
+                tracing::warn!("patch {x:?} skipped: {e}");
+            }
+        }
+        Content::Empty => {}
     }
 }
 
@@ -1420,6 +1470,7 @@ mod slots_seam_tests {
             loom: None,
             hooks: Hooks::default(),
             tmpl: Default::default(),
+            op_tmpl: Default::default(),
             pending: RwSignal::new(HashMap::new()),
         }
     }
@@ -1587,6 +1638,7 @@ mod slots_seam_tests {
                     ..Default::default()
                 },
                 tmpl: Default::default(),
+                op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             dispatch_msg(&[set_node("chat", text_node())], &ctx);
@@ -1629,6 +1681,7 @@ mod slots_seam_tests {
                 loom: None,
                 hooks: Hooks::default(),
                 tmpl: Default::default(),
+                op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             dispatch_msg(
@@ -1672,6 +1725,7 @@ mod slots_seam_tests {
                 loom: None,
                 hooks: Hooks::default(),
                 tmpl: Default::default(),
+                op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             ctx.slot_for_list("rows").set(ListState {
@@ -1723,6 +1777,7 @@ mod slots_seam_tests {
                 loom: None,
                 hooks: Hooks::default(),
                 tmpl: Default::default(),
+                op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             dispatch_msg(
@@ -1771,6 +1826,7 @@ mod slots_seam_tests {
                 loom: None,
                 hooks: Hooks::default(),
                 tmpl: Default::default(),
+                op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             dispatch_msg(
@@ -1820,6 +1876,7 @@ mod slots_seam_tests {
                 loom: None,
                 hooks: Hooks::default(),
                 tmpl: Default::default(),
+                op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             dispatch_msg(
@@ -1884,6 +1941,7 @@ mod slots_seam_tests {
                 loom: None,
                 hooks: Hooks::default(),
                 tmpl: Default::default(),
+                op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             dispatch_msg(
@@ -1962,6 +2020,7 @@ mod slots_seam_tests {
                     ..Default::default()
                 },
                 tmpl: Default::default(),
+                op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             // Land a node, then isolate the patch's own notification.
@@ -2067,6 +2126,7 @@ mod slots_seam_tests {
                 loom: None,
                 hooks: Hooks::default(),
                 tmpl: Default::default(),
+                op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             let node = |slot: &str| -> Accrete {
@@ -2120,6 +2180,7 @@ mod slots_seam_tests {
                 tmpl: std::sync::Arc::new(std::sync::RwLock::new(
                     accrete::template::Templates::new(),
                 )),
+                op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             ctx.tmpl
@@ -2182,6 +2243,7 @@ mod slots_seam_tests {
                 loom: None,
                 hooks: Hooks::default(),
                 tmpl: Default::default(),
+                op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             })
         }
@@ -2222,6 +2284,89 @@ mod slots_seam_tests {
             first.tmpl.read().unwrap().get("shared_name").is_some(),
             "the registering instance keeps its own"
         );
+    }
+
+    /// Op templates (ADR 0037, amended): a `tmpl` whose body names an action registers in the op
+    /// table; a frame-level `stamp` expands to one action per parameter map and splices them in
+    /// place — no semantics of the expanded actions are consulted.
+    #[test]
+    fn an_op_template_expands_a_batch_of_actions_in_place() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = bare_ctx();
+            let tmpl: Content<Accrete> = serde_json::from_value(json!({
+                "action": "tmpl",
+                "name": "price",
+                "params": ["slot", "price"],
+                "data": {
+                    "action": "set",
+                    "slot": "$slot",
+                    "data": {"type": "text", "source": {"default": "$price"}}
+                }
+            }))
+            .unwrap();
+            let stamp: Content<Accrete> = serde_json::from_value(json!({
+                "action": "stamp",
+                "name": "price",
+                "data": [
+                    {"slot": "p0", "price": "￥1.00"},
+                    {"slot": "p1", "price": "￥2.00"}
+                ]
+            }))
+            .unwrap();
+            dispatch_msg(&[tmpl, stamp], &ctx);
+            for (slot, want) in [("p0", "￥1.00"), ("p1", "￥2.00")] {
+                let node = ctx.slot_for_data(slot).get_untracked().unwrap();
+                assert_eq!(
+                    node.get_source().and_then(|s| s.default.clone()),
+                    Some(json!(want)),
+                    "the batch's {slot} landed"
+                );
+            }
+            assert!(ctx.op_tmpl.read().unwrap().params("price").is_some());
+        });
+    }
+
+    /// Registration is validation: the holes and `params` must match one to one, and the body has
+    /// to parse as an action once the holes stand as empty strings — a hole cannot stand in for a
+    /// required non-string field like `position`.
+    #[test]
+    fn an_op_template_registration_is_checked_and_refusals_do_not_enter_the_table() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = bare_ctx();
+            let bad = [
+                // missing param declaration for a hole
+                json!({"action": "tmpl", "name": "t", "params": [], "data": {"action": "set", "slot": "$s"}}),
+                // declared but unused
+                json!({"action": "tmpl", "name": "t", "params": ["x"], "data": {"action": "set", "slot": "s"}}),
+                // unknown action name
+                json!({"action": "tmpl", "name": "t", "params": [], "data": {"action": "nope"}}),
+                // a hole where a number is required
+                json!({"action": "tmpl", "name": "t", "params": ["n"], "data": {"action": "append", "slot": "s", "position": "$n", "data": []}}),
+                // `action` present but not a string
+                json!({"action": "tmpl", "name": "t", "params": [], "data": {"action": 5, "slot": "s"}}),
+            ];
+            for raw in bad {
+                let op: Content<Accrete> = serde_json::from_value(raw).unwrap();
+                dispatch_msg(&[op], &ctx);
+                assert!(
+                    ctx.op_tmpl.read().unwrap().is_empty(),
+                    "a refused definition must not enter the table"
+                );
+            }
+            // An unregistered name (or a node template used at the frame level) warns and drops
+            // that instance; the rest of the frame still applies.
+            let ok: Content<Accrete> =
+                serde_json::from_value(json!({"action": "set", "slot": "after", "data": {"type": "text"}}))
+                    .unwrap();
+            let missing: Content<Accrete> = serde_json::from_value(
+                json!({"action": "stamp", "name": "absent", "data": {"x": "1"}}),
+            )
+            .unwrap();
+            dispatch_msg(&[missing, ok], &ctx);
+            assert!(ctx.slot_for_data("after").get_untracked().is_some());
+        });
     }
 
     /// A panel bound to `shown` holds this slot handle. Clearing it used to drop the table entry,
@@ -2302,6 +2447,7 @@ mod uplink_bytes_tests {
                 loom: None,
                 hooks: Hooks::default(),
                 tmpl: Default::default(),
+                op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
             };
             futures::executor::block_on(ctx.send(
