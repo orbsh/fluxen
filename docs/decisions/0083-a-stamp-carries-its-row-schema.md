@@ -37,8 +37,10 @@ only duplicate a guarantee the producer already owns and reject valid shapes on 
    `Spec::Struct`; in the JSON action it is the `Spec::to_value` descriptor under `schema`. When it
    is absent, the encoder infers the schema from the first row: fields in first-row key order,
    `str → Str`, `bool → Bool`, `int → I64` when it fits an `i64` else `U64`, `float → F64`, and
-   `null`, arrays, objects or out-of-range integers → `Variant`. Every row must carry the same
-   field names; the typed encoder then enforces the inferred types on every cell. Explicit schema
+   `null`, arrays, objects or out-of-range integers → `Variant`. With an inferred schema every
+   row must carry the same field names; with an explicit schema, rows must satisfy that schema
+   (a required field present, an optional field may be absent, closed structs refuse unknown
+   fields), and the typed encoder enforces the declared types on every cell. Explicit schema
    overrides inference. A mismatch or wrong value type is an encode error; there is no silent
    fallback to `Records`. An empty parameter row (`{}`) is represented by one optional `null` field
    in the schema so the typed collection can carry its row count; the decoded row is still `{}`.

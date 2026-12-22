@@ -29,10 +29,11 @@ body。字符串探针限制了洞能站的位置（数字 `position` 不能是�
 3. **显式 schema，或从第一行推断。** `StampOp` 可以携带显式 `Spec::Struct`；JSON 动作里它是
    `schema` 字段下的 `Spec::to_value` 描述符。缺席时编码器从第一行推断 schema：字段按首行键序，
    `str → Str`、`bool → Bool`、`int` 能装进 `i64` 时 `I64` 否则 `U64`、`float → F64`，
-   `null`、数组、对象或超范围整数 → `Variant`。每一行必须带同样的字段名；随后类型化编码器在
-   每个 cell 上执行推断出的类型。显式 schema 覆盖推断。形状不齐或值类型不符是编码错误，绝不静默
-   退回 `Records`。空参数行（`{}`）由 schema 里一个 optional `null` 字段承载，让类型化 collection
-   能保住行数；解码出的行仍是 `{}`。
+   `null`、数组、对象或超范围整数 → `Variant`。推断出的 schema 要求每一行带同样的字段名；
+   显式 schema 要求行满足该 schema（必填字段存在、optional 字段可缺席、闭合 struct 拒收未知
+   字段），随后类型化编码器在每个 cell 上执行声明的类型。显式 schema 覆盖推断。形状不齐或
+   值类型不符是编码错误，绝不静默退回 `Records`。空参数行（`{}`）由 schema 里一个 optional
+   `null` 字段承载，让类型化 collection 能保住行数；解码出的行仍是 `{}`。
 4. **op 模板注册不校验。** `OpTemplates::register` 按原样存 body；`params` 只保留作名字供
    内省。展开仍然整值替换任意 JSON 类型；解析不了的定义或缺失的洞在实例化时按既有警告丢弃
    路径失败。节点级模板表不在本记录范围内。
