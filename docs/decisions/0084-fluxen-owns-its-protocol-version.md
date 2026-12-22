@@ -24,18 +24,8 @@ version detection that does not belong in the codec.
    list or `Outflow`; a JSON frame is only the JSON encoding. Version is connection state, not
    payload. `decode_auto` per frame retires: the connection fixes its codec (`?codec=acc|json`
    today), the page decodes with that codec, and no frame is sniffed for a format or version.
-3. **The connection agrees on the version once.** When the socket opens, the client sends one
-   tiny outer-protocol ping frame carrying the decimal protocol version as a short UTF-8 text
-   message (e.g. `11`, two bytes; no JSON object and no `Outflow`). The server strips this frame
-   before the business layer, checks the version, and closes the connection on a mismatch. The
-   main server path answers from its own supported version; the framework never retries a
-   mismatched handshake. The server-side reply (if any) is likewise outside the action list.
-4. **`host.js` exposes the version through a handshake hook.** The wasm library exports
-   `protocol_version()` (`content::PROTOCOL_VERSION`); `host.js` reads it from the wasm glue and
-   passes it in the context of a `hooks.handshake` callback (the context also carries the
-   connection facts the host needs). The built-in transport uses that context to send the ping
-   frame; a custom transport can use the same context to perform its own handshake. The hook is
-   invoked once per socket open, including reconnects.
+3. **The connection agrees on the version once — optionally.** When the socket opens, the client may send one tiny outer-protocol handshake frame carrying the decimal protocol version as a short UTF-8 text message (e.g. `11`, two bytes; no JSON object and no `Outflow`). The server strips any such handshake/ping frame before the business layer. **Checking is optional and off by default:** a server that knows the client matches simply strips the frame; a server that wants to guard the version enables the check and closes the connection on a mismatch. The server-side reply (if any) is likewise outside the action list.
+4. **`host.js` exposes the version through optional hooks.** The wasm library exports `protocol_version()` (`content::PROTOCOL_VERSION`); `host.js` reads it from the wasm glue and passes it in the context of `hooks.handshake` (the context also carries the connection facts the host needs). Whatever `hooks.handshake` returns is the outer frame payload the client sends; if the hook is absent, or returns `undefined`/`null`/an empty value, nothing is sent. There is no built-in default handshake payload. The hook is invoked once per socket open, including reconnects. An optional `hooks.ping` hook can implement the client ping the same way: absent means no client ping; when defined, the framework sends its returned payload as an outer control frame on the hook's schedule, and the server strips it like any other outer frame.
 5. **Static HTTP blobs need no version field.** Cached `.acc` bytes are content-addressed: a
    different protocol version produces different frame bytes and therefore a different hash. The
    `/_reflux/frame` 302 table and the blob mapping are server-owned; if a server serves several
@@ -51,9 +41,8 @@ version detection that does not belong in the codec.
 - `acc` is untouched by fluxen action changes. Fluxen's binary frames are byte-for-byte the acc
   value encoding, with no prefix; all fluxen goldens lose their first byte and the devtools
   decoder no longer checks one.
-- The first client→server frame on every connection is the short version ping; the server strips
-  it before decoding actions. Reconnect sends it again. A wrong or missing handshake is a
-  connection error, not a bad action.
+- The optional client→server handshake is a short version payload the host's `hooks.handshake` returns; it is stripped before action decode. Reconnect invokes the hook again. A server check is opt-in; when enabled, a wrong version is a connection error, not a bad action. Absent hook/empty return sends nothing.
+- Optional `hooks.ping` provides a client ping hook without bringing back a framework-owned liveness protocol.
 - `host.js`/wasm gain the protocol-version export and `hooks.handshake` context; the transport
   hook receives the same version through the boot and does not guess it.
 - Static cache hashes change; old blobs are simply never referenced again by the new server's
