@@ -40,6 +40,21 @@ pub enum ActiveCodec {
     Acc,
 }
 
+/// Encode one value as raw acc bytes: no frame version byte (fluxen ADR 0084).
+pub fn encode_acc<T: acc::Encode>(value: &T) -> Result<Vec<u8>, acc::Error> {
+    let mut w = acc::Writer::new();
+    value.encode(&mut w)?;
+    Ok(w.into_vec())
+}
+
+/// Decode one raw acc value; trailing bytes are refused.
+pub fn decode_acc<T: acc::Decode>(bytes: &[u8]) -> Result<T, acc::Error> {
+    let mut r = acc::Reader::new(bytes);
+    let value = T::decode(&mut r)?;
+    r.finish()?;
+    Ok(value)
+}
+
 impl ActiveCodec {
     pub fn new(t: CodecType) -> Self {
         match t {
@@ -59,7 +74,7 @@ impl ActiveCodec {
     pub fn encode<T: Serialize + acc::Encode>(&self, value: &T) -> Result<Vec<u8>, CodecError> {
         match self {
             Self::Json => serde_json::to_vec(value).map_err(|e| CodecError::Encode(e.to_string())),
-            Self::Acc => acc::encode_frame(value).map_err(|e| CodecError::Encode(e.to_string())),
+            Self::Acc => encode_acc(value).map_err(|e| CodecError::Encode(e.to_string())),
         }
     }
 
@@ -68,54 +83,8 @@ impl ActiveCodec {
             Self::Json => {
                 serde_json::from_slice(bytes).map_err(|e| CodecError::Decode(e.to_string()))
             }
-            Self::Acc => acc::decode_frame(bytes).map_err(|e| CodecError::Decode(e.to_string())),
+            Self::Acc => decode_acc(bytes).map_err(|e| CodecError::Decode(e.to_string())),
         }
     }
 
-    /// Receive-side auto-detect: the frame's first significant byte decides the wire format,
-    /// independent of this codec's pinned send format. A frame is an **action list** (ADR 0021
-    /// decision 6), so the accepted shapes are a JSON array ('[') and an `acc` framed message
-    /// (its version byte, `acc::VERSION`). A JSON map ('{') is refused with a message that
-    /// names the reason instead of surfacing as a serde error.
-    pub fn decode_auto<T: DeserializeOwned + acc::Decode>(
-        &self,
-        bytes: &[u8],
-    ) -> Result<T, CodecError> {
-        // The frame's first byte is `acc::VERSION`; a JSON frame can never start with it, so an
-        // acc decode is attempted first and the JSON sniff is the fallback. This keeps both a
-        // valid acc frame and a pretty-printed JSON array with a leading newline working.
-        let acc_error = if bytes.first() == Some(&acc::VERSION) {
-            match acc::decode_frame(bytes) {
-                Ok(value) => return Ok(value),
-                Err(e) => Some(e),
-            }
-        } else {
-            None
-        };
-        // A JSON frame may carry leading whitespace (a hand-written sender); serde_json
-        // accepts it, so decide on the first significant byte.
-        let start = bytes.iter().position(|b| !b.is_ascii_whitespace());
-        let json_result = match start.and_then(|i| bytes.get(i).map(|b| (i, *b))) {
-            Some((_, b'[')) => Self::decode_json(bytes),
-            Some((_, b'{')) => Err(Self::envelope()),
-            _ => Err(CodecError::Decode("frame not json/acc".into())),
-        };
-        match (json_result, acc_error) {
-            (Ok(value), _) => Ok(value),
-            (Err(_), Some(e)) => Err(CodecError::Decode(e.to_string())),
-            (Err(e), None) => Err(e),
-        }
-    }
-
-    /// The refusal for a `Message`-style envelope (map), which is the host's shape, not a frame.
-    fn envelope() -> CodecError {
-        CodecError::Decode(
-            "frame is an envelope (map), not an action list — the envelope belongs to the host"
-                .into(),
-        )
-    }
-
-    fn decode_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, CodecError> {
-        serde_json::from_slice(bytes).map_err(|e| CodecError::Decode(e.to_string()))
-    }
 }

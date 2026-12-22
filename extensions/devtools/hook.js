@@ -100,7 +100,6 @@
 
   function captureHttpBinary(dir, method, url, status, view, extra) {
     if (!view || view.byteLength === 0) return;
-    if (view[0] !== 0x0b) return; // acc frame version byte; note: no magic beyond this
     const truncated = view.byteLength > MAX_BYTES;
     const slice = truncated ? view.subarray(0, MAX_BYTES) : view;
     postHttpFrame(dir, method, url, status, {
@@ -174,7 +173,10 @@
               .arrayBuffer()
               .then((buf) => {
                 const view = new Uint8Array(buf);
-                if (view.length && view[0] === 0x0b) {
+                const binaryType =
+                  ct.includes("application/octet-stream") ||
+                  /\.acc(?:$|[?#])/i.test(finalUrl);
+                if (binaryType) {
                   captureHttpBinary("in", method, finalUrl, res.status, view, extra);
                 } else {
                   const text = new TextDecoder().decode(view);

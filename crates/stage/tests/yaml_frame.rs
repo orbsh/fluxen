@@ -111,12 +111,12 @@ fn the_wire_decodes_as_the_renderers_frame_type() {
     let wire = frame.as_slice();
     let json_bytes = serde_json::to_vec(&wire).unwrap();
     let frame: Vec<content::Content<accrete::Accrete>> = content::codec::ActiveCodec::Json
-        .decode_auto(&json_bytes)
+        .decode(&json_bytes)
         .expect("json wire decodes");
     assert!(!frame.is_empty());
     let acc_bytes = content::codec::ActiveCodec::Acc.encode(&wire).unwrap();
     let frame: Vec<content::Content<accrete::Accrete>> = content::codec::ActiveCodec::Acc
-        .decode_auto(&acc_bytes)
+        .decode(&acc_bytes)
         .expect("acc wire decodes");
     assert!(!frame.is_empty());
 }

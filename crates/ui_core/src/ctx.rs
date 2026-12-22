@@ -248,9 +248,8 @@ impl Ctx {
             // Take the whole batch, then dispatch: clearing must come before dispatch, dispatch itself retriggers this Effect, and an empty batch returns immediately.
             ctx_clone.transport.frame.set(Vec::new());
             for b in batch {
-                // Receive side adapts to both formats: the first byte of the frame fixes the format, regardless of the send format pinned by ?codec=;
-                // a decoded frame is the action list itself — the envelope belongs to the host (ADR 0021 decision 6).
-                match ctx_clone.codec.decode_auto::<Vec<Content<Accrete>>>(&b) {
+                // The connection fixes the codec (ADR 0084); a decoded frame is the action list itself — the envelope belongs to the host (ADR 0021 decision 6).
+                match ctx_clone.codec.decode::<Vec<Content<Accrete>>>(&b) {
                     Ok(actions) => dispatch_msg(&actions, &ctx_clone),
                     // If a decode failure were silently dropped the symptom would be "ws fine but the view is blank" — it must leave a trace
                     Err(e) => tracing::error!("ws frame decode failed: {e}"),

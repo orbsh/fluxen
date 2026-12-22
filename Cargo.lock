@@ -4,8 +4,8 @@ version = 4
 
 [[package]]
 name = "acc"
-version = "0.11.0"
-source = "git+https://github.com/orbsh/acc?branch=main#f2d4d11fb6745fd69cb8cec4f2bbe667af698587"
+version = "0.10.3"
+source = "git+https://github.com/orbsh/acc?branch=main#c0ea42e60efece0718f99e9b6f5dc5bf427ddc03"
 dependencies = [
  "serde_json",
  "thiserror 2.0.20",
@@ -13,8 +13,8 @@ dependencies = [
 
 [[package]]
 name = "acc_derive"
-version = "0.11.0"
-source = "git+https://github.com/orbsh/acc?branch=main#f2d4d11fb6745fd69cb8cec4f2bbe667af698587"
+version = "0.10.3"
+source = "git+https://github.com/orbsh/acc?branch=main#c0ea42e60efece0718f99e9b6f5dc5bf427ddc03"
 dependencies = [
  "proc-macro2",
  "quote",

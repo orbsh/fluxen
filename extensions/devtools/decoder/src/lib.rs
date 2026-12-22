@@ -32,12 +32,12 @@ fn err_reply(msg: impl std::fmt::Display) -> u32 {
 
 fn decode_downlink(bytes: &[u8]) -> Result<String, String> {
     let frame: Vec<content::Content<accrete::Accrete>> =
-        acc::decode_frame(bytes).map_err(|e| format!("downlink: {e}"))?;
+        content::codec::decode_acc(bytes).map_err(|e| format!("downlink: {e}"))?;
     serde_json::to_string(&frame).map_err(|e| format!("downlink json: {e}"))
 }
 
 fn decode_uplink(bytes: &[u8]) -> Result<String, String> {
-    let out: content::Outflow = acc::decode_frame(bytes).map_err(|e| format!("uplink: {e}"))?;
+    let out: content::Outflow = content::codec::decode_acc(bytes).map_err(|e| format!("uplink: {e}"))?;
     serde_json::to_string(&out).map_err(|e| format!("uplink json: {e}"))
 }
 
@@ -65,16 +65,6 @@ pub unsafe extern "C" fn decode(ptr: u32, len: u32, mode: u32) -> u32 {
     }
     // SAFETY: `ptr`/`len` come from `alloc` in the same wasm memory; the caller frees it after.
     let bytes = unsafe { std::slice::from_raw_parts(ptr as *const u8, len as usize) };
-    if bytes.first() != Some(&acc::VERSION) {
-        let first = bytes
-            .first()
-            .map(|b| format!("{b:#04x}"))
-            .unwrap_or_else(|| "empty".to_string());
-        return err_reply(format!(
-            "not an acc frame (first byte {first}, expected {:#04x})",
-            acc::VERSION
-        ));
-    }
     let result = match mode {
         0 => decode_downlink(bytes),
         1 => decode_uplink(bytes),

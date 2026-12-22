@@ -37,14 +37,13 @@ fn every_example_frame_roundtrips_through_acc() {
         // Canonical bytes: re-encoding the decoded frame yields the identical byte string.
         let again = c.encode(&back).expect("re-encode acc");
         assert_eq!(again, bytes, "bytes not canonical for {}", path.display());
-        // Both wire forms decode through the receive-side auto-detect.
-        let via_auto_acc: Vec<content::Content<accrete::Accrete>> =
-            ActiveCodec::Acc.decode_auto(&bytes).unwrap();
-        assert_eq!(serde_json::to_value(&via_auto_acc).unwrap(), want);
+        // The connection's codec decodes its own wire form.
+        let via_acc: Vec<content::Content<accrete::Accrete>> = c.decode(&bytes).unwrap();
+        assert_eq!(serde_json::to_value(&via_acc).unwrap(), want);
         let json_bytes = ActiveCodec::Json.encode(&frame).unwrap();
-        let via_auto_json: Vec<content::Content<accrete::Accrete>> =
-            ActiveCodec::Acc.decode_auto(&json_bytes).unwrap();
-        assert_eq!(serde_json::to_value(&via_auto_json).unwrap(), want);
+        let via_json: Vec<content::Content<accrete::Accrete>> =
+            ActiveCodec::Json.decode(&json_bytes).unwrap();
+        assert_eq!(serde_json::to_value(&via_json).unwrap(), want);
         checked += 1;
     }
     assert!(
@@ -135,7 +134,6 @@ fn set_payloads_use_the_typed_node_encoding_not_value_maps() {
         }),
     ];
     let bytes = ActiveCodec::Acc.encode(&frame).unwrap();
-    assert_eq!(bytes.first(), Some(&11), "the acc version byte");
     for name in [
         "children", "source", "default", "scope", "type", "id", "attrs",
     ] {
@@ -233,7 +231,7 @@ fn a_stamp_action_carries_its_parameters_one_or_many_and_roundtrips() {
         serde_json::to_value(&frame).unwrap()
     );
     // The action header's low four bits are the kind (stamp = 8), flags live above them: a `set`
-    // with a node payload (shape 1) writes kind 2 | 1 << 4 = 0x12 behind the version byte.
+    // with a node payload (shape 1) writes kind 2 | 1 << 4 = 0x12 at the start (ADR 0084: no version byte).
     let set = ActiveCodec::Acc
         .encode(&[content::Content::<accrete::Accrete>::Set(content::SetOp {
             slot: "s".into(),
@@ -242,7 +240,7 @@ fn a_stamp_action_carries_its_parameters_one_or_many_and_roundtrips() {
             )),
         })])
         .unwrap();
-    assert_eq!(set[1], 0x12, "kind 2 in the low nibble, shape 1 above it");
+    assert_eq!(set[0], 0x12, "kind 2 in the low nibble, shape 1 above it");
     let stamp = ActiveCodec::Acc
         .encode(&[content::Content::<accrete::Accrete>::Stamp(
             content::StampOp {
@@ -252,7 +250,7 @@ fn a_stamp_action_carries_its_parameters_one_or_many_and_roundtrips() {
             },
         )])
         .unwrap();
-    assert_eq!(stamp[1], 0x08, "stamp is kind 8, no flags");
+    assert_eq!(stamp[0], 0x08, "stamp is kind 8, no flags");
     // The batch is one struct array: the field names sit in the header once, each row is a bare
     // value list (v3 repeated the names on every row's map).
     let batch = ActiveCodec::Acc
@@ -336,7 +334,7 @@ fn a_stamp_action_carries_its_parameters_one_or_many_and_roundtrips() {
 }
 
 #[test]
-fn strict_decode_rejects_a_json_frame_and_the_wrong_version() {
+fn strict_decode_rejects_a_json_frame_and_a_truncated_frame() {
     let path =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/yaml/00.main.yaml");
     let src = std::fs::read_to_string(path).unwrap();
@@ -350,11 +348,11 @@ fn strict_decode_rejects_a_json_frame_and_the_wrong_version() {
         "strict acc decode must not accept JSON"
     );
     let mut acc = ActiveCodec::Acc.encode(&frame).unwrap();
-    acc[0] = acc[0].wrapping_add(1);
+    acc.truncate(acc.len() - 1);
     assert!(
         ActiveCodec::Acc
-            .decode_auto::<Vec<content::Content<accrete::Accrete>>>(&acc)
+            .decode::<Vec<content::Content<accrete::Accrete>>>(&acc)
             .is_err(),
-        "an unknown wire version is refused loudly"
+        "a truncated acc frame is refused loudly"
     );
 }

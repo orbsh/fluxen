@@ -40,6 +40,12 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::prelude::wasm_bindgen;
 
+/// Fluxen's action-wire protocol version, read by `host.js` for the optional connection handshake (ADR 0084).
+#[wasm_bindgen]
+pub fn protocol_version() -> u8 {
+    content::PROTOCOL_VERSION
+}
+
 /// Start the module: install the diagnostics, then mount `#fluxen` if the page has one.
 ///
 /// `#fluxen` is our id, and it means "mount me with the defaults" — nothing else can be said in HTML any more,

@@ -5,6 +5,10 @@
 pub mod codec;
 mod wire;
 
+/// Fluxen's own action-wire protocol version (ADR 0084). It moves when the fluxen action schema
+/// changes; `acc::VERSION` belongs to acc and does not move for fluxen changes.
+pub const PROTOCOL_VERSION: u8 = 11;
+
 pub use wire::wire_vocab;
 
 use serde::{Deserialize, Serialize};

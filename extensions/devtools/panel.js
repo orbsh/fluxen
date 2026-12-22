@@ -3,9 +3,6 @@
 // as JSON when they parse, as text otherwise.
 import { AUTO, createDecoder } from "./decoder.js";
 
-// The acc wire version byte (acc VERSION, the pinned acc crate): every framed binary message starts with it.
-const ACC_VERSION = 11;
-
 // Follow DevTools' appearance (chrome.devtools.panels.themeName is "default" or "dark").
 // Plain-tab smoke tests fall back to the OS preference.
 function applyTheme() {
@@ -90,13 +87,6 @@ function decodeOne(f) {
     f.__decoded = { ok: false, error: "empty frame" };
     return f.__decoded;
   }
-  if (bytes[0] !== ACC_VERSION) {
-    f.__decoded = {
-      ok: false,
-      error: `not an acc frame (first byte 0x${bytes[0].toString(16).padStart(2, "0")}, expected 0x${ACC_VERSION.toString(16).padStart(2, "0")})`,
-    };
-    return f.__decoded;
-  }
   if (!decoder) {
     // Not cached: once the wasm is ready the frame is decoded on the next render.
     return { ok: false, error: "decoder is still loading", pending: true };
@@ -141,15 +131,7 @@ function frameBadge(f, d) {
   const prefix = f.channel === "http" ? `${f.method || "HTTP"} ` : "";
   if (d && d.ok) return { text: prefix + d.codec, cls: d.codec };
   if (f.transport === "binary") {
-    const first = f.bytes && f.bytes[0];
-    return {
-      text:
-        prefix +
-        (first === ACC_VERSION
-          ? "acc?"
-          : `bin 0x${first === undefined ? "??" : first.toString(16).padStart(2, "0")}`),
-      cls: first === ACC_VERSION ? "" : "err",
-    };
+    return { text: prefix + "acc?", cls: "" };
   }
   return { text: prefix + "text", cls: "" };
 }

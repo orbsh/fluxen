@@ -178,20 +178,13 @@ fn a_frame_is_an_array_and_a_bare_action_is_not_a_frame() {
 #[test]
 fn an_envelope_is_not_a_frame() {
     // The envelope belongs to the host (ADR 0021 decision 6): a `Message`-shaped
-    // frame must fail to decode here, and the auto-detect says why.
+    // frame must fail to decode here.
     let envelope = json!({ "ev": "draw", "sender": "s", "content": [{ "action": "empty" }] });
     let bytes = serde_json::to_vec(&envelope).unwrap();
     assert!(
         codec(CodecType::Json)
             .decode::<Frame<Value>>(&bytes)
             .is_err()
-    );
-    let err = codec(CodecType::Json)
-        .decode_auto::<Frame<Value>>(&bytes)
-        .expect_err("envelope refused");
-    assert!(
-        err.to_string().contains("envelope"),
-        "the refusal names the reason: {err}"
     );
 }
 
@@ -204,42 +197,38 @@ fn cross_codec_strict_decode_still_errors() {
 }
 
 #[test]
-fn decode_auto_accepts_json_and_acc_regardless_of_self() {
-    // receiver-side auto-detect: frame shape decides, not the pinned codec
-    let json_bytes = codec(CodecType::Json).encode(&sample()).unwrap();
+fn a_frame_has_no_version_byte() {
+    // ADR 0084: acc bytes in a fluxen frame are the raw value, not acc::encode_frame's version-prefixed frame.
     let acc_bytes = codec(CodecType::Acc).encode(&sample()).unwrap();
-    for self_variant in [CodecType::Json, CodecType::Acc] {
-        let c = codec(self_variant);
-        let a: Frame<Payload> = c.decode_auto(&json_bytes).expect("json auto");
-        let b: Frame<Payload> = c.decode_auto(&acc_bytes).expect("acc auto");
-        assert_eq!(
-            serde_json::to_value(&a).unwrap(),
-            serde_json::to_value(sample()).unwrap()
-        );
-        assert_eq!(
-            serde_json::to_value(&b).unwrap(),
-            serde_json::to_value(sample()).unwrap()
-        );
-    }
+    let mut framed = acc::Writer::new();
+    sample().encode(&mut framed).unwrap();
+    assert_eq!(acc_bytes, framed.into_vec());
+    assert_ne!(acc_bytes.first(), Some(&acc::VERSION));
+    let back: Frame<Payload> = codec(CodecType::Acc)
+        .decode(&acc_bytes)
+        .expect("raw acc decodes");
+    assert_eq!(
+        serde_json::to_value(&back).unwrap(),
+        serde_json::to_value(sample()).unwrap()
+    );
 }
 
 #[test]
-fn decode_auto_rejects_garbage() {
+fn pinned_codec_rejects_the_other_format() {
     let c = codec(CodecType::Acc);
-    assert!(c.decode_auto::<Frame<Payload>>(b"not a frame").is_err());
-    assert!(c.decode_auto::<Frame<Payload>>(b"[\"nope\"]").is_err());
+    assert!(c.decode::<Frame<Payload>>(b"not a frame").is_err());
+    assert!(c.decode::<Frame<Payload>>(b"[\"nope\"]").is_err());
 }
 
 #[test]
-fn decode_auto_skips_leading_whitespace_on_json() {
-    // A JSON frame may arrive with leading whitespace (a hand-written or pretty-printed
-    // sender). serde_json accepts it, so auto-detect must not refuse it as "not json/acc".
+fn json_decode_accepts_leading_whitespace() {
     let json_bytes = codec(CodecType::Json).encode(&sample()).unwrap();
     let mut padded = Vec::new();
     padded.extend_from_slice(b"\n\t ");
     padded.extend_from_slice(&json_bytes);
-    let c = codec(CodecType::Acc);
-    let decoded: Frame<Payload> = c.decode_auto(&padded).expect("leading whitespace");
+    let decoded: Frame<Payload> = codec(CodecType::Json)
+        .decode(&padded)
+        .expect("leading whitespace");
     assert_eq!(
         serde_json::to_value(&decoded).unwrap(),
         serde_json::to_value(sample()).unwrap()
