@@ -204,71 +204,47 @@ fn lifecycle(
     })
 }
 
-/// Run `hooks.handshake` with the connection context and return its non-empty string payload,
-/// or None (hook absent, returned undefined/null/empty). ADR 0084.
+/// Run `hooks.handshake` and return its non-empty string payload, or None (hook absent,
+/// returned undefined/null/empty). Context is supplied by host.js (ADR 0084).
 fn handshake_payload(id: u32) -> Option<String> {
     let ctx = js_sys::Object::new();
-    let _ = js_sys::Reflect::set(
-        &ctx,
-        &JsValue::from_str("fluxenVersion"),
-        &JsValue::from(content::PROTOCOL_VERSION),
-    );
     let answered = HANDSHAKE_HOOKS.with(|table| {
         table
             .borrow()
             .get(&id)
             .map(|callback| callback.call1(&JsValue::NULL, &ctx))
     })?;
-    match answered {
-        Ok(value) => match value.as_string() {
-            Some(text) if !text.is_empty() => Some(text),
-            Some(_) => None,
-            None if value.is_undefined() || value.is_null() => None,
-            None => {
-                web_sys::console::warn_1(&JsValue::from_str(
-                    "fluxen: hooks.handshake returned a non-string; nothing sent",
-                ));
-                None
-            }
-        },
-        Err(e) => {
-            web_sys::console::warn_1(&JsValue::from_str(&format!(
-                "fluxen: hooks.handshake threw: {e:?}"
-            )));
-            None
-        }
-    }
+    hook_payload("handshake", answered)
 }
 
-/// Run `hooks.ping` with the same context; a non-empty string payload is sent as an outer ping frame.
+/// Run `hooks.ping`; a non-empty string payload is sent as an outer ping frame.
 fn ping_payload(id: u32) -> Option<String> {
     let ctx = js_sys::Object::new();
-    let _ = js_sys::Reflect::set(
-        &ctx,
-        &JsValue::from_str("fluxenVersion"),
-        &JsValue::from(content::PROTOCOL_VERSION),
-    );
     let answered = PING_HOOKS.with(|table| {
         table
             .borrow()
             .get(&id)
             .map(|callback| callback.call1(&JsValue::NULL, &ctx))
     })?;
+    hook_payload("ping", answered)
+}
+
+fn hook_payload(name: &str, answered: Result<JsValue, JsValue>) -> Option<String> {
     match answered {
         Ok(value) => match value.as_string() {
             Some(text) if !text.is_empty() => Some(text),
             Some(_) => None,
             None if value.is_undefined() || value.is_null() => None,
             None => {
-                web_sys::console::warn_1(&JsValue::from_str(
-                    "fluxen: hooks.ping returned a non-string; nothing sent",
-                ));
+                web_sys::console::warn_1(&JsValue::from_str(&format!(
+                    "fluxen: hooks.{name} returned a non-string; nothing sent"
+                )));
                 None
             }
         },
         Err(e) => {
             web_sys::console::warn_1(&JsValue::from_str(&format!(
-                "fluxen: hooks.ping threw: {e:?}"
+                "fluxen: hooks.{name} threw: {e:?}"
             )));
             None
         }
