@@ -13,8 +13,6 @@
     )
 )]
 
-pub mod reconnect;
-
 use futures::stream::LocalBoxStream;
 use std::future::Future;
 use std::pin::Pin;

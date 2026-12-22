@@ -13,7 +13,7 @@ fluxen 二进制帧目前以一个字节开头：`acc::VERSION`。这个字节�
 1. **acc 保留自己的版本；fluxen 拥有自己的版本。** `acc::VERSION` 保持 10，只描述 acc 编码。fluxen 定义 `content::PROTOCOL_VERSION`（这次 stamp schema 改动用 11；之后走自己的计数）。fluxen 的 action schema 变化只推进 fluxen 的计数，绝不推进 acc。
 2. **fluxen 帧不再带版本字节。** 二进制帧只是 action list 或 `Outflow` 的 acc 编码；JSON 帧只是 JSON 编码。版本是连接状态，不是负载。逐帧 `decode_auto` 退役：连接固定 codec（目前 `?codec=acc|json`），页面按该 codec 解码，不再逐帧嗅探格式或版本。
 3. **连接建立时确认一次版本——在宿主的会话层。** 握手、ping、pong 属于传输之上的宿主会话层，不属于 fluxen。会话层可以在打开连接时发一个极小的二进制握手帧，携带十进制协议版本；**检查是可选的，默认关闭**（知道客户端匹配的宿主直接忽略，需要防守的服务端记住不匹配并关闭）。大多数部署完全不需要：WebSocket 有内置 ping/pong，刷新浏览器就会下载当前构建。
-4. **fluxen 只暴露版本，不再多管。** wasm 库导出 `protocol_version()`（`content::PROTOCOL_VERSION`）；宿主的 JS 会话层需要握手时从 wasm glue 读取它。fluxen 没有 `hooks.handshake` / `hooks.ping`、没有定时器、没有外层帧解析、没有 pong 处理；除了宿主提供的字节流之外它不碰传输。任何传输（WS、HTTP、其它）自己负责存活与会话帧。
+4. **fluxen 只暴露版本，不再多管。** wasm 库导出 `protocol_version()`（`content::PROTOCOL_VERSION`）；宿主的 JS 会话层需要握手时从 wasm glue 读取它。fluxen 没有 `hooks.handshake` / `hooks.ping`、没有定时器、没有外层帧解析、没有 pong 处理，也不带内置传输：连接和会话归宿主（`host.js` 用 WebSocket，也可以换成 HTTP 或其它）。fluxen 只接收宿主提供的字节流。
 5. **静态 HTTP blob 不需要版本字段。** 缓存的 `.acc` 字节按内容寻址：协议版本不同，帧字节就不同，hash 也就不同。`/_reflux/frame` 的 302 跳转表和 blob 映射由服务端维护；如果一台服务端同时服务多个 fluxen 版本，它自己维护映射。缓存元数据、路径或响应约定里都不加版本标记。
 6. **清理错误的 v11 落地。** 上一次为了 fluxen 单方面的改动强行发布了 acc，所以撤回 acc `v0.11.0` tag，`acc::VERSION` 回到 10，acc crate 版本回到 0.10.3。fluxen 已发布的 `v0.7.12` 实现撤回后按本方案重切；reflux 未推送的 0.6.8 一起跟改。
 

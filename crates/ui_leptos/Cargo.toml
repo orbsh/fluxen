@@ -21,7 +21,6 @@ accrete.workspace = true
 content.workspace = true
 futures.workspace = true
 transport.workspace = true
-transport-ws.workspace = true
 console_error_panic_hook.workspace = true
 js-sys.workspace = true
 leptos.workspace = true

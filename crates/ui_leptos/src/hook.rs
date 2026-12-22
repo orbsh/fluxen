@@ -5,8 +5,8 @@
 //! is present but not shaped right is a mount error, never a silent fallback — a page whose JS believes it
 //! owns the socket while wasm opens a second one is the worst of both worlds and it fails invisibly.
 //!
-//! Reconnection is the hook's business in this mode (ADR 0040 §3, ADR 0044 §3): a JS transport owns its
-//! socket, including retry and backoff. `LiveWs` (the default path) is the one that retries for us.
+//! Reconnection is the hook's business (ADR 0040 §3, ADR 0044 §3): the host's JS transport owns its
+//! socket, including retry and backoff. There is no built-in transport in fluxen.
 
 use futures::channel::mpsc;
 use std::cell::RefCell;

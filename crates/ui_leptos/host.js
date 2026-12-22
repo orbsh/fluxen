@@ -427,17 +427,22 @@ export async function mountFluxen(target, options = {}) {
     }
     const merged = { ...hooks };
     if (config) merged.upload = buildUpload(config);
-    const opts = { ...rest };
+    // The renderer only receives renderer facts: codec, option slot, hooks and the transport hook.
+    const opts = {};
+    if (rest.codec !== undefined) opts.codec = rest.codec;
+    if (rest.config !== undefined) opts.config = rest.config;
     if (Object.keys(merged).length) opts.hooks = merged;
 
     let session = null;
-    if (!givenTransport && !(typeof window !== "undefined" && window.fluxenTransport)) {
+    if (givenTransport) {
+        opts.transport = givenTransport;
+    } else if (typeof window !== "undefined" && window.fluxenTransport) {
+        // window.fluxenTransport is read by wasm's hook::from_window
+    } else {
         const { url, codec } = wsUrl(rest);
         const resolved = policyOf({ policy });
         session = sessionTransport(url, codec, resolved, hooks, { fluxenVersion: protocol_version() });
         opts.transport = session;
-    } else if (policy !== undefined) {
-        opts.policy = policy;
     }
     const handle = await wasmMount(element, opts);
     if (session) session.attach(handle);

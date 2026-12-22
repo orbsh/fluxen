@@ -31,7 +31,7 @@ use leptos::prelude::Get;
 mod hook;
 mod settings;
 
-use content::codec::{ActiveCodec, CodecType};
+use content::codec::ActiveCodec;
 use serde_json::Value;
 use settings::{Boot, Opts};
 use ui_core::Ctx;
@@ -89,8 +89,6 @@ pub fn start() {
         Vec::new(),
         None,
         None,
-        None,
-        None,
     ) {
         report(&e);
     }
@@ -115,10 +113,6 @@ thread_local! {
     static DEST_HOOKS: std::cell::RefCell<std::collections::HashMap<u32, js_sys::Function>> =
         std::cell::RefCell::new(std::collections::HashMap::new());
     static CREATE_HOOKS: std::cell::RefCell<std::collections::HashMap<u32, js_sys::Function>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
-    static OPEN_HOOKS: std::cell::RefCell<std::collections::HashMap<u32, js_sys::Function>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
-    static CLOSE_HOOKS: std::cell::RefCell<std::collections::HashMap<u32, js_sys::Function>> =
         std::cell::RefCell::new(std::collections::HashMap::new());
     static UPLOAD_HOOKS: std::cell::RefCell<std::collections::HashMap<u32, js_sys::Function>> =
         std::cell::RefCell::new(std::collections::HashMap::new());
@@ -162,39 +156,6 @@ fn slot_observer(id: u32) -> ui_core::ctx::SlotObserver {
                 }
             }
         });
-    })
-}
-
-/// The socket's life, said to the host (ADR 0047 §1/§2). `open` gets this instance's uplink handle,
-/// because the first word of a connection is the host's to say and there is nothing else it could say it
-/// with. The cell is filled the moment `Ctx` exists — before the view is mounted and long before a socket
-/// can open — so the hook never sees `null` on a live connection.
-fn lifecycle(
-    open: Option<u32>,
-    close: Option<u32>,
-    handle: std::rc::Rc<std::cell::RefCell<Option<JsValue>>>,
-) -> std::rc::Rc<dyn Fn(bool)> {
-    std::rc::Rc::new(move |up: bool| {
-        if up {
-            if let Some(id) = open {
-                let uplink = handle.borrow().clone().unwrap_or(JsValue::NULL);
-                OPEN_HOOKS.with(|table| {
-                    if let Some(callback) = table.borrow().get(&id)
-                        && let Err(e) = callback.call1(&JsValue::NULL, &uplink)
-                    {
-                        web_sys::console::warn_1(&JsValue::from_str(&format!(
-                            "fluxen: hooks.open threw: {e:?}"
-                        )));
-                    }
-                });
-            }
-        } else if let Some(id) = close {
-            CLOSE_HOOKS.with(|table| {
-                if let Some(callback) = table.borrow().get(&id) {
-                    let _ = callback.call0(&JsValue::NULL);
-                }
-            });
-        }
     })
 }
 
@@ -380,8 +341,6 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<JsValue, JsV
     let mut slots: Vec<(String, u32)> = Vec::new();
     let mut dests: Vec<(String, u32)> = Vec::new();
     let mut create: Option<u32> = None;
-    let mut open: Option<u32> = None;
-    let mut close: Option<u32> = None;
     let mut upload: Option<u32> = None;
     if !options.is_undefined() && !options.is_null() {
         // A hook is a live object, not data: take it off first, then deserialize the rest, so an unknown key
@@ -398,7 +357,7 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<JsValue, JsV
             && !found.is_undefined()
             && !found.is_null()
         {
-            (slots, dests, create, open, close, upload) = collect_hooks(&found)?;
+            (slots, dests, create, upload) = collect_hooks(&found)?;
         }
         // Deserialize a copy without that key: `deny_unknown_fields` is the rule, and a key set to
         // `undefined` is still a key — the caller's object is not ours to rewrite either.
@@ -412,19 +371,17 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<JsValue, JsV
             })?);
     }
 
-    boot(el, opts, hook, slots, dests, create, open, close, upload)
+    boot(el, opts, hook, slots, dests, create, upload)
         .map_err(|e| JsValue::from_str(&e))
 }
 
 /// What the returned handle is, for a page reading the generated `.d.ts`:
 /// `{ send(event: string, data: unknown): void }`.
 
-/// The ids a mount's hooks resolved to: slots, dests, then `create`/`open`/`close`/`upload`.
+/// The ids a mount's hooks resolved to: slots, dests, then `create`/`upload`.
 type HookIds = (
     Vec<(String, u32)>,
     Vec<(String, u32)>,
-    Option<u32>,
-    Option<u32>,
     Option<u32>,
     Option<u32>,
 );
@@ -460,16 +417,6 @@ fn collect_hooks(hooks: &JsValue) -> Result<HookIds, JsValue> {
     })? {
         create = Some(id);
     }
-    let open = named("open", &|id, f| {
-        OPEN_HOOKS.with(|t| {
-            t.borrow_mut().insert(id, f);
-        })
-    })?;
-    let close = named("close", &|id, f| {
-        CLOSE_HOOKS.with(|t| {
-            t.borrow_mut().insert(id, f);
-        })
-    })?;
     let upload = named("upload", &|id, f| {
         UPLOAD_HOOKS.with(|t| {
             t.borrow_mut().insert(id, f);
@@ -506,7 +453,7 @@ fn collect_hooks(hooks: &JsValue) -> Result<HookIds, JsValue> {
             into.push((name, id));
         }
     }
-    Ok((slots, dests, create, open, close, upload))
+    Ok((slots, dests, create, upload))
 }
 
 /// One boot for both entrances: resolve, open the socket, mount the root, publish the uplink handle.
@@ -519,76 +466,30 @@ fn boot(
     slots: Vec<(String, u32)>,
     dests: Vec<(String, u32)>,
     create: Option<u32>,
-    open: Option<u32>,
-    close: Option<u32>,
     upload: Option<u32>,
 ) -> Result<JsValue, String> {
-    // Mounting is a page-level operation; every step can fail (not in a browser, WS won't connect); these are
+    // Mounting is a page-level operation; every step can fail (not in a browser, no transport); these are
     // states the caller must surface, so they go through Result, no panic.
     let win = web_sys::window().ok_or("mount() outside a browser (no window)")?;
-    let doc = win.document().ok_or("no document")?;
-    let loc = doc.location().ok_or("no document.location")?;
+    let _doc = win.document().ok_or("no document")?;
 
     let boot = Boot::resolve(opts.as_ref())?;
-
-    let host = match &boot.host {
-        Some(h) => h.clone(),
-        None => loc.host().map_err(|_| "document.location has no host")?,
-    };
-    let codec_str = match boot.codec {
-        CodecType::Json => "json",
-        CodecType::Acc => "acc",
-    };
-    // THE ADDRESS IS THE HOST'S (ADR-0046). We do not look at `document.location`: the host read
-    // whatever it had to read (a token in storage, a query parameter, nothing) and handed us the
-    // parts. All we do here is join them, escaped, in a fixed order.
-    // A token is nothing special here: it is one more query parameter, put there by whoever knows the
-    // session (ADR-0046). The boot has no field for it, and no branch for it.
-    // The scheme follows the page protocol: an https page gets wss, or the browser blocks the
-    // mixed-content socket and the page never connects. The parts are the host's, escaped here.
-    let secure = loc
-        .protocol()
-        .map_err(|_| "document.location has no protocol")?
-        == "https:";
-    let query: Vec<(String, String)> = boot
-        .query
-        .iter()
-        .map(|(k, v)| (encode(k), encode(v)))
-        .collect();
-    let url = settings::ws_url(&host, &boot.path, codec_str, &query, secure);
     let codec = ActiveCodec::new(boot.codec);
 
-    // Three modes, decided here and never later (ADR 0040 §3, ADR 0044 §3, ADR 0045 §2):
-    //   * the page passed a hook to `mount`, or installed `window.fluxenTransport` → use it (it owns its
-    //     socket and its retries);
-    //   * otherwise our own live socket → heartbeat + reconnect with backoff;
-    //   * a hook that is present but malformed is an error, not a silent fallback.
+    // The host owns the transport (ADR 0040 §3, ADR 0045 §2): options.transport or window.fluxenTransport.
+    // Fluxen has no socket of its own; missing or malformed is a mount error, never a silent fallback.
     let hooked = match hook_value {
         Some(v) => Some(hook::wrap(v)?),
         None => hook::from_window()?,
     };
-    // The uplink handle exists as soon as `Ctx` does, but the socket's lifecycle closure is built before
-    // that; the cell bridges the gap so `open` is handed this instance's handle and no window global.
-    let handle_cell: std::rc::Rc<std::cell::RefCell<Option<JsValue>>> = Default::default();
-    let transport: std::rc::Rc<dyn transport::Transport> = match hooked {
-        Some(hooked) => {
-            if boot.policy_said {
-                // A knob that silently does nothing is the defect this file keeps refusing: the hook owns
-                // the socket, so the policy of ours it would have tuned is not in play.
-                web_sys::console::warn_1(&JsValue::from_str(
-                    "fluxen: the transport policy configures the built-in socket; with a hook installed it does nothing — set the heartbeat in the hook",
-                ));
-            }
-            hooked
-        }
-        None => {
-            let live = transport_ws::LiveWs::new(&url, codec.clone(), boot.policy)?;
-            if open.is_some() || close.is_some() {
-                live.on_lifecycle(lifecycle(open, close, handle_cell.clone()));
-            }
-            std::rc::Rc::new(live)
-        }
+    let Some(transport): Option<std::rc::Rc<dyn transport::Transport>> = hooked else {
+        return Err(
+            "fluxen: no transport — pass options.transport or install window.fluxenTransport (host.js supplies one)"
+                .into(),
+        );
     };
+    // The handle is filled once the page handle exists; host.js receives it from mount()'s return.
+    let handle_cell: std::rc::Rc<std::cell::RefCell<Option<JsValue>>> = Default::default();
 
     // The UnmountHandle returned by mount_to unmounts the view when dropped — `let _ =` tears the UI down as soon as it mounts
     // (the symptom is exactly "ws works but the UI is blank"). It must be forgotten to live for the whole app lifetime.
@@ -633,13 +534,6 @@ fn boot(
     })
     .forget();
     Ok(handle_cell.borrow().clone().unwrap_or(JsValue::NULL))
-}
-
-/// One address component, escaped the way a query string wants it.
-fn encode(text: &str) -> String {
-    js_sys::encode_uri_component(text)
-        .as_string()
-        .unwrap_or_else(|| text.to_owned())
 }
 
 /// A mount failure is a state the page must surface: the log *and* the element we were going to mount into.

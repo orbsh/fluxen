@@ -7,7 +7,6 @@ members = [
   "crates/content",
   "crates/forcegraph",
   "crates/transport",
-  "crates/transport-ws",
   "crates/fluxen",
   "crates/ui_core",
   "crates/ui_leptos",
@@ -22,7 +21,6 @@ accrete = { path = "crates/accrete", version = "^0.7.12" }
 content = { path = "crates/content", version = "^0.7.12" }
 ui-core = { path = "crates/ui_core", version = "^0.7.12" }
 transport = { path = "crates/transport", version = "^0.7.12" }
-transport-ws = { path = "crates/transport-ws", version = "^0.7.12" }
 futures = "0.3.32"
 itertools = "0.14.0"
 js-sys = "0.3.98"
