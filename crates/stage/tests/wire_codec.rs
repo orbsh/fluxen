@@ -135,7 +135,7 @@ fn set_payloads_use_the_typed_node_encoding_not_value_maps() {
         }),
     ];
     let bytes = ActiveCodec::Acc.encode(&frame).unwrap();
-    assert_eq!(bytes.first(), Some(&10), "the acc version byte");
+    assert_eq!(bytes.first(), Some(&11), "the acc version byte");
     for name in [
         "children", "source", "default", "scope", "type", "id", "attrs",
     ] {
@@ -248,6 +248,7 @@ fn a_stamp_action_carries_its_parameters_one_or_many_and_roundtrips() {
             content::StampOp {
                 name: "price".into(),
                 data: vec![serde_json::Map::new()],
+                schema: None,
             },
         )])
         .unwrap();
@@ -268,6 +269,7 @@ fn a_stamp_action_carries_its_parameters_one_or_many_and_roundtrips() {
                         .unwrap()
                         .clone(),
                 ],
+                schema: None,
             },
         )])
         .unwrap();
@@ -293,9 +295,44 @@ fn a_stamp_action_carries_its_parameters_one_or_many_and_roundtrips() {
                     .unwrap()
                     .clone(),
             ],
+            schema: None,
         },
     )]);
     assert!(ragged.is_err(), "a ragged batch is refused at encode");
+
+    // Explicit schema wins over inference and decodes back to the same rows; the schema is a
+    // wire header, so the JSON action shape does not grow one on the way out.
+    let explicit: Vec<content::Content<accrete::Accrete>> =
+        serde_json::from_value(serde_json::json!([{
+            "action": "stamp",
+            "name": "p",
+            "schema": {"struct": [
+                {"name": "slot", "type": "str"},
+                {"name": "price", "type": "str"}
+            ]},
+            "data": [{"slot": "a", "price": "1"}, {"slot": "b", "price": "2"}]
+        }]))
+        .unwrap();
+    let bytes = ActiveCodec::Acc.encode(&explicit).unwrap();
+    let back: Vec<content::Content<accrete::Accrete>> = ActiveCodec::Acc.decode(&bytes).unwrap();
+    assert_eq!(
+        serde_json::to_value(&back).unwrap(),
+        serde_json::to_value(&explicit).unwrap()
+    );
+
+    // A later row with a different value type than the inferred schema is refused, not encoded
+    // as a generic `Records` row.
+    let mixed: Vec<content::Content<accrete::Accrete>> =
+        serde_json::from_value(serde_json::json!([{
+            "action": "stamp",
+            "name": "p",
+            "data": [{"slot": "a", "price": "1"}, {"slot": "b", "price": 2}]
+        }]))
+        .unwrap();
+    assert!(
+        ActiveCodec::Acc.encode(&mixed).is_err(),
+        "a mixed cell type is refused"
+    );
 }
 
 #[test]

@@ -262,11 +262,28 @@ pub struct PatchOp {
 /// One frame-level template instance: the `name` of a template registered by `tmpl` whose body
 /// is an action, and its parameters — one map for one action, a list of maps for a batch
 /// (`one_or_many`, the same shape `append`'s `data` uses: `{…}` and `[{…}]` are the same thing).
+/// The rows carry their own schema on the wire (ADR 0083): explicit `schema` or inferred from
+/// `data[0]`; the schema is a wire header, not part of the decoded action's JSON shape.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StampOp {
     pub name: String,
     #[serde(deserialize_with = "one_or_many", serialize_with = "many_as_one")]
     pub data: Vec<Map<String, Value>>,
+    #[serde(default, skip_serializing, deserialize_with = "deserialize_schema")]
+    pub schema: Option<acc::Spec>,
+}
+
+fn deserialize_schema<'de, D>(deserializer: D) -> Result<Option<acc::Spec>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<Value>::deserialize(deserializer)?;
+    match value {
+        None => Ok(None),
+        Some(value) => acc::Spec::from_value(&value)
+            .map(Some)
+            .map_err(serde::de::Error::custom),
+    }
 }
 
 /// Registration of a template definition (ADR 0037). For a node template `data` is the node

@@ -32,34 +32,11 @@ impl OpTemplates {
 
     /// Register a definition (`name` → one action with `$name` holes).
     ///
-    /// Registration is validation, the same rule as a node template: every `$name` in the body is
-    /// in `params`, every declared param is used, and — with every hole standing as an empty
-    /// string — the body still parses as one action. A hole therefore fills a position a string
-    /// can stand in for (`slot`, a node's `source.default`, a patch value); a whole node or rows
-    /// stays written out in the body. On rejection nothing enters the table.
-    pub fn register(&mut self, name: &str, params: &[&str], body: &Value) -> Result<(), String> {
+    /// Registration stores the body as given: no hole/param pairing check and no parse probe
+    /// (ADR 0083). The producer owns the body; a definition that does not parse, a missing hole
+    /// or a wrong value fails when a stamp instance expands. `params` is kept for introspection.
+    pub fn register(&mut self, name: &str, params: &[&str], body: &Value) {
         let declared: Vec<String> = params.iter().map(|p| (*p).to_string()).collect();
-        if body.get("action").and_then(Value::as_str).is_none() {
-            return Err(
-                "body is not an action (no `action` string) — a node tree belongs in the node table"
-                    .into(),
-            );
-        }
-        let used = template::holes(body);
-        if let Some(missing) = used.iter().find(|u| !declared.contains(u)) {
-            return Err(format!("`${missing}` is used but not declared in params"));
-        }
-        if let Some(unused) = declared.iter().find(|p| !used.contains(p)) {
-            return Err(format!("`{unused}` is declared but never used"));
-        }
-        let mut probe = body.clone();
-        let blanks: Map<String, Value> = used
-            .iter()
-            .map(|n| (n.clone(), Value::String(String::new())))
-            .collect();
-        template::substitute(&mut probe, &blanks)?;
-        serde_json::from_value::<Content<Accrete>>(probe)
-            .map_err(|e| format!("body is not an action (holes standing as empty strings): {e}"))?;
         self.defs.insert(
             name.to_string(),
             OpTemplate {
@@ -67,7 +44,6 @@ impl OpTemplates {
                 body: body.clone(),
             },
         );
-        Ok(())
     }
 
     /// Instantiate one parameter set: whole-value substitution, then parse the action.

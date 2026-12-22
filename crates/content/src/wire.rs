@@ -11,7 +11,8 @@ use crate::{
     SetOp, StampOp,
 };
 use acc::{
-    Decode, Encode, Error, FieldDesc, Reader, Records, Schema, TypeDesc, VariantDesc, Writer,
+    Decode, Encode, Error, Field, FieldDesc, Reader, Schema, Spec, TypeDesc, TypedRecords,
+    VariantDesc, Writer,
 };
 use serde_json::{Map, Value};
 
@@ -113,22 +114,54 @@ impl Encode for StampOp {
 impl Decode for StampOp {
     fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
         let name = String::decode(r)?;
-        let records = Records::decode(r)?;
+        let records = TypedRecords::decode(r)?;
         Ok(StampOp {
             data: stamp_rows(&name, records)?,
             name,
+            schema: None,
         })
     }
 }
 
-/// A stamp's parameter maps as one struct array: the field names once (from the first row — a
-/// `serde_json::Map` is ordered, so the order is the same on both sides), then one value list per
-/// row in that order. Refused unless every row names the same fields: a batch instantiates one
-/// template, so its rows are one parameter struct; fields that differ are not a batch.
-fn stamp_records(stamp: &StampOp) -> Result<Records, Error> {
+/// A stamp's parameter maps as one `TypedRecords` struct array (ADR 0083). The schema is the
+/// explicit one when the action named it, otherwise inferred from the first row; once chosen it
+/// is the type contract for every cell. Field names live in the header once, cells carry no
+/// variant tag. A ragged batch or a wrong cell type is an encode error — never a `Records`
+/// fallback.
+fn stamp_records(stamp: &StampOp) -> Result<TypedRecords, Error> {
+    let schema = stamp_schema(stamp)?;
+    let rows = stamp.data.iter().cloned().map(Value::Object).collect();
+    Ok(TypedRecords { schema, rows })
+}
+
+fn stamp_schema(stamp: &StampOp) -> Result<Spec, Error> {
+    if let Some(schema) = &stamp.schema {
+        return match schema {
+            Spec::Struct { fields, .. } if !fields.is_empty() => Ok(schema.clone()),
+            Spec::Struct { .. } => Err(Error::Value(format!(
+                "stamp {:?}: schema must declare at least one field",
+                stamp.name
+            ))),
+            _ => Err(Error::Value(format!(
+                "stamp {:?}: the schema must be a top-level struct",
+                stamp.name
+            ))),
+        };
+    }
     let Some(first) = stamp.data.first() else {
-        return Ok(Records::default());
+        return Ok(zero_field_schema());
     };
+    if first.is_empty() {
+        for (i, row) in stamp.data.iter().enumerate() {
+            if !row.is_empty() {
+                return Err(Error::Value(format!(
+                    "stamp {:?}: data[{i}] does not name the same fields as data[0] ([]) — a batch is one parameter struct",
+                    stamp.name
+                )));
+            }
+        }
+        return Ok(zero_field_schema());
+    }
     let keys: Vec<String> = first.keys().cloned().collect();
     for (i, row) in stamp.data.iter().enumerate() {
         if row.len() != keys.len() || keys.iter().any(|k| !row.contains_key(k)) {
@@ -138,36 +171,56 @@ fn stamp_records(stamp: &StampOp) -> Result<Records, Error> {
             )));
         }
     }
-    let rows = stamp
-        .data
+    let fields = keys
         .iter()
-        .map(|row| keys.iter().map(|k| row[k].clone()).collect())
+        .map(|key| Field {
+            name: key.clone(),
+            ty: infer_type(&first[key]),
+            optional: false,
+        })
         .collect();
-    Ok(Records { keys, rows })
+    Ok(Spec::structure(fields))
 }
 
-/// The struct array back to parameter maps, each row keyed in the header's field order. A cell
-/// count that does not match the header, or a repeated field name, is refused.
-fn stamp_rows(name: &str, records: Records) -> Result<Vec<Map<String, Value>>, Error> {
-    let Records { keys, rows } = records;
-    let mut out = Vec::with_capacity(rows.len());
-    for (i, cells) in rows.into_iter().enumerate() {
-        if cells.len() != keys.len() {
-            return Err(Error::Value(format!(
-                "stamp {name:?}: data[{i}] has {} cells, the header names {} fields",
-                cells.len(),
-                keys.len()
-            )));
-        }
-        let mut map = Map::new();
-        for (k, v) in keys.iter().zip(cells) {
-            if map.insert(k.clone(), v).is_some() {
+fn infer_type(value: &Value) -> Spec {
+    match value {
+        Value::Null => Spec::Variant,
+        Value::Bool(_) => Spec::Bool,
+        Value::Number(n) if n.is_i64() => Spec::I64,
+        Value::Number(n) if n.is_u64() => Spec::U64,
+        Value::Number(_) => Spec::F64,
+        Value::String(_) => Spec::Str,
+        Value::Array(_) | Value::Object(_) => Spec::Variant,
+    }
+}
+
+/// `TypedRecords` requires a declared struct field even when the rows are empty maps. A stamp
+/// with no parameters has no field to name, so one optional `null` field carries the row count
+/// (the presence corner keeps each empty row one byte). The decoder returns `{}` rows.
+fn zero_field_schema() -> Spec {
+    Spec::Struct {
+        fields: vec![Field {
+            name: String::new(),
+            ty: Spec::Null,
+            optional: true,
+        }],
+        open: false,
+    }
+}
+
+/// The typed struct array back to parameter maps, keyed in the schema's field order. The decode
+/// side trusts the schema's own field order; a value that is not an object is malformed.
+fn stamp_rows(name: &str, records: TypedRecords) -> Result<Vec<Map<String, Value>>, Error> {
+    let mut out = Vec::with_capacity(records.rows.len());
+    for (i, row) in records.rows.into_iter().enumerate() {
+        match row {
+            Value::Object(map) => out.push(map),
+            _ => {
                 return Err(Error::Value(format!(
-                    "stamp {name:?}: the header repeats the field {k:?}"
+                    "stamp {name:?}: data[{i}] is not a parameter map"
                 )));
             }
         }
-        out.push(map);
     }
     Ok(out)
 }
@@ -442,7 +495,11 @@ impl Schema for Content<()> {
                 },
                 VariantDesc {
                     name: "stamp",
-                    fields: &[req("name", "String"), req("data", "Records")],
+                    fields: &[
+                        req("name", "String"),
+                        opt("schema", "Option<Spec>"),
+                        req("data", "TypedRecords"),
+                    ],
                     payloads: &[],
                 },
                 VariantDesc {

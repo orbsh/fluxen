@@ -81,10 +81,9 @@ impl ActiveCodec {
         &self,
         bytes: &[u8],
     ) -> Result<T, CodecError> {
-        // `acc::VERSION` is 10 (`0x0a`), which is also ASCII newline, so a binary frame can
-        // look like leading JSON whitespace. Try the acc frame first when the first byte is
-        // the version, then fall back to JSON detection — this keeps both the valid acc frame
-        // and a pretty-printed JSON array with a leading newline working.
+        // The frame's first byte is `acc::VERSION`; a JSON frame can never start with it, so an
+        // acc decode is attempted first and the JSON sniff is the fallback. This keeps both a
+        // valid acc frame and a pretty-printed JSON array with a leading newline working.
         let acc_error = if bytes.first() == Some(&acc::VERSION) {
             match acc::decode_frame(bytes) {
                 Ok(value) => return Ok(value),

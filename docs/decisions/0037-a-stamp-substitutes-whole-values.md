@@ -43,6 +43,8 @@ Registration validates everything static: every `$name` in the tree is declared 
 every declared param is used, and — with the holes taken out — what remains is still a node tree
 (node types, attribute vocabulary, required fields). Defining a node type as a variable is
 therefore impossible, and a mistyped node fails at registration rather than at first use.
+At the op level registration is unchecked (ADR 0083): the body is stored as given and a malformed
+definition fails only when a stamp instance expands.
 
 No runtime shape or type checking of the supplied value: it is dropped in as-is. A caller that
 puts a node where a string was meant gets a node, and only the frame's own decode still has an
@@ -72,11 +74,10 @@ the action means is looked at.
 
 - **One registration action, two body kinds.** `tmpl` registers both, told apart by the body's
   tag: a body with `type` is a node tree (the node table, `accrete::template`), a body with
-  `action` is an op template (the op table, `ui_core::op_tmpl`). `params` ↔ holes is one-to-one
-  for both. The op body is validated by standing every hole as an empty string and parsing the
-  result as one action (`Content<Accrete>`), so a hole fills a position a string can stand in for
-  (`slot`, a node's `source.default`, a patch value) and a whole node or rows stays written out
-  in the body.
+  `action` is an op template (the op table, `ui_core::op_tmpl`). Node templates keep the
+  `params` ↔ holes one-to-one check; op bodies are stored as given and parsed per instance
+  (ADR 0083), so an op hole can stand for any JSON value and a whole node or rows can stay written
+  out in the body.
 - **Runtime rules.** The op table is per connection like the node table; registrations apply in
   frame order (a `tmpl` earlier in the same frame is visible to a later `stamp`); nesting is
   capped (`MAX_STAMP_DEPTH = 16`); a refused instance (unregistered name, a node template name
@@ -88,14 +89,8 @@ the action means is looked at.
   expansion consulting semantics. The action list is the one shape the wire already takes as a
   list of entries, so the batch lives there.
 - **Wire.** The action header's kind widened from 3 bits to 4 (ids 0..7 were all in use) and the
-  presence flags moved above them; the batch's parameter maps travel as one struct array
-  (`acc::Records`: field names once, then a value list per row — rows naming different fields are
-  refused). `acc::VERSION` is 8 (acc v0.6.0: transparent bytes, ordered maps, out-of-band schema rows). See ADR 0080.
-- **Typed records evaluated, not adopted.** `acc::TypedRecords` would drop the per-cell type tag:
-  for the 87-row two-string-field batch it is 2 346 B against `Records`' 2 516 B (170 B, ~6.8 %
-  with the v6 compact schema; 2 388 B, ~5 % with the v4 generic-map schema).
-  The row types would have to be inferred from the values (op template `params` carry names, not
-  types; a mixed column degrades to `dynamic` and saves nothing while growing the schema header),
-  and the bytes are not compatible with `Records`, so it would cost a wire version bump for a
-  rounding error on most batches. The rows stay `Records` until a format change is needed anyway
-  or template parameters declare types and the schema becomes a declaration.
+  presence flags moved above them; the batch's parameter maps travel as `acc::TypedRecords` with
+  the schema carried on the stamp (explicit or inferred from the first row, ADR 0083).
+  `acc::VERSION` is 11. See ADR 0080 and ADR 0083.
+- **Typed records adopted.** The earlier `Records` form and its byte comparison are superseded:
+  ADR 0083 puts the schema on the stamp and encodes rows as `TypedRecords`.

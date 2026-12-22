@@ -14,7 +14,7 @@ const hex = (s) => Uint8Array.from(Buffer.from(s, "hex"));
 // A three-action downlink frame (create frame + append row + patch row), printed by
 // `stage toacc` in fluxen/core: the same golden bytes reflux pins in tests/test_acc.py.
 const DOWNLINK_FRAME = hex(
-  "0a03000000020190082668690304726f7773012002027231019008366f6e651604726f7773027231" +
+  "0b03000000020190082668690304726f7773012002027231019008366f6e651604726f7773027231" +
     "1a2f6368696c6472656e2f302f736f757263652f64656661756c74011621",
 );
 const DOWNLINK_VALUE = [
@@ -42,7 +42,7 @@ const DOWNLINK_VALUE = [
   },
 ];
 
-const UPLINK_FRAME = hex("0a010268690137590001611202");
+const UPLINK_FRAME = hex("0b010268690137590001611202");
 const UPLINK_VALUE = { dest: "hi", id: "7", data: { a: 1 } };
 
 {
@@ -73,8 +73,8 @@ const UPLINK_VALUE = { dest: "hi", id: "7", data: { a: 1 } };
 }
 {
   // The value layer (what addon modules exchange) decodes the same bytes the JS module decoders read.
-  // `encode_value_bytes` for {"a": 1} in wire v10 is still a generic value, but the payload length
-  // and tag layout follow the v10 variant layer.
+  // `encode_value_bytes` for {"a": 1} is still a generic value, but the payload length
+  // and tag layout follow the storage-first variant layer.
   const r = dec.decodeValue(Uint8Array.from([0x59, 0x00, 0x01, 0x61, 0x12, 0x02]));
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.deepEqual(r.value, { a: 1 });

@@ -693,25 +693,24 @@ fn dispatch_op(c: &Content<Accrete>, ctx: &Ctx, depth: usize) {
             }
         }
         Content::Tmpl(x) => {
-            // Registration is validation (ADR 0037): every `$name` in the tree must match params one to one,
-            // and a definition is a tree parsed once. On rejection the definition does not enter the table — the next registration of the same name is still
-            // a clean attempt, not a silent reuse of the previous one.
-            // A body naming an action is an op template (instantiated by a frame-level `stamp`); a
-            // node tree goes to the node table. The body's tag tells them apart: `action` vs `type`.
+            // Node templates still validate at registration (ADR 0037). Op templates are stored
+            // as given (ADR 0083) and fail only when a stamp instance expands; a body naming an
+            // action goes to the op table, a node tree to the node table (`action` vs `type`).
             let params: Vec<&str> = x.params.iter().map(String::as_str).collect();
-            let result = if x.data.get("action").is_some() {
+            if x.data.get("action").is_some() {
                 ctx.op_tmpl
                     .write()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .register(&x.name, &params, &x.data)
+                    .register(&x.name, &params, &x.data);
             } else {
-                ctx.tmpl
+                let result = ctx
+                    .tmpl
                     .write()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .register(&x.name, &params, &x.data)
-            };
-            if let Err(e) = result {
-                tracing::warn!("{e}");
+                    .register(&x.name, &params, &x.data);
+                if let Err(e) = result {
+                    tracing::warn!("{e}");
+                }
             }
         }
         Content::Create(x) => {
@@ -2327,45 +2326,52 @@ mod slots_seam_tests {
         });
     }
 
-    /// Registration is validation: the holes and `params` must match one to one, and the body has
-    /// to parse as an action once the holes stand as empty strings — a hole cannot stand in for a
-    /// required non-string field like `position`.
+    /// Op template registration is unchecked (ADR 0083): a body that is not an action and
+    /// `params` that do not match are stored as given; a malformed definition fails only when a
+    /// stamp instance expands. A hole can stand as a whole JSON value, not only as a string.
     #[test]
-    fn an_op_template_registration_is_checked_and_refusals_do_not_enter_the_table() {
+    fn an_op_template_is_stored_unchecked_and_fails_only_at_expansion() {
         let owner = Owner::new();
         owner.with(|| {
             let ctx = bare_ctx();
-            let bad = [
-                // missing param declaration for a hole
-                json!({"action": "tmpl", "name": "t", "params": [], "data": {"action": "set", "slot": "$s"}}),
-                // declared but unused
-                json!({"action": "tmpl", "name": "t", "params": ["x"], "data": {"action": "set", "slot": "s"}}),
-                // unknown action name
-                json!({"action": "tmpl", "name": "t", "params": [], "data": {"action": "nope"}}),
-                // a hole where a number is required
-                json!({"action": "tmpl", "name": "t", "params": ["n"], "data": {"action": "append", "slot": "s", "position": "$n", "data": []}}),
-                // `action` present but not a string
-                json!({"action": "tmpl", "name": "t", "params": [], "data": {"action": 5, "slot": "s"}}),
-            ];
-            for raw in bad {
-                let op: Content<Accrete> = serde_json::from_value(raw).unwrap();
-                dispatch_msg(&[op], &ctx);
-                assert!(
-                    ctx.op_tmpl.read().unwrap().is_empty(),
-                    "a refused definition must not enter the table"
-                );
-            }
-            // An unregistered name (or a node template used at the frame level) warns and drops
-            // that instance; the rest of the frame still applies.
-            let ok: Content<Accrete> =
-                serde_json::from_value(json!({"action": "set", "slot": "after", "data": {"type": "text"}}))
-                    .unwrap();
-            let missing: Content<Accrete> = serde_json::from_value(
-                json!({"action": "stamp", "name": "absent", "data": {"x": "1"}}),
-            )
+            let bad: Content<Accrete> = serde_json::from_value(json!({
+                "action": "tmpl",
+                "name": "bad",
+                "params": [],
+                "data": {"action": "nope"}
+            }))
             .unwrap();
-            dispatch_msg(&[missing, ok], &ctx);
-            assert!(ctx.slot_for_data("after").get_untracked().is_some());
+            let loose: Content<Accrete> = serde_json::from_value(json!({
+                "action": "tmpl",
+                "name": "loose",
+                "params": ["node", "unused"],
+                "data": {"action": "set", "slot": "s", "data": "$node"}
+            }))
+            .unwrap();
+            dispatch_msg(&[bad, loose], &ctx);
+            assert_eq!(ctx.op_tmpl.read().unwrap().len(), 2);
+            assert!(ctx.op_tmpl.read().unwrap().params("loose").is_some());
+
+            let good: Content<Accrete> = serde_json::from_value(json!({
+                "action": "stamp",
+                "name": "loose",
+                "data": {"node": {"type": "text", "source": {"default": "ok"}}}
+            }))
+            .unwrap();
+            let bad_stamp: Content<Accrete> = serde_json::from_value(json!({
+                "action": "stamp",
+                "name": "bad",
+                "data": {}
+            }))
+            .unwrap();
+            dispatch_msg(&[bad_stamp, good], &ctx);
+            assert_eq!(
+                ctx.slot_for_data("s")
+                    .get_untracked()
+                    .and_then(|node| node.get_source().and_then(|s| s.default.clone())),
+                Some(json!("ok")),
+                "a whole-object hole expands and the malformed instance is dropped without taking the frame with it"
+            );
         });
     }
 
