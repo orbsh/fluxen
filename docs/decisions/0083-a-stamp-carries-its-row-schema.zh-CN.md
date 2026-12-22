@@ -42,7 +42,7 @@ body。字符串探针限制了洞能站的位置（数字 `position` 不能是�
    `reflux/ingest.py` 接受 `stamp` 动作上的 `schema`；`reflux._acc` 不需要新的 schema 面，
    转换归 Rust 绑定。解码返回的动作列表不重复 `schema` 字段：行就是值，schema 是线帧的编码头。
 6. **wire 版本 11。** 每个批的 stamp 字节都变了；v10 解码器读不了，v11 解码器也不为 stamp 行读
-   `Records`。`acc::VERSION` 10 → 11；缓存 `.acc` 块、devtools golden 和下游绑定一起动。
+   `Records`。fluxen 协议版本 10 → 11（ADR 0084；`acc::VERSION` 保持 10）；缓存 `.acc` 块、devtools golden 和下游绑定一起动。
 
 ## 被否方案
 

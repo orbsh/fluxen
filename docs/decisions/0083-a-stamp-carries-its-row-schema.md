@@ -55,7 +55,7 @@ only duplicate a guarantee the producer already owns and reject valid shapes on 
    the conversion. Decoding returns the action list without a redundant `schema` field: the rows
    are the value, and the schema is the wire frame's encoding header.
 6. **Wire version 11.** The stamp bytes change for every batch; v10 decoders cannot read them and
-   v11 decoders do not read `Records` for stamp rows. `acc::VERSION` moves 10 → 11; cached `.acc`
+   v11 decoders do not read `Records` for stamp rows. Fluxen's protocol version moves 10 → 11 (ADR 0084; `acc::VERSION` stays 10); cached `.acc`
    blobs, devtools goldens and downstream bindings move together.
 
 ## Rejected alternatives

@@ -175,10 +175,8 @@ cargo run -p stage -- serve --trunk 8281 --dist crates/ui_leptos/dist   # overri
 ```
 
 The UI's WS host defaults to the page origin, so no `?token`-style config is
-needed. Receivers auto-detect per frame (first byte: `[` = JSON array, `0x0b` = `acc`
-frame), so the gateway can mix encodings freely; `?codec=json`
-only pins what the UI itself *sends* (user events) — handy for reading them
-in devtools. Default send format is `acc`.
+needed. The connection fixes its codec (`?codec=acc|json`); frames carry no version byte and
+are not sniffed per frame. The UI encodes and decodes with that codec (ADR 0084). Default is `acc`.
 
 To decode captured WebSocket frames, load the Chrome DevTools extension in
 `extensions/devtools/` (see its README.md): it wraps `window.WebSocket` in the

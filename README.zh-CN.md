@@ -143,9 +143,7 @@ cargo run -p stage -- serve            # 镜像 + UI + console，单进程
 cargo run -p stage -- serve --trunk 8281 --dist crates/ui_leptos/dist   # 显式指定
 ```
 
-UI 的 WS 地址默认取页面 origin，无需配置。接收侧逐帧自适应识别编码（首字节
-`[` = JSON 数组，`0x0b` = `acc` 帧），网关可混发两种格式；`?codec=json` 只
-决定 UI 自身*发送*（用户事件）的格式——方便在 devtools 里读。发送默认为 `acc`。
+UI 的 WS 地址默认取页面 origin，无需配置。连接固定 codec（`?codec=acc|json`）；帧不带版本字节，也不逐帧嗅探。UI 用该 codec 编码和解码（ADR 0084）。默认 `acc`。
 
 要在浏览器里查看抓到的 WebSocket 帧，加载 `extensions/devtools/` 的 Chrome DevTools 扩展（见其 README.md）：它在被检查页面里包住 `window.WebSocket`，用 fluxen 自己的 Rust 编解码器编译的 wasm 解二进制帧，没有第二套 JS 格式实现。
 
