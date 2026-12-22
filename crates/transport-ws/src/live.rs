@@ -87,6 +87,8 @@ struct Shared {
     /// Told `true` when a socket opens and `false` when it ends (ADR 0047 §1/§2). The host's `open`
     /// seam speaks its first word from here, which is the only moment the queue is known to be drained.
     lifecycle: RefCell<Option<LifecycleHook>>,
+    /// Optional client handshake payload, asked once per socket open (ADR 0084).
+    handshake: RefCell<Option<Rc<dyn Fn() -> Option<String>>>>,
 }
 
 fn now_ms() -> f64 {
@@ -134,6 +136,11 @@ impl LiveWs {
         *self.shared.lifecycle.borrow_mut() = Some(told);
     }
 
+    /// Ask `f` on every socket open for an optional outer handshake payload (ADR 0084).
+    pub fn on_handshake(&self, f: Rc<dyn Fn() -> Option<String>>) {
+        *self.shared.handshake.borrow_mut() = Some(f);
+    }
+
     pub fn new(url: &str, codec: ActiveCodec, cfg: LiveConfig) -> Result<Self, String> {
         if let Some(window) = cfg.dead {
             window.checked()?;
@@ -154,6 +161,7 @@ impl LiveWs {
             frames_out: Cell::new(0),
             dropped: Cell::new(0),
             lifecycle: RefCell::new(None),
+            handshake: RefCell::new(None),
         });
         publish(&shared);
 
@@ -308,6 +316,14 @@ fn connect(
             shared.state.set(ConnState::Open);
             shared.last_inbound.set(now_ms());
             publish(&shared);
+            // Optional outer handshake frame, always text, before any business frame (ADR 0084).
+            let handshake = shared.handshake.borrow().clone();
+            if let Some(ask) = handshake {
+                let payload = ask();
+                if let Some(text) = payload.filter(|s| !s.is_empty()) {
+                    let _ = ws_open.send_with_str(&text);
+                }
+            }
             // Flush what waited: this is what keeps an emit made during a reconnect from vanishing.
             let pending: Vec<Vec<u8>> = shared.outbox.borrow_mut().drain(..).collect();
             let mut lost = 0u64;

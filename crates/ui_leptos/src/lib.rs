@@ -91,6 +91,7 @@ pub fn start() {
         None,
         None,
         None,
+        None,
     ) {
         report(&e);
     }
@@ -121,6 +122,8 @@ thread_local! {
     static CLOSE_HOOKS: std::cell::RefCell<std::collections::HashMap<u32, js_sys::Function>> =
         std::cell::RefCell::new(std::collections::HashMap::new());
     static UPLOAD_HOOKS: std::cell::RefCell<std::collections::HashMap<u32, js_sys::Function>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+    static HANDSHAKE_HOOKS: std::cell::RefCell<std::collections::HashMap<u32, js_sys::Function>> =
         std::cell::RefCell::new(std::collections::HashMap::new());
     static ABORT_CONTROLLERS: std::cell::RefCell<
         std::collections::HashMap<u32, web_sys::AbortController>,
@@ -196,6 +199,42 @@ fn lifecycle(
             });
         }
     })
+}
+
+/// Run `hooks.handshake` with the connection context and return its non-empty string payload,
+/// or None (hook absent, returned undefined/null/empty). ADR 0084.
+fn handshake_payload(id: u32) -> Option<String> {
+    let ctx = js_sys::Object::new();
+    let _ = js_sys::Reflect::set(
+        &ctx,
+        &JsValue::from_str("fluxenVersion"),
+        &JsValue::from(content::PROTOCOL_VERSION),
+    );
+    let answered = HANDSHAKE_HOOKS.with(|table| {
+        table
+            .borrow()
+            .get(&id)
+            .map(|callback| callback.call1(&JsValue::NULL, &ctx))
+    })?;
+    match answered {
+        Ok(value) => match value.as_string() {
+            Some(text) if !text.is_empty() => Some(text),
+            Some(_) => None,
+            None if value.is_undefined() || value.is_null() => None,
+            None => {
+                web_sys::console::warn_1(&JsValue::from_str(
+                    "fluxen: hooks.handshake returned a non-string; nothing sent",
+                ));
+                None
+            }
+        },
+        Err(e) => {
+            web_sys::console::warn_1(&JsValue::from_str(&format!(
+                "fluxen: hooks.handshake threw: {e:?}"
+            )));
+            None
+        }
+    }
 }
 
 /// One `create` observer: the root was replaced, the page is new (ADR 0047 §3).
@@ -383,6 +422,7 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<JsValue, JsV
     let mut open: Option<u32> = None;
     let mut close: Option<u32> = None;
     let mut upload: Option<u32> = None;
+    let mut handshake: Option<u32> = None;
     if !options.is_undefined() && !options.is_null() {
         // A hook is a live object, not data: take it off first, then deserialize the rest, so an unknown key
         // or a mis-shaped value is still a loud refusal.
@@ -398,7 +438,7 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<JsValue, JsV
             && !found.is_undefined()
             && !found.is_null()
         {
-            (slots, dests, create, open, close, upload) = collect_hooks(&found)?;
+            (slots, dests, create, open, close, upload, handshake) = collect_hooks(&found)?;
         }
         // Deserialize a copy without that key: `deny_unknown_fields` is the rule, and a key set to
         // `undefined` is still a key — the caller's object is not ours to rewrite either.
@@ -412,7 +452,7 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<JsValue, JsV
             })?);
     }
 
-    boot(el, opts, hook, slots, dests, create, open, close, upload)
+    boot(el, opts, hook, slots, dests, create, open, close, upload, handshake)
         .map_err(|e| JsValue::from_str(&e))
 }
 
@@ -423,6 +463,7 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<JsValue, JsV
 type HookIds = (
     Vec<(String, u32)>,
     Vec<(String, u32)>,
+    Option<u32>,
     Option<u32>,
     Option<u32>,
     Option<u32>,
@@ -475,6 +516,11 @@ fn collect_hooks(hooks: &JsValue) -> Result<HookIds, JsValue> {
             t.borrow_mut().insert(id, f);
         })
     })?;
+    let handshake = named("handshake", &|id, f| {
+        HANDSHAKE_HOOKS.with(|t| {
+            t.borrow_mut().insert(id, f);
+        })
+    })?;
     for (key, into) in [("slots", &mut slots), ("dests", &mut dests)] {
         let Ok(found) = js_sys::Reflect::get(hooks, &JsValue::from_str(key)) else {
             continue;
@@ -506,7 +552,7 @@ fn collect_hooks(hooks: &JsValue) -> Result<HookIds, JsValue> {
             into.push((name, id));
         }
     }
-    Ok((slots, dests, create, open, close, upload))
+    Ok((slots, dests, create, open, close, upload, handshake))
 }
 
 /// One boot for both entrances: resolve, open the socket, mount the root, publish the uplink handle.
@@ -522,6 +568,7 @@ fn boot(
     open: Option<u32>,
     close: Option<u32>,
     upload: Option<u32>,
+    handshake: Option<u32>,
 ) -> Result<JsValue, String> {
     // Mounting is a page-level operation; every step can fail (not in a browser, WS won't connect); these are
     // states the caller must surface, so they go through Result, no panic.
@@ -583,6 +630,9 @@ fn boot(
         }
         None => {
             let live = transport_ws::LiveWs::new(&url, codec.clone(), boot.policy)?;
+            if let Some(id) = handshake {
+                live.on_handshake(std::rc::Rc::new(move || handshake_payload(id)));
+            }
             if open.is_some() || close.is_some() {
                 live.on_lifecycle(lifecycle(open, close, handle_cell.clone()));
             }
