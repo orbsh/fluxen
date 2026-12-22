@@ -34,7 +34,7 @@ only duplicate a guarantee the producer already owns and reject valid shapes on 
    top-level `Spec::Struct`; cells carry no per-cell type tag. A stamp's rows have no `Records`
    encoding.
 3. **Explicit schema, or infer from the first row.** `StampOp` may carry an explicit
-   `Spec::Struct`; in the JSON action it is the `Spec::to_value` descriptor under `schema`. When it
+   `Spec::Struct`; in the JSON action it is the `Spec::to_value` descriptor under `schema` (grammar: `docs/stamp-schema.md`, full reference in acc's `docs/schema-descriptor.md`). When it
    is absent, the encoder infers the schema from the first row: fields in first-row key order,
    `str → Str`, `bool → Bool`, `int → I64` when it fits an `i64` else `U64`, `float → F64`, and
    `null`, arrays, objects or out-of-range integers → `Variant`. With an inferred schema every

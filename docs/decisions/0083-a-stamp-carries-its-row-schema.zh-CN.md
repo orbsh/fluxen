@@ -27,7 +27,7 @@ body。字符串探针限制了洞能站的位置（数字 `position` 不能是�
    `name` 后跟 `[schema 值][0x01 array 容器 kind][payload_len][行文档]`。schema 顶层是
    `Spec::Struct`；cell 不带逐格类型 tag，stamp 的行不再有 `Records` 编码。
 3. **显式 schema，或从第一行推断。** `StampOp` 可以携带显式 `Spec::Struct`；JSON 动作里它是
-   `schema` 字段下的 `Spec::to_value` 描述符。缺席时编码器从第一行推断 schema：字段按首行键序，
+   JSON 动作里的 `schema` 字段是 `Spec::to_value` 描述符；描述符语法见 `docs/stamp-schema.md`（完整参考在 acc 的 `docs/schema-descriptor.md`）。缺席时，编码器从第一行推断 schema：字段按首行键序，
    `str → Str`、`bool → Bool`、`int` 能装进 `i64` 时 `I64` 否则 `U64`、`float → F64`，
    `null`、数组、对象或超范围整数 → `Variant`。推断出的 schema 要求每一行带同样的字段名；
    显式 schema 要求行满足该 schema（必填字段存在、optional 字段可缺席、闭合 struct 拒收未知
