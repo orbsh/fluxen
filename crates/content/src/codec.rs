@@ -81,17 +81,30 @@ impl ActiveCodec {
         &self,
         bytes: &[u8],
     ) -> Result<T, CodecError> {
-        // A JSON frame may carry leading whitespace (a hand-written sender); serde_json
-        // accepts it, so decide on the first significant byte. `acc`'s version byte is never
-        // ASCII whitespace, so this only widens the JSON path.
-        let start = bytes.iter().position(|b| !b.is_ascii_whitespace());
-        match start.and_then(|i| bytes.get(i).map(|b| (i, *b))) {
-            Some((_, b'[')) => Self::decode_json(bytes),
-            Some((i, b)) if b == acc::VERSION => {
-                acc::decode_frame(&bytes[i..]).map_err(|e| CodecError::Decode(e.to_string()))
+        // `acc::VERSION` is 10 (`0x0a`), which is also ASCII newline, so a binary frame can
+        // look like leading JSON whitespace. Try the acc frame first when the first byte is
+        // the version, then fall back to JSON detection — this keeps both the valid acc frame
+        // and a pretty-printed JSON array with a leading newline working.
+        let acc_error = if bytes.first() == Some(&acc::VERSION) {
+            match acc::decode_frame(bytes) {
+                Ok(value) => return Ok(value),
+                Err(e) => Some(e),
             }
+        } else {
+            None
+        };
+        // A JSON frame may carry leading whitespace (a hand-written sender); serde_json
+        // accepts it, so decide on the first significant byte.
+        let start = bytes.iter().position(|b| !b.is_ascii_whitespace());
+        let json_result = match start.and_then(|i| bytes.get(i).map(|b| (i, *b))) {
+            Some((_, b'[')) => Self::decode_json(bytes),
             Some((_, b'{')) => Err(Self::envelope()),
             _ => Err(CodecError::Decode("frame not json/acc".into())),
+        };
+        match (json_result, acc_error) {
+            (Ok(value), _) => Ok(value),
+            (Err(_), Some(e)) => Err(CodecError::Decode(e.to_string())),
+            (Err(e), None) => Err(e),
         }
     }
 

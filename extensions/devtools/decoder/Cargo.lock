@@ -4,8 +4,8 @@ version = 4
 
 [[package]]
 name = "acc"
-version = "0.6.0"
-source = "git+https://github.com/orbsh/acc?branch=main#93ea529ef4294e1a8e44fe8e66f728a0aa86a093"
+version = "0.10.3"
+source = "git+https://github.com/orbsh/acc?branch=main#416997ea70e8b02a4975656738cdc6a5f8cda578"
 dependencies = [
  "serde_json",
  "thiserror",
@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "acc-decoder"
-version = "0.7.10"
+version = "0.7.11"
 dependencies = [
  "acc",
  "accrete",
@@ -23,8 +23,8 @@ dependencies = [
 
 [[package]]
 name = "acc_derive"
-version = "0.6.0"
-source = "git+https://github.com/orbsh/acc?branch=main#93ea529ef4294e1a8e44fe8e66f728a0aa86a093"
+version = "0.10.3"
+source = "git+https://github.com/orbsh/acc?branch=main#416997ea70e8b02a4975656738cdc6a5f8cda578"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -33,7 +33,7 @@ dependencies = [
 
 [[package]]
 name = "accrete"
-version = "0.7.10"
+version = "0.7.11"
 dependencies = [
  "acc",
  "acc_derive",
@@ -44,7 +44,7 @@ dependencies = [
 
 [[package]]
 name = "accrete_macro"
-version = "0.7.10"
+version = "0.7.11"
 dependencies = [
  "anyhow",
  "proc-macro2",
@@ -60,7 +60,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "content"
-version = "0.7.10"
+version = "0.7.11"
 dependencies = [
  "acc",
  "serde",
