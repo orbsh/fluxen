@@ -3,7 +3,7 @@
 // this file and pass their endpoint / signer configuration; anything unusual stays a
 // `hooks.upload` function (which this module passes straight through).
 
-import init, { mount as wasmMount } from "./__FLUXEN_GLUE__";
+import init, { mount as wasmMount, protocol_version } from "./__FLUXEN_GLUE__";
 
 const WASM_URL = new URL("./__FLUXEN_WASM__", import.meta.url).href;
 let booting;
@@ -222,6 +222,196 @@ function buildUpload(config) {
 
 export const upload = { multipart, raw, presigned, route };
 
+function wsUrl(options) {
+    const scheme = location.protocol === "https:" ? "wss" : "ws";
+    const host = options.host || location.host;
+    const path = options.path || "/channel";
+    const codec = String(options.codec || "acc").trim().toLowerCase();
+    if (codec !== "acc" && codec !== "json") {
+        throw new Error(`fluxen: codec ${JSON.stringify(options.codec)} is neither json nor acc`);
+    }
+    const query = new URLSearchParams();
+    query.set("codec", codec);
+    for (const [key, value] of Object.entries(options.query || {})) {
+        query.append(key, String(value));
+    }
+    return { url: `${scheme}://${host}${path}?${query}`, codec };
+}
+
+// The JS session layer: owns the WebSocket, reconnect/dead-window policy, and the host's own
+// handshake/ping hooks. Fluxen only sees the byte stream (custom transport hook).
+function sessionTransport(url, codec, policy, hooks, context) {
+    let socket = null;
+    let sink = null;
+    let ready = false;
+    let closed = false;
+    let handle = null;
+    let openedForHandle = false;
+    const backlog = [];
+    let retryTimer = null;
+    let pingTimer = null;
+    let deadTimer = null;
+    let retry = policy.retryBase;
+    let lastIn = Date.now();
+
+    const retryPolicy = policy.retry;
+    const retryEnabled = retryPolicy !== false;
+
+    function sendRaw(payload) {
+        if (!ready || !socket || socket.readyState !== WebSocket.OPEN) return false;
+        if (typeof payload === "string") {
+            socket.send(payload);
+            return true;
+        }
+        socket.send(payload);
+        return true;
+    }
+
+    function sendBusiness(bytes) {
+        if (codec === "json") return sendRaw(new TextDecoder().decode(bytes));
+        return sendRaw(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+    }
+
+    function flush() {
+        while (backlog.length) {
+            if (!sendBusiness(backlog[0])) return;
+            backlog.shift();
+        }
+    }
+
+    function stopTimers() {
+        if (pingTimer !== null) { clearInterval(pingTimer); pingTimer = null; }
+        if (deadTimer !== null) { clearInterval(deadTimer); deadTimer = null; }
+    }
+
+    function onOpen() {
+        ready = true;
+        retry = retryPolicy.base || 500;
+        lastIn = Date.now();
+        // Session handshake: the host's own hook returns a binary payload; empty means send nothing.
+        if (typeof hooks.handshake === "function") {
+            const payload = hooks.handshake({ ...context });
+            if (payload) {
+                const bytes = payload instanceof Uint8Array
+                    ? payload
+                    : new TextEncoder().encode(String(payload));
+                if (bytes.length) socket.send(bytes);
+            }
+        }
+        flush();
+        if (handle && !openedForHandle) {
+            openedForHandle = true;
+            if (typeof hooks.open === "function") hooks.open(handle);
+        }
+        if (typeof hooks.ping === "function") {
+            pingTimer = setInterval(() => {
+                if (!ready || !socket || socket.readyState !== WebSocket.OPEN) return;
+                const payload = hooks.ping({ ...context });
+                if (!payload) return;
+                const bytes = payload instanceof Uint8Array
+                    ? payload
+                    : new TextEncoder().encode(String(payload));
+                if (bytes.length) socket.send(bytes);
+            }, policy.pingMs);
+        }
+        if (policy.dead > 0) {
+            deadTimer = setInterval(() => {
+                if (!ready) return;
+                if (Date.now() - lastIn >= policy.dead) {
+                    if (socket) socket.close();
+                }
+            }, Math.max(250, Math.floor(policy.dead / 2)));
+        }
+    }
+
+    function onClosed() {
+        ready = false;
+        openedForHandle = false;
+        stopTimers();
+        if (typeof hooks.close === "function") hooks.close();
+        if (closed || !retryEnabled) return;
+        const delay = Math.min(retry, retryPolicy.max || 10000);
+        const cut = Math.floor(delay * (retryPolicy.jitter || 0) / 100 * Math.random());
+        retry = Math.min(delay * 2, retryPolicy.max || 10000);
+        retryTimer = setTimeout(() => { retryTimer = null; connect(); }, Math.max(1, delay - cut));
+    }
+
+    function connect() {
+        if (closed) return;
+        try {
+            socket = new WebSocket(url);
+        } catch {
+            onClosed();
+            return;
+        }
+        socket.binaryType = "arraybuffer";
+        socket.addEventListener("open", onOpen);
+        socket.addEventListener("message", (event) => {
+            lastIn = Date.now();
+            if (!sink) return;
+            const data = event.data;
+            if (typeof data === "string") {
+                sink(new TextEncoder().encode(data));
+            } else if (data instanceof ArrayBuffer) {
+                sink(new Uint8Array(data));
+            } else if (data instanceof Blob) {
+                data.arrayBuffer().then((buf) => sink(new Uint8Array(buf))).catch(() => {});
+            }
+        });
+        socket.addEventListener("close", onClosed);
+        socket.addEventListener("error", () => {});
+    }
+
+    return {
+        emit(bytes) {
+            const data = new Uint8Array(bytes);
+            if (ready && socket && socket.readyState === WebSocket.OPEN) {
+                sendBusiness(data);
+            } else if (backlog.length < 256) {
+                backlog.push(data);
+            }
+        },
+        subscribe(push) {
+            sink = push;
+            connect();
+        },
+        attach(h) {
+            handle = h;
+            if (ready && handle && !openedForHandle && typeof hooks.open === "function") {
+                openedForHandle = true;
+                hooks.open(handle);
+            }
+        },
+        close() {
+            closed = true;
+            stopTimers();
+            if (retryTimer !== null) clearTimeout(retryTimer);
+            if (socket) socket.close();
+        },
+    };
+}
+
+function policyOf(options) {
+    const raw = options.policy || {};
+    const retry = raw.retry === false ? false : (raw.retry && typeof raw.retry === "object" ? raw.retry : {});
+    if (retry === false) {
+        return { dead: raw.dead || 0, retry: false, retryBase: 500, pingMs: 5000 };
+    }
+    if (raw.dead !== undefined && raw.dead !== 0 && !(raw.dead > 0)) {
+        throw new Error("fluxen: opts.policy: dead must be > 0 (0 means off)");
+    }
+    return {
+        dead: raw.dead || 0,
+        retry: {
+            base: retry.base || 500,
+            max: retry.max || 10000,
+            jitter: retry.jitter === undefined ? 20 : retry.jitter,
+        },
+        retryBase: retry.base || 500,
+        pingMs: 5000,
+    };
+}
+
 // Load the wasm once per page and mount one region. `options` is mount()'s vocabulary plus an
 // optional top-level `upload` adapter; hooks.upload and options.upload are mutually exclusive.
 export async function mountFluxen(target, options = {}) {
@@ -231,7 +421,7 @@ export async function mountFluxen(target, options = {}) {
     if (!element) {
         throw new Error(`fluxen: mountFluxen: element ${JSON.stringify(target)} not found`);
     }
-    const { upload: config, hooks = {}, ...rest } = options || {};
+    const { upload: config, hooks = {}, policy, transport: givenTransport, ...rest } = options || {};
     if (config && hooks.upload) {
         throw new Error("fluxen: give either options.upload or options.hooks.upload, not both");
     }
@@ -239,5 +429,17 @@ export async function mountFluxen(target, options = {}) {
     if (config) merged.upload = buildUpload(config);
     const opts = { ...rest };
     if (Object.keys(merged).length) opts.hooks = merged;
-    return wasmMount(element, opts);
+
+    let session = null;
+    if (!givenTransport && !(typeof window !== "undefined" && window.fluxenTransport)) {
+        const { url, codec } = wsUrl(rest);
+        const resolved = policyOf({ policy });
+        session = sessionTransport(url, codec, resolved, hooks, { fluxenVersion: protocol_version() });
+        opts.transport = session;
+    } else if (policy !== undefined) {
+        opts.policy = policy;
+    }
+    const handle = await wasmMount(element, opts);
+    if (session) session.attach(handle);
+    return handle;
 }
