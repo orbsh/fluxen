@@ -48,7 +48,12 @@ impl WsTransport {
         wasm_bindgen_futures::spawn_local(async move {
             while let Some(msg) = read.next().await {
                 let bytes = match msg {
-                    Ok(Message::Text(t)) => t.into_bytes(),
+                    Ok(Message::Text(t)) => {
+                        if t == "0" {
+                            continue;
+                        }
+                        t.into_bytes()
+                    }
                     Ok(Message::Bytes(b)) => b,
                     Err(e) => {
                         // The error text is the only diagnosis the page gets; dropping it left a bare EOF.

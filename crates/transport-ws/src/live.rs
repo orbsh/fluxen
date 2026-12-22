@@ -89,6 +89,8 @@ struct Shared {
     lifecycle: RefCell<Option<LifecycleHook>>,
     /// Optional client handshake payload, asked once per socket open (ADR 0084).
     handshake: RefCell<Option<Rc<dyn Fn() -> Option<String>>>>,
+    /// Optional client ping payload, asked on the transport's ping interval.
+    ping: RefCell<Option<Rc<dyn Fn() -> Option<String>>>>,
 }
 
 fn now_ms() -> f64 {
@@ -141,6 +143,32 @@ impl LiveWs {
         *self.shared.handshake.borrow_mut() = Some(f);
     }
 
+    /// Ask `f` every 5 s while the socket is open; a non-empty return is sent as an outer ping frame.
+    pub fn on_ping(&self, f: Rc<dyn Fn() -> Option<String>>) {
+        *self.shared.ping.borrow_mut() = Some(f);
+        let shared = Rc::clone(&self.shared);
+        let timer = Closure::<dyn FnMut()>::new(move || {
+            if shared.state.get() != ConnState::Open {
+                return;
+            }
+            let ask = shared.ping.borrow().clone();
+            if let Some(ask) = ask {
+                if let Some(text) = ask().filter(|s| !s.is_empty()) {
+                    if let Some(ws) = shared.ws.borrow().as_ref() {
+                        let _ = ws.send_with_str(&text);
+                    }
+                }
+            }
+        });
+        if let Some(win) = web_sys::window() {
+            let _ = win.set_interval_with_callback_and_timeout_and_arguments_0(
+                timer.as_ref().unchecked_ref(),
+                5_000,
+            );
+            timer.forget();
+        }
+    }
+
     pub fn new(url: &str, codec: ActiveCodec, cfg: LiveConfig) -> Result<Self, String> {
         if let Some(window) = cfg.dead {
             window.checked()?;
@@ -162,6 +190,7 @@ impl LiveWs {
             dropped: Cell::new(0),
             lifecycle: RefCell::new(None),
             handshake: RefCell::new(None),
+            ping: RefCell::new(None),
         });
         publish(&shared);
 
@@ -366,6 +395,10 @@ fn connect(
             Closure::<dyn FnMut(web_sys::MessageEvent)>::new(move |e: web_sys::MessageEvent| {
                 let data = e.data();
                 let bytes: Option<Vec<u8>> = if let Some(text) = data.as_string() {
+                    if text == "0" {
+                        shared.last_inbound.set(now_ms());
+                        return;
+                    }
                     Some(text.into_bytes())
                 } else {
                     data.dyn_ref::<js_sys::ArrayBuffer>()
