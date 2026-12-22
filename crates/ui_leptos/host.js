@@ -3,7 +3,7 @@
 // this file and pass their endpoint / signer configuration; anything unusual stays a
 // `hooks.upload` function (which this module passes straight through).
 
-import init, { mount as wasmMount, protocol_version } from "./__FLUXEN_GLUE__";
+import init, { mount as wasmMount } from "./__FLUXEN_GLUE__";
 
 const WASM_URL = new URL("./__FLUXEN_WASM__", import.meta.url).href;
 let booting;
@@ -237,17 +237,6 @@ export async function mountFluxen(target, options = {}) {
     }
     const merged = { ...hooks };
     if (config) merged.upload = buildUpload(config);
-    // Handshake and ping are host concerns: the host reads the renderer's protocol version
-    // from the wasm module and hands it to the host's own optional hooks (ADR 0084).
-    const context = { fluxenVersion: protocol_version() };
-    for (const name of ["handshake", "ping"]) {
-        const hook = hooks[name];
-        if (typeof hook === "function") {
-            merged[name] = function (_connectionContext) {
-                return hook.call(this, { ...context });
-            };
-        }
-    }
     const opts = { ...rest };
     if (Object.keys(merged).length) opts.hooks = merged;
     return wasmMount(element, opts);

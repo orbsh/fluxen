@@ -24,8 +24,8 @@ version detection that does not belong in the codec.
    list or `Outflow`; a JSON frame is only the JSON encoding. Version is connection state, not
    payload. `decode_auto` per frame retires: the connection fixes its codec (`?codec=acc|json`
    today), the page decodes with that codec, and no frame is sniffed for a format or version.
-3. **The connection agrees on the version once — optionally.** When the socket opens, the client may send one tiny outer-protocol handshake frame carrying the decimal protocol version as a short UTF-8 text message (e.g. `11`, two bytes; no JSON object and no `Outflow`). The server strips any such handshake/ping frame before the business layer. **Checking is optional and off by default:** a server that knows the client matches simply strips the frame; a server that wants to guard the version enables the check and closes the connection on a mismatch. The server-side reply (if any) is likewise outside the action list.
-4. **`host.js` exposes the version through optional hooks.** The wasm library exports `protocol_version()` (`content::PROTOCOL_VERSION`); `host.js` reads it from the wasm glue and passes it in the context of `hooks.handshake` (the context also carries the connection facts the host needs). Whatever `hooks.handshake` returns is the outer frame payload the client sends; if the hook is absent, or returns `undefined`/`null`/an empty value, nothing is sent. There is no built-in default handshake payload. The hook is invoked once per socket open, including reconnects. An optional `hooks.ping` hook can implement the client ping the same way: absent means no client ping; when defined, the framework sends its returned payload as an outer control frame on the hook's schedule, and the server strips it like any other outer frame.
+3. **The connection agrees on the version once — in the host's session layer.** Handshake, ping and pong belong to the host's session layer above the transport, not to fluxen. The session layer may send one tiny binary handshake frame carrying the decimal protocol version when it opens a connection; checking is optional and off by default (a host that knows the client matches just ignores it, and a server that wants to guard records the mismatch and closes). Most deployments do not need it at all: WebSocket has built-in ping/pong, and a browser refresh downloads the current build.
+4. **Fluxen exposes the version, nothing else.** The wasm library exports `protocol_version()` (`content::PROTOCOL_VERSION`); the host's JS session layer reads it from the wasm glue if it wants a handshake. Fluxen has no `hooks.handshake` / `hooks.ping`, no timer, no outer-frame parser and no pong handling; it never handles transport beyond the host-supplied byte stream. Any transport (WS, HTTP, other) owns its own liveness and session frames.
 5. **Static HTTP blobs need no version field.** Cached `.acc` bytes are content-addressed: a
    different protocol version produces different frame bytes and therefore a different hash. The
    `/_reflux/frame` 302 table and the blob mapping are server-owned; if a server serves several
@@ -41,10 +41,8 @@ version detection that does not belong in the codec.
 - `acc` is untouched by fluxen action changes. Fluxen's binary frames are byte-for-byte the acc
   value encoding, with no prefix; all fluxen goldens lose their first byte and the devtools
   decoder no longer checks one.
-- The optional client→server handshake is a short version payload the host's `hooks.handshake` returns; it is stripped before action decode. Reconnect invokes the hook again. A server check is opt-in; when enabled, a wrong version is a connection error, not a bad action. Absent hook/empty return sends nothing.
-- Optional `hooks.ping` provides a client ping hook without bringing back a framework-owned liveness protocol.
-- `host.js`/wasm gain the protocol-version export and `hooks.handshake` context; the transport
-  hook receives the same version through the boot and does not guess it.
+- Handshake/ping/pong live in the host's session layer, not in fluxen; the wasm exposes only `content::PROTOCOL_VERSION` via `protocol_version()`. A host that does not use a handshake sends nothing.
+- The wasm library gains the `protocol_version()` export; a host session layer reads it from the glue. Fluxen gains no transport/session knowledge.
 - Static cache hashes change; old blobs are simply never referenced again by the new server's
   redirect table. No cache migration is required.
 - ADR 0080's per-frame version byte and per-frame `decode_auto` statements, and ADR 0083's
