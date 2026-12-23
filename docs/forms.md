@@ -41,6 +41,7 @@ consequences worth knowing:
     kind: {type: number, min: 0, max: 64, step: 1}     slider; `step` absent = continuous
     kind: {type: number, min: 1, max: 5, step: 1, unit: star}   ladder: five notches, one per step
     kind: {type: color}                               a colour field (ADR 0052)
+    kind: {type: datetime, lang: zh|en, range?, precision?}   a date-time field (ADR 0085; RFC 3339 text)
 
 `min` / `max` are not optional: a slider must state which numbers it accepts, so "a slider with no interval"
 cannot be written. `step: 0` reads back as continuous, because HTML rejects `step="0"`. A non-empty
@@ -66,6 +67,8 @@ single-choice and always open: `pill` with `multiple`, `expand` or a column `dir
              the kept value is this control's own memory, never sent anywhere
 
 `type: color` is the same node again: what it picks is an `L C H` triple, packed as one string, so the picker and the value stay one thing and nothing downstream learns a colour picker was involved.
+
+`type: datetime` is the date-time field (ADR 0085). `lang` chooses the calendar's words (`zh` default / `en`), `precision` chooses the granularity from day to second (`date` / `hour` / `minute` / `second`, default `second`), and `range: true` draws two side-by-side panels (start and end). Its value is RFC 3339 text — one string for a point, `[start, end]` for a range. The `kind` is the declaration that the field is a date-time; a strict RFC 3339 parser checks the text (a full date `YYYY-MM-DD`, or a full timestamp with `Z`/`±HH:MM`), and anything malformed is empty, not a guessed date. A click opens a top-layer calendar (header `《 < > 》` for year/month, the selected-or-today date with its weekday, a weekday row, a six-week grid); when precision is finer than a day, clicking a day also opens a time panel of scrollable single-choice hour / minute / second wheels. A pick writes the field and sends immediately; a point at `date` precision closes on the day click. A range's empty value is `[]`, a point's is `""`.
 
 What all of it packs follows one rule — **the field's kind shapes the empty value, and nothing else does**:
 

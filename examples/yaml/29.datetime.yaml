@@ -1,0 +1,37 @@
+# Date-time picker (ADR 0085): `kind: {type: datetime, lang, range, precision}` on a `picker`.
+# The value is RFC 3339 text: one string for a point, a `[start, end]` pair for a range. `lang`
+# picks the calendar's words (zh / en), `precision` is one of date / hour / minute / second
+# (coarsest date, finest second), and `range: true` draws two panels side by side.
+# Prerequisites: send 00.main.yaml first.
+- action: append
+  slot: chat
+  data:
+    type: frame
+    attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap]}
+    children:
+    - type: text
+      source: {default: "日期时间选择器 — 点、区间、精度（date / hour / minute / second）与界面语言（zh / en）。"}
+    - type: loom
+      attrs: {submit: [change]}
+      sink: {dest: datetime.pick}
+      children:
+      - type: picker
+        tag: day
+        kind: {type: datetime, lang: zh, precision: date}
+        source: {default: "2026-12-23"}
+      - type: picker
+        tag: mood
+        kind: {type: datetime, lang: en, precision: minute}
+        source: {default: "2026-12-23T14:30:00+08:00"}
+      - type: picker
+        tag: exact
+        kind: {type: datetime, lang: zh, precision: second}
+        source: {default: "2026-12-23T14:30:05+08:00"}
+      - type: picker
+        tag: span
+        kind: {type: datetime, lang: zh, precision: minute, range: true}
+        source:
+          default: ["2026-12-23T09:00:00Z", "2026-12-24T18:30:00Z"]
+    - type: text
+      attrs: {class: [muted, text-sm]}
+      source: {default: "选点：点日期弹出日历，精度高于日时点日期再弹时间滚轮；区间：两块面板并列。"}

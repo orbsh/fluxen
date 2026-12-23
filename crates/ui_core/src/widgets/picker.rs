@@ -47,6 +47,13 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             };
         }
         Some(PickerKind::Stated(PickerStated::Color { .. })) => return color_(accrete, ctx),
+        Some(PickerKind::Stated(PickerStated::DateTime {
+            lang,
+            range,
+            precision,
+        })) => {
+            return crate::widgets::datetime::datetime_(accrete, ctx, lang, range, precision);
+        }
         // `kind: bool` and `kind: {type: bool, labels: [...]}` are the same component — the map only
         // says which of the two values is which, so the labels ride in as a parameter, not a node.
         Some(kind) if kind.is_bool() => return switch_(accrete, ctx),

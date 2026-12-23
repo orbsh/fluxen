@@ -142,6 +142,40 @@ pub enum PickerBare {
     Bool,
 }
 
+/// The language a `datetime` picker draws its words in (ADR 0085). Chinese is the default: the
+/// weekday row, the month title and the placeholders are chrome the page does not supply.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+#[derive(AccWire)]
+pub enum DateTimeLang {
+    #[default]
+    Zh,
+    En,
+}
+
+/// How fine a `datetime` picker is (ADR 0085). `date` is the coarsest (a day), `second` the finest
+/// (a full RFC 3339 timestamp); the precision decides which wheels the time panel shows and which
+/// parts of the value the control writes.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+#[derive(AccWire)]
+pub enum DateTimePrecision {
+    Date,
+    Hour,
+    Minute,
+    #[default]
+    Second,
+}
+
+impl DateTimePrecision {
+    /// True when this precision shows a time panel at all: `date` is the day only.
+    pub fn has_time(self) -> bool {
+        !matches!(self, Self::Date)
+    }
+}
+
 /// The picker kinds that declare their domain.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -200,6 +234,18 @@ pub enum PickerStated {
     /// involved (ADR 0052). It is a picker, not a node of its own: what it picks is three numbers,
     /// and the three rows that pick them are the same number rows every other picker draws.
     Color {},
+    /// A date-time field (ADR 0085): the value is RFC 3339 text, one string for a point or a
+    /// `[start, end]` pair for a range. `lang` chooses the calendar's words, `precision` decides
+    /// how finely it is written (coarsest `date`, finest `second`), and `range` draws two panels
+    /// side by side instead of one.
+    DateTime {
+        #[serde(default)]
+        lang: DateTimeLang,
+        #[serde(default)]
+        range: bool,
+        #[serde(default)]
+        precision: DateTimePrecision,
+    },
     /// A menu with a closed word list spelled in the frame. An empty list is a menu whose options
     /// come from the slot alone, which is why it stays off the wire.
     Text {
@@ -273,6 +319,10 @@ impl PickerKind {
 
     pub fn is_color(&self) -> bool {
         matches!(self, Self::Stated(PickerStated::Color { .. }))
+    }
+
+    pub fn is_datetime(&self) -> bool {
+        matches!(self, Self::Stated(PickerStated::DateTime { .. }))
     }
 
     /// The closed word list, when the kind declares one.

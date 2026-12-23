@@ -2,7 +2,7 @@ use crate::Ctx;
 use crate::ctx::render_children;
 use crate::hooks::{Field, LoomState, empty_like, loom_key, node_id, refresh, use_common_css};
 use crate::rough;
-use accrete::{Accrete, AccreteOps, Loom};
+use accrete::{Accrete, AccreteOps, Loom, PickerKind, PickerStated};
 use leptos::html::*;
 use leptos::prelude::*;
 use serde_json::Value;
@@ -23,6 +23,30 @@ fn field_default(node: &Accrete) -> Value {
             .get_source()
             .and_then(|b| b.default.clone())
             .unwrap_or(empty);
+    }
+    // A date-time picker's value is RFC 3339 text (a point) or a two-string array (a range); the
+    // string coercion below would flatten a range default to `""` and lose both ends.
+    if let Accrete::picker(p) = node
+        && let Some(PickerKind::Stated(PickerStated::DateTime { range, .. })) = p.kind.as_ref()
+    {
+        let default = node.get_source().and_then(|b| b.default.clone());
+        if *range {
+            return match default {
+                Some(Value::Array(items))
+                    if items.len() == 2 && items.iter().all(|v| v.is_string()) =>
+                {
+                    Value::Array(items)
+                }
+                _ => Value::Array(Vec::new()),
+            };
+        }
+        return Value::String(
+            default
+                .as_ref()
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string(),
+        );
     }
     let (is_number, is_bool) = match node {
         Accrete::input(i) => (

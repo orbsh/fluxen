@@ -210,4 +210,12 @@
 
 - [x] 自 v0.7.13 起 fluxen 不带 socket（ADR 0040/0044 于 2026-12-22 修订）：`transport` 钩子必填（或 `window.fluxenTransport`），`mount` 只收 `codec`/`config`/`hooks`（`upload`/`slots`/`dests`/`create`）/`transport`，`fluxen-host.js` 的 `mountFluxen` 掌管 `host`/`path`/`query`/`policy`、上传适配器与会话钩子（`open`/`close`/`handshake`/`ping`）。
 - [x] 双语同步：`README` 的「在页面里挂载」与「宿主接管那些口子」；`docs/external-integration`（复用/自备、§3.1/§3.2 传输、transport 一节、上传、§4 boot、三行走法表、页面脚本契约、两块区域）；`docs/why-not-json-render` §5 与嵌入代价；ADR 0021（背景/决策 3/归属表）、ADR 0040（状态、§3/§3.1/§4/§5）、ADR 0044（状态、§2/§3/§5）、ADR 0045（状态、§2 选项分层、§5）、ADR 0047（状态、决定代码块、实现形状、规则 1）；`scripts/ui_dist.py` 文档串与 `README` 发布段改为：自带 `index.html` 需要在模块加载前装上宿主 transport。
-- [ ] 同步时发现一个开放缺陷：`crates/ui_leptos/index.html`（发布包里的 `index.html`）仍以 `#fluxen` 默认路径挂载，既没装 transport 也没 import `fluxen-host.js`——自 v0.7.13 起那张默认页会以 `fluxen: no transport` 失败；需要改成经 `fluxen-host.js` 的 `mountFluxen` 挂载（或在模块加载前装上 `window.fluxenTransport`）。
+- [x] 后来修掉了入口文档：`crates/ui_leptos/index.html` 现在在 `<head>` 里用内联脚本给 `window.fluxenTransport` 装了一条最小 WebSocket transport（带重连），wasm 模块加载前就装好，于是发布页的 `<div id="fluxen">` 默认挂载又能跑，不再以 `fluxen: no transport` 失败。
+
+## 日期时间选择器 — 2026-12-23
+
+- [x] `accrete`：`PickerStated::DateTime { lang, range, precision }`（`type: datetime`），配 `DateTimeLang`（缺省 `zh` / `en`）与 `DateTimePrecision`（`date` / `hour` / `minute` / `second`，缺省 `second`）、`has_time()`、`PickerKind::is_datetime()`。
+- [x] `ui_core`：新增 `widgets/datetime.rs`，由 `picker_` 分派；严格 RFC 3339 解析器（完整日期 `YYYY-MM-DD` 或带 `Z`/`±HH:MM` 的完整时间戳，小数丢弃，校验日历）、纯 Rust 公历算术、zh/en 文字表、值形状（点：RFC 3339 字符串；区间：`[start, end]` 数组）、精度截断、保留偏移；`loom::field_default` 保留区间数组默认值；日历面板含 `《 < > 》` 年月头部、已选/今天日期+星期一行、星期行、六周网格，精度细于日时点日期弹出时分秒可滚动单选滚轮时间二级面板，区间两块并排面板，top-layer 弹层锚定触发器，Esc/遮罩关闭，`Emit::IMMEDIATE` 写入。
+- [x] CSS：`assets/core.css` 里 `.picker.datetime` / `.dt-*`（只用令牌，无颜色字面量）；示例 `examples/yaml/29.datetime.yaml` 覆盖 zh 日期、en 分钟、zh 秒与 zh 分钟区间。
+- [x] 验证：`cargo test --workspace` 全绿（含 4 个 datetime 解析/日历测试）；开发构建真浏览器探针（4 个 picker 都渲染、中英文头部与星期、点日期即关、分钟点击弹 2 个滚轮并选中 15:45、Esc 关闭、区间选 10:00 并保留终点 18:30、控制台零错误）。
+- [x] 文档：ADR 0085（中英双语）、`docs/forms{,.zh-CN}.md`、`llms.txt` / `llms.zh-CN.md` 的 picker kind 表与段落。
