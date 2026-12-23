@@ -1,0 +1,40 @@
+# Input children template (ADR 0082, revised 2026-12-23): `children` is the field's internal
+# layout template. A nested `input` node is the hole where the real editable control is placed;
+# the hole is a position token, not a second field. Without a hole the old behavior stays
+# (children drawn before the editable element = an implicit trailing hole).
+#
+# The hole may carry `attrs.class`; it lands on the root of the control placed in the hole
+# (the input / textarea, or the stepper wrapper for number fields). The template can nest frames.
+# Prerequisites: send 00.main.yaml first.
+- action: append
+  slot: chat
+  data:
+    type: frame
+    attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap]}
+    children:
+    - type: text
+      source: {default: "输入框盒内模板 — children 里的 input 就是洞，真实输入框填在洞的位置，右边可以放按钮。"}
+    - type: loom
+      attrs: {submit: [enter, button]}
+      sink: {dest: input.template}
+      children:
+      - type: input
+        tag: q
+        placeholder: {default: 搜索或输入…}
+        children:
+        - type: frame
+          attrs:
+            horizontal: true
+            class: [flex, ac, gap-sm]
+          children:
+          - type: text
+            source: {default: "🔍"}
+          - type: input
+            attrs: {class: [text-sm]}
+          - type: button
+            children:
+            - type: text
+              source: {default: "发送"}
+    - type: text
+      attrs: {class: [muted, text-sm]}
+      source: {default: "没有洞时仍按旧布局把 children 画在输入框之前；多于一个洞是声明错误，不猜测。"}

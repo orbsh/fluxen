@@ -11,7 +11,7 @@
 
 `items` 只出现在 `tiles` 与 `tree` 上——只有这两个容器画行列表。`source.default` 对 `addon`、`loom` 的字段、以及带值的节点（`text`、`image`）有意义；它是节点自己 kind 的值，不是一棵子树——容器上写在**布局里**会被拒，因为容器的默认值是它的 `children`。
 
-`children` 不只是容器的区域。**带标签的控件**（`upload`、`button`、`link`）也携带 `children`，但那里它是画在控件自己元素里的标签；`source` / `placeholder` 仍是字符串回退（ADR 0077）。`input` 携带的 `children` 是**字段盒内的内联内容**，画在可编辑元素之前——chips/标签、前缀图标；`source` / `tag` 仍是值通道，children 不参与打包与 reset（ADR 0082）。它们都不是内容容器：没有区域、不铸列表、不接受 `items`。“容器”一词仍指内容区域节点（`frame`、`tiles`、`tree` 以及 `panel` 的 body）；不改名成“布局容器”，因为 `frame` 是数据区、`tiles`/`tree` 是列表视图、`panel` 是浮层。`children` 的意思是“这个节点的内容”：容器上是区域的默认内容，带标签控件上是标签，字段上是盒内内联内容。
+`children` 不只是容器的区域。**带标签的控件**（`upload`、`button`、`link`）也携带 `children`，但那里它是画在控件自己元素里的标签；`source` / `placeholder` 仍是字符串回退（ADR 0077）。`input` 携带的 `children` 是**字段盒内的布局模板**，不是值——嵌套的 `{type: input}` 节点就是洞，真实可编辑控件填在洞里（位置占位符，不是第二个字段；可选的 `attrs.class` 叠到控件根元素）；没有洞时 children 仍画在可编辑元素之前；`source` / `tag` 仍是值通道，children 不参与打包与 reset（ADR 0082）。它们都不是内容容器：没有区域、不铸列表、不接受 `items`。“容器”一词仍指内容区域节点（`frame`、`tiles`、`tree` 以及 `panel` 的 body）；不改名成“布局容器”，因为 `frame` 是数据区、`tiles`/`tree` 是列表视图、`panel` 是浮层。`children` 的意思是“这个节点的内容”：容器上是区域的默认内容，带标签控件上是标签，字段上是盒内布局模板。
 
 ## 一个所有者（ADR 0067）
 

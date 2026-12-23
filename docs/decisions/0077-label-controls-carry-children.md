@@ -57,7 +57,7 @@ record or ignored. The label is **content**, not a value.
   computed gap `7px` at 20px font).
 - `picker` needs no change: its option rows are already nodes (`row_views`/`pill_views` render the
   chosen row and the folded face). `picker kind: bool` labels remain strings. `input` has no label
-  channel: its `children` is inline content inside the field box (ADR 0082), not a label.
+  channel: its `children` is internal layout content inside the field box (ADR 0082, revised), not a label.
 - The term map: content containers (area/ownership) vs label-bearing controls (composed label). The
   renderer's "container" vocabulary in `docs/data-areas.md` keeps its current scope; no doc renames
   frame/tiles/tree.

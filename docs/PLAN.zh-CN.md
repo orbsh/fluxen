@@ -256,3 +256,10 @@
 - [x] `/assets/3dbrowser/index.js` 成为网格与高斯泼溅的唯一入口（ADR 0087）：检查 `data.assets` URL，`.ksplat/.splat/.ply/.sog` 动态导入 `../splatviewer/index.js` 后端，其余走新拆出的 `mesh.js` 后端；两者导出同样四个契约函数，种类变化时先 unmount 旧后端再 mount 新后端。Dockerfile/README 的拷贝清单包含 `mesh.js`；`16.canvas.splat.yaml` 与 walkthrough 的网格和 splat 都指向统一 URL。
 - [x] 修复 mesh 外壳的 worker 消息：drag/pan/wheel/resize/update 漏了 `ctx`，被 `render-worker.js` 丢弃；OffscreenCanvas worker 下的视角旋转、平移、双指与滚轮缩放现已恢复。
 - [x] Chromium 实测：统一 `.glb` addon 上拖拽与滚轮都会改变画布截图哈希；`.ksplat` 载荷挂载 splat 后端（three.js canvas + GS3D 进度条；无效极小文件只触发解码错误）；入口零控制台错误。
+
+## 输入框 children 改为带洞模板 — 2026-12-23
+
+- [x] 修订 ADR 0082（中英双语）：`Input.children` 是字段的盒内布局模板；模板里嵌套的已有 `{type: input}` 节点就是洞，真实可编辑控件填在洞里（位置占位符：自己的 `source`/`tag`/`kind`/`multiline`/`emit`/`placeholder` 忽略；可选 `attrs.class` 叠到控件根元素——输入框/多行文本框，数字字段是 stepper 外壳）。不新增节点类型、字段或线形状；无洞帧保持旧的 children-在输入框前布局且字节不变；多于一个洞记错误日志并且不画字段。模板是静态布局（不要把洞放进会替换 children 的 source 绑定 frame）。
+- [x] `ui_core::widgets::input`：递归穿过模板容器查找洞，替换为运行时 text 标记；控件只渲染一次（藏在隐藏 host span 里），挂载后移进标记位置（监听、node ref、响应式都保留）；`.input-box .input-inner` CSS 匹配任意深度，嵌套模板 frame 生效；洞的 class 挂到控件根元素。新增 `examples/yaml/30.input-template.yaml`（放大镜 + 洞 + 发送按钮）；`28.input-tags.yaml` 注释说明旧末尾布局。
+- [x] Chromium 实测：图标/输入框/按钮在同一个边框盒内，输入框位于两者之间（`input.input-inner text-sm`），可输入且焦点正常；数字字段整个 `.stepper` 移进洞里并带上洞 class `text-sm`；两个洞的模板什么都不画；旧 28 示例仍是 chips 在输入框前；控制台零错误。
+- [x] 文档：ADR 0082 中英、ADR 0077 备注、`docs/data-areas{,.zh-CN}.md`、`docs/forms{,.zh-CN}.md`、`llms.txt` / `llms.zh-CN.md`、`crates/accrete` 的 `Input.children` 注释、示例注释。

@@ -2,28 +2,167 @@ use crate::Ctx;
 use crate::ctx::render_children;
 use crate::hooks::{enter_pressed, field_changed, locked, use_common_css, value_of};
 use crate::rough;
-use accrete::{AccreteOps, Input, InputKind};
+use accrete::{Accrete, AccreteOps, Input, InputKind, Text, TextAttr};
 use leptos::ev;
 use leptos::html::*;
 use leptos::prelude::*;
 use serde_json::Value;
+use std::cell::Cell;
 use wasm_bindgen::JsCast;
 
-/// ADR 0082: the field's box holds its inline `children` and the editable element. The box carries
-/// the node's own classes (`input`, `is-shadow`, `flex`, the page's `attrs.class`); the editable
-/// element inside is `.input-inner`, drawn without its own edge by core.css.
+thread_local! {
+    static NEXT_HOLE: Cell<u64> = const { Cell::new(1) };
+}
+
+fn next_hole_marker() -> String {
+    NEXT_HOLE.with(|n| {
+        let id = n.get();
+        n.set(id + 1);
+        format!("__fx-input-hole-{id}")
+    })
+}
+
+/// A nested `input` inside an input's `children` template is the hole where the real editable
+/// control goes (ADR 0082, revised 2026-12-23). It is a position token, not a second field.
+fn count_holes(nodes: &[Accrete]) -> usize {
+    nodes
+        .iter()
+        .map(|node| match node {
+            Accrete::input(_) => 1,
+            _ => node
+                .borrow_children()
+                .map(|kids| count_holes(kids))
+                .unwrap_or(0),
+        })
+        .sum()
+}
+
+fn marked_node(node: &Accrete, marker: &str, hole_class: &mut Option<Vec<String>>) -> Accrete {
+    if let Accrete::input(inner) = node {
+        if hole_class.is_none() {
+            *hole_class = inner.attrs.as_ref().and_then(|a| a.class.clone());
+        }
+        return Accrete::text(Text {
+            id: Some(marker.to_string()),
+            attrs: Some(TextAttr {
+                class: Some(vec!["input-hole-marker".to_string()]),
+                format: Some("plain".to_string()),
+                ..Default::default()
+            }),
+            source: None,
+        });
+    }
+    let mut out = node.clone();
+    if let Some(kids) = out.borrow_children_mut() {
+        for kid in kids.iter_mut() {
+            *kid = marked_node(kid, marker, hole_class);
+        }
+    }
+    out
+}
+
+fn marked_template(
+    nodes: &[Accrete],
+    marker: &str,
+    hole_class: &mut Option<Vec<String>>,
+) -> Vec<Accrete> {
+    nodes
+        .iter()
+        .map(|node| marked_node(node, marker, hole_class))
+        .collect()
+}
+
+fn with_extra(base: &str, extra: &Option<Vec<String>>) -> String {
+    match extra {
+        Some(extra) if !extra.is_empty() => format!("{base} {}", extra.join(" ")),
+        _ => base.to_string(),
+    }
+}
+
+/// Render the real editable control in a hidden span and, after mount, move that element into
+/// the template's hole marker (replacing it). The element keeps its event listeners and node
+/// refs; only its parent changes, so the template can nest the hole in any static layout.
+fn movable_control(marker: String, control: AnyView) -> AnyView {
+    let hidden = NodeRef::<leptos::html::Span>::new();
+    let selector = format!(".{marker}");
+    Effect::new(move |_| {
+        let Some(hidden_el) = hidden.get_untracked() else {
+            return;
+        };
+        let Some(control_el) = hidden_el.first_element_child() else {
+            tracing::warn!("input hole: rendered control has no element");
+            return;
+        };
+        let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
+            return;
+        };
+        let Ok(Some(marker_el)) = doc.query_selector(&selector) else {
+            tracing::warn!("input hole: marker {selector} not found");
+            return;
+        };
+        let Some(parent) = marker_el.parent_node() else {
+            return;
+        };
+        let control_node = control_el.unchecked_ref::<web_sys::Node>();
+        let marker_node = marker_el.unchecked_ref::<web_sys::Node>();
+        if let Err(err) = parent.replace_child(control_node, marker_node) {
+            tracing::warn!("input hole: could not place the control: {err:?}");
+        }
+    });
+    span()
+        .style("display:none")
+        .node_ref(hidden)
+        .child(control)
+        .into_any()
+}
+
+/// ADR 0082: the field's box holds its `children` template and the editable control. A hole
+/// (`{type: input}` nested in the template) is filled by the real control; without a hole the
+/// control stands after the children (the legacy implicit trailing hole).
 fn field_box(
     ctx: &Ctx,
     box_css: &str,
-    children: Option<&[accrete::Accrete]>,
+    children: Option<&[Accrete]>,
+    template: Option<(&[Accrete], &str)>,
     el: AnyView,
 ) -> AnyView {
-    let mut kids = match children {
+    let kids = match template {
+        Some((template, marker)) => {
+            let mut kids = render_children(ctx, template);
+            kids.push(movable_control(marker.to_string(), el));
+            kids
+        }
+        None => {
+            let mut kids = match children {
+                Some(nodes) => render_children(ctx, nodes),
+                None => Vec::new(),
+            };
+            kids.push(el);
+            kids
+        }
+    };
+    div().class(box_css).child(kids).into_any()
+}
+
+/// A switch's children have no `.input-box`: a template with a hole still places its checkbox
+/// inside the template while the children stay the switch's content.
+fn switch_box(
+    ctx: &Ctx,
+    children: Option<&[Accrete]>,
+    template: Option<(&[Accrete], &str)>,
+    el: AnyView,
+) -> AnyView {
+    if let Some((template, marker)) = template {
+        let mut parts = render_children(ctx, template);
+        parts.push(movable_control(marker.to_string(), el));
+        return parts.into_iter().collect_view().into_any();
+    }
+    let mut parts = match children {
         Some(nodes) => render_children(ctx, nodes),
         None => Vec::new(),
     };
-    kids.push(el);
-    div().class(box_css).child(kids).into_any()
+    parts.push(el);
+    parts.into_iter().collect_view().into_any()
 }
 
 fn default_option_jskind(v: &Option<InputKind>) -> Value {
@@ -214,25 +353,49 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     use_common_css(&mut css, &accrete);
     let css = css.join(" ");
 
-    // ADR 0082: non-empty children draw inside the field's box, before the editable element. The
-    // box is the wrapper then, so the editable element inside drops its own edge (`.input-inner`)
-    // and the page's classes move to the box — one control, one border. A switch (`bool`) has no
-    // field box of its own: its content sits before the checkbox instead.
+    // ADR 0082 (revised): `children` is the field's internal layout template. A nested `input`
+    // node marks the hole for the real editable control; without a hole the old behavior stays
+    // (children before the editable element). The box is the wrapper then, so the editable
+    // element inside drops its own edge (`.input-inner`) and the page's classes move to the box.
+    // A switch (`bool`) has no field box of its own: its content sits before the checkbox unless
+    // a template provides a hole.
+    let kind = accrete.kind.clone();
+    let is_number = kind.as_ref().is_some_and(|k| k.is_number());
     let children = accrete.children.clone().filter(|nodes| !nodes.is_empty());
+    let hole_count = children.as_deref().map(count_holes).unwrap_or(0);
+    if hole_count > 1 {
+        tracing::error!(
+            "input template has {hole_count} holes (`type: input`); at most one hole is allowed"
+        );
+        return ().into_any();
+    }
+    let template = if hole_count == 1 {
+        let marker = next_hole_marker();
+        let mut hole_class = None;
+        let marked = marked_template(children.as_deref().unwrap_or(&[]), &marker, &mut hole_class);
+        Some((marked, marker, hole_class))
+    } else {
+        None
+    };
+    let hole_classes = template.as_ref().and_then(|(_, _, c)| c.clone());
     let boxed = children.is_some() && !is_bool;
-    let el_css = if boxed {
+    let el_css_base = if boxed {
         "input-inner".to_owned()
     } else {
         css.clone()
+    };
+    // Hole classes belong to the root of the control placed in the hole: the editable element
+    // for text/textarea/switch, the stepper wrapper for numbers (which carries its inner input).
+    let el_css = if is_number {
+        el_css_base
+    } else {
+        with_extra(&el_css_base, &hole_classes)
     };
     let box_css = if boxed {
         format!("{css} input-box")
     } else {
         css.clone()
     };
-
-    // One declaration for both halves: the same `kind` picks the element and parses what is typed into it.
-    let kind = accrete.kind.clone();
 
     // A tagged field belongs to its loom: its value lives in the loom's
     // signal and the loom's sink is the only exit. No tag = no member, and the
@@ -368,8 +531,11 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
             Some(ph) => base.placeholder(ph).into_any(),
             None => base.into_any(),
         };
+        let template_ref = template
+            .as_ref()
+            .map(|(nodes, marker, _)| (nodes.as_slice(), marker.as_str()));
         let content = if boxed {
-            field_box(&ctx, &box_css, children.as_deref(), el)
+            field_box(&ctx, &box_css, children.as_deref(), template_ref, el)
         } else {
             el
         };
@@ -402,9 +568,9 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     // only reachable by hovering the exact corner, so a page that wanted "one more" had no target a
     // finger can hit. Two buttons, in the order the number line runs — minus, then plus — and only
     // where the kind is a number: a text field has nothing to count.
-    if kind.as_ref().is_some_and(|k| k.is_number()) {
+    if is_number {
         let stepper = div()
-            .class("stepper flex")
+            .class(with_extra("stepper flex", &hole_classes))
             .child(step_button(
                 "−",
                 -1.0,
@@ -416,20 +582,25 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
             .child(el)
             .child(step_button("+", 1.0, slot, field, tag.clone(), ctx.clone()));
         let stepper = stepper.into_any();
+        let template_ref = template
+            .as_ref()
+            .map(|(nodes, marker, _)| (nodes.as_slice(), marker.as_str()));
         let content = if boxed {
-            field_box(&ctx, &box_css, children.as_deref(), stepper)
+            field_box(&ctx, &box_css, children.as_deref(), template_ref, stepper)
         } else {
             stepper
         };
         return rough::field_host(&ctx, seed_of(&accrete), false, content);
     }
+    let template_ref = template
+        .as_ref()
+        .map(|(nodes, marker, _)| (nodes.as_slice(), marker.as_str()));
     let content = if boxed {
-        field_box(&ctx, &box_css, children.as_deref(), el)
-    } else if let Some(nodes) = children.as_deref() {
-        // A switch has no field box of its own: its content sits before the checkbox.
-        let mut parts = render_children(&ctx, nodes);
-        parts.push(el);
-        parts.into_iter().collect_view().into_any()
+        field_box(&ctx, &box_css, children.as_deref(), template_ref, el)
+    } else if children.is_some() {
+        // A switch has no field box of its own: its content sits before the checkbox, or at a
+        // template hole when `children` provides one.
+        switch_box(&ctx, children.as_deref(), template_ref, el)
     } else {
         el
     };

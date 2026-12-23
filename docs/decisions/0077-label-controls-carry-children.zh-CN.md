@@ -47,6 +47,6 @@
   `↗link with children`、`↑button with children`、`⇪upload with children`，20px 字号下 gap `7px`）。
 - `picker` 不需要改：选项行本来就是节点（`row_views`/`pill_views` 画选中行与折叠面）。
   `picker kind: bool` 的 labels 仍是字符串；`input` 没有标签通道——它的 `children` 是字段盒内的
-  内容（ADR 0082），不是标签。
+  内部布局内容（ADR 0082 修订），不是标签。
 - 术语地图：内容容器（区域/所有权）对带标签控件（组合标签）。`docs/data-areas.md` 里渲染器的
   “容器”词表保持原范围；不改名 frame/tiles/tree。

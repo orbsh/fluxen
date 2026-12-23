@@ -1331,9 +1331,7 @@
             border: var(--border-width) solid var(--disabled);
         }
 
-        & > input,
-        & > textarea,
-        & > .stepper > input {
+        & :where(.input-inner) {
             flex: 1 1 6ch;
             min-width: 6ch;
             margin: 0;
@@ -1346,7 +1344,7 @@
             font: inherit;
         }
 
-        & > textarea {
+        & textarea.input-inner {
             resize: vertical;
         }
     }

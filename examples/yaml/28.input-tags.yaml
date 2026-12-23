@@ -1,6 +1,8 @@
-# Input children (ADR 0082): nodes drawn inside the field's box, before the editable element —
-# tags/chips, a prefix glyph. They are content, not the field's value: `source`/`tag` still own the
-# value, and packing / `reset` never touch the children.
+# Input children (ADR 0082): `children` is the field's internal layout template — nodes drawn
+# inside the field's box. This example has no hole, so it keeps the legacy layout: children before
+# the editable element (an implicit trailing hole). A nested `input` node marks an explicit hole
+# (see 30.input-template.yaml). children are content, not the field's value: `source`/`tag` still
+# own the value, and packing / `reset` never touch them.
 #
 # Each chip is an ordinary node; its × is a small `loom` (id + sink) around a `button`, so a press
 # uplinks `Outflow {dest: tags.remove, id, data: {}}` and the producer answers by rewriting the
