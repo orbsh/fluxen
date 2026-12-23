@@ -58,7 +58,7 @@ to learn).
    clicking opens a top-layer popover anchored below it (same mechanism as the folded menu, so a
    table row cannot cover it). The panel is:
 
-   - a header with four CSS-drawn single chevron arrows (no text glyphs; outer pair year, inner pair month, month title between them);
+   - a header with four inline SVG chevron arrows (double-chevron outer pair for year, single-chevron inner pair for month; same obtuse stroke shape, independent of fonts; month title between them);
    - a line showing the current (selected, else today) date with its weekday;
    - a seven-column weekday row and a six-week (42-cell) grid, days outside the month muted, today
      ringed, the selected day filled;

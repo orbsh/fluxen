@@ -985,9 +985,9 @@
     }
 
     /* The date-time picker (ADR 0085): a calendar panel in the top layer, one panel for a point
-       and two side-by-side panels for a range. The header carries four arrows (`《 < > 》`), the
-       weekday row and a six-week grid; a precision finer than a day adds the time level, whose
-       wheels are single-choice scrollable columns. */
+       and two side-by-side panels for a range. The header carries four inline SVG chevrons
+       (double year, single month), the weekday row and a six-week grid; a precision finer than a
+       day adds the time level, whose wheels are single-choice scrollable columns. */
     :where(.picker.datetime) {
         & > * > * {
             transition: none;
@@ -1064,11 +1064,15 @@
 
     .dt-icon {
         display: inline-block;
-        width: 12px;
-        height: 12px;
+        width: auto;
+        height: 14px;
         vertical-align: middle;
-        background: currentColor;
-        clip-path: polygon(68% 0, 100% 0, 42% 50%, 100% 100%, 68% 100%, 0 50%);
+        overflow: visible;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
     }
 
     .dt-icon.next-month,

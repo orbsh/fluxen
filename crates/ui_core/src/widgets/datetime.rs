@@ -6,10 +6,11 @@
 //! RFC 3339 parser (a full date, or a full timestamp with an explicit offset), and anything that
 //! does not parse is "no value yet" rather than a guessed date.
 //!
-//! The panel is a calendar with a four-arrow header (`《` previous year, `<` previous month, `>`
-//! next month, `》` next year), weekday labels, a six-week grid, and — when the precision is finer
-//! than a day — a second-level time panel of scrollable single-choice wheels (hour / minute /
-//! second). A range is two of these panels side by side.
+//! The panel is a calendar with a four-arrow header (double-chevron previous year, single-chevron
+//! previous month, then single-chevron next month and double-chevron next year; the arrows are
+//! inline SVG strokes, independent of fonts), weekday labels, a six-week grid, and — when the
+//! precision is finer than a day — a second-level time panel of scrollable single-choice wheels
+//! (hour / minute / second). A range is two of these panels side by side.
 
 use crate::Ctx;
 use crate::hooks::{field_changed, locked, node_id, use_common_css, use_source_untracked, value_of};
@@ -630,6 +631,18 @@ pub fn datetime_(
             let view_sig = views[side];
 
             let nav = |icon: &'static str, dy: i32, dm: i32, aria: &'static str| -> AnyView {
+                // Year arrows are a doubled chevron, month arrows a single chevron (`《` / `<`);
+                // both are inline SVG strokes at the same ~120° vertex angle (wide like 《) so the
+                // shape does not depend on a font. The right-side arrows mirror with `scaleX(-1)` in CSS.
+                let (view_box, path_d, width) = if icon.contains("year") {
+                    (
+                        "0 0 14 16",
+                        "M 6.5 2 L 3 8 L 6.5 14 M 12 2 L 8.5 8 L 12 14",
+                        "12",
+                    )
+                } else {
+                    ("0 0 8 16", "M 6 2 L 2.5 8 L 6 14", "7")
+                };
                 button()
                     .r#type("button")
                     .class("dt-nav")
@@ -646,9 +659,13 @@ pub fn datetime_(
                         view_sig.set((ny, nm));
                     })
                     .child(
-                        span()
+                        leptos::svg::svg()
                             .class(format!("dt-icon {icon}"))
-                            .attr("aria-hidden", "true"),
+                            .attr("viewBox", view_box)
+                            .attr("width", width)
+                            .attr("height", "14")
+                            .attr("aria-hidden", "true")
+                            .child(leptos::svg::path().attr("d", path_d)),
                     )
                     .into_any()
             };
