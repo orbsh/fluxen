@@ -236,7 +236,7 @@ Attrs：`class`、`selector`、`expand`（折叠在当前选择后面；展开/�
 
 **`image`** —— `source` 给 URL；`attrs: {desc, thumb, width, height}`（`attrs` 对象必须存在，图片才会画）。
 
-**`text`** —— `source` 给文本（非字符串值转字符串）；`attrs.format: md`（或 `markdown`）把 GitHub 风格 markdown 渲染成 HTML；否则纯文本。`attrs.tail: block`（另有 `gear` / `runner`）在文本增加时于末尾画流式指示器；安静 1 秒后淡出，1 秒内再有增量则保持同一闪烁相位。
+**`text`** —— `source` 给文本（非字符串值转字符串）；默认按 GitHub 风格 markdown 渲染，纯文本需要声明 `attrs.format: plain`。`attrs.tail: block`（另有 `gear` / `runner`）在文本增加时于末尾画流式指示器；每次新增量按原周期从第一帧重新闪烁，安静 1 秒后淡出。
 
 **`svg` / `path`** —— `svg`：`attrs: {class, selector, width, height}`、`source`、`children`（通常是 `path` 节点）。`path`：`source`（或 `source.default`）携带 SVG 的 `d` 属性。
 

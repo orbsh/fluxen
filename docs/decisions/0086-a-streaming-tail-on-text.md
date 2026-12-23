@@ -1,10 +1,10 @@
-# 0086 — A streaming tail on `text`: a declaration on the node, a phase-preserving indicator
+# 0086 — A streaming tail on `text`: a declaration on the node, a cycle-restarting indicator
 
 Status: **Accepted** (2026-12-23, implemented). Verified: `cargo test --workspace --offline` green;
-Chromium probe on a markdown `text` node with `tail: block`: appending a word adds `is-live`, the
-`::after` glyph runs `tail-blink` at opacity 1, a second delta 0.3 s later leaves the same animation
-running, 1.25 s after the last delta `is-live` is gone and opacity is 0, and a later delta brings it
-back; zero console errors.
+Chromium probe on a markdown `text` node with `tail: block`: appending a word adds `is-live` and
+`beat-a`/`beat-b`, the `::after` glyph runs the alternating `tail-blink-a`/`tail-blink-b` from its
+first frame, a second delta 0.3 s later switches the beat class and restarts the cycle, 1.25 s of
+quiet removes `is-live` and opacity reaches 0, and a later delta shows it again; zero console errors.
 
 ## The problem
 
@@ -20,23 +20,23 @@ between every word, and without the producer sending a second "cursor on/off" fi
 
 2. **The renderer derives liveness from growth.** `ui_core::widgets::text_` keeps the previous string
    and treats `now.len() > prev.len() && now.starts_with(prev)` as a delta. Every delta sets
-   `is-live` and restarts a 1 s idle timer; a timeout from an older delta is ignored by a generation
-   counter. Initial content does not blink; replacing or shrinking text hides the tail. There is no
-   per-frame toggle on the wire.
+   `is-live`, restarts a 1 s idle timer, and alternates `beat-a` / `beat-b` (two identical keyframe
+   names, so every growth restarts the indicator at the first frame of its normal cycle); a timeout
+   from an older delta is ignored by a generation counter. Initial content does not blink; replacing
+   or shrinking text hides the tail. There is no per-frame toggle on the wire.
 
 3. **Fade is separate from the motion.** The glyph is `::after` on the text node itself for plain text
-   and on the last markdown block for `format: md`, so it follows the last character in both cases
-   with no extra DOM node. The glyph's animation (`tail-blink`, `tail-spin`, `tail-run`) runs
-   continuously and is declared without the live class; `is-live` only transitions glyph opacity
-   (180 ms). A new delta within the 1 s window therefore continues the same blink phase instead of
-   restarting it; after 1 s of quiet the outer glyph fades out while the animation clock keeps its
-   phase. `prefers-reduced-motion: reduce` stops the motion while keeping the fade.
+   (`format: plain`) and on the last markdown block for the default markdown mode, so it follows the
+   last character in both cases with no extra DOM node. The glyph animation (`tail-blink-a/b`, `tail-spin-a/b`, `tail-run-a/b`)
+   starts from the first frame on each delta and repeats at its period while live; `is-live` also
+   transitions glyph opacity (180 ms). After 1 s of quiet the outer glyph fades out.
+   `prefers-reduced-motion: reduce` stops the motion while keeping the fade.
 
 ## The shape
 
 ```yaml
 type: text
-attrs: {format: md, tail: block}
+attrs: {tail: block}
 source: {slot: summary}
 ```
 

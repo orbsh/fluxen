@@ -16,7 +16,7 @@
   slot: chat
   data:
     type: addon
-    url: /assets/splatviewer/index.js
+    url: /assets/3dbrowser/index.js
     attrs:
       class: addon-splat
     data: {slot: splat_truck}
@@ -24,7 +24,7 @@
   slot: chat
   data:
     type: addon
-    url: /assets/splatviewer/index.js
+    url: /assets/3dbrowser/index.js
     attrs:
       class: addon-splat
     data: {slot: splat_bonsai}

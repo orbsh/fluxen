@@ -235,9 +235,11 @@
 
 ## text 流式尾标 — 2026-12-23
 
-- [x] `accrete::TextAttr` 新增可选 `tail`（预设字符串，未知值回退 block）；`ui_core::widgets::text_` 把图形画成文本节点（纯文本）或最后 markdown 块（`format: md`）的 `::after`，以 `now.len() > prev.len() && now.starts_with(prev)` 判定增长，置 `is-live` 并重置 1 秒空闲定时器（代际计数忽略旧超时）。ADR 0086（中英双语）、`llms.txt` / `llms.zh-CN.md`。
-- [x] CSS：`.text.tail-block` / `.tail-gear` / `.tail-runner` 伪元素图形；动画连续运行（闪烁走 background-color、齿轮旋转、火柴人精灵 mask），`is-live` 只过渡图形 opacity（180 ms），因此 1 秒内的增量保持同一相位；`prefers-reduced-motion` 停动效。walkthrough 的 `text_node` 声明 `tail: block`。
-- [x] Chromium 实测：markdown 文本追加后加上 `is-live`、`tail-blink` 动画 opacity 1；0.3 秒后再追加动画仍在；安静 1.25 秒后 `is-live` 消失、opacity 0；之后再追加恢复显示；控制台零错误。
+- [x] `accrete::TextAttr` 新增可选 `tail`（预设字符串，未知值回退 block）；`ui_core::widgets::text_` 把图形画成文本节点（`format: plain`）或最后 markdown 块（默认 markdown）的 `::after`，以 `now.len() > prev.len() && now.starts_with(prev)` 判定增长，置 `is-live`、重置 1 秒空闲定时器（代际计数忽略旧超时），并交替 `beat-a` / `beat-b`：两份相同关键帧名（`tail-blink-a/b`、`tail-spin-a/b`、`tail-run-a/b`），让每次增长从原周期第一帧重新开始而不是保持同一相位。ADR 0086（中英双语）、`llms.txt` / `llms.zh-CN.md`。
+- [x] CSS：`.text.tail-block` / `.tail-gear` / `.tail-runner` 伪元素图形（闪烁走 background-color、齿轮旋转、火柴人精灵 mask）；`is-live` 过渡图形 opacity（180 ms），beat 类选择交替动画名；`prefers-reduced-motion` 停动效。walkthrough 的 `text_node(slot, tail)` 在七个段落上分配 `block`、`gear`、`runner`。
+- [x] 文本默认 markdown（ADR 0088）：`text_` 默认按 GitHub 风格 markdown 渲染，只有 `attrs.format: plain` 输出纯文本（显式 `md` 仍是别名）；现有示例不再逐个声明 plain，直接继承默认 markdown。walkthrough 段落加入 `**粗体**`、`*斜体*`、`` `code` `` 与三项目列表。
+- [x] Chromium 实测：默认文本渲染出 `<strong>/<em>/<code>`，`format: plain` 保留字面标记；尾标增长在 `beat-b`→`beat-a` 与 `tail-blink-b`→`tail-blink-a` 间切换，闲置 1.25 秒去掉 `is-live`/动画且 opacity 0，之后追加恢复显示；三种预设均清晰渲染（截图核对）；walkthrough 渲染出 2 个 `<strong>`、4 个 `<em>`、15 个 `<code>`、三项列表与七个尾标（`block`/`gear`/`runner`）；控制台零错误。
+- [x] 日期时间代码不依赖时钟/日期库：`widgets/datetime.rs` 保留纯公历算术辅助函数，当前时间读 `js_sys::Date`。移除了 `accrete` 里未使用的 `schemars` `chrono04` feature，`Cargo.lock` 中的 `chrono` 随之消失（因为没有用到日期库，未添加 `jiff` 依赖）。
 
 ## 走查打字节奏 — 2026-12-23
 
@@ -249,6 +251,8 @@
 - [x] Rust `mount` 接收 `OffscreenCanvas`；`load_model(ctx, id, url, bytes)` 在 worker 内解码并落地。删掉 `decode_model`/`land_model`、42–151 MB 的 CBOR/bincode worker→主线程模型传输、`decode-worker.js` 以及 `ciborium`/`bincode` 依赖；Dockerfile/README 的拷贝清单改为 `render-worker.js`；wasm-bindgen 仍为 0.2.129。
 - [x] Chromium/SwiftShader 实测（13.canvas.3dbrowser）：改前加载鞋子在主线程出现约 1770 ms long task 与 2420 ms 最大卡顿间隔；改后加载期间主线程最长 long task 仅 76 ms（初始布局 gap 251 ms），加载遮罩正常隐藏，鞋子与 ToyCar 都正常渲染（截图核对）。
 
-## 走查打字节奏 — 2026-12-23
+## 统一 3dbrowser 入口 — 2026-12-23
 
-- [x] 所有文字段落都按单词逐帧输出（`split_by_words`），每个单词的默认间隔：`--auto` 0.01 s、交互 0.015 s；末尾图段落缩短到 850 字符。验证 `python3 examples/walkthrough.py --auto --port ...` 以 exit 0 结束。
+- [x] `/assets/3dbrowser/index.js` 成为网格与高斯泼溅的唯一入口（ADR 0087）：检查 `data.assets` URL，`.ksplat/.splat/.ply/.sog` 动态导入 `../splatviewer/index.js` 后端，其余走新拆出的 `mesh.js` 后端；两者导出同样四个契约函数，种类变化时先 unmount 旧后端再 mount 新后端。Dockerfile/README 的拷贝清单包含 `mesh.js`；`16.canvas.splat.yaml` 与 walkthrough 的网格和 splat 都指向统一 URL。
+- [x] 修复 mesh 外壳的 worker 消息：drag/pan/wheel/resize/update 漏了 `ctx`，被 `render-worker.js` 丢弃；OffscreenCanvas worker 下的视角旋转、平移、双指与滚轮缩放现已恢复。
+- [x] Chromium 实测：统一 `.glb` addon 上拖拽与滚轮都会改变画布截图哈希；`.ksplat` 载荷挂载 splat 后端（three.js canvas + GS3D 进度条；无效极小文件只触发解码错误）；入口零控制台错误。

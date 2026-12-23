@@ -4,32 +4,26 @@ use accrete::{Text, TextAttr};
 use leptos::html::*;
 use leptos::prelude::*;
 use markdown::{Options, to_html_with_options};
-use std::sync::LazyLock;
 use std::time::Duration;
-
-static MDFMT: LazyLock<Vec<String>> = LazyLock::new(|| {
-    ["markdown", "md"]
-        .iter()
-        .map(|fmt| fmt.to_string())
-        .collect()
-});
 
 /// Idle time after the last text growth before the streaming tail fades out.
 const TAIL_IDLE_MS: u64 = 1000;
 
-/// Text: takes `source` (slot value or literal); renders HTML when `TextAttr.format` is markdown/md.
-/// `TextAttr.tail` adds a streaming indicator that follows the last character while the text grows:
-/// the glyph's animation runs continuously and 1 s of quiet only fades its visibility, so a delta
-/// arriving inside the window continues the same blink rhythm instead of restarting it.
+/// Text: takes `source` (slot value or literal); renders GitHub-flavoured markdown by default,
+/// and plain text only when `attrs.format` is `plain`. `TextAttr.tail` adds a streaming indicator
+/// that follows the last character while the text grows: the glyph's animation runs continuously
+/// and 1 s of quiet only fades its visibility, so a delta arriving inside the window continues the
+/// same blink rhythm instead of restarting it.
 pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
     let ctx = ctx.clone();
-    let markdown = matches!(
+    let plain = matches!(
         &accrete.attrs,
         Some(TextAttr {
             format: Some(fmt),
             ..
-        }) if MDFMT.contains(fmt)
+        }) if fmt == "plain"
     );
+    let markdown = !plain;
     let tail = accrete
         .attrs
         .as_ref()
@@ -48,6 +42,7 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
     use_common_css(&mut css, &accrete);
     // markdown goes into the same join: two .class() calls on one element land on the same class attribute,
     // and the latter squeezes the former out entirely (measured: a markdown node's class list kept only "markdown", text/user classes/id all lost).
+    // `markdown` is the default; `plain` keeps the class off so the plain selector and p-free text apply.
     if markdown {
         css.push("markdown");
     }
@@ -64,6 +59,7 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
         None => String::new(),
     });
     let live = RwSignal::new(false);
+    let beat = RwSignal::new(false);
     if tail.is_some() {
         let seen = StoredValue::new(value.get_untracked());
         let generation = RwSignal::new(0u32);
@@ -75,6 +71,9 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
                 generation.update(|g| *g = g.wrapping_add(1));
                 let mine = generation.get_untracked();
                 live.set(true);
+                // A fresh delta restarts the cycle from its first frame (beat-a/beat-b alternate
+                // the animation-name so CSS actually restarts instead of resuming mid-phase).
+                beat.update(|b| *b = !*b);
                 let _ = leptos::leptos_dom::helpers::set_timeout_with_handle(
                     move || {
                         if generation.get_untracked() == mine {
@@ -92,11 +91,10 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
 
     (move || -> AnyView {
         let text_content = value.get();
-        let class = if live.get() {
-            format!("{base_css} is-live")
-        } else {
-            base_css.clone()
-        };
+        let mut class = base_css.clone();
+        if live.get() {
+            class.push_str(if beat.get() { " is-live beat-b" } else { " is-live beat-a" });
+        }
         if markdown
             && let Ok(md_html) = to_html_with_options(&text_content, &Options::gfm())
         {

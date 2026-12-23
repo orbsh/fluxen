@@ -1,189 +1,171 @@
-// 3dbrowser 的 CDN 入口 —— ADR 0007 模块契约的实现包装。
-// 主线程只做 DOM/事件壳：WebGL 上下文、渲染循环与 GLB 解码都在 render-worker.js 的
-// OffscreenCanvas worker 里，加载模型时主线程不被阻塞。宿主（ui_leptos Addon 组件）调用
+// Unified 3D browser entry (ADR 0007 contract). One URL accepts both mesh models and Gaussian
+// splats, picks the backend from the asset URL, and exposes the same four functions:
 //   mount(el, data, host) -> Promise<ctx> / update(ctx, data) / resize(ctx, w, h) / unmount(ctx)
-const WORKER_URL = new URL("./render-worker.js", import.meta.url);
-const registry = new Map();
+// Meshes run in the OffscreenCanvas worker backend (mesh.js + render-worker.js); splat scenes
+// delegate to the existing three.js/GaussianSplats3D backend (splatviewer/index.js). They are
+// never rendered in one WebGL context — the entry switches backend when the payload changes kind.
+import * as mesh from "./mesh.js";
+
+const SPLAT_URL = new URL("../splatviewer/index.js", import.meta.url);
+const SPLAT_RE = /\.(ksplat|splat|ply|sog)(?:$|[?#])/i;
+let splatMod = null;
+const views = new Map();
 let nextId = 1;
 
-function overlay_build(el) {
-  const overlay = document.createElement("div");
-  overlay.className = "browser3d-loading";
-  overlay.style.display = "none";
-  overlay.innerHTML =
-    "<style>" +
-    ".browser3d-loading{position:absolute;inset:0;display:grid;place-items:center;background:rgb(127 127 127 / 6%)}" +
-    ".browser3d-loading>span{width:2.2rem;height:2.2rem;border-radius:50%;border:3px solid rgb(127 127 127 / 25%);border-top-color:rgb(70 140 240 / 95%);animation:browser3d-spin .9s linear infinite}" +
-    "@keyframes browser3d-spin{to{transform:rotate(1turn)}}" +
-    "</style><span></span>";
-  el.append(overlay);
-  return overlay;
+function loadSplat() {
+  if (!splatMod) splatMod = import(SPLAT_URL.href);
+  return splatMod;
+}
+
+function assetUrls(data) {
+  const assets = data && typeof data === "object" ? data.assets : null;
+  if (!assets || typeof assets !== "object") return [];
+  return Object.values(assets).filter((v) => typeof v === "string");
+}
+
+// Splat formats are binary/extension declared; every other asset URL goes to the mesh backend.
+function detectKind(data) {
+  const urls = assetUrls(data);
+  return urls.some((u) => SPLAT_RE.test(u)) ? "splat" : "mesh";
+}
+
+function backendFor(kind) {
+  return kind === "splat" ? loadSplat() : Promise.resolve(mesh);
+}
+
+async function startBackend(entry, data) {
+  const serial = ++entry.serial;
+  const mod = await backendFor(entry.kind);
+  if (serial !== entry.serial) return;
+  const inner = await mod.mount(entry.el, data, entry.host);
+  if (serial !== entry.serial) {
+    try {
+      mod.unmount(inner);
+    } catch (_) {}
+    return;
+  }
+  entry.backend = mod;
+  entry.inner = inner;
+  if (entry.rev !== entry.mountedRev) {
+    try {
+      entry.backend.update(entry.inner, entry.pending);
+    } catch (error) {
+      console.warn("3dbrowser: pending update failed:", error);
+    }
+  }
 }
 
 export async function mount(el, data, host) {
-  const canvas = document.createElement("canvas");
-  canvas.style.width = "100%";
-  canvas.style.height = "100%";
-  canvas.style.display = "block";
-  canvas.style.touchAction = "none";
-  el.replaceChildren(canvas);
-  if (getComputedStyle(el).position === "static") el.style.position = "relative";
-  const overlay = overlay_build(el);
-
-  const dpr = window.devicePixelRatio || 1;
-  const w = Math.max(1, Math.round(el.clientWidth * dpr));
-  const h = Math.max(1, Math.round(el.clientHeight * dpr));
-  const ctx = nextId++;
-  const worker = new Worker(WORKER_URL, { type: "module" });
-  const view = {
-    ctx,
-    canvas,
+  const id = nextId++;
+  const entry = {
+    id,
     el,
-    worker,
-    overlay,
-    pointers: new Map(),
-    drag: null,
-    pinch: null,
-    ready: null,
+    host,
+    kind: detectKind(data),
+    backend: null,
+    inner: null,
+    serial: 0,
+    rev: 0,
+    mountedRev: 0,
+    pending: data,
   };
-  const setLoading = (on) => {
-    overlay.style.display = on ? "" : "none";
-  };
-  worker.onmessage = (event) => {
-    const m = event.data || {};
-    if (m.type === "mounted") {
-      if (view.ready) {
-        const ready = view.ready;
-        view.ready = null;
-        ready.resolve();
-      }
-    } else if (m.type === "mount-error") {
-      if (view.ready) {
-        const ready = view.ready;
-        view.ready = null;
-        ready.reject(new Error(m.error || "3dbrowser: mount failed"));
-      }
-    } else if (m.type === "loading") {
-      setLoading(!!m.on);
-    } else if (m.type === "send") {
-      try {
-        if (host && typeof host.send === "function") host.send(m.event, m.value);
-      } catch (error) {
-        console.warn("3dbrowser: host send failed:", error);
-      }
-    }
-  };
-  worker.onerror = (event) => {
-    const error = new Error(event.message || "3dbrowser: worker failed");
-    if (view.ready) {
-      const ready = view.ready;
-      view.ready = null;
-      ready.reject(error);
-    }
-    console.warn(error.message);
-  };
-  registry.set(ctx, view);
+  views.set(id, entry);
+  try {
+    entry.mountedRev = entry.rev;
+    await startBackend(entry, data);
+  } catch (error) {
+    views.delete(id);
+    throw error;
+  }
+  return id;
+}
 
-  const offscreen = canvas.transferControlToOffscreen();
-  await new Promise((resolve, reject) => {
-    view.ready = { resolve, reject };
-    worker.postMessage({ type: "mount", ctx, canvas: offscreen, data, width: w, height: h }, [
-      offscreen,
-    ]);
-  });
-
-  const pointers = view.pointers;
-  const pinchState = () => {
-    const [a, b] = [...pointers.values()].slice(0, 2);
-    return {
-      dist: Math.hypot(b.x - a.x, b.y - a.y),
-      midX: (a.x + b.x) / 2,
-      midY: (a.y + b.y) / 2,
-    };
-  };
-  canvas.addEventListener("pointerdown", (ev) => {
-    canvas.setPointerCapture(ev.pointerId);
-    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, pan: ev.button === 2 });
-    if (pointers.size === 1) {
-      view.drag = { x: ev.clientX, y: ev.clientY, pan: ev.button === 2 };
-      view.pinch = null;
-    } else {
-      view.drag = null;
-      view.pinch = pinchState();
+function switchBackend(entry, kind, data) {
+  const oldMod = entry.backend;
+  const oldInner = entry.inner;
+  entry.kind = kind;
+  entry.backend = null;
+  entry.inner = null;
+  entry.serial++;
+  if (oldMod && oldInner != null) {
+    try {
+      oldMod.unmount(oldInner);
+    } catch (error) {
+      console.warn("3dbrowser: backend unmount failed:", error);
     }
-  });
-  canvas.addEventListener("pointermove", (ev) => {
-    const p = pointers.get(ev.pointerId);
-    if (!p) return;
-    p.x = ev.clientX;
-    p.y = ev.clientY;
-    if (pointers.size >= 2) {
-      const now = pinchState();
-      if (view.pinch) {
-        worker.postMessage({
-          type: "pan",
-          dx: now.midX - view.pinch.midX,
-          dy: now.midY - view.pinch.midY,
-        });
-        worker.postMessage({ type: "wheel", delta: (now.dist - view.pinch.dist) * 0.01 });
+  }
+  const serial = entry.serial;
+  const rev = entry.rev;
+  (async () => {
+    try {
+      const mod = await backendFor(entry.kind);
+      if (serial !== entry.serial) return;
+      const inner = await mod.mount(entry.el, data, entry.host);
+      if (serial !== entry.serial) {
+        try {
+          mod.unmount(inner);
+        } catch (_) {}
+        return;
       }
-      view.pinch = now;
-      return;
+      entry.backend = mod;
+      entry.inner = inner;
+      if (entry.rev !== rev) {
+        try {
+          entry.backend.update(entry.inner, entry.pending);
+        } catch (error) {
+          console.warn("3dbrowser: pending update failed:", error);
+        }
+      }
+    } catch (error) {
+      console.warn("3dbrowser: backend switch failed:", error);
     }
-    if (!view.drag) return;
-    const dx = ev.clientX - view.drag.x;
-    const dy = ev.clientY - view.drag.y;
-    const pan = view.drag.pan || (ev.buttons & 2) !== 0;
-    worker.postMessage({ type: pan ? "pan" : "drag", dx, dy });
-    view.drag = { x: ev.clientX, y: ev.clientY, pan: view.drag.pan };
-  });
-  const endDrag = (ev) => {
-    pointers.delete(ev.pointerId);
-    if (pointers.size < 2) view.pinch = null;
-    if (pointers.size === 0) {
-      view.drag = null;
-    } else if (pointers.size === 1) {
-      const [p] = pointers.values();
-      view.drag = { x: p.x, y: p.y, pan: p.pan };
-    }
-  };
-  canvas.addEventListener("pointerup", endDrag);
-  canvas.addEventListener("pointercancel", endDrag);
-  canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
-  canvas.addEventListener("dblclick", () => {
-    if (host && typeof host.send === "function") host.send("pick", {});
-  });
-  canvas.addEventListener(
-    "wheel",
-    (ev) => {
-      ev.preventDefault();
-      worker.postMessage({ type: "wheel", delta: -ev.deltaY * 0.01 });
-    },
-    { passive: false },
-  );
-  return ctx;
+  })();
 }
 
 export function update(ctx, data) {
-  const view = registry.get(ctx);
-  if (view) view.worker.postMessage({ type: "update", data });
+  const entry = views.get(ctx);
+  if (!entry) return;
+  entry.rev++;
+  entry.pending = data;
+  const kind = detectKind(data);
+  if (kind !== entry.kind) {
+    switchBackend(entry, kind, data);
+    return;
+  }
+  if (entry.backend && entry.inner != null) {
+    try {
+      entry.backend.update(entry.inner, data);
+    } catch (error) {
+      console.warn("3dbrowser: update failed:", error);
+    }
+  }
 }
 
 export function resize(ctx, w, h) {
-  const view = registry.get(ctx);
-  if (!view) return;
-  const dpr = window.devicePixelRatio || 1;
-  view.worker.postMessage({
-    type: "resize",
-    width: Math.max(1, Math.round(w * dpr)),
-    height: Math.max(1, Math.round(h * dpr)),
-  });
+  const entry = views.get(ctx);
+  if (!entry || !entry.backend || entry.inner == null) return;
+  try {
+    entry.backend.resize(entry.inner, w, h);
+  } catch (error) {
+    console.warn("3dbrowser: resize failed:", error);
+  }
 }
 
 export function unmount(ctx) {
-  const view = registry.get(ctx);
-  if (!view) return;
-  view.worker.terminate();
-  registry.delete(ctx);
-  view.el.replaceChildren();
+  const entry = views.get(ctx);
+  if (!entry) return;
+  entry.serial++;
+  const mod = entry.backend;
+  const inner = entry.inner;
+  entry.backend = null;
+  entry.inner = null;
+  views.delete(ctx);
+  if (mod && inner != null) {
+    try {
+      mod.unmount(inner);
+    } catch (error) {
+      console.warn("3dbrowser: unmount failed:", error);
+    }
+  }
+  entry.el.replaceChildren();
 }

@@ -261,10 +261,10 @@ label nodes. A path href is followed by the host runtime as a page turn.
 **`image`** — `source` gives the URL; `attrs: {desc, thumb, width, height}` (the `attrs` object must be
 present for the image to draw).
 
-**`text`** — `source` gives the text (non-string values stringify); `attrs.format: md` (or `markdown`)
-renders GitHub-flavoured markdown HTML; otherwise plain text. `attrs.tail: block` (also `gear` /
-`runner`) draws a streaming indicator after the last character while the text grows; 1 s of quiet
-fades it out, a new delta inside the window keeps the same blink phase.
+**`text`** — `source` gives the text (non-string values stringify); it renders GitHub-flavoured
+markdown by default (`attrs.format: plain` is required for plain text). `attrs.tail: block` (also
+`gear` / `runner`) draws a streaming indicator after the last character while the text grows; each
+new delta restarts the normal blink cycle, and 1 s of quiet fades it out.
 
 **`svg` / `path`** — `svg`: `attrs: {class, selector, width, height}`, `source`, `children` (usually
 `path` nodes). `path`: `source` (or `source.default`) carries the SVG `d` attribute.

@@ -132,7 +132,9 @@ TEXT_VALUE = "/source/default"          # pointer into a text slot node
 RADAR_FILE = "examples/yaml/00.radar.yaml"  # the single source of the chart data
 
 THREED_URL = "/assets/3dbrowser/index.js"
-SPLAT_URL = "/assets/splatviewer/index.js"
+# The unified viewer entry routes both meshes and splats: the car .ksplat is detected there and
+# delegated to the splat backend, the shoe .glb goes to the mesh worker.
+SPLAT_URL = THREED_URL
 G2CHART_URL = "/assets/g2chart/index.js"
 EDITOR_URL = "/assets/editor/index.js"
 SHOE_URL = "/assets/3dbrowser/MaterialsVariantsShoe.glb"
@@ -311,9 +313,15 @@ TAIL_DAYS = [
 ]
 DEPTS = ("R&D", "Marketing", "Operations")
 
-ANALYTICS_TEXT = """Start with a set of simulated numbers: 11 people, 3 departments, each person scoring on their own set of dimensions every day for 30 days — R&D on 5 (attendance, quality of work, effort, collaboration, learning and growth), Marketing on 6 (plus innovation), Operations on 7 (plus customer awareness), 0-5 each. The first chart below is each department's daily average; the second overlays every person in a department in one coordinate system so the shapes can be compared (the three radars have 5 / 6 / 7 axes — the axis count follows the data). Then a review table you can edit person by person and submit."""
+ANALYTICS_TEXT = """**Start with a set of simulated numbers:** *11 people, 3 departments*, each person scoring on their own set of dimensions every day for 30 days — R&D on 5 (attendance, quality of work, effort, collaboration, learning and growth), Marketing on 6 (plus innovation), Operations on 7 (plus customer awareness), `0-5` each. The first chart below is each department's daily average; the second overlays every person in a department in one coordinate system so the shapes can be compared (the three radars have 5 / 6 / 7 axes — the axis count follows the data). Then a review table you can edit person by person and submit."""
 
-SUMMARY_TEXT = """Summary: over the last 30 days the three departments' averages held steady or rose slightly; R&D swung widest (3.20-4.07), Marketing second, Operations the steadiest and ending high — and all three slipped together over the final two days."""
+SUMMARY_TEXT = """**Summary:** over the last 30 days the three departments' averages held steady or rose slightly.
+
+- *R&D* swung widest (3.20-4.07)
+- *Marketing* came second
+- *Operations* stayed the steadiest and ended high
+
+All three slipped together over the final two days (`~0.1` per day)."""
 
 CONTROLS_TEXT = """Before the two products, two controls that came in with the same vocabulary. The first is an input whose field box carries a button of its own — the `children` of an `input` are content inside the box, drawn before the editable area, and they are not part of the value: the text still packs from `source` / `tag`, while the chip's × is its own small loom that sends `controls.clear` when pressed.
 
@@ -342,13 +350,13 @@ GRAPH_TEXT = """One last look at the graph on the left — it has been here the 
 The dots are crates and modules, the lines are who renders or mounts whom, and bigger dots and thicker lines mean more weight in the chain. Rendering, layout, camera and picking all live in this wasm, with none of three.js; the graph grows by deltas, not snapshots, so settled points do not reshuffle. The last move is a focus — the camera flies to a few nodes while the rest fall back. Left-drag turns the view, the wheel zooms, clicking a node sends an event back up."""
 
 
-def text_node(slot):
+def text_node(slot, tail="block"):
     """A paragraph subscribing to a data slot. Bubble styling comes from the chat
-    rack's own item template, not from this node. `tail: block` shows the
-    streaming caret while a PATCH grows the paragraph."""
+    rack's own item template, not from this node. `tail` picks the streaming tail
+    preset while a PATCH grows the paragraph."""
     return {
         "type": "text",
-        "attrs": {"format": "md", "tail": "block"},
+        "attrs": {"format": "md", "tail": tail},
         "source": {"slot": slot},
     }
 
@@ -433,7 +441,7 @@ def frame_message():
         "data": {
             "type": "frame",
             "children": [
-                text_node(ANALYTICS),
+                text_node(ANALYTICS, "block"),
                 # One draggable cell inside the bubble (ADR 0034): the paragraphs are content,
                 # this cell is an action.
                 pin_tile(ANALYTICS, "analysis intro"),
@@ -445,22 +453,22 @@ def frame_message():
                     RADAR_BAND,
                     ["gap"],
                 ),
-                text_node(SUMMARY),
+                text_node(SUMMARY, "gear"),
                 # the review form is static layout, not a module host: it rides a
                 # tiles so it can be appended when its turn comes (empty = nothing)
                 {"type": "tiles", "source": {"slot": REVIEW}},
-                text_node(SAY_CONTROLS),
+                text_node(SAY_CONTROLS, "runner"),
                 {"type": "tiles", "source": {"slot": CONTROLS}},
-                text_node(SAY_CAR),
+                text_node(SAY_CAR, "block"),
                 addon_node(SPLAT_URL, CAR_SLOT, SPLAT_CLASS),
-                text_node(SAY_SHOE),
+                text_node(SAY_SHOE, "gear"),
                 addon_node(THREED_URL, SHOE_SLOT, SHOE_CLASS),
-                text_node(SAY_PATCH),
+                text_node(SAY_PATCH, "runner"),
                 editor_node("patch-editor", CODE_SLOT, CODE_CLASS),
                 # The graph is NOT part of the stream any more (ADR 0018): it is
                 # the left column of the shell, fed by its own slot. The row ends
                 # with the sentence that explains it.
-                text_node(SAY_GRAPH),
+                text_node(SAY_GRAPH, "block"),
             ],
         },
     }
@@ -534,7 +542,11 @@ def frame_review_form():
     ]
 
     def cell(name, text):
-        return {"type": "text", "attrs": {"selector": name}, "source": {"default": text}}
+        return {
+            "type": "text",
+            "attrs": {"selector": name, "format": "plain"},
+            "source": {"default": text},
+        }
 
     def row(key, kind, default, name, dept, avg, note):
         return {
@@ -636,7 +648,7 @@ def frame_controls():
                         "children": [
                             {
                                 "type": "text",
-                                "attrs": {"class": ["muted", "nogrow", "text-sm"]},
+                                "attrs": {"class": ["muted", "nogrow", "text-sm"], "format": "plain"},
                                 "source": {"default": "filter"},
                             },
                             {
@@ -650,6 +662,7 @@ def frame_controls():
                                         "children": [
                                             {
                                                 "type": "text",
+                                                "attrs": {"format": "plain"},
                                                 "source": {"default": "×"},
                                             }
                                         ],
@@ -700,7 +713,7 @@ def frame_controls():
             "children": [
                 {
                     "type": "text",
-                    "attrs": {"class": ["muted", "text-sm"]},
+                    "attrs": {"class": ["muted", "text-sm"], "format": "plain"},
                     "source": {
                         "default": "input with a button inside its field box — click × to send controls.clear"
                     },
@@ -708,7 +721,7 @@ def frame_controls():
                 input_loom,
                 {
                     "type": "text",
-                    "attrs": {"class": ["muted", "text-sm"]},
+                    "attrs": {"class": ["muted", "text-sm"], "format": "plain"},
                     "source": {
                         "default": "date-time picker — point (zh, date) and range (en, minute)"
                     },
