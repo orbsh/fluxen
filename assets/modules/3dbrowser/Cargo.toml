@@ -4,8 +4,8 @@
 #   wasm-bindgen --target web --out-dir pkg \
 #     target/wasm32-unknown-unknown/release/browser3d.wasm
 # The pkg/ contents (browser3d.js + browser3d_bg.wasm), together with this directory's index.js
-# and decode-worker.js, are copied into crates/ui_leptos/assets/3dbrowser/ (that dir is not in
-# git); the Canvas component's url points at index.js.
+# and render-worker.js, are copied into crates/ui_leptos/assets/3dbrowser/ (that dir is not in
+# git); the Addon component's url points at index.js.
 [workspace]
 
 [package]
@@ -19,22 +19,15 @@ crate-type = ["cdylib"]
 [dependencies]
 three-d = { version = "0.19", default-features = false }
 three-d-asset = { version = "0.10", features = ["gltf", "http", "image", "serde"] }
-# ciborium 只用于 worker → 主线程的 Model 传输（不是宿主线，ADR 0080）。
-ciborium = "0.2"
+# no worker→main model transfer: rendering and model decoding share the OffscreenCanvas worker.
 glow = "0.17"
 js-sys = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = [
-    "HtmlCanvasElement",
-    "HtmlElement",
+    "OffscreenCanvas",
     "WebGl2RenderingContext",
-    "Document",
-    "Element",
-    "CssStyleDeclaration",
-    "Url",
-    "Window",
     "console",
 ] }
 

@@ -10,7 +10,6 @@
 //! the data-area semantics (`assets`/`primitives`) belong entirely to this module.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unwrap_in_result, clippy::panic_in_result_fn)]
 
-use js_sys::Uint8Array;
 use serde::Deserialize;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -95,11 +94,6 @@ struct State {
     clear: [f32; 4],
     dirty: bool,
     size: (u32, u32),
-    /// This instance's canvas: the loading overlay hangs on its parent container (see `overlay_build`).
-    canvas: web_sys::HtmlCanvasElement,
-    /// Loading overlay handle (spins in the container while assets are fetched). Idempotent: built when needed, removed
-    /// when the queue is empty; three-d has no built-in progress, so this layer is the "download transition".
-    overlay: Option<web_sys::Element>,
 }
 
 impl State {
@@ -261,83 +255,30 @@ fn with_ctx<T>(ctx: u32, f: impl FnOnce(&mut State) -> T) -> Result<T, JsError> 
     Ok(f(&mut s))
 }
 
-/// Loading overlay: a centered spinner in the host container. Styles ship with the module (it may be loaded from a CDN
-/// so it cannot rely on the host page's CSS); the container is made a positioning ancestor so the overlay matches its size.
-fn overlay_build(canvas: &web_sys::HtmlCanvasElement) -> Option<web_sys::Element> {
-    let doc = web_sys::window()?.document()?;
-    let host = canvas.parent_element()?;
-    if let Ok(h) = host.clone().dyn_into::<web_sys::HtmlElement>() {
-        let style = h.style();
-        if style.get_property_value("position").unwrap_or_default().is_empty() {
-            let _ = style.set_property("position", "relative");
-        }
-    }
-    let el = doc.create_element("div").ok()?;
-    el.set_class_name("browser3d-loading");
-    el.set_inner_html(
-        "<style>\
-         .browser3d-loading{position:absolute;inset:0;display:grid;place-items:center;background:rgb(127 127 127 / 6%)}\
-         .browser3d-loading>span{width:2.2rem;height:2.2rem;border-radius:50%;border:3px solid rgb(127 127 127 / 25%);border-top-color:rgb(70 140 240 / 95%);animation:browser3d-spin .9s linear infinite}\
-         @keyframes browser3d-spin{to{transform:rotate(1turn)}}\
-         </style><span></span>",
-    );
-    host.append_child(&el).ok()?;
-    Some(el)
-}
-
-/// Build the overlay when needed (idempotent). Inside the borrow the handle is only cloned; DOM work happens outside
-/// it — never hold a thread_local borrow across a callback (Pitfalls).
-fn overlay_ensure(ctx: u32) {
-    let canvas = with_ctx(ctx, |s| {
-        if s.overlay.is_some() {
-            None
-        } else {
-            Some(s.canvas.clone())
-        }
-    });
-    if let Ok(Some(canvas)) = canvas {
-        let el = overlay_build(&canvas);
-        let _ = with_ctx(ctx, |s| {
-            s.overlay = el;
-        });
-    }
-}
-
-/// Remove the overlay once the load queue is empty — no flicker midway when one payload carries several assets.
-fn overlay_hide_if_idle(ctx: u32) {
-    let el = with_ctx(ctx, |s| {
-        if s.pending.is_empty() {
-            s.overlay.take()
-        } else {
-            None
-        }
-    });
-    if let Ok(Some(el)) = el {
-        el.remove();
-    }
-}
-
-/// Decode a self-contained asset (GLB) in the decode worker and return the CPU model as CBOR.
-///
-/// The worker owns this synchronous parse/decode: `deserialize` includes GLTF parsing, JPEG
-/// decoding and sRGB conversion, all of which would freeze the page's main thread. The worker's
-/// lifetime is the cancellation signal: terminating it drops the in-flight load.
+/// Decode a self-contained asset (GLB) and land it in this context. In the OffscreenCanvas worker
+/// this runs off the page's main thread: GLTF parsing, JPEG decoding, tangent computation and GPU
+/// upload all happen in the worker; the page stays interactive while the model arrives.
 #[wasm_bindgen]
-pub fn decode_model(url: &str, bytes: &[u8]) -> Result<Uint8Array, JsError> {
-    // worker → main thread transfer of the decoded Model (not the host wire): still CBOR/serde here.
+pub fn load_model(ctx: u32, id: &str, url: &str, bytes: &[u8]) -> Result<(), JsError> {
+    let wanted = with_ctx(ctx, |s| s.current_assets.iter().any(|asset| asset == id))?;
+    if !wanted {
+        return Ok(());
+    }
     install_panic_hook();
     let model: three_d_asset::Model = three_d_asset::io::deserialize(url, bytes.to_vec())
         .map_err(|e| JsError::new(&format!("3dbrowser: decode failed: {e:?} {url}")))?;
-    let mut out = Vec::new();
-    ciborium::ser::into_writer(&model, &mut out)
-        .map_err(|e| JsError::new(&format!("3dbrowser: model encode failed: {e:?}")))?;
-    Ok(Uint8Array::from(out.as_slice()))
+    with_ctx(ctx, |s| s.add_model(model))?;
+    Ok(())
 }
 
-/// Contract mount: canvas + custom data area (JS value, ADR 0081) + host channel (unused in this example, kept as a hook).
+/// Contract mount: OffscreenCanvas + custom data area (JS value, ADR 0081) + host channel
+/// (unused in this example, kept as a hook).
 #[wasm_bindgen]
-pub fn mount(canvas: web_sys::HtmlCanvasElement, data: JsValue, _host: JsValue) -> Result<u32, JsError> {
+pub fn mount(canvas: JsValue, data: JsValue, _host: JsValue) -> Result<u32, JsError> {
     install_panic_hook();
+    let canvas: web_sys::OffscreenCanvas = canvas
+        .dyn_into()
+        .map_err(|_| JsError::new("3dbrowser: expected an OffscreenCanvas"))?;
     let gl = canvas
         .get_context("webgl2")
         .map_err(|_| JsError::new("3dbrowser: webgl2 unavailable"))?
@@ -375,8 +316,6 @@ pub fn mount(canvas: web_sys::HtmlCanvasElement, data: JsValue, _host: JsValue) 
         clear: [0.0, 0.0, 0.0, 0.0],
         dirty: true,
         size,
-        canvas,
-        overlay: None,
     }));
     state.borrow_mut().apply(decode(&data)?);
 
@@ -426,36 +365,16 @@ pub fn take_job(ctx: u32) -> JsValue {
     let Some((id, url)) = job else {
         return JsValue::NULL;
     };
-    overlay_ensure(ctx);
     let out = js_sys::Array::new();
     out.push(&JsValue::from_str(&id));
     out.push(&JsValue::from_str(&url));
     out.into()
 }
 
-/// Land a worker's CBOR-encoded CPU model in this context. The asset id is checked against the
-/// current spec so a result from a replaced asset is dropped.
-#[wasm_bindgen]
-pub fn land_model(ctx: u32, id: &str, data: JsValue) -> Result<(), JsError> {
-    // Check the current spec before decoding: a result from a replaced asset must not spend main
-    // thread time on CBOR either.
-    let wanted = with_ctx(ctx, |s| s.current_assets.iter().any(|asset| asset == id))?;
-    if !wanted {
-        return Ok(());
-    }
-    let bytes = Uint8Array::new(&data).to_vec();
-    let model: three_d_asset::Model = ciborium::de::from_reader(std::io::Cursor::new(&bytes[..]))
-        .map_err(|e| JsError::new(&format!("3dbrowser: model decode failed: {e:?}")))?;
-    with_ctx(ctx, |s| s.add_model(model))?;
-    overlay_hide_if_idle(ctx);
-    Ok(())
-}
-
-/// The worker failed (or was cancelled): release the retry marker and the loading overlay.
+/// The worker failed (or was cancelled): release the retry marker.
 #[wasm_bindgen]
 pub fn fail_job(ctx: u32, id: &str) {
     forget(ctx, id);
-    overlay_hide_if_idle(ctx);
 }
 
 /// One frame driven by the host's rAF: redraw if dirty. Asset loading lives in the worker.
