@@ -70,6 +70,21 @@ pub enum InputKind {
     submit,
 }
 
+/// Which modifier, paired with Enter, inserts a newline in a multiline `input` (ADR 0032). With no
+/// modifier named, Enter always inserts a newline; with one named, that modifier + Enter inserts
+/// it and plain Enter reaches the enclosing loom's `enter` exit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[derive(AccWire)]
+pub enum NewlineModifier {
+    #[allow(non_camel_case_types)]
+    ctrl,
+    #[allow(non_camel_case_types)]
+    alt,
+    #[allow(non_camel_case_types)]
+    shift,
+}
+
 impl InputKind {
     /// The `type` an `<input>` element takes.
     pub fn input_type(&self) -> &'static str {
@@ -1299,6 +1314,11 @@ pub struct Input {
     /// Multi-line is a layout of the field, not a different node.
     #[serde(default, skip_serializing_if = "is_false")]
     pub multiline: bool,
+    /// Which modifier + Enter inserts a newline in a multiline field (ADR 0032). Absent = Enter
+    /// always inserts a newline (send with a button or a change); a named modifier leaves plain
+    /// Enter for the enclosing loom's `enter` exit. Ignored on single-line fields.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub newline: Option<NewlineModifier>,
     /// Second value: the placeholder text (literal or slot) — the channel
     /// `textarea` used to carry on its own type.
     #[serde(default, skip_serializing_if = "Option::is_none")]

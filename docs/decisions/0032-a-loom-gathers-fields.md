@@ -110,6 +110,13 @@ It had the same channels as `input` and differed only in height. Multi-line is a
 layout of a field, so it is `multiline: true` — one node, one field name, one set
 of channels. The `placeholder` channel moves to `input` with it.
 
+Enter and newline are a field gesture, not a loom submit rule: `newline: ctrl | alt | shift` names the modifier
+paired with Enter to insert a newline. With no `newline`, Enter always inserts a newline — a
+`submit: [enter]` loom has no keyboard trigger from that field (send with a button or `change`). With a named
+modifier, that modifier + Enter inserts the newline and plain Enter reaches the nearest enclosing loom's
+`enter` exit; if there is no such exit (or the field is untagged), plain Enter still inserts a newline rather
+than being swallowed. Single-line fields ignore `newline`.
+
 ## 6. After a send, the fields become one of three things
 
 `attrs.reset` is one word with three exclusive values, because a field cannot be kept and cleared at the

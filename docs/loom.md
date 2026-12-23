@@ -78,9 +78,11 @@ steal an inner exit. The lookup walks the loom tree, not the Accrete child tree,
 passed down as a node renders its children.
 
 **Enter (`enter`)** is the default mode. On a tagged `input` or `textarea`, Enter resolves `enter`
-from the field's own loom upward. A multiline field submits on Enter and inserts a newline on
-Shift+Enter; a single-line field has no newline behaviour. An untagged field has no exit, so Enter
-does nothing.
+from the field's own loom upward. On a multiline field `newline` chooses the newline gesture: absent
+means Enter always inserts a newline (the exit is a button or `change`); `ctrl` / `alt` / `shift` means
+that modifier + Enter inserts a newline and plain Enter resolves the nearest `enter` loom. If no
+enclosing loom declares `enter`, or the field is untagged, plain Enter still inserts a newline.
+Single-line fields ignore `newline` and have no newline behaviour.
 
 **A button (`button`)** finds the nearest enclosing loom whose `submit` set includes `button` when
 the button renders. Outside such a loom a `button` node renders nothing — a press there would have

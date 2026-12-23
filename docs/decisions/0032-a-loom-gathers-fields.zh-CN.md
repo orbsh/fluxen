@@ -50,6 +50,8 @@ loom (submit: [enter, button]) > loom (submit: [change], tag: mention) > input (
 
 它与 `input` 有同样的通道，只在高度上不同。多行是字段的一种版式，所以它是 `multiline: true`——一个节点、一个字段名、一组通道。`placeholder` 通道随之搬到 `input` 上。
 
+Enter 与换行是字段的手势，不是 loom 的提交规则：`newline: ctrl | alt | shift` 指定与 Enter 搭配插入换行的修饰键。没有 `newline` 时 Enter 总是插入换行——声明 `submit: [enter]` 的 loom 从这个字段没有键盘触发（用按钮或 `change` 发送）。指定修饰键后，该修饰键 + Enter 插入换行，普通 Enter 走最近外层 loom 的 `enter` 出口；若没有这样的出口（或字段没有 tag），普通 Enter 仍插入换行而不被吞掉。单行字段忽略 `newline`。
+
 ## 6. 一次发送之后，字段变成三者之一
 
 `attrs.reset` 是一个词，三个互斥的值，因为一个字段不能同时既保留又清空：
