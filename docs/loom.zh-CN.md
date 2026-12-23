@@ -58,7 +58,7 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
 - 未设置 `flatten` 时，直接子 loom 按自己的 `tag` 贡献一个字段，值是它自己打包的对象。没有 `tag` 的子 loom 什么都不贡献：它会渲染，但父级既不打包它，也不进入它的内部。
 - `attrs.flatten: true` 时，父 loom 改为进入直接子 loom，把它们的字段键拉进自己的作用域。只有一层：更深的 loom 仍是子作用域里的一个键，除非那一层自己也有 `flatten: true`。被拉入的子 loom 沿用父 loom 的字段条目——同一组信号持有值——所以输入、`reset` 和 `source` 分发走同一条路。自己声明了 `source` 的被拉入子 loom 仍读自己的地址，父 loom 的分发跳过它的键。
 - 一个展平的作用域只有一套键空间：重复键（两个被拉入的字段、被拉入字段撞上自有字段、被拉入的键撞上嵌套 loom 的 tag）在加载时拒绝；若帧绕过了加载检查，渲染器会记 `loom flatten: duplicate key …` 并保留先出现的键。
-- 其他容器（`frame`、`panel`、`case` 等）继续向子节点递归。`id` 和 `dest` 永远不是键；只有 `tag` 命名字段或嵌套分组。
+- 其他容器（`frame`、`tiles`、`tree` 等）继续向子节点递归；frame 的 `head` 在 `children` 之前遍历。`id` 和 `dest` 永远不是键；只有 `tag` 命名字段或嵌套分组。
 
 因此 `loom(submit: [enter, button]) > loom(submit: [change], tag: mention) > input(tag: q) + picker(tag: pick)` 打包为 `{mention: {q: "…", pick: …}}`；外层 loom 加 `flatten: true` 后打包为 `{q: "…", pick: …}`，内层仍保留自己的 `change` 出口。
 
@@ -112,11 +112,11 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
     attrs: {submit: [change]}
     sink: {dest: compose.suggest}
     children:
-    - type: panel
+    - type: frame
       attrs: {place: anchor, direction: D}
-      shown: {slot: compose.menu, scope: remote}
-      children:
-      - type: input
+      open: {slot: compose.menu, scope: remote}
+      head:
+        type: input
         tag: q
         emit: {debounce: 250}
         children:
@@ -131,7 +131,7 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
         options: {slot: compose.rows, scope: remote}
 ```
 
-打字只到达内层 loom 的 `change` 出口，把 `{q, pick}` 上行到 `compose.suggest`。Enter 和模板里的按钮解析到外层 loom，上行同样的形状到 `compose.send`。`flatten` 让外层对象保持扁平，同时内层仍拥有 `change`。picker 画生产者写进 `compose.rows` 的内容；panel 因为生产者写了 `compose.menu` 而打开。删掉 picker，它就是搜索框；删掉内层 loom，它就是回车提交的表单。
+打字只到达内层 loom 的 `change` 出口，把 `{q, pick}` 上行到 `compose.suggest`。Enter 和模板里的按钮解析到外层 loom，上行同样的形状到 `compose.send`。`flatten` 让外层对象保持扁平，同时内层仍拥有 `change`。picker 画生产者写进 `compose.rows` 的内容；frame 因为生产者把布尔槽 `compose.menu` 写成 true 而打开。删掉 picker，它就是搜索框；删掉内层 loom，它就是回车提交的表单。
 
 同样的组合把**停止**按钮放在同一个输入框里、发送按钮旁边：停止按钮是自己的嵌套 loom，带 `sink` 和 `submit: [button]`、不写 `tag`，所以外层对象不增加键，按压命中更近的停止 loom。输入模板里 chip 的 × 也是同样的小嵌套 loom（`id` + `sink`，`submit: [button]`），上行 `Outflow {dest, id, data: {}}`，让生产者重写槽。可运行示例是 `24.compose.yaml`、`28.input-tags.yaml` 和 `30.input-template.yaml`。
 
@@ -146,20 +146,20 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
 
 ## 11. 案例分析：输入框里带按钮的复合输入框
 
-`24.compose.yaml` 把所有例外放在一起：外层提交 loom、内层 change loom、展平作用域、锚定 panel、带洞的输入框布局模板，以及活在模板里的动作按钮。按渲染顺序走一遍。
+`24.compose.yaml` 把所有例外放在一起：外层提交 loom、内层 change loom、展平作用域、锚定 frame、带洞的输入框布局模板，以及活在模板里的动作按钮。按渲染顺序走一遍。
 
 ```yaml
 loom(tag: q, sink: compose.send, submit: [enter, button], flatten: true)
   loom(tag: value, sink: compose.suggest, submit: [change])
-    panel(place: anchor, shown: compose.menu)
+    frame(place: anchor, head: input, open: {slot: compose.menu})
       input(tag: q, emit: debounce 250)
         children: frame[ input(hole), button(发送), loom(sink: chat.stop, submit: [button])(button(停止)) ]
       picker(tag: pick, options: compose.rows)
 ```
 
 1. 外层渲染。创建外层 `LoomState`（`parent = none`）。带 `flatten: true` 的 `collect_scope` 走进子 loom，到达它的 input `q` 和 picker `pick`；input 会让遍历停下，所以模板里的 frame、发送按钮和停止 loom 在这次遍历里都看不见。外层 `fields` 是 `q` 和 `pick`。
-2. 内层渲染。外层用 `ctx.loom = outer` 渲染子 loom。因为父级展平，`pulled` 为真：内层 state 沿用外层的 `q`、`pick` 条目（同一组信号），`parent = outer`，sink 是 `compose.suggest`，模式只有 `change`；它把自己加入 `outer.children`，然后渲染 panel。
-3. 输入框渲染。panel 里的 input 不创建 `LoomState`。它绑定共享的 `q` 信号，并用 `ctx.loom = inner` 渲染模板 children。模板里嵌套的 `input` 是洞：外层 input 把它替换成唯一的真实控件；不存在第二个字段。
+2. 内层渲染。外层用 `ctx.loom = outer` 渲染子 loom。因为父级展平，`pulled` 为真：内层 state 沿用外层的 `q`、`pick` 条目（同一组信号），`parent = outer`，sink 是 `compose.suggest`，模式只有 `change`；它把自己加入 `outer.children`，然后渲染 frame。
+3. 输入框渲染。frame 的 head 里的 input 不创建 `LoomState`。它绑定共享的 `q` 信号，并用 `ctx.loom = inner` 渲染模板 children。模板里嵌套的 `input` 是洞：外层 input 把它替换成唯一的真实控件；不存在第二个字段。
 4. 按钮与 Enter。发送按钮由模板直接渲染，所以它捕获的 `ctx.loom = inner`。内层没有声明 `button`；沿父链最近的声明者是 `outer`，因此按下时提交外层，把 `{q, pick}` 发到 `compose.send`。在真实 input 上按 Enter 从同一条 `inner` 链开始，在 `outer` 解析到 `enter`。打字只到达内层的 `change` 出口（250 ms debounce 之后），把 `{q, pick}` 发到 `compose.suggest`。
 5. 停止 loom。模板渲染到嵌套的停止 `loom` 时，这个节点创建 `LoomState`，`parent = inner`，把自己加入 `inner.children`，并在自己的 `ctx.loom` 下渲染它的按钮。按停止命中的是停止 loom，向 `chat.stop` 发 `{}`。因为外层字段遍历停在 input，停止 loom 不在外层也不在内层的 `fields` 里；不写 tag 是描述上的选择，不是挡住键的原因。
 6. 没有模板。把 input 的 `children` 删掉，第 1 步与第 3 步只是不再出现那个 frame 和按钮：input 仍是共享作用域里的 `q` 字段，仍然没有任何 `LoomState` 挂在它身下。
@@ -168,6 +168,6 @@ loom(tag: q, sink: compose.send, submit: [enter, button], flatten: true)
 
 ## 参考
 
-- ADR：[0032 — loom 收集字段](decisions/0032-a-loom-gathers-fields.zh-CN.md)、[0072 — 展平的 loom 拉取子 loom 的键](decisions/0072-a-flattening-loom-pulls-its-child-looms-keys.zh-CN.md)、[0082 — 输入框盒内的 children](decisions/0082-children-inside-the-input-box.zh-CN.md)、[0030 — 面板是两个轴](decisions/0030-a-panel-is-two-axes.zh-CN.md)（锚定菜单）。
+- ADR：[0032 — loom 收集字段](decisions/0032-a-loom-gathers-fields.zh-CN.md)、[0072 — 展平的 loom 拉取子 loom 的键](decisions/0072-a-flattening-loom-pulls-its-child-looms-keys.zh-CN.md)、[0082 — 输入框盒内的 children](decisions/0082-children-inside-the-input-box.zh-CN.md)、[0086 — frame 就是区域](decisions/0086-a-frame-is-the-area.zh-CN.md)。
 - 相关文档：[forms](forms.zh-CN.md) 记录字段 kind 与控件；[interaction patterns](interaction-patterns.zh-CN.md) §4 展示一个字段套多层 loom 的组合；`llms.txt` / `llms.zh-CN.md` 是简短作者指南。
-- 代码：`crates/ui_core/src/components/loom.rs`（`collect_scope`、打包）、`crates/ui_core/src/hooks.rs`（`nearest`、`submit`、`enter_pressed`、`field_changed`、reset）、`crates/ui_core/src/widgets/input.rs`（字段 + 模板 + Enter/change）、`crates/ui_core/src/widgets/button.rs`（button → 最近的 `[button]` loom）、`crates/ui_core/src/components/panel.rs`（锚定 shown 面板）。
+- 代码：`crates/ui_core/src/components/loom.rs`（`collect_scope`、打包）、`crates/ui_core/src/hooks.rs`（`nearest`、`submit`、`enter_pressed`、`field_changed`、reset）、`crates/ui_core/src/widgets/input.rs`（字段 + 模板 + Enter/change）、`crates/ui_core/src/widgets/button.rs`（button → 最近的 `[button]` loom）、`crates/ui_core/src/components/area.rs`（head/open/place 区域）。

@@ -65,7 +65,7 @@ detail of one widget:
 - Without `flatten`, a direct child loom adds one field named by its `tag`, whose value is that child's own packed object. A child loom with no `tag` contributes nothing: it renders, and the parent neither packs it nor descends into it.
 - With `attrs.flatten: true`, the parent instead descends into its direct child looms and pulls their scope keys into its own scope. Only one level: a deeper loom stays one key under the child's scope unless that child also sets `flatten: true`. A pulled child adopts the parent's field entries — the same signals hold the values — so typing, `reset` and `source` distribution travel one path. A pulled child that declares its own `source` keeps reading its own address and its keys are skipped by the parent's distribution.
 - A flattened scope is one key space: a duplicate key (two pulled fields, a pulled field against an own field, or a pulled key against a nested loom's tag) is refused at load; the renderer also logs `loom flatten: duplicate key …` if such a frame arrives without the load check and keeps the first key.
-- Other containers (`frame`, `panel`, `case`, etc.) recurse through their children. `id` and `dest` are never keys; only `tag` names a field or a nested group.
+- Other containers (`frame`, `tiles`, `tree`, etc.) recurse through their children; a frame's `head` is walked before its `children`. `id` and `dest` are never keys; only `tag` names a field or a nested group.
 
 So `loom(submit: [enter, button]) > loom(submit: [change], tag: mention) > input(tag: q) + picker(tag: pick)` packs `{mention: {q: "…", pick: …}}`. With `flatten: true` on the outer loom it packs `{q: "…", pick: …}`, while the inner loom keeps its own `change` exit.
 
@@ -168,11 +168,11 @@ sends on Enter or a button:
     attrs: {submit: [change]}
     sink: {dest: compose.suggest}
     children:
-    - type: panel
+    - type: frame
       attrs: {place: anchor, direction: D}
-      shown: {slot: compose.menu, scope: remote}
-      children:
-      - type: input
+      open: {slot: compose.menu, scope: remote}
+      head:
+        type: input
         tag: q
         emit: {debounce: 250}
         children:
@@ -190,8 +190,7 @@ sends on Enter or a button:
 Typing reaches only the inner loom's `change` exit and uplinks `{q, pick}` to `compose.suggest`.
 Enter and the button in the input's template resolve the outer loom and uplink the same shape to
 `compose.send`. `flatten` keeps the outer object flat while the inner loom still owns `change`.
-The picker draws whatever the producer wrote to `compose.rows`; the panel opens because the
-producer wrote `compose.menu`. Delete the picker and it is a search box; delete the inner loom and
+The picker draws whatever the producer wrote to `compose.rows`; the frame opens because the producer wrote `true` to `compose.menu`. Delete the picker and it is a search box; delete the inner loom and
 it is a form that submits.
 
 The same composition puts a **停止** button beside the send button inside the same input box:
@@ -212,20 +211,20 @@ so the producer rewrites the slot. `24.compose.yaml`, `28.input-tags.yaml` and
 
 ## 11. Case study: the compose box with buttons inside the input
 
-`24.compose.yaml` adds every exception at once: an outer submit loom, an inner change loom, a flattened scope, an anchored panel, an input layout template with a hole, and action buttons that live in that template. Walk it in render order.
+`24.compose.yaml` adds every exception at once: an outer submit loom, an inner change loom, a flattened scope, an anchored frame, an input layout template with a hole, and action buttons that live in that template. Walk it in render order.
 
 ```yaml
 loom(tag: q, sink: compose.send, submit: [enter, button], flatten: true)
   loom(tag: value, sink: compose.suggest, submit: [change])
-    panel(place: anchor, shown: compose.menu)
+    frame(place: anchor, head: input, open: {slot: compose.menu})
       input(tag: q, emit: debounce 250)
         children: frame[ input(hole), button(发送), loom(sink: chat.stop, submit: [button])(button(停止)) ]
       picker(tag: pick, options: compose.rows)
 ```
 
 1. Outer render. The outer `LoomState` is created (`parent = none`). `collect_scope` with `flatten: true` walks into the child loom and reaches its input `q` and picker `pick`; the input is a stop, so the template frame, the send button and the stop loom are invisible to this walk. Outer `fields` are `q` and `pick`.
-2. Inner render. The outer renders its child loom with `ctx.loom = outer`. Because the parent flattens, `pulled` is true: the inner state adopts the outer's `q` and `pick` entries (same signals), has `parent = outer`, sink `compose.suggest`, and only `change` in its modes; it appends itself to `outer.children` and renders its panel.
-3. Input render. The input inside the panel creates no `LoomState`. It binds the shared `q` signal and renders its template children with `ctx.loom = inner`. The nested `input` in the template is the hole: the outer input replaces it with the one real control; no second field exists.
+2. Inner render. The outer renders its child loom with `ctx.loom = outer`. Because the parent flattens, `pulled` is true: the inner state adopts the outer's `q` and `pick` entries (same signals), has `parent = outer`, sink `compose.suggest`, and only `change` in its modes; it appends itself to `outer.children` and renders its frame.
+3. Input render. The input in the frame head creates no `LoomState`. It binds the shared `q` signal and renders its template children with `ctx.loom = inner`. The nested `input` in the template is the hole: the outer input replaces it with the one real control; no second field exists.
 4. Buttons and Enter. The 发送 button is rendered directly by the template, so it captures `ctx.loom = inner`. Inner does not declare `button`; the nearest declaring loom up the parent link is `outer`, so a press submits outer with `{q, pick}` to `compose.send`. Enter on the real input starts from the same `inner` chain and resolves `enter` at `outer`. Typing reaches only `inner`'s `change` exit (after the 250 ms debounce) and sends `{q, pick}` to `compose.suggest`.
 5. The stop loom. When the template reaches the nested stop `loom`, that node creates a `LoomState` with `parent = inner`, appends itself to `inner.children`, and renders its button under its own `ctx.loom`. Pressing 停止 resolves the stop loom and sends `{}` to `chat.stop`. Because the outer field walk stopped at the input, the stop loom is in neither outer's nor inner's `fields`; leaving it untagged is a description, not what keeps the key out.
 6. No template. Remove the `children` from the input and steps 1 and 3 change only by the absence of the frame and buttons: the input is still one `q` field in the shared scope, and there is still no `LoomState` attached to it.
@@ -234,6 +233,6 @@ The two walks never meet: `collect_scope` builds the static list of `Field`s at 
 
 ## Reference
 
-- ADRs: [0032 — a loom gathers fields](decisions/0032-a-loom-gathers-fields.md), [0072 — a flattening loom pulls its child looms' keys](decisions/0072-a-flattening-loom-pulls-its-child-looms-keys.md), [0082 — children inside the input box](decisions/0082-children-inside-the-input-box.md), [0030 — a panel is two axes](decisions/0030-a-panel-is-two-axes.md) for the anchored menu.
+- ADRs: [0032 — a loom gathers fields](decisions/0032-a-loom-gathers-fields.md), [0072 — a flattening loom pulls its child looms' keys](decisions/0072-a-flattening-loom-pulls-its-child-looms-keys.md), [0082 — children inside the input box](decisions/0082-children-inside-the-input-box.md), [0086 — a frame is the area](decisions/0086-a-frame-is-the-area.md).
 - Related documents: [forms](forms.md) maps the field kinds and controls; [interaction patterns](interaction-patterns.md) §4 shows the field-with-several-looms composition; `llms.txt` / `llms.zh-CN.md` is the short author guide.
-- Code: `crates/ui_core/src/components/loom.rs` (`collect_scope`, packing), `crates/ui_core/src/hooks.rs` (`nearest`, `submit`, `enter_pressed`, `field_changed`, reset), `crates/ui_core/src/widgets/input.rs` (field + template + Enter/change), `crates/ui_core/src/widgets/button.rs` (button → nearest `[button]` loom), `crates/ui_core/src/components/panel.rs` (anchored shown panel).
+- Code: `crates/ui_core/src/components/loom.rs` (`collect_scope`, packing), `crates/ui_core/src/hooks.rs` (`nearest`, `submit`, `enter_pressed`, `field_changed`, reset), `crates/ui_core/src/widgets/input.rs` (field + template + Enter/change), `crates/ui_core/src/widgets/button.rs` (button → nearest `[button]` loom), `crates/ui_core/src/components/area.rs` (head/open/place areas).

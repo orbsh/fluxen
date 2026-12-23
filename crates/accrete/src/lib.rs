@@ -568,88 +568,45 @@ pub struct Payload {
     pub value: Value,
 }
 
-/// How a panel sits on the page — the first of the two axes that used to be three components.
+/// Where a frame's body sits relative to its head (ADR 0086). `inline` takes layout; `anchor`
+/// floats beside the head; `viewport` covers the viewport (modal or drawer).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
 #[derive(AccWire)]
-pub enum PanelPlace {
-    /// In the flow: opening it pushes the rest of the page down. (Was `fold`, `float_body: false`.)
+pub enum Place {
     #[default]
     Inline,
-    /// Over the trigger it belongs to: the page around it does not move. (Was `popup`.)
     Anchor,
-    /// Over the whole viewport, at the named edge, with a mask behind it. (Was `layer`; a panel at
-    /// the right edge is the drawer that had no spelling before.)
     Viewport,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+/// A frame body's visibility state (ADR 0086). The state is explicit — never inferred from the
+/// body slot being empty.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[serde(untagged)]
 #[derive(AccWire)]
-pub struct PanelAttr {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub class: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
-    /// Where it sits. Absent = `inline`.
-    #[serde(default, skip_serializing_if = "is_default_place")]
-    pub place: PanelPlace,
-    /// `viewport` only: which edge the body hugs. Absent = `L` — the left edge of the viewport
-    /// (`Direction` is the same enum `popup` positions with).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub direction: Option<Direction>,
-    /// Closes on a click outside the body — the mask for `viewport`, "anywhere else" for `anchor`.
-    /// Absent = `true` for `anchor` and the drawer (viewport + toggle), `false` for the modal
-    /// (viewport + bound, which clears its slot instead of hiding). A panel without it can only be
-    /// closed by its trigger (a loom that must not lose its work). `inline` has no outside: the whole
-    /// row is the switch.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dismiss: Option<bool>,
-    /// `viewport` only: the body's width. Absent = whatever the class says.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub width: Option<String>,
-    /// `viewport` only: where on the page it sits (`right: 1rem, top: 1rem`, …). Absent = the whole
-    /// viewport, with the body centred and a mask behind it. This is what `float` used to be.
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    pub pos: Option<PositionAttr>,
+pub enum Open {
+    /// Literal: always shown / always hidden, no toggle.
+    Fixed(bool),
+    /// A local switch, with its initial state.
+    Toggle(ToggleOpen),
+    /// A boolean read channel (literal default or slot).
+    Bound(Source),
 }
 
-fn is_default_place(p: &PanelPlace) -> bool {
-    *p == PanelPlace::Inline
+/// Local toggle state (`open: {toggle: false}`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+#[derive(AccWire)]
+pub struct ToggleOpen {
+    pub toggle: bool,
 }
 
-/// A panel: one "appear/disappear content area". `attrs.place` says where it goes (inline / hugging
-/// the trigger / hugging the viewport); `shown` says who decides it appears — declared, the panel
-/// follows that slot (non-empty = on screen), absent, a local switch does. The five cells on these
-/// two axes are the old `fold`, `popup`, `layer`, the one they did not cover — hugging the viewport
-/// with a local switch (the drawer) — and (2026-12-12) the anchor that follows a slot, which is how a
-/// composed autocomplete floats its list. No second enum: the presence of the channel is the axis, so
-/// "inline + bound" is not a combination anyone has to warn about (ADR 0030).
-///
-/// `children[0]` is the trigger, `children[1]` is the floating content (a slot-driven panel may omit
-/// the trigger: it appears because the slot is non-empty, nobody has to click). With no content
-/// nothing is drawn at all — omitting a child is a frame error.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[cfg_attr(feature = "ops", derive(AccreteOps))]
-#[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
-#[derive(AccWire)]
-pub struct Panel {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub attrs: Option<PanelAttr>,
-    /// While this slot holds anything, the panel exists; empty means absent (ADR 0012). Read by both
-    /// floats when it is declared, and by `inline` for its initial open state (it is always in the
-    /// flow, so there is no state to follow). A local switch ignores it. Named `shown`, not `source`:
-    /// this says whether the area is *there*, not what it holds — the body is the `children`, a bound
-    /// frame of its own when the content is data (ADR 0030).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub shown: Option<Source>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub children: Option<Vec<Accrete>>,
+fn is_default_place(p: &Place) -> bool {
+    *p == Place::Inline
 }
 
 /// The modifier paired with Enter for an `enter` submit trigger (ADR 0032 §5). Absent keeps the
@@ -1542,6 +1499,22 @@ pub struct FrameAttr {
     /// a drop that cannot emit is a frame error at load.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accept: Option<Accept>,
+    /// Where the body sits (ADR 0086). Absent = `inline`.
+    #[serde(default, skip_serializing_if = "is_default_place")]
+    pub place: Place,
+    /// `viewport` only: which edge the body hugs. Absent = `L` (the drawer).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub direction: Option<Direction>,
+    /// A click outside the body closes an overlay. Absent = true for an anchor and a drawer, false
+    /// for a bound modal (which closes by clearing its slot).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dismiss: Option<bool>,
+    /// `viewport` only: the body's width. Absent = whatever the class says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<String>,
+    /// `viewport` only: where on the page it sits (`right: 1rem, top: 1rem`, …).
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub pos: Option<PositionAttr>,
 }
 
 /// The tag of a draggable box's cargo (ADR 0034). Absent = untagged: a target that
@@ -1581,6 +1554,15 @@ pub struct Frame {
     /// a local slot, the same channel `dock` had.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sink: Option<Sink>,
+    /// The always-visible head (ADR 0086): a summary line, a trigger, or a field label. Optional;
+    /// the body is `children`/`source`. The head is never replaced by `source` and stays visible
+    /// while `open` hides the body.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub head: Option<Box<Accrete>>,
+    /// The body's visibility state (ADR 0086). Absent = always shown. Explicit — never inferred
+    /// from whether the body content is empty.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open: Option<Open>,
     /// The default content: the boxes drawn while the bound list slot holds nothing (ADR 0067 —
     /// one owner). A frame filled by the world is written empty here and gets every row as an
     /// action; a static frame pushes nothing.
@@ -1620,11 +1602,6 @@ pub enum Accrete {
     /// A data-only envelope read by an `Addon`; it renders no DOM.
     #[ui_acrete(skip = "true")]
     payload(Payload),
-    /// A content area: the four cells of the two axes `place` × `state` (ADR 0030). `fold`/`popup`/`layer` as node types
-    /// are gone, along with their shells in the model: all four cells are implemented in ui_core's `components/panel.rs`,
-    /// and this arm is the single name they share.
-    #[ui_acrete(has_id = "true")]
-    panel(Panel),
     loom(Loom),
     svg(Svg),
     path(Path),

@@ -139,14 +139,14 @@ loom stays one key under the child's scope unless the child also sets `flatten`.
 parent's key space: a collision (two pulled fields, or a pulled field against an own field or a nested
 loom's tag) is refused at load.
 
-The loop is closed with three nodes that already exist — `input`, `picker`, `panel` — and no node knows the
+The loop is closed with three nodes that already exist — `input`, `picker`, `frame` — and no node knows the
 others' job: the input does not know about suggestions, the picker does not know it is a menu for a search,
 and the outer loom does not know what the button is for. Turn any one of them off by deleting it; the rest
 keeps working. That is what the framework's `Combobox` cannot do, and what "several behaviours, one control"
 buys here.
 
-The list floats anchored to the input: `panel` with `place: anchor` and `shown` is the cell that follows a
-slot while staying beside its trigger (ADR 0030). Opening is a write — the producer's, or a sink in the page —
+The list floats anchored to the input: a `frame` with `head` (the input), `place: anchor` and a boolean `open`
+slot is the cell that follows that slot while staying beside its head (ADR 0086). Opening is a write — the producer's, or a sink in the page —
 and every way out clears the slot: Esc, a click outside, and a press on the trigger. The body stays mounted
 while hidden, so the rows keep their scroll between openings. A press on the trigger while the float is
 closed does nothing on purpose: the page cannot conjure a value out of an empty slot, and a local "open

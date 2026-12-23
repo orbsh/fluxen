@@ -87,13 +87,13 @@ data:
               - is-border
               - round
               - is-shadow
-        - type: panel
+        - type: frame
           attrs:
             place: viewport
             bottom: 0.2rem
             left: 1rem
             class: [--cart, box, is-border, is-shadow, primary]
-          shown: {slot: cart}
+          open: {slot: cart}
           children:
           - type: stamp
             name: cart

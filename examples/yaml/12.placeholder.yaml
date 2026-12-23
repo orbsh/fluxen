@@ -1,7 +1,7 @@
 action: set
 slot: float
 data:
-  type: panel
+  type: frame
   attrs:
     place: anchor
     class:
@@ -10,10 +10,12 @@ data:
     - is-border
     - primary
     direction: U
-  children:
-  - type: stamp
+  open: {toggle: false}
+  head:
+    type: stamp
     name: cart
     data: {}
+  children:
   - type: frame
     children:
     - type: text

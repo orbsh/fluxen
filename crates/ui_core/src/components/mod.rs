@@ -7,8 +7,8 @@ pub use addon::addon_;
 pub mod loom;
 pub use loom::loom_;
 
-pub mod panel;
-pub use panel::panel_;
+pub mod area;
+pub use area::frame_area;
 
 pub mod tiles;
 pub use tiles::tiles_;

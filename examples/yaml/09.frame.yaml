@@ -6,20 +6,21 @@ data:
   children:
   - type: frame
   - type: frame
-  # Collapsible region (ADR 0030): the inline cell of panel — the head is children[0], clicking it toggles,
-  # the body is the children that follow. The old fold node has been removed.
-  - attrs:
+  # Disclosure (ADR 0086): a frame with head + open toggle. Collapsed shows the head line only;
+  # expanded shows the head and all of the body.
+  - type: frame
+    attrs:
       class: [box, pad-x-sm, pad-y-sm, text-sm, is-border, round, warn, is-pointer, is-highlight, is-ease]
-      place: inline
-    children:
-    - attrs: {class: [text, text-sm, hint]}
+    open: {toggle: false}
+    head:
+      attrs: {class: [text, text-sm, hint]}
       type: text
       source: {default: PartStarting}
+    children:
     - attrs: {}
       type: frame
       children:
       - attrs: {class: [txt, sm, hint], format: md}
         type: text
         source: {default: test}
-    type: panel
   type: frame

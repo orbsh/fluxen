@@ -1,10 +1,5 @@
-//! ADR 0014's `layer` was folded into `panel` in ADR 0030 (place: viewport, state: bound).
-//! `portal` is deleted: appearing across places works by "the server writes a slot, whoever binds it displays it", no subtree hauling needed.
-//! After that, every kind of shape must go through the real codec round trip — the wire is the contract, a Rust-side enum construction does not count.
-//!
-//! Note: accrete's decode does not set `deny_unknown_fields`, so an extra
-//! `overlay` key in old frames is silently ignored — not an error, just a degraded plain float. So
-//! "swept clean" is guarded by **the encoded result having neither key**, not by a decode failure.
+//! ADR 0086: one container `frame` with optional head, explicit open state and place.
+//! Every shape goes through the real codec round trip — the wire is the contract.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -25,31 +20,44 @@ fn roundtrip(src: &str) -> Accrete {
 
 #[test]
 fn viewport_bound_roundtrip() {
-    // Typical shape: a local slot drives show/hide + dismiss + modal content
     roundtrip(
-        r##"{"type":"panel","id":"login_layer","attrs":{"place":"viewport","state":"bound","dismiss":true},
-             "source":{"slot":"login_modal","scope":"local"},
+        r##"{"type":"frame","id":"login_layer","attrs":{"place":"viewport","dismiss":true},
+             "open":{"slot":"login_modal","scope":"local"},
              "children":[{"type":"text","source":{"default":"hi"}}]}"##,
     );
-    // No attrs / no bind / no children: all three are optional, omitted means empty
-    roundtrip(r#"{"type":"panel","id":"bare","attrs":{"place":"viewport","state":"bound"}}"#);
-    // Binding a data slot is legal too (both render-side arms read it)
     roundtrip(
-        r#"{"type":"panel","id":"l2","attrs":{"place":"viewport","state":"bound"},"source":{"slot":"modal"}}"#,
+        r#"{"type":"frame","id":"modal","attrs":{"place":"viewport"},
+            "open":{"slot":"notice"},"children":[]}"#,
+    );
+    // Head is separate from body and never replaced by source.
+    roundtrip(
+        r#"{"type":"frame","head":{"type":"text","source":{"default":"Advanced"}},
+            "open":{"toggle":false},
+            "children":[{"type":"text","source":{"default":"body"}}]}"#,
+    );
+    // A headed always-open frame is the field shell; open: true is fixed like absent.
+    roundtrip(
+        r#"{"type":"frame","head":{"type":"text","source":{"default":"Email"}},
+            "children":[{"type":"input","tag":"email"}]}"#,
+    );
+    roundtrip(
+        r#"{"type":"frame","open":true,"children":[{"type":"text","source":{"default":"x"}}]}"#,
     );
 }
 
 #[test]
-fn float_is_not_a_word_any_more() {
-    // `float` is deleted entirely (ADR 0031): a corner-anchored thing is panel's viewport cell + a position.
+fn panel_is_not_a_word_any_more() {
+    let err = serde_json::from_str::<Accrete>(r#"{"type":"panel","attrs":{"place":"viewport"}}"#)
+        .expect_err("panel 应当解码失败");
+    assert!(err.to_string().contains("unknown variant"), "{err}");
+
     let err = serde_json::from_str::<Accrete>(r#"{"type":"float","attrs":{"top":"1rem"}}"#)
         .expect_err("float 应当解码失败");
     assert!(err.to_string().contains("unknown variant"), "{err}");
 
-    // The same shape as a panel: the position keys are flattened into attrs, no extra layer needed
     let p = roundtrip(
-        r#"{"type":"panel","attrs":{"place":"viewport","state":"bound","right":"1rem","top":"1rem"},
-            "source":{"slot":"notice"},"children":[]}"#,
+        r#"{"type":"frame","attrs":{"place":"viewport","right":"1rem","top":"1rem"},
+            "open":{"slot":"notice"},"children":[]}"#,
     );
     let back = serde_json::to_value(&p).expect("to_value").to_string();
     assert!(

@@ -284,9 +284,49 @@ fn frame_drop_emit(
     }
 }
 
+/// The frame's body, without a root wrapper: the bound `source` tree when the slot holds one,
+/// otherwise its `children` (ADR 0067). Shared by the plain frame path and the disclosure/overlay
+/// paths in `area.rs`, so a body is drawn by one rule wherever the frame sits.
+pub(crate) fn render_body(ctx: &Ctx, accrete: &Frame) -> AnyView {
+    let children = accrete.children.clone().unwrap_or_default();
+    let Some((scope, source)) = source_of(accrete) else {
+        return render_children(ctx, &children)
+            .into_iter()
+            .collect_view()
+            .into_any();
+    };
+    let inner_ctx = ctx.clone();
+    (move || -> AnyView {
+        let local = if scope.local() {
+            inner_ctx.slot_for_value(&source).get()
+        } else {
+            None
+        };
+        let data = if scope.remote() {
+            inner_ctx.slot_for_data(&source).get()
+        } else {
+            None
+        };
+        match resolve_frame_source(scope, local, data) {
+            Some(data) => render_accrete(&inner_ctx, &data),
+            None => render_children(&inner_ctx, &children)
+                .into_iter()
+                .collect_view()
+                .into_any(),
+        }
+    })
+    .into_any()
+}
+
 pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     let ctx = ctx.clone();
     let attrs = accrete.attrs.clone().unwrap_or_default();
+    if accrete.head.is_some()
+        || accrete.open.is_some()
+        || attrs.place != accrete::Place::Inline
+    {
+        return crate::components::area::frame_area(accrete, &ctx, id);
+    }
     let mut css = vec!["frame"];
     if let Some(id) = &accrete.id {
         css.push(id.as_str());

@@ -87,7 +87,7 @@ impl PositionAttr {
     }
 }
 
-impl PanelAttr {
+impl FrameAttr {
     /// Layout direction of a floating layer (`place: anchor`): the edge `direction` names decides the main axis.
     pub fn direction_style(&self) -> String {
         match &self.direction {

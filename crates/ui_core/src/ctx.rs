@@ -1138,6 +1138,11 @@ mod slots {
         if let Some(dest) = accrete.get_sink().and_then(|b| b.dest.as_ref()) {
             out.insert(dest.clone());
         }
+        if let Accrete::frame(f) = accrete
+            && let Some(h) = f.head.as_deref()
+        {
+            collect(h, out);
+        }
         if let Some(children) = accrete.borrow_children() {
             for c in children {
                 collect(c, out);

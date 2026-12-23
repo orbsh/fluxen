@@ -40,13 +40,14 @@
       # The graph's own buttons live inside the module, at the top edge; this one is a page node that
       # floats over the bottom-right corner — empty in the module's own layout. `place: anchor` means children[0] is the trigger and children[1] the card; Esc
       # and a click outside close it. The checkbox owns `sketch` from the page's side (ADR 0038 §2).
-      - type: panel
+      - type: frame
         attrs:
           class:
           - stage-corner
           place: anchor
-        children:
-        - type: text
+        open: {toggle: false}
+        head:
+          type: text
           attrs:
             class:
             - box
@@ -58,6 +59,7 @@
             - is-pointer
             - is-highlight
           source: {default: wireframe}
+        children:
         - type: frame
           attrs:
             class:

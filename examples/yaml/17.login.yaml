@@ -12,12 +12,12 @@
   path: /children
   op: append
   value:
-    type: panel
+    type: frame
     id: login_layer
     attrs:
       place: viewport
       dismiss: true
-    shown: {slot: login_modal, scope: local}
+    open: {slot: login_modal, scope: local}
     children:
     - type: loom
       sink: {dest: login}

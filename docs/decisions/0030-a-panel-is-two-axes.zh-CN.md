@@ -1,5 +1,7 @@
 # 0030 — 面板是一个容器，两条轴；挂载点是一个名字
 
+Superseded by ADR 0086 (2026-12-23): `panel` is retired; its axes live on `frame` as `head`/`open`/`place`.
+
 状态：**已接受**（2026-11-16）。
 
 `fold`、`popup` 与 `layer`（ADR-0022、0026、0014）是同一个想法的三个组件：一块出现又消失的内容

@@ -234,6 +234,11 @@ impl Accrete {
             }
         }
         // The expansion result may itself still carry stamps (a template inside a template), so keep descending uniformly.
+        if let Accrete::frame(f) = self
+            && let Some(h) = f.head.as_deref_mut()
+        {
+            h.expand_into(env, warns);
+        }
         if let Some(cs) = self.borrow_children_mut() {
             for c in cs {
                 c.expand_into(env, warns);

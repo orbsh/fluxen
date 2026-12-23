@@ -23,11 +23,11 @@
       attrs: {submit: [change]}
       sink: {dest: tags.pick}
       children:
-      - type: panel
+      - type: frame
         attrs: {place: anchor, direction: D, dismiss: true}
-        shown: {slot: tags.menu, scope: remote}
-        children:
-        - type: input
+        open: {slot: tags.menu, scope: remote}
+        head:
+          type: input
           tag: q
           placeholder: {default: 输入以搜索…}
           children:
@@ -68,6 +68,7 @@
                   children:
                   - type: text
                     source: {default: "×"}
+        children:
         - type: frame
           attrs: {class: [pad-x-sm, pad-y-sm]}
           children:
@@ -82,6 +83,4 @@
       source: {default: "点 × 上行 tags.remove（id 是 chip 的名字）；点选项上行 tags.pick。"}
 - action: set
   slot: tags.menu
-  data:
-    type: text
-    source: {default: open}
+  data: {type: text, source: {default: true}}

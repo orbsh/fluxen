@@ -103,38 +103,27 @@ sink: {dest: moved}                                            # 投放落点的
 children: [...]                                                # 默认内容
 ```
 
-**`panel`** —— 一个出现/消失的内容区域。它的两根轴是 `attrs.place` 和 `shown` 是否存在：
-
-| place | shown | 行为 |
-|:--|:--|:--|
-| `inline`（默认） | 忽略（把 `shown.default` 当初始展开） | 在文档流中，把后续内容向下推；整行可切换 |
-| `anchor` | 缺省 | 浮在触发器旁边，本地开关（点触发器切换，Esc/点外部关闭） |
-| `anchor` | 存在 | 浮层的存在跟随槽（自动补全）；打开是写槽，关闭是清槽 |
-| `viewport` | 存在 | 覆盖视口的 modal；dismiss 清槽（dismiss 默认 false） |
-| `viewport` | 缺省 | 从边缘滑出的 drawer；本地开关，Esc/遮罩关闭（dismiss 默认 true） |
+**`frame` 的 head、open 与 place（ADR 0086）** —— 同一个 frame 也组成折叠、popup、drawer、模态和字段壳；没有 `panel` 节点：
 
 ```yaml
-type: panel
-id: login_layer
+type: frame
 attrs:
-  place: viewport        # inline | anchor | viewport
-  direction: D           # U/D/L/R；anchor：浮层在哪侧；viewport drawer：哪条边（默认 L）
-  dismiss: true
-  width: 24rem           # drawer 主体宽度
-  left: 1rem             # viewport 角落定位（展开的 PositionAttr：left/right/top/bottom）
-  bottom: 0.2rem
-  class: [...]
-shown: {slot: login_modal, scope: local}   # 存在通道；空 = 面板不存在
-children:
-  - {...}                # children[0] = 触发器，children[1] = 主体（anchor/viewport）
-  - {...}
+  place: viewport        # inline（默认） | anchor | viewport
+  direction: D           # U/D/L/R；锚定方向或抽屉边（默认 L）
+  dismiss: true          # 点击外部 / 遮罩 / Esc 关闭浮层
+  width: 24rem           # 抽屉 body 宽度
+  left: 1rem             # 视口角落位置（展平 PositionAttr）
+head: {...}              # 可选，始终可见的 head：摘要行、触发器或字段标签
+open: {slot: login_modal, scope: local}   # 缺席 = 始终显示；true/false 固定；{toggle: false|true} 本地开关；{slot: …} 布尔读通道
+children: [...]          # body 默认内容；source 非空时替换 body，绝不替换 head
 ```
 
-- `inline`：所有子节点都是主体；整行是开关。
-- `anchor` / `viewport`（drawer）：`children[0]` 触发器，`children[1]` 主体；`viewport + shown`（modal）所有子节点都是内容，触发器可省略。
-- 触发器通常是 `text`/`frame`；`button` 在 loom 外什么都不画，所以不要把它当作唯一触发器。
-- 浮动面板（`anchor`、`viewport`）渲染在浏览器 top layer 里，所以不管节点在树里的什么位置，它都在所有内容之上。`anchor` 浮层按 `direction` 相对触发器定位；页面可以通过 `.popup > .body` 上的 `position-area` 覆盖位置。
-- 内容不存在面板里：当存在性和内容都由数据驱动时，绑定一个 `shown` 槽，并在里面放一个绑定的 `frame`（`panel(shown: s) > frame(source: s)`）。
+- `open` 是显式的，绝不由 `source` 是否为空推导。`true` 显示 body，`false`/空隐藏；空 body 仍是合法内容。
+- `inline` + `{toggle: …}` 是折叠组件：折叠只显示 head 一行，展开显示 head + 全部 body；`inline` + `{slot: …}` 是流内条件区域，不需要 head。
+- `anchor` 需要 head 和有状态的 `open`：body 在顶层浮在 head 旁；槽绑定由生产者写入打开，Esc/外部/按 head 清空槽关闭。
+- `viewport` + `{toggle: …}` 是抽屉（head 为触发器，`direction` 为边）；`viewport` + `{slot: …}` 是模态（head 可选，`dismiss` 清空槽）。
+- 关闭时 body 保持挂载，只隐藏不卸载：草稿、滚动和焦点在折叠/重开后保留。
+- `source` 和 `open` 是同一节点上的两个有名字的通道（ADR 0065）；普通 frame（无 head、无 open、place inline）声明和 DOM 与原来相同。
 
 **`tiles`** —— 列表槽项的容器，由 `attrs.fields` 决定两种形态：节点的**一维列表**，或**二维网格**（这就是以前所有页面用 `<table>` 搭的表，现在由数据搭出来）。
 
@@ -271,9 +260,9 @@ class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin�
 绑定到槽的 Modal（打开 = 槽非空，关闭 = 清槽）：
 
 ```yaml
-- type: panel
+- type: frame
   attrs: {place: viewport, dismiss: true}
-  shown: {slot: login_modal, scope: local}
+  open: {slot: login_modal, scope: local}
   children:
     - {type: loom, sink: {dest: login}, attrs: {submit: [enter, button]}, children: [...]}
 ```
@@ -285,11 +274,11 @@ class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin�
   attrs: {submit: change}
   sink: {dest: suggest}
   children:
-    - type: panel
+    - type: frame
       attrs: {place: anchor, direction: D, dismiss: true}
-      shown: {slot: suggest.menu}
+      open: {slot: suggest.menu}
+      head: {type: input, tag: q, emit: {debounce: 250}}
       children:
-        - {type: input, tag: q, emit: {debounce: 250}}
         - {type: picker, tag: pick, options: {slot: suggest.rows}}
 ```
 
@@ -304,7 +293,7 @@ class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin�
 - 同一批里不要对同一个数据槽重复 `set`——只有最后一个值可见；每个状态一批，或用 `append` 写列表。
 - patch 路径必须在当前节点里存在；省略的可选字段没有键可 patch。整行替换用 `remove` + `append`。
 - modal 的关闭是清掉它的 `shown` 槽；`dismiss` 需要槽绑定（内联 default 会警告）。
-- `panel` 浮层留在浏览器 top layer：其几何不受祖先 overflow/stacking 影响，页面 CSS 可以用 `position-area` 给 `.popup > .body` 重新定位。
+- `frame` 浮层留在浏览器 top layer：其几何不受祖先 overflow/stacking 影响，页面 CSS 可以用 `position-area` 给 `.popup > .body` 重新定位。
 - 每个节点都是纯 JSON 数据：没有处理函数代码、没有带循环的模板、没有表达式。重复用 `tiles` + 槽；组合用 `tmpl`/`stamp`；本地状态用 `scope: local` sink + 读者槽。
 
 ## 8. 工具
@@ -312,4 +301,4 @@ class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin�
 - `cargo run -p stage -- schema` —— 完整的 `Accrete` JSON Schema（draft 2020-12）。
 - `cargo run -p stage -- tojson examples/yaml/00.main.yaml` —— 校验一个 YAML 帧载体。
 - `cargo run -p stage -- serve` —— 开发镜像/服务器；把帧列表 POST 到 `/send`。
-- `examples/yaml/` —— 每个特性一个可运行示例（主壳、tiles、forms、panel、compose、addon、……）。
+- `examples/yaml/` —— 每个特性一个可运行示例（主壳、tiles、forms、frame、compose、addon、……）。

@@ -31,15 +31,15 @@
         sink: {dest: compose.suggest}
         attrs: {submit: [change]}
         children:
-        - type: panel
+        - type: frame
           id: compose_menu
           attrs:
             place: anchor
             dismiss: true
             direction: D
-          shown: {slot: compose.menu, scope: remote}
-          children:
-          - type: input
+          open: {slot: compose.menu, scope: remote}
+          head:
+            type: input
             tag: q
             emit: {debounce: 250}
             placeholder: {default: 搜索}
@@ -55,6 +55,7 @@
                 children:
                 - type: text
                   source: {default: 发送}
+          children:
           - type: frame
             attrs: {class: [pad-x-sm, pad-y-sm]}
             children:

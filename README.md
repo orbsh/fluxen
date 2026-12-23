@@ -30,7 +30,7 @@ json-render solves an adjacent problem and is deliberately not the render layer 
 document, in its coordinates, its operations, its writes, and its address shape:
 [docs/why-not-json-render.md](docs/why-not-json-render.md) (English) · [中文](docs/why-not-json-render.zh-CN.md).
 
-Forms are a `loom` around tagged fields — one field several controls, a value that can arrive by tag while the form is on screen, and one exit per submission: [docs/forms.md](docs/forms.md) (English) · [中文](docs/forms.zh-CN.md). The loom mechanism itself — the field walk, nearest-loom triggers, packing/nesting/flatten, reset/sends/busy, and how buttons and input templates stay on the enclosing loom — has its own reference: [docs/loom.md](docs/loom.md) (English) · [中文](docs/loom.zh-CN.md).
+Forms are a `loom` around tagged fields — one field several controls, a value that can arrive by tag while the form is on screen, and one exit per submission: [docs/forms.md](docs/forms.md) (English) · [中文](docs/forms.zh-CN.md). The loom mechanism itself — the field walk, nearest-loom triggers, packing/nesting/flatten, reset/sends/busy, and how buttons and input templates stay on the enclosing loom — has its own reference: [docs/loom.md](docs/loom.md) (English) · [中文](docs/loom.zh-CN.md). The box that carries content, a head, an explicit open state and placement (frame absorbing panel, disclosures, popups, modals and field shells) is documented at [docs/frame.md](docs/frame.md) (English) · [中文](docs/frame.zh-CN.md).
 
 ## Architecture at a glance
 

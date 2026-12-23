@@ -109,44 +109,27 @@ sink: {dest: moved}                                            # landing uplink 
 children: [...]                                                # default content
 ```
 
-**`panel`** — a content area that appears and disappears. Its two axes are `attrs.place` and the presence
-of `shown`:
-
-| place | shown | behaviour |
-|:--|:--|:--|
-| `inline` (default) | ignored (reads `shown.default` as initial open) | in flow, pushes following content; whole row toggles |
-| `anchor` | absent | float beside the trigger, local switch (click trigger toggles, Esc/outside closes) |
-| `anchor` | present | float whose existence follows the slot (autocomplete); opening is a write, closing clears the slot |
-| `viewport` | present | modal covering the viewport; dismiss clears the slot (dismiss default false) |
-| `viewport` | absent | drawer from an edge; local switch, Esc/mask closes (dismiss default true) |
+**`frame` head, open and place (ADR 0086)** — the same frame also forms disclosures, popups, drawers, modals and field shells; there is no `panel` node:
 
 ```yaml
-type: panel
-id: login_layer
+type: frame
 attrs:
-  place: viewport        # inline | anchor | viewport
-  direction: D           # U/D/L/R; anchor: side of the float; viewport drawer: edge (default L)
-  dismiss: true
+  place: viewport        # inline (default) | anchor | viewport
+  direction: D           # U/D/L/R; anchor side or drawer edge (default L)
+  dismiss: true          # outside click / mask / Esc closes an overlay
   width: 24rem           # drawer body width
-  left: 1rem             # viewport corner placement (flattened PositionAttr: left/right/top/bottom)
-  bottom: 0.2rem
-  class: [...]
-shown: {slot: login_modal, scope: local}   # presence channel; empty = panel absent
-children:
-  - {...}                # children[0] = trigger, children[1] = body (anchor/viewport)
-  - {...}
+  left: 1rem             # viewport corner placement (flattened PositionAttr)
+head: {...}              # optional always-visible head: summary line, trigger or field label
+open: {slot: login_modal, scope: local}   # absent = always shown; true/false fixed; {toggle: false|true} local switch; {slot: …} boolean read channel
+children: [...]          # body default; source replaces body when non-empty, never the head
 ```
 
-- `inline`: every child is body; the whole row is the switch.
-- `anchor` / `viewport` (drawer): `children[0]` trigger, `children[1]` body; `viewport + shown` (modal) has all
-  children as content and may omit the trigger.
-- A trigger is normally a `text`/`frame`; a `button` draws nothing outside a loom, so do not use one as the
-  only trigger.
-- Floating panels (`anchor`, `viewport`) render in the browser top layer, so they stay above all content
-  regardless of where the node sits in the tree. `anchor` floats are placed by `direction` against the
-  trigger; a page can override placement via `position-area` on `.popup > .body`.
-- Content does not live in the panel: bind a `shown` slot and put a bound `frame` inside
-  (`panel(shown: s) > frame(source: s)`) when both presence and content are data-driven.
+- `open` is explicit; it is never inferred from `source` being empty. `true` shows the body, `false`/empty hides it; an empty body is still valid content.
+- `inline` + `{toggle: …}` is a disclosure: collapsed shows only the head line, expanded shows head + all body. `inline` + `{slot: …}` is a conditional in-flow area; no head needed.
+- `anchor` needs a head and a stateful `open`: the body floats beside the head in the top layer; a bound slot opens by producer write and closes by clearing the slot (Esc/outside/head press).
+- `viewport` + `{toggle: …}` is a drawer (head is the trigger, `direction` the edge); `viewport` + `{slot: …}` is a modal (head optional, `dismiss` clears the slot).
+- The body stays mounted while closed (hidden, not unmounted): drafts, scroll and focus survive collapse/reopen.
+- `source` and `open` are two named channels on one node (ADR 0065); the plain frame (no head, no open, place inline) has the same declaration and DOM as before.
 
 **`tiles`** — one container for a list slot's items, in two shapes decided by `attrs.fields`: a **1D list** of nodes, or a **2D grid** (the table every page used to build from `<table>`, now built from data).
 
@@ -308,9 +291,9 @@ Chat row stream:
 Modal bound to a slot (open = slot non-empty, close = clear the slot):
 
 ```yaml
-- type: panel
+- type: frame
   attrs: {place: viewport, dismiss: true}
-  shown: {slot: login_modal, scope: local}
+  open: {slot: login_modal, scope: local}
   children:
     - {type: loom, sink: {dest: login}, attrs: {submit: [enter, button]}, children: [...]}
 ```
@@ -322,11 +305,11 @@ Autocomplete (float follows a slot, input inside a loom, rows on a list slot):
   attrs: {submit: change}
   sink: {dest: suggest}
   children:
-    - type: panel
+    - type: frame
       attrs: {place: anchor, direction: D, dismiss: true}
-      shown: {slot: suggest.menu}
+      open: {slot: suggest.menu}
+      head: {type: input, tag: q, emit: {debounce: 250}}
       children:
-        - {type: input, tag: q, emit: {debounce: 250}}
         - {type: picker, tag: pick, options: {slot: suggest.rows}}
 ```
 
@@ -344,8 +327,8 @@ Drag and drop: a `frame` with `attrs.draggable: {tag}` is the source; a `frame` 
   or write a list with `append`.
 - A patch path must exist in the current node; an omitted optional field has no key to patch. Replace a whole
   row with `remove` + `append`.
-- The modal's close is clearing its `shown` slot; `dismiss` needs a slot binding (an inline default warns).
-- `panel` floats stay in the browser top layer: their geometry ignores ancestor overflow/stacking, and page
+- The modal's close is clearing its `open` slot; `dismiss` needs a slot binding (an inline default warns).
+- `frame` overlays stay in the browser top layer: their geometry ignores ancestor overflow/stacking, and page
   CSS can re-anchor `.popup > .body` with `position-area`.
 - Every node is pure JSON data: no handler code, no templates with loops, no expressions. Repetition is
   `tiles` + slots; composition is `tmpl`/`stamp`; local state is a `scope: local` sink + a reader slot.
@@ -355,4 +338,4 @@ Drag and drop: a `frame` with `attrs.draggable: {tag}` is the source; a `frame` 
 - `cargo run -p stage -- schema` — the full JSON Schema for `Accrete` (draft 2020-12).
 - `cargo run -p stage -- tojson examples/yaml/00.main.yaml` — validate a YAML frame carrier.
 - `cargo run -p stage -- serve` — dev mirror/server; POST a frame list to `/send`.
-- `examples/yaml/` — one runnable example per feature (main shell, tiles, forms, panel, compose, addon, …).
+- `examples/yaml/` — one runnable example per feature (main shell, tiles, forms, frame, compose, addon, …).
