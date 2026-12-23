@@ -1042,9 +1042,10 @@
 
     .dt-head {
         display: grid;
-        grid-template-columns: 24px 24px 1fr 24px 24px;
+        grid-template-columns: 20px 20px minmax(0, 1fr) 20px 20px;
         align-items: center;
-        gap: 2px;
+        gap: 0;
+        min-width: 0;
     }
 
     .dt-nav {
@@ -1056,6 +1057,7 @@
         border-radius: var(--round);
         font: inherit;
         line-height: 1.2;
+        min-width: 0;
 
         &:hover {
             background: var(--wash);
@@ -1083,7 +1085,11 @@
     .dt-title {
         text-align: center;
         font-weight: 600;
+        font-size: 0.85em;
         white-space: nowrap;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .dt-now {
