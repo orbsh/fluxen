@@ -11,9 +11,9 @@ const TAIL_IDLE_MS: u64 = 1000;
 
 /// Text: takes `source` (slot value or literal); renders GitHub-flavoured markdown by default,
 /// and plain text only when `attrs.format` is `plain`. `TextAttr.tail` adds a streaming indicator
-/// that follows the last character while the text grows: the glyph's animation runs continuously
-/// and 1 s of quiet only fades its visibility, so a delta arriving inside the window continues the
-/// same blink rhythm instead of restarting it.
+/// that follows the last character while the text grows: every delta toggles `beat-a`/`beat-b`
+/// (two identical keyframe names) so the animation restarts its normal cycle from the first
+/// frame; 1 s of quiet fades it out.
 pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
     let ctx = ctx.clone();
     let plain = matches!(
