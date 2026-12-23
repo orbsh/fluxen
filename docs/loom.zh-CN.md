@@ -37,7 +37,19 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
 
 `clear` 写入的空值跟随字段的 kind：number → `null`，bool → `false`，upload → `null`（`multiple` 时 `[]`），多选 picker → `[]`，其余 → `""`。
 
-## 3. Loom 收集什么：字段遍历
+## 3. 常规流程：渲染，然后离开
+
+帧是自顶向下渲染的，提交沿同一条路往回走。一个普通表单——`loom > input(tag q) + button`——走五步：
+
+1. 外层 `loom` 先渲染。`loom_` 创建自己的 `LoomState`（`parent = ctx.loom`），并用 `collect_scope` 遍历子节点，在这个 state 里生成 `Field`：`input` 贡献 `q`，`button` 什么都不贡献。Field 是 loom 持有的信号；字段没有自己的 `LoomState`。
+2. loom 用 `ctx.loom` 指向这个 state 来渲染子节点。input 把信号绑到 `fields["q"]` 并画出自己；按钮在此刻查找 `nearest(ctx.loom, button)` 并记住这个 loom。
+3. 输入直接写字段信号。`emit` 稳定之后，`field_changed` 查找 `nearest(ctx.loom, change)`；没有 loom 声明 `change` 就什么也不发。
+4. 在 input 上按 Enter 或按下按钮，查找 `nearest(ctx.loom, enter|button)`；最近的声明者调用 `submit`。
+5. `submit` 取消待定定时器，刷新嵌套 mirror，检查 locked/busy，把字段信号打成一个对象，经 sink 发出（或写入 local 槽），扣 `sends`，并按后序 reset 已打包的字段。
+
+其余都是这五步的变体：嵌套 loom 在向下的路上追加 state，并加入父级 `children` 列表，好让 reset 在提交后向下走；`flatten` 改变哪些 state 拥有哪些字段信号；`input.children` 改变 input 渲染什么，不改变字段遍历。没有 `children` 的 input 就是第 2 步没有模板——它仍是外层 loom 里的一个字段，从来没有自己的 state。
+
+## 4. Loom 收集什么：字段遍历
 
 `collect_scope` 按顺序遍历 loom 的子节点。它的规则属于线上契约，不是某个控件的实现细节：
 
@@ -50,7 +62,7 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
 
 因此 `loom(submit: [enter, button]) > loom(submit: [change], tag: mention) > input(tag: q) + picker(tag: pick)` 打包为 `{mention: {q: "…", pick: …}}`；外层 loom 加 `flatten: true` 后打包为 `{q: "…", pick: …}`，内层仍保留自己的 `change` 出口。
 
-## 4. 触发：最近的声明者胜出
+## 5. 触发：最近的声明者胜出
 
 一次触发沿 `Ctx.loom` 的父链——从字段或按钮所在的 loom 经 `parent` 往上——寻找**最近的、声明了该模式的 enclosing loom** 并停下。所以一次交互只发一次：嵌套 loom 不会让父 loom 再发一次，父级的模式也抢不走内层的出口。查找走的是 loom 树，不是 Accrete 子节点树，尽管节点渲染子节点时会继续传递 `ctx.loom`。
 
@@ -62,13 +74,13 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
 
 **Change（`change`）**由字段驱动。每次编辑先立刻写入字段自己的值（屏幕不等），然后由字段的 `emit` 决定 loom 多久听到：缺席即 `{debounce: 250}`；`{debounce: 0}` 每次击键都发；`{throttle: ms}` 第一次立即发，之后每个窗口最多一次，窗口关闭时带上最后一个值。change 同样解析最近的声明了 `change` 的 loom。任何模式的 submit 都会在打包前取消待定的 debounce/throttle 定时器，所以 Enter 或按钮不会带上旧值；reset 也取消定时器，晚到的击键不能让已清空的值复活。
 
-## 5. 打包与上行帧
+## 6. 打包与上行帧
 
 提交时 loom 先取消待定定时器，刷新嵌套 loom 的镜像，再按遍历顺序打包自己拥有的全部字段；有 sink 时发出一帧。打包对象是 `{tag: value, ...}`：自有字段取当前信号值；嵌套 loom 按自己的 `tag` 填入它打包的对象（父 loom 展平时则直接填入被拉入的字段）。没有 tag 的字段不出现；`id` 与 `dest` 永不成为键。
 
 上行 Outflow 是 `{dest, id?, data}`：`dest` 来自 loom 的 `sink.dest`，`id` 是 loom 的 `id`（有时才出现），`data` 是打包对象。local sink 把打包对象写进页面的值面，而不上发。没有 sink 的 loom 什么都不发；其中的字段仍属于它自己的作用域。
 
-## 6. 发送之后：reset、sends、busy
+## 7. 发送之后：reset、sends、busy
 
 **Reset** 会询问 loom 打包过的每个字段——包含嵌套 loom——发送后变成什么：
 
@@ -82,11 +94,11 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
 
 **Busy** 是上传的情况：一个 `upload` 字段有事务在途中时，会把每个 enclosing loom 标记为 busy；提交被拒绝、按钮渲染为 disabled，直到这批上传完成或失败。`submit` 先检查 locked 与 busy，然后取消待定定时器、refresh、发送与扣次数，最后 reset 字段。
 
-## 7. 来源：从对象槽填充字段
+## 8. 来源：从对象槽填充字段
 
 `loom.source` 指定值面（`vals`）上的槽，由页面的 `scope: local` sink 写入。分发按 tag 逐层下降：loom 取对象本身，字段取 `object[它的 tag]` 后停止，嵌套 loom 取 `object[它的 tag]` 再重复。缺席的键让字段保持原样——不完整的记录是部分预填，不是重置。自己声明了 `source` 的嵌套 loom 读自己的地址，被父级遍历跳过。分发设置字段信号，所以表单在屏上时写入的记录和亲手输入效果一样。它从不回写：字段值活在 loom 的字段信号里，经 `sink` 离开。没有声明 `source` 就没有 effect、没有订阅、挂载时也不打包。`refresh` 在挂载时和每次分发之后公布打包对象，让外层 loom 在内层还没被输入任何东西时也能打包它。
 
-## 8. 组合多种行为
+## 9. 组合多种行为
 
 因为一个 loom 只有一个 sink、一个 id、一个出口，一个带多种行为的控件就是围着同一批字段的多个 loom。最典型的形状是边打字边补全、Enter 或按钮发送的搜索框：
 
@@ -123,7 +135,7 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
 
 同样的组合把**停止**按钮放在同一个输入框里、发送按钮旁边：停止按钮是自己的嵌套 loom，带 `sink` 和 `submit: [button]`、不写 `tag`，所以外层对象不增加键，按压命中更近的停止 loom。输入模板里 chip 的 × 也是同样的小嵌套 loom（`id` + `sink`，`submit: [button]`），上行 `Outflow {dest, id, data: {}}`，让生产者重写槽。可运行示例是 `24.compose.yaml`、`28.input-tags.yaml` 和 `30.input-template.yaml`。
 
-## 9. Loom 不做什么
+## 10. Loom 不做什么
 
 - **没有 form 元素，也没有原生提交。** loom 画的是 `div`；`sink.dest` 是上行地址，`tag` 是字段名。没有 URL、method 或浏览器表单提交。
 - **结构不由数据驱动。** loom 填值；只有 `frame` 换内容。槽里的树不能向表单「析出」一个新字段。
@@ -131,6 +143,28 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
 - **没有逐字段发送。** 能离开的最小单位是 loom。这正是提交有身份、`sends` 与 `reset` 能表达的原因。
 - **没有第二份状态。** 字段信号之外没有影子副本：`source` 填它，人输入它，`sink` 读它，`reset` 重写它，别的什么都不持有副本。
 - **错误和完成不是节点状态。** 拒绝、busy 提示、完成都是应用自己画的东西，不是 loom 的状态。
+
+## 11. 案例分析：输入框里带按钮的复合输入框
+
+`24.compose.yaml` 把所有例外放在一起：外层提交 loom、内层 change loom、展平作用域、锚定 panel、带洞的输入框布局模板，以及活在模板里的动作按钮。按渲染顺序走一遍。
+
+```yaml
+loom(tag: q, sink: compose.send, submit: [enter, button], flatten: true)
+  loom(tag: value, sink: compose.suggest, submit: [change])
+    panel(place: anchor, shown: compose.menu)
+      input(tag: q, emit: debounce 250)
+        children: frame[ input(hole), button(发送), loom(sink: chat.stop, submit: [button])(button(停止)) ]
+      picker(tag: pick, options: compose.rows)
+```
+
+1. 外层渲染。创建外层 `LoomState`（`parent = none`）。带 `flatten: true` 的 `collect_scope` 走进子 loom，到达它的 input `q` 和 picker `pick`；input 会让遍历停下，所以模板里的 frame、发送按钮和停止 loom 在这次遍历里都看不见。外层 `fields` 是 `q` 和 `pick`。
+2. 内层渲染。外层用 `ctx.loom = outer` 渲染子 loom。因为父级展平，`pulled` 为真：内层 state 沿用外层的 `q`、`pick` 条目（同一组信号），`parent = outer`，sink 是 `compose.suggest`，模式只有 `change`；它把自己加入 `outer.children`，然后渲染 panel。
+3. 输入框渲染。panel 里的 input 不创建 `LoomState`。它绑定共享的 `q` 信号，并用 `ctx.loom = inner` 渲染模板 children。模板里嵌套的 `input` 是洞：外层 input 把它替换成唯一的真实控件；不存在第二个字段。
+4. 按钮与 Enter。发送按钮由模板直接渲染，所以它捕获的 `ctx.loom = inner`。内层没有声明 `button`；沿父链最近的声明者是 `outer`，因此按下时提交外层，把 `{q, pick}` 发到 `compose.send`。在真实 input 上按 Enter 从同一条 `inner` 链开始，在 `outer` 解析到 `enter`。打字只到达内层的 `change` 出口（250 ms debounce 之后），把 `{q, pick}` 发到 `compose.suggest`。
+5. 停止 loom。模板渲染到嵌套的停止 `loom` 时，这个节点创建 `LoomState`，`parent = inner`，把自己加入 `inner.children`，并在自己的 `ctx.loom` 下渲染它的按钮。按停止命中的是停止 loom，向 `chat.stop` 发 `{}`。因为外层字段遍历停在 input，停止 loom 不在外层也不在内层的 `fields` 里；不写 tag 是描述上的选择，不是挡住键的原因。
+6. 没有模板。把 input 的 `children` 删掉，第 1 步与第 3 步只是不再出现那个 frame 和按钮：input 仍是共享作用域里的 `q` 字段，仍然没有任何 `LoomState` 挂在它身下。
+
+这两次遍历从不合流：`collect_scope` 在 loom 节点处生成静态的 `Field` 列表；渲染执行模板、把 `ctx.loom` 穿过模板里实际存在的节点，只给 `loom` 节点创建 state。这就是为什么 `input.children` 里的按钮保留的是外层 loom 链，却不向打包对象贡献任何东西。
 
 ## 参考
 

@@ -43,7 +43,19 @@ A field owns what is about the value itself: `source` (what it shows), `kind` (e
 
 The empty values `clear` writes follow the field kind: number → `null`, bool → `false`, upload → `null` (or `[]` with `multiple`), multiple picker → `[]`, everything else → `""`.
 
-## 3. What a loom gathers: the field walk
+## 3. The ordinary flow: render, then exit
+
+A frame is rendered top-down; a submit travels back up the same way. An ordinary form — `loom > input(tag q) + button` — takes five steps:
+
+1. The outer `loom` renders first. `loom_` creates its `LoomState` (`parent = ctx.loom`) and runs `collect_scope` over its children to create `Field`s inside that state: `input` contributes `q`, `button` contributes nothing. Fields are signals owned by the loom; a field has no `LoomState`.
+2. The loom renders its children with `ctx.loom` pointing at the state. The input binds its signal to `fields["q"]` and draws itself; a button at this point looks up `nearest(ctx.loom, button)` and remembers that loom.
+3. Typing writes the field signal directly. After `emit` settles, `field_changed` looks up `nearest(ctx.loom, change)`; if no loom declared `change`, nothing is sent.
+4. Enter on the input, or a press on the button, looks up `nearest(ctx.loom, enter|button)`; the nearest declaring loom calls `submit`.
+5. `submit` cancels pending timers, refreshes nested mirrors, refuses if locked or busy, packs the field signals into one object, emits through the sink (or writes the local slot), decrements `sends`, and resets the packed fields post-order.
+
+Everything else is variation on this: nested looms add states on the way down and join their parent's `children` list so reset can travel after submit; `flatten` changes which state owns which field signals; `input.children` changes what the input renders, not the field walk. An input with no `children` is just step 2 with no template — still one field in the enclosing loom, never a state of its own.
+
+## 4. What a loom gathers: the field walk
 
 `collect_scope` walks the loom's children in order. Its rules are part of the wire contract, not a
 detail of one widget:
@@ -57,7 +69,7 @@ detail of one widget:
 
 So `loom(submit: [enter, button]) > loom(submit: [change], tag: mention) > input(tag: q) + picker(tag: pick)` packs `{mention: {q: "…", pick: …}}`. With `flatten: true` on the outer loom it packs `{q: "…", pick: …}`, while the inner loom keeps its own `change` exit.
 
-## 4. Triggers: nearest declaring loom wins
+## 5. Triggers: nearest declaring loom wins
 
 A trigger walks up the `Ctx.loom` parent chain — from the field's or button's own loom, through
 `parent` links — and stops at the **nearest enclosing loom that declares that mode**. One interaction
@@ -90,7 +102,7 @@ change resolves the nearest loom declaring `change`. A submit of any mode cancel
 debounce/throttle timers before packing, so Enter or a button never carries a value older than the
 screen; a reset cancels them too, so a late keystroke cannot resurrect a cleared value.
 
-## 5. Packing and the outgoing frame
+## 6. Packing and the outgoing frame
 
 On submit the loom cancels pending timers, refreshes its nested mirrors, packs every field it owns
 in walk order, and — when it has a sink — emits one frame. The packed object is `{tag: value, ...}`:
@@ -103,7 +115,7 @@ loom's `id` when present, and `data` is the packed object. A local sink writes t
 into the page's value plane instead of sending an uplink. If the loom has no sink it emits nothing;
 fields inside it remain its own scope.
 
-## 6. After the send: reset, sends, busy
+## 7. After the send: reset, sends, busy
 
 **Reset** asks every field the loom packed — nested looms included — what it becomes after a send:
 
@@ -130,7 +142,7 @@ enclosing loom busy; submit refuses and buttons render disabled until the batch 
 `submit` checks locked and busy before doing anything, then cancels pending timers, refreshes,
 emits and counts, and resets the fields.
 
-## 7. Sources: filling fields from an object slot
+## 8. Sources: filling fields from an object slot
 
 `loom.source` names a slot on the value plane (`vals`), which the page writes with a `scope: local`
 sink. Distribution descends by tag: the loom takes the object itself, a field takes `object[its
@@ -143,7 +155,7 @@ declared there is no effect, no subscription and no mount-time packing. `refresh
 packed object at mount and after each distribution so an outer loom can pack an inner one before
 anything is typed into it.
 
-## 8. Composing several behaviours
+## 9. Composing several behaviours
 
 Because one loom has one sink, one id and one exit, a control with several behaviours is several
 looms around the same fields. The canonical shape is a search box that suggests while typing and
@@ -192,7 +204,7 @@ same small nested loom (`id` + `sink`, `submit: [button]`), uplinking `Outflow {
 so the producer rewrites the slot. `24.compose.yaml`, `28.input-tags.yaml` and
 `30.input-template.yaml` are the runnable examples.
 
-## 9. What a loom does not do
+## 10. What a loom does not do
 
 - **No form element or native submit.** A loom draws a `div`; `sink.dest` is the uplink address and `tag` is the field name. There is no URL, method, or browser form submission.
 - **No structure from data.** A loom fills values; only `frame` replaces content. A slot's tree cannot distil a new field into a form.
@@ -200,6 +212,28 @@ so the producer rewrites the slot. `24.compose.yaml`, `28.input-tags.yaml` and
 - **No per-field send.** The smallest thing that leaves is the loom. That is what gives a submission an identity and makes `sends` and `reset` expressible.
 - **No second state.** There is no shadow copy outside the field signal: `source` fills it, the person types into it, `sink` reads it, `reset` rewrites it, and nothing else holds a copy.
 - **No errors or completion as node state.** Refusals, busy messages and completion are the application's drawing, not loom states.
+
+## 11. Case study: the compose box with buttons inside the input
+
+`24.compose.yaml` adds every exception at once: an outer submit loom, an inner change loom, a flattened scope, an anchored panel, an input layout template with a hole, and action buttons that live in that template. Walk it in render order.
+
+```yaml
+loom(tag: q, sink: compose.send, submit: [enter, button], flatten: true)
+  loom(tag: value, sink: compose.suggest, submit: [change])
+    panel(place: anchor, shown: compose.menu)
+      input(tag: q, emit: debounce 250)
+        children: frame[ input(hole), button(发送), loom(sink: chat.stop, submit: [button])(button(停止)) ]
+      picker(tag: pick, options: compose.rows)
+```
+
+1. Outer render. The outer `LoomState` is created (`parent = none`). `collect_scope` with `flatten: true` walks into the child loom and reaches its input `q` and picker `pick`; the input is a stop, so the template frame, the send button and the stop loom are invisible to this walk. Outer `fields` are `q` and `pick`.
+2. Inner render. The outer renders its child loom with `ctx.loom = outer`. Because the parent flattens, `pulled` is true: the inner state adopts the outer's `q` and `pick` entries (same signals), has `parent = outer`, sink `compose.suggest`, and only `change` in its modes; it appends itself to `outer.children` and renders its panel.
+3. Input render. The input inside the panel creates no `LoomState`. It binds the shared `q` signal and renders its template children with `ctx.loom = inner`. The nested `input` in the template is the hole: the outer input replaces it with the one real control; no second field exists.
+4. Buttons and Enter. The 发送 button is rendered directly by the template, so it captures `ctx.loom = inner`. Inner does not declare `button`; the nearest declaring loom up the parent link is `outer`, so a press submits outer with `{q, pick}` to `compose.send`. Enter on the real input starts from the same `inner` chain and resolves `enter` at `outer`. Typing reaches only `inner`'s `change` exit (after the 250 ms debounce) and sends `{q, pick}` to `compose.suggest`.
+5. The stop loom. When the template reaches the nested stop `loom`, that node creates a `LoomState` with `parent = inner`, appends itself to `inner.children`, and renders its button under its own `ctx.loom`. Pressing 停止 resolves the stop loom and sends `{}` to `chat.stop`. Because the outer field walk stopped at the input, the stop loom is in neither outer's nor inner's `fields`; leaving it untagged is a description, not what keeps the key out.
+6. No template. Remove the `children` from the input and steps 1 and 3 change only by the absence of the frame and buttons: the input is still one `q` field in the shared scope, and there is still no `LoomState` attached to it.
+
+The two walks never meet: `collect_scope` builds the static list of `Field`s at the loom node; rendering executes the template and threads `ctx.loom` through whatever nodes are there, creating states only for `loom` nodes. That is why buttons in `input.children` keep the enclosing loom chain while contributing nothing to the packed object.
 
 ## Reference
 
