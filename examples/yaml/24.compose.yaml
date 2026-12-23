@@ -6,11 +6,15 @@
 #   outer loom   submit: [enter, button]   the exit — what the person meant
 #   inner loom   submit: [change]          the live read — what they are typing, debounced
 #   input        emit: {debounce: 250}     how a keystroke reaches that loom
+#   input.children [hole, button]          the button sits inside the box; the hole is the real input
 #   panel        place: anchor + shown     the list floats under the input, its existence is a slot
 #   picker       options: {slot: ...}      the rows are whatever the producer wrote there
 #
 # Nothing above knows about the others: no `combobox` node, no mode prop. Delete the picker and it is a
-# search box; delete the inner loom and it is a form that submits.
+# search box; delete the inner loom and it is a form that submits. The send button is inside the input's
+# children template, so it is still inside the inner loom — which declares only `change` — and a press
+# climbs to the outer loom because that is the nearest one declaring `button`. Enter climbs the same
+# way; typing reaches only the inner loom's `change` exit.
 - action: append
   slot: chat
   data:
@@ -20,7 +24,7 @@
     - type: loom
       tag: q
       sink: {dest: compose.send}
-      attrs: {submit: [enter, button]}
+      attrs: {submit: [enter, button], flatten: true}
       children:
       - type: loom
         tag: value
@@ -39,6 +43,18 @@
             tag: q
             emit: {debounce: 250}
             placeholder: {default: 搜索}
+            children:
+            - type: frame
+              attrs:
+                horizontal: true
+                class: [flex, ac, gap-sm]
+              children:
+              - type: input
+                attrs: {class: [text-sm]}
+              - type: button
+                children:
+                - type: text
+                  source: {default: 发送}
           - type: frame
             attrs: {class: [pad-x-sm, pad-y-sm]}
             children:
@@ -46,5 +62,3 @@
               tag: pick
               options: {slot: compose.rows, scope: remote}
               source: {default: ""}
-      - type: button
-        source: {default: 发送}
