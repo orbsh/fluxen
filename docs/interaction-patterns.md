@@ -56,7 +56,7 @@ The inner loom packs on every keystroke and sends the mention outward for autoco
 
 Clearing follows the same geography: the loom that sent decides for every field it packed, the nested ones included (ADR 0032 §6), so the outer loom's `reset: clear` is what empties the box when the message leaves — the inner one, which keeps its value on each keystroke by design, never has to be told.
 
-The cost is stated plainly, because it is the price of the choice: **every input that leaves the page sits inside a loom** — one chat box is `loom > input`, with the field's `tag` as the key. What that buys is one rule instead of two ("the loom is the exit") and one place where sending is decided, which is also where the rest of it lives: how many sends are left (`attrs.sends`), what the fields become afterwards (`attrs.reset`), and any check that has to run on the way out. A widget that grew its own sink would need each of those re-invented beside it.
+The cost is stated plainly, because it is the price of the choice: **every input that leaves the page sits inside a loom** — one chat box is `loom > input`, with the field's `tag` as the key. What that buys is one rule instead of two ("the loom is the exit") and one place where sending is decided, which is also where the rest of it lives: how many sends are left (`attrs.sends`), what the fields become afterwards (`attrs.reset`), and any check that has to run on the way out. A widget that grew its own sink would need each of those re-invented beside it. The full loom mechanism — field walk, nearest-loom triggers, packing/nesting/flatten, reset, counts, busy and prefilling — is in [loom](loom.md).
 
 ## 5. What a frame deliberately does not carry
 

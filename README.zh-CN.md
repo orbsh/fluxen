@@ -6,7 +6,7 @@ AI 原生 UI 渲染库：Accrete DSL + Leptos 渲染 + 操作协议（create/set
 
 设计文档：[Fluxora 架构](https://github.com/orbsh/wiki/blob/main/projects/fluxora-architecture.md)（wiki —— Accrete DSL、操作协议、codec 决策均在彼处）。
 
-给 AI 帧编写者的组件说明：[llms.txt](llms.txt)。
+给 AI 帧编写者的组件说明：[llms.txt](llms.txt)。表单与控件的字段地图：[docs/forms.zh-CN.md](docs/forms.zh-CN.md)；loom 的完整机制在独立文档：[docs/loom.zh-CN.md](docs/loom.zh-CN.md)。
 
 ## 迁入内容
 

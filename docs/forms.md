@@ -1,9 +1,6 @@
 # Forms: one value, several controls, one exit
 
-A form here is a `loom` around fields. A field is an `input`, a `picker` or an `upload` that carries a `tag`; the tag is
-its name inside the loom and the key it packs under. A field has **no exit of its own** — no sink, no send
-on Enter, no clearing — because sending, clearing and counting are the loom's (ADR 0032). This document is
-the map of that node pair: what a field can be, where its value comes from, and what leaves.
+A form here is a `loom` around fields. A field is an `input`, a `picker` or an `upload` that carries a `tag`; the tag is its name inside the loom and the key it packs under. A field has **no exit of its own** — no sink, no send on Enter, no clearing — because sending, clearing and counting are the loom's (ADR 0032). This document is the map of that node pair: what a field can be, where its value comes from, and what leaves. The complete loom mechanism — the field walk, trigger ownership, packing, nesting and flatten, reset, counts, busy and prefilling — lives in its own document: [loom](loom.md).
 
 ## One field, several modes
 
