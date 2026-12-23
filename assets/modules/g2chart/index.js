@@ -754,6 +754,59 @@ export function update(id, data) {
 // Incremental updates (ADR 0060): every row in an Addon's `updates` list is one delta,
 // not a replacement for the initial spec. A chart delta currently carries `data: [row, ...]`;
 // the module appends those rows and repaints, so the host never re-sends the accumulated table.
+/// Append delta rows to whichever data store the normalized state uses: layers keep one shared
+/// table (`state.data`); a series chart keeps each series' rows on its own item child, so the
+/// rows are grouped by that child's colour field (or, for a single series, appended whole).
+function appendDelta(state, rows) {
+  if (state.mode === "layers") {
+    state.data = (state.data || []).concat(rows);
+    return true;
+  }
+  const items = state.items || [];
+  if (!items.length) return false;
+  const first = items[0].child || {};
+  const field = colorFieldOf(first);
+  if (field) {
+    const byName = new Map(items.map((item) => [String(item.name), item]));
+    for (const row of rows) {
+      const name = String(row[field]);
+      let item = byName.get(name);
+      if (!item) {
+        const child = Object.assign({}, first, { data: [] });
+        item = {
+          name,
+          mark: first.type || "interval",
+          child,
+          color: null,
+          hidden: false,
+        };
+        items.push(item);
+        byName.set(name, item);
+      }
+      const child = item.child;
+      child.data = Array.isArray(child.data) ? child.data.concat([row]) : [row];
+    }
+    return true;
+  }
+  if (items.length === 1) {
+    const child = items[0].child;
+    child.data = Array.isArray(child.data) ? child.data.concat(rows) : rows.slice();
+    return true;
+  }
+  let touched = false;
+  for (const item of items) {
+    const child = item.child;
+    const f = colorFieldOf(child);
+    if (!f) continue;
+    const matched = rows.filter((row) => String(row[f]) === String(item.name));
+    if (matched.length) {
+      child.data = Array.isArray(child.data) ? child.data.concat(matched) : matched;
+      touched = true;
+    }
+  }
+  return touched;
+}
+
 export function apply(id, data) {
   const view = views.get(id);
   if (!view) return Promise.resolve();
@@ -761,7 +814,7 @@ export function apply(id, data) {
   if (!delta || !Array.isArray(delta.data) || delta.data.length === 0) {
     return Promise.resolve();
   }
-  view.state.data = (view.state.data || []).concat(delta.data);
+  if (!appendDelta(view.state, delta.data)) return Promise.resolve();
   view.chart.options(buildSpec(view.state));
   return view.chart.render().then(() => drawLegend(view));
 }

@@ -219,3 +219,9 @@
 - [x] CSS：`assets/core.css` 里 `.picker.datetime` / `.dt-*`（只用令牌，无颜色字面量）；示例 `examples/yaml/29.datetime.yaml` 覆盖 zh 日期、en 分钟、zh 秒与 zh 分钟区间。
 - [x] 验证：`cargo test --workspace` 全绿（含 4 个 datetime 解析/日历测试）；开发构建真浏览器探针（4 个 picker 都渲染、中英文头部与星期、点日期即关、分钟点击弹 2 个滚轮并选中 15:45、Esc 关闭、区间选 10:00 并保留终点 18:30、控制台零错误）。
 - [x] 文档：ADR 0085（中英双语）、`docs/forms{,.zh-CN}.md`、`llms.txt` / `llms.zh-CN.md` 的 picker kind 表与段落。
+
+## g2chart 序列图增量更新 — 2026-12-23
+
+- [x] `assets/modules/g2chart/index.js`：`apply` 之前只往 `state.data` 追加，而 `state.data` 只存在于 `layers` 模式；带颜色字段的单 mark 图会归一化成 `series` 模式，数据挂在每个 item 的 `child.data` 上，所以增量全落在一个没人读的字段上，折线图永远不会增长。新增 `appendDelta`：`layers` 追加到 `state.data`，series 按 child 的颜色字段对行分组（出现新值就新建 series item），单序列整体追加，多序列固定子节点按字段/名字匹配。
+- [x] `examples/yaml/00.radar.yaml`：部门名对齐 walkthrough 的 `DEPTS`（`R&D`、`Marketing`、`Operations`），15 天的尾部增量才会延长原有三条序列，而不是多出三条新序列。
+- [x] Chromium 实测：walkthrough 更新步骤之后折线图三个序列各 30 行（初始 15 行 + 增量 15 行）；单独追加一条 delta 画布摘要发生变化，模块零 JS 错误。

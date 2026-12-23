@@ -219,3 +219,9 @@ What landed after a full-repo audit (gates + defect sweep, four read-only review
 - [x] CSS: `.picker.datetime` / `.dt-*` rules in `assets/core.css` (tokens only, no colour literals); example `examples/yaml/29.datetime.yaml` covering zh date, en minute, zh second and zh minute range.
 - [x] Verified: `cargo test --workspace` green (4 datetime parser/calendar tests included); browser probe on the dev build (4 pickers rendered, zh/en headers and weekdays, date click closes, minute click opens 2 wheels and selects 15:45, Esc closes, range selects 10:00 while keeping 18:30 end, zero console errors).
 - [x] Docs: ADR 0085 (en + zh), `docs/forms{,.zh-CN}.md`, `llms.txt` / `llms.zh-CN.md` picker kind table and paragraph.
+
+## g2chart incremental updates for series charts — 2026-12-23
+
+- [x] `assets/modules/g2chart/index.js`: `apply` only appended to `state.data`, which exists in `layers` mode; a single-mark chart with a colour field normalizes into `series` mode items whose rows live on each item's `child.data`, so deltas were stored on an unused field and the line chart never grew. Added `appendDelta`: `layers` appends to `state.data`, series groups rows by the child's colour field (creating a new series item when a value is new), a single series appends whole, and multi-series fixed children match rows by field/name.
+- [x] `examples/yaml/00.radar.yaml`: department labels aligned to the walkthrough's `DEPTS` (`R&D`, `Marketing`, `Operations`), so the 15 tail deltas extend the three existing series instead of creating three new ones.
+- [x] Verified in Chromium: after the walkthrough's updates step the line chart's three series each carry 30 rows (15 initial + 15 deltas); a standalone delta changed the canvas digest, zero JS errors from the module.
