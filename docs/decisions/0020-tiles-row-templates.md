@@ -1,6 +1,6 @@
 # 0020 — Tiles row templates
 
-Status: **Accepted** (2026-10-28); **revised 2026-12-12** — the template field moved from `children` to `items` and `children` became the static items; **revised 2026-12-13** — `attrs.mode` is gone, and a list's default items are cast into the slot at its first draw (§9 revised; ADR 0067). The node name is `tiles` (ADR 0031 §4); `rack`, `pages`, `table` and `fold` do not exist.
+Status: **Accepted** (2026-10-28); **revised 2026-12-12** — the template field moved from `children` to `items` and `children` became the static items; **revised 2026-12-13** — `attrs.mode` is gone, and a list's default items are cast into the slot at its first draw (§9 revised; ADR 0067); **revised 2026-12-23** — row templates carry a hole (ADR 0090): §4's whole-children replacement becomes a hole with an implicit trailing hole when absent. The node name is `tiles` (ADR 0031 §4); `rack`, `pages`, `table` and `fold` do not exist.
 
 ## Context
 

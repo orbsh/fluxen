@@ -1,6 +1,6 @@
 # ADR 0020: tiles 的行模板——selector 选壳，children 是默认行
 
-状态：Accepted（2026-10-28）；**2026-12-12 修订**——模板字段从 `children` 迁到 `items`，`children` 改为默认行；**2026-12-13 修订**——`attrs.mode` 撤除，列表的默认 items 在首次渲染被铸进 slot（§9 已修订；ADR 0067）。节点名是 `tiles`（ADR 0031 §4）；`rack`／`pages`／`table`／`fold` 都不存在了。
+状态：Accepted（2026-10-28）；**2026-12-12 修订**——模板字段从 `children` 迁到 `items`，`children` 改为默认行；**2026-12-13 修订**——`attrs.mode` 撤除，列表的默认 items 在首次渲染被铸进 slot（§9 已修订；ADR 0067）；**2026-12-23 修订**——行模板带洞（ADR 0090）：§4 的整段 children 替换改为洞，无洞时为隐式尾洞。节点名是 `tiles`（ADR 0031 §4）；`rack`／`pages`／`table`／`fold` 都不存在了。
 日期：2026-10-28（修订 2026-12-12、2026-12-13）
 仓库：fluxen
 
