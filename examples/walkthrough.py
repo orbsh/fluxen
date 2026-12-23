@@ -35,9 +35,11 @@ The box in child order (what the reader watches fill in):
     patch text | code editor | graph text
 
 Frames go to the mirror's POST /send, so no WS handshake is needed and the stage
-console echoes each one. The typewriter is a per-token PATCH stream (3 chars per
-frame, paced by --delay) — a paragraph costs no Enter per token, and a model or a
-chart appears the moment its payload lands.
+console echoes each one. The typewriter is a PATCH stream paced by --delay: most
+paragraphs reveal one punctuation-bounded clause per frame, while the closing graph
+paragraph reveals one word per frame (and is shortened for the typing effect) — a
+paragraph costs no Enter per frame, and a model or a chart appears the moment its
+payload lands.
 
 Implementation choices worth naming:
 
@@ -102,6 +104,7 @@ Ctrl-C quits.
 
 import argparse
 import json
+import re
 import sys
 import time
 import urllib.error
@@ -335,11 +338,9 @@ Two consequences. First, the library download is decided by the payload arriving
 
 Try a line — swap collect() for something else — then press Ctrl/Cmd+S and watch the `<-` block in the stage console."""
 
-GRAPH_TEXT = """One last look at the graph on the left — it has been here the whole time. This page has had this shape since its first second: a permanent relationship graph on the left, a stream on the right. No menu, no tabs, no channel list. The old interface handed "where do I go" to categories, and a category is a one-time judgement written once and never revised; here "where do I go" is handed to relations, and relations are current — "who else is connected to this" is a question a tree-shaped menu cannot answer.
+GRAPH_TEXT = """One last look at the graph on the left — it has been here the whole time. This page has always had this shape: a permanent relationship graph on the left, a stream on the right, no menu or tabs. A tree-shaped menu hands "where do I go" to categories, a judgement fixed once; here it is handed to relations — "who else is connected to this" is a question categories cannot answer.
 
-The graph is this thing itself: dots are crates / components / external modules, lines are "who renders whom, who mounts whom", and bigger dots and thicker lines mean more weight in the chain. Two things are worth a look. First, it is not outsourced to a JS graph library: rendering, force layout, camera and picking all live in this wasm; the knobs are a module options bag (node size, edge width, force parameters), and there is no 1.4 MB of three.js. Second, the graph grows by deltas, not whole snapshots: components arrive in batches, the points already settled do not reshuffle; the last move is a focus — the camera flies to a few nodes and the rest do not disappear, they fall back. That is how search lands.
-
-Left-drag turns the view, the wheel zooms, and clicking a node sends an event back up."""
+The dots are crates and modules, the lines are who renders or mounts whom, and bigger dots and thicker lines mean more weight in the chain. Rendering, layout, camera and picking all live in this wasm, with none of three.js; the graph grows by deltas, not snapshots, so settled points do not reshuffle. The last move is a focus — the camera flies to a few nodes while the rest fall back. Left-drag turns the view, the wheel zooms, clicking a node sends an event back up."""
 
 
 def text_node(slot):
@@ -727,13 +728,54 @@ def chart_data():
     return text[at + 1:]
 
 
-def type_out(mirror, slot, text, delay, label):
-    """Stream `text` into `slot` the way an LLM streams tokens."""
-    step = 3  # characters per frame — roughly one CJK token
-    for i in range(0, len(text), step):
-        chunk = text[i : i + step]
+_PUNCTUATION = set(".!?;:,，。！？；：…—\n")
+_CLOSERS = set("\"'”’)]}）】」』")
+
+
+def split_by_punctuation(text):
+    """Chunks that end at punctuation (a decimal point inside a number does not split)."""
+    chunks = []
+    buf = []
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        buf.append(ch)
+        i += 1
+        decimal = (
+            ch == "."
+            and i >= 2
+            and text[i - 2].isdigit()
+            and i < len(text)
+            and text[i].isdigit()
+        )
+        if ch in _PUNCTUATION and not decimal:
+            while i < len(text) and text[i] in _CLOSERS:
+                buf.append(text[i])
+                i += 1
+            while i < len(text) and text[i] in " \t":
+                buf.append(text[i])
+                i += 1
+            chunks.append("".join(buf))
+            buf = []
+    if buf:
+        chunks.append("".join(buf))
+    return chunks
+
+
+def split_by_words(text):
+    """Word-sized chunks, keeping the whitespace that follows each word."""
+    return re.findall(r"\S+\s*", text)
+
+
+def type_out(mirror, slot, text, delay, label, by_words=False):
+    """Stream `text` into `slot`: punctuation-bounded clauses by default, words for the
+    typing-effect paragraph; the per-frame delay is the same either way."""
+    chunks = split_by_words(text) if by_words else split_by_punctuation(text)
+    done = 0
+    for chunk in chunks:
         r = send_json(mirror, frame_patch(slot, TEXT_VALUE, chunk))
-        print(f"    [{label} {i + len(chunk)}/{len(text)}] {chunk!r} → {r}")
+        done += len(chunk)
+        print(f"    [{label} {done}/{len(text)}] {chunk!r} → {r}")
         time.sleep(delay)
 
 
@@ -925,7 +967,7 @@ def main():
     step.wait("edit a couple of lines and press Ctrl/Cmd+S: the stage console shows `<-` submit + this node's id + {code, lang}")
 
     step.wait("typewriter: the last paragraph — the graph (this thing growing itself into a picture)")
-    type_out(mirror, SAY_GRAPH, GRAPH_TEXT, delay, "graph")
+    type_out(mirror, SAY_GRAPH, GRAPH_TEXT, delay, "graph", by_words=True)
     grow("graph paragraph")
 
     step.wait("focus the graph: the equivalent of a search — the camera flies to the accrete/content/transport cluster")
