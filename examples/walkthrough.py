@@ -35,11 +35,9 @@ The box in child order (what the reader watches fill in):
     patch text | code editor | graph text
 
 Frames go to the mirror's POST /send, so no WS handshake is needed and the stage
-console echoes each one. The typewriter is a PATCH stream paced by --delay: most
-paragraphs reveal one punctuation-bounded clause per frame, while the closing graph
-paragraph reveals one word per frame (and is shortened for the typing effect) — a
-paragraph costs no Enter per frame, and a model or a chart appears the moment its
-payload lands.
+console echoes each one. The typewriter is a PATCH stream paced by --delay, one
+word per frame for every paragraph — a paragraph costs no Enter per frame, and a
+model or a chart appears the moment its payload lands.
 
 Implementation choices worth naming:
 
@@ -728,49 +726,14 @@ def chart_data():
     return text[at + 1:]
 
 
-_PUNCTUATION = set(".!?;:,，。！？；：…—\n")
-_CLOSERS = set("\"'”’)]}）】」』")
-
-
-def split_by_punctuation(text):
-    """Chunks that end at punctuation (a decimal point inside a number does not split)."""
-    chunks = []
-    buf = []
-    i = 0
-    while i < len(text):
-        ch = text[i]
-        buf.append(ch)
-        i += 1
-        decimal = (
-            ch == "."
-            and i >= 2
-            and text[i - 2].isdigit()
-            and i < len(text)
-            and text[i].isdigit()
-        )
-        if ch in _PUNCTUATION and not decimal:
-            while i < len(text) and text[i] in _CLOSERS:
-                buf.append(text[i])
-                i += 1
-            while i < len(text) and text[i] in " \t":
-                buf.append(text[i])
-                i += 1
-            chunks.append("".join(buf))
-            buf = []
-    if buf:
-        chunks.append("".join(buf))
-    return chunks
-
-
 def split_by_words(text):
     """Word-sized chunks, keeping the whitespace that follows each word."""
     return re.findall(r"\S+\s*", text)
 
 
-def type_out(mirror, slot, text, delay, label, by_words=False):
-    """Stream `text` into `slot`: punctuation-bounded clauses by default, words for the
-    typing-effect paragraph; the per-frame delay is the same either way."""
-    chunks = split_by_words(text) if by_words else split_by_punctuation(text)
+def type_out(mirror, slot, text, delay, label):
+    """Stream `text` into `slot` one word per frame; the per-frame delay is `--delay`."""
+    chunks = split_by_words(text)
     done = 0
     for chunk in chunks:
         r = send_json(mirror, frame_patch(slot, TEXT_VALUE, chunk))
@@ -825,10 +788,10 @@ def main():
         "--delay",
         type=float,
         default=None,
-        help="seconds per typewriter frame (default 0.05 with --auto, else 0.07)",
+        help="seconds per typewriter word (default 0.01 with --auto, else 0.015)",
     )
     args = ap.parse_args()
-    delay = args.delay if args.delay is not None else (0.05 if args.auto else 0.07)
+    delay = args.delay if args.delay is not None else (0.01 if args.auto else 0.015)
 
     mirror = Mirror(args.host, args.port)
     step = Step(args.auto)
@@ -967,7 +930,7 @@ def main():
     step.wait("edit a couple of lines and press Ctrl/Cmd+S: the stage console shows `<-` submit + this node's id + {code, lang}")
 
     step.wait("typewriter: the last paragraph — the graph (this thing growing itself into a picture)")
-    type_out(mirror, SAY_GRAPH, GRAPH_TEXT, delay, "graph", by_words=True)
+    type_out(mirror, SAY_GRAPH, GRAPH_TEXT, delay, "graph")
     grow("graph paragraph")
 
     step.wait("focus the graph: the equivalent of a search — the camera flies to the accrete/content/transport cluster")
