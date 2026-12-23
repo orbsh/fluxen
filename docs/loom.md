@@ -77,12 +77,7 @@ is therefore one send: a nested loom cannot make its parent send again, and a pa
 steal an inner exit. The lookup walks the loom tree, not the Accrete child tree, though `ctx.loom` is
 passed down as a node renders its children.
 
-**Enter (`enter`)** is the default mode. On a tagged `input` or `textarea`, Enter resolves `enter`
-from the field's own loom upward. On a multiline field `newline` chooses the newline gesture: absent
-means Enter always inserts a newline (the exit is a button or `change`); `ctrl` / `alt` / `shift` means
-that modifier + Enter inserts a newline and plain Enter resolves the nearest `enter` loom. If no
-enclosing loom declares `enter`, or the field is untagged, plain Enter still inserts a newline.
-Single-line fields ignore `newline` and have no newline behaviour.
+**Enter (`enter`)** is the default mode. The field hands the key's chord to the nearest enclosing loom whose `enter` trigger matches: plain Enter by default, or `attrs.enter_modifier` + Enter (`ctrl` / `alt` / `shift`) when the loom declares one. Only a consumed Enter is prevented; when no enclosing loom matches that chord (or the field is untagged), the browser default runs — a multiline textarea inserts a newline, a single-line field has no newline behaviour.
 
 **A button (`button`)** finds the nearest enclosing loom whose `submit` set includes `button` when
 the button renders. Outside such a loom a `button` node renders nothing — a press there would have

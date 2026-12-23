@@ -309,6 +309,7 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
     let state = Arc::new(LoomState {
         fields,
         modes: attrs.submit.clone(),
+        enter_modifier: attrs.enter_modifier,
         reset: attrs.reset,
         sends,
         // `-1` and "nothing said" are the same thing: no count to take from.
@@ -495,6 +496,7 @@ mod tests {
         std::sync::Arc::new(crate::hooks::LoomState {
             fields,
             modes: Default::default(),
+            enter_modifier: None,
             reset: Default::default(),
             sends: None,
             remaining: RwSignal::new(-1),

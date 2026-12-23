@@ -110,12 +110,7 @@ It had the same channels as `input` and differed only in height. Multi-line is a
 layout of a field, so it is `multiline: true` — one node, one field name, one set
 of channels. The `placeholder` channel moves to `input` with it.
 
-Enter and newline are a field gesture, not a loom submit rule: `newline: ctrl | alt | shift` names the modifier
-paired with Enter to insert a newline. With no `newline`, Enter always inserts a newline — a
-`submit: [enter]` loom has no keyboard trigger from that field (send with a button or `change`). With a named
-modifier, that modifier + Enter inserts the newline and plain Enter reaches the nearest enclosing loom's
-`enter` exit; if there is no such exit (or the field is untagged), plain Enter still inserts a newline rather
-than being swallowed. Single-line fields ignore `newline`.
+Enter is the field's native gesture, not a field mode switch: a multiline textarea inserts a newline on Enter, and a loom intercepts Enter only when its `enter` trigger matches the chord. A loom's `enter` trigger is plain Enter by default; `attrs.enter_modifier: ctrl | alt | shift` moves that loom to modifier + Enter, so plain Enter no longer reaches it (and a multiline field keeps its native newline). If no enclosing loom's `enter` chord matches — or the field is untagged — nothing prevents the browser default, so Enter inserts a newline without any special fallback rule.
 
 ## 6. After a send, the fields become one of three things
 

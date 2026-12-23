@@ -1,6 +1,6 @@
 use crate::Ctx;
 use crate::ctx::render_children;
-use crate::hooks::{enter_pressed, field_changed, locked, nearest, use_common_css, value_of};
+use crate::hooks::{enter_pressed, field_changed, locked, use_common_css, value_of};
 use crate::rough;
 use accrete::{Accrete, AccreteOps, Input, InputKind, Text, TextAttr};
 use leptos::ev;
@@ -316,68 +316,35 @@ fn on_input(
     }
 }
 
-fn insert_newline(ev: &web_sys::KeyboardEvent) {
-    let Some(target) = ev.target() else {
-        return;
-    };
-    let Some(el) = target.dyn_ref::<web_sys::HtmlTextAreaElement>() else {
-        return;
-    };
-    ev.prevent_default();
-    let caret = el
-        .selection_start()
-        .ok()
-        .flatten()
-        .unwrap_or_else(|| el.value().encode_utf16().count() as u32);
-    if el.set_range_text("\n").is_err() {
-        return;
+/// The chord an Enter keydown carries: plain Enter is `Some(None)`, one of the three modifiers
+/// alone is `Some(Some(..))`, and any other combination (Meta, or two modifiers) matches no trigger.
+fn enter_chord(ev: &web_sys::KeyboardEvent) -> Option<Option<accrete::EnterModifier>> {
+    if ev.meta_key() {
+        return None;
     }
-    // Keep the caret after the inserted newline: the default `setRangeText` selection sits before
-    // it in this browser, so typing would land on the old line.
-    let _ = el.set_selection_range(caret + 1, caret + 1);
-    // `setRangeText` changes the DOM value without firing `input`; the field's own input handler
-    // needs it so the typing event reaches the loom's signal and `emit`.
-    if let Ok(input) = web_sys::Event::new("input") {
-        let _ = el.dispatch_event(&input);
+    match (ev.ctrl_key(), ev.alt_key(), ev.shift_key()) {
+        (false, false, false) => Some(None),
+        (true, false, false) => Some(Some(accrete::EnterModifier::ctrl)),
+        (false, true, false) => Some(Some(accrete::EnterModifier::alt)),
+        (false, false, true) => Some(Some(accrete::EnterModifier::shift)),
+        _ => None,
     }
 }
 
-/// Enter. A single-line field hands Enter to the nearest enclosing loom that declares `enter` (a
-/// field with no tag has no exit at all). A multiline field decides between newline and submit with
-/// `newline`: absent means Enter always inserts a newline; a named modifier inserts it only with
-/// that modifier held, leaving plain Enter for the loom's `enter` exit. If there is no enter exit to
-/// reach (or no tag), plain Enter still inserts a newline rather than being swallowed. The newline
-/// is inserted by hand because Chromium only gives Shift+Enter a native line break; Ctrl+Enter and
-/// Alt+Enter must be written through `setRangeText` and announced as an `input` event.
-fn on_key(
-    multiline: bool,
-    newline: Option<accrete::NewlineModifier>,
-    field: Option<RwSignal<Value>>,
-    ctx: Ctx,
-) -> impl Fn(web_sys::KeyboardEvent) + 'static {
+/// Enter. The field only hands the chord to the nearest enclosing loom whose `enter` trigger matches
+/// it; only a consumed Enter is prevented. Everything else falls through to the browser, which is
+/// why a multiline field inserts a newline on plain Enter (or Shift+Enter) when no trigger claims it,
+/// and why an untagged field or a loom without `enter` never needs a special fallback.
+fn on_key(field: Option<RwSignal<Value>>, ctx: Ctx) -> impl Fn(web_sys::KeyboardEvent) + 'static {
     move |ev: web_sys::KeyboardEvent| {
         if ev.key() != "Enter" || ev.is_composing() {
             return;
         }
-        if !multiline {
-            if field.is_some() {
-                enter_pressed(&ctx, ctx.loom.as_ref());
-            }
+        let Some(chord) = enter_chord(&ev) else {
             return;
-        }
-        let inserts_newline = match newline {
-            None => true,
-            Some(accrete::NewlineModifier::ctrl) => ev.ctrl_key(),
-            Some(accrete::NewlineModifier::alt) => ev.alt_key(),
-            Some(accrete::NewlineModifier::shift) => ev.shift_key(),
         };
-        if inserts_newline {
-            insert_newline(&ev);
-            return;
-        }
-        if field.is_some() && nearest(ctx.loom.as_ref(), accrete::SubmitMode::Enter).is_some() {
+        if field.is_some() && enter_pressed(&ctx, ctx.loom.as_ref(), chord) {
             ev.prevent_default();
-            enter_pressed(&ctx, ctx.loom.as_ref());
         }
     }
 }
@@ -571,7 +538,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
                 ev::input,
                 on_input(kind.clone(), slot, field, tag.clone(), emit, ctx.clone()),
             )
-            .on(ev::keydown, on_key(true, accrete.newline, field, ctx.clone()));
+            .on(ev::keydown, on_key(field, ctx.clone()));
         let el = match placeholder {
             Some(ph) => base.placeholder(ph).into_any(),
             None => base.into_any(),
@@ -601,7 +568,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
             ev::input,
             on_input(kind.clone(), slot, field, tag.clone(), emit, ctx.clone()),
         )
-        .on(ev::keydown, on_key(false, None, field, ctx.clone()));
+        .on(ev::keydown, on_key(field, ctx.clone()));
     let bool_kind = kind.as_ref().is_some_and(|k| k.is_bool());
     let el = match (bool_kind, placeholder) {
         (true, Some(ph)) => base.checked(checked).placeholder(ph).into_any(),

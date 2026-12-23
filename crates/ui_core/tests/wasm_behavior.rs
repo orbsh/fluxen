@@ -148,6 +148,7 @@ async fn a_locked_loom_refuses_a_picker_row_click() {
             serde_json::Value::Null,
         )],
         modes: Default::default(),
+        enter_modifier: None,
         reset: Default::default(),
         sends: Some(0),
         remaining: RwSignal::new(0),

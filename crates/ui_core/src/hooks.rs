@@ -225,6 +225,8 @@ pub struct LoomState {
     /// Keys in walk order, so a pack is deterministic.
     pub fields: Vec<Field>,
     pub modes: accrete::SubmitSet,
+    /// The chord for this loom's `enter` trigger: `None` = plain Enter, `Some` = that modifier + Enter.
+    pub enter_modifier: Option<accrete::EnterModifier>,
     /// What the fields become after a send (ADR 0032 §4).
     pub reset: accrete::ResetMode,
     /// How many sends were granted: `None` or `-1` = unlimited, `n` = n more allowed.
@@ -538,11 +540,23 @@ fn after_quiet(ctx: &Ctx, b: &std::sync::Arc<LoomState>, name: &str, ms: u32, fi
     );
 }
 
-/// Enter was pressed in a field: the nearest loom declaring `enter` sends.
-pub fn enter_pressed(ctx: &Ctx, b: Option<&std::sync::Arc<LoomState>>) {
-    if let Some(owner) = nearest(b, accrete::SubmitMode::Enter) {
-        submit(ctx, &owner);
+/// Enter was pressed in a field with `modifier`: the nearest enclosing loom that declares `enter`
+/// for that chord sends. `None` is plain Enter; a loom whose `enter_modifier` is `Some` is skipped
+/// for that chord. Returns whether a loom consumed the key (the input then prevents its default).
+pub fn enter_pressed(
+    ctx: &Ctx,
+    b: Option<&std::sync::Arc<LoomState>>,
+    modifier: Option<accrete::EnterModifier>,
+) -> bool {
+    let mut cur = b.cloned();
+    while let Some(state) = cur {
+        if state.modes.has(accrete::SubmitMode::Enter) && state.enter_modifier == modifier {
+            submit(ctx, &state);
+            return true;
+        }
+        cur = state.parent.clone();
     }
+    false
 }
 
 #[cfg(test)]
@@ -613,6 +627,7 @@ mod tests {
                 Arc::new(LoomState {
                     fields: Vec::new(),
                     modes: Default::default(),
+                    enter_modifier: None,
                     reset: Default::default(),
                     sends,
                     remaining: RwSignal::new(sends.unwrap_or(-1)),
