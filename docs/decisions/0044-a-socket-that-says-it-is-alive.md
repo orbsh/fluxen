@@ -1,8 +1,9 @@
 # 0044 — A socket that says it is alive, and what to do when it does not
 
-Status: **Accepted** (2026-11-25, revised 2026-12-09). The transport keeps a dead window and a retry
-schedule; it no longer asks anything on the wire (§2). The ordering rule in §4 is the part to read before
-changing either side's numbers.
+Status: **Accepted** (2026-11-25, revised 2026-12-09 and 2026-12-22). The host's session transport keeps a dead
+window and a retry schedule; it no longer asks anything on the wire (§2). Since 2026-12-22 that session lives
+in `fluxen-host.js`'s `sessionTransport` — fluxen itself has no socket code. The ordering rule in §4 is the part
+to read before changing either side's numbers.
 
 ---
 
@@ -24,12 +25,13 @@ opens — a page that stops receiving cannot say that it stopped, and no local m
 
 ## 2. Decision: a window and a schedule, and no question
 
-What the built-in `LiveWs` keeps:
+What the host's session transport keeps (`fluxen-host.js`'s `sessionTransport`; formerly the built-in `LiveWs`,
+deleted 2026-12-22):
 
-- **A dead window.** Silence past `dead_ms` means the link is gone: the client closes the socket *itself*
+- **A dead window.** Silence past `dead_ms` means the link is gone: the session closes the socket *itself*
   rather than waiting for `close`, because a half-open connection will not produce one. The window is a number
   the page states about **its own traffic** — a page whose producer pushes on change is silent whenever nothing
-  changed, so a window cannot be a default the framework picks. Absent means no window at all.
+  changed, so a window cannot be a default the host picks. Absent means no window at all.
 - **A retry schedule**: 500 ms doubling to a 10 s cap, jittered downward by up to 20 % so a fleet recovering
   from one restart does not knock in lockstep. The first retry is fast enough to feel automatic (a dev
   restarts the server); the cap is the longest a page should take to notice the server is back, because a
@@ -47,13 +49,13 @@ belongs to the host, so a page that needs proof of life says so **in its own eve
 its own event, in its own namespace (reflux says `reflux:hello`, prism says `location` — docs/why-not-json-render.md §5). The
 framework exports no such name and filters none.
 
-The whole policy is one object in the mount options — `mount(el, { policy: … })`, ADR 0045 — not one knob per
-place, because these numbers are one decision:
+The whole policy is one object in the host session's mount options — `mountFluxen(el, { policy: … })` in
+`fluxen-host.js` (ADR 0040/0045 revised) — not one knob per place, because these numbers are one decision:
 
 ```js
-await mount(el, { policy: { dead: 10000,
-                            retry: { base: 500, max: 10000, jitter: 20 } } });
-await mount(el, { policy: { retry: false } });      // one connection, then `closed`
+await mountFluxen(el, { policy: { dead: 10000,
+                                  retry: { base: 500, max: 10000, jitter: 20 } } });
+await mountFluxen(el, { policy: { retry: false } });      // one connection, then `closed`
 ```
 
 `dead` is the silence that counts as gone (`0`, the default, keeps no window), `retry` a switch or a schedule.
@@ -64,17 +66,15 @@ to come back.
 
 ## 3. Who retries
 
-Retry belongs to whoever owns the socket, and there are exactly two owners:
+Retry belongs to whoever owns the socket — which, since 2026-12-22, is always the host: fluxen has no socket
+code at all. `fluxen-host.js`'s `sessionTransport` implements this schedule; a host that passes its own
+`transport` hook (ADR 0040) retries in its own code, because the renderer cannot know whether that hook's
+emission is a socket, an SSE stream or a queue. This is why ADR 0040 §3's "the framework never retries" still
+holds: the `Transport` trait has no retry, and `Ctx` has no retry; the retry is in the transport
+implementation, one layer below the framework and invisible to it.
 
-- **Hook mode** (`window.fluxenTransport`, ADR 0040): the host wrote the transport, so the host retries. The boot
-  does not wrap a hook in our backoff loop — it cannot know whether the hook's `emit` is a socket, an SSE
-  stream, or a queue.
-- **Default mode**: `LiveWs` owns the socket, so `LiveWs` retries. This is why ADR 0040 §3's "the framework
-  never retries" still holds: the `Transport` trait has no retry, and `Ctx` has no retry; the retry is in the
-  transport implementation, one layer below the framework and invisible to it.
-
-The framework's contract is unchanged either way: a closed transport means a page that stays and a connection
-that does not. What the page *renders* is the host's business — both hosts re-send on connect.
+The renderer's contract is unchanged: a closed transport means a page that stays and a connection that does
+not. What the page *renders* is the host's business — both hosts re-send on connect.
 
 ## 4. The server's own ping, and the order of giving up
 
@@ -104,9 +104,6 @@ page's behalf.
   host registers, and the honest owner of the question.
 - A page with no dead window can sit on a half-open socket until the browser reports `close`. That is the
   trade: a framework cannot both refuse to invent an event and promise to notice silence.
-- A page-level global for tests: `window.__fluxenConn = {state, attempts, framesIn, framesOut, dropped,
-  lastInbound}` (`lastInbound` is absolute, so a reader computes the silence against its own clock). Not API —
-  it is how a browser test can see the socket's own opinion.
 
 ## 6. What this is not
 

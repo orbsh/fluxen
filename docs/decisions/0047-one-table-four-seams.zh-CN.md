@@ -1,6 +1,8 @@
 # 0047 — 一张 hooks 表，四个口子
 
-状态：Accepted（实现完成，单测待补）
+状态：Accepted（实现完成，单测待补）。2026-12-22 修订：`open` / `close` 是宿主会话层（`fluxen-host.js`
+`sessionTransport`）的钩子，不是渲染器的；渲染器挂载处的钩子是 `create` / `slots` / `dests`（加上
+`upload`，ADR 0074）。
 
 ## 问题
 
@@ -9,17 +11,21 @@
 ## 决定
 
 ```js
-await mount(el, {
+await mountFluxen(el, {
   codec, path, query,
   hooks: {
-    open:   (send) => send("identify", { token }),        // 每次 socket 打开（含重连）
-    close:  () => {},
-    create: (root) => {},                                  // 根被替换：整页重铺
-    slots:  { "ui:token": (value) => {}, "*": (value) => {} },
-    dests:  { "*": (dest, data) => data },
+    open:   (send) => send("identify", { token }),        // 会话钩子：每次 socket 打开（含重连）
+    close:  () => {},                                      // 会话钩子：socket 关闭
+    create: (root) => {},                                  // 渲染器钩子：根被替换，整页重铺
+    slots:  { "ui:token": (value) => {}, "*": (value) => {} },   // 渲染器钩子
+    dests:  { "*": (dest, data) => data },                 // 渲染器钩子
   },
 });
 ```
+
+自 2026-12-22 起，`open` / `close` 由持有 socket 的宿主会话层（`fluxen-host.js` 的 `sessionTransport`）
+调用；渲染器的 `mount` 只收 `create`、`slots`、`dests`（以及 `upload`，ADR 0074）。用 `mountFluxen` 挂载
+时这两张表就是同一个对象，从宿主那侧看还是一个口子。
 
 ### 判据：按 action，不按"有没有 slot 字段"
 
@@ -36,12 +42,13 @@ await mount(el, {
 - **`slots` 的合并是一条地图，不是队列**：`set` 只覆盖 `pending[名称]`，`drain` 在消费帧的那个
   Effect 每个 batch 的末尾跑一次。这样不需要调度器（`spawn_local` 在此 crate 不可用：它同时为服务
   端编译），也不会让宿主回调待在触发它的那次写里面。
-- **`create` 在 layout 被替换处通报**，`open`/`close` 由 `LiveWs::on_lifecycle` 通报：`open` 排在
-  outbox flush **之后**（保证宿主的第一句话是这条连接的第一帧），`close` 排在未发帧丢弃**之后**。
+- **`create` 在 layout 被替换处通报**（渲染器）；`open`/`close` 由宿主会话的 `sessionTransport`
+  （`fluxen-host.js`）通报：`open` 排在 outbox flush **之后**（保证宿主的第一句话是这条连接的第一帧），
+  `close` 排在未发帧丢弃**之后**。
 
 ### 五条语义
 
-1. **`open` 每次连接都跑**（首连与每次重连）。transport 在 open 之前 `emit` 的帧是排队的、open 时按序 flush（`transport-ws/src/live.rs:20`、`:117`），所以 `open` 里说的第一句话不会漏，而且排在所有排队的上行之前。
+1. **`open` 每次连接都跑**（首连与每次重连）。transport 在 open 之前 `emit` 的帧是排队的、open 时按序 flush（`fluxen-host.js` 的 `sessionTransport`，发件箱最多 256 帧），所以 `open` 里说的第一句话不会漏，而且排在所有排队的上行之前。
 2. **`close` 时未发出的帧丢弃并记日志**，不带到下一次会话——上一段会话里"点了个按钮"的动作被重发到新会话，是一次没人认领的重复提交。
 3. **`create` 每次根替换都触发**，包括重连后的重铺；它不产生"所有槽变空"的合成通知。重铺页面不是"这些槽被写成空"，尤其不该让宿主擦掉自己存的东西。
 4. **`slots` 在值落地之后通知**，微任务里跑、同一微任务内同名槽合并（只留最新值）、每个回调的异常各自捕获并记日志（一个订阅者出错不能变成白屏）。订阅只在挂载时一次性建立（没有晚订阅 API），而槽在挂载时是空的、帧在挂载后才到——drain 已把每个 `set` 送到；「补发当前值」只在将来有晚订阅时才需要，当前没有这条路径。

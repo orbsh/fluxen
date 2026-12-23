@@ -14,14 +14,14 @@
   不打算用钉住的 loom。
 
 prism 侧最早写的草案要求 fluxen 加一层"prism 帧适配"（`{ev,args}` ↔ `Message`），让渲染器去认
-连接面的帧形状。方向是反的：fluxen 是纯 UI，不可能为每个使用方单独适配；`transport-ws` 本来就
-只是一个**接口示例**（其注释原文："框架绑定的部分留在各 UI crate"），`stage` 也只是服务端的参考
+连接面的帧形状。方向是反的：fluxen 是纯 UI，不可能为每个使用方单独适配；`stage` 也只是服务端的参考
 实现——它的 mirror 不看内容，只转发原始帧。宿主就应当是这个形状：说同样的帧，而不是要求渲染器
 换一套协议。
 
-拆分 `ui_leptos` 的动机是同一个：`mount()` 把配置解析、`transport-ws` 与页面级上行把手写死
-在渲染核心旁边，于是"核心 + 自己的 boot"与"boot + 自己的帧"两种方式里只有后者能成立，`fluxen`
-门面也就没有内容可包。
+拆分 `ui_leptos` 的动机是同一个：`mount()` 把配置解析、一条 socket 与页面级上行把手写死在渲染核心旁边，
+于是"核心 + 自己的 boot"与"boot + 自己的帧"两种方式里只有后者能成立，`fluxen` 门面也就没有内容可包。
+（后来修订：socket 也没了——`transport-ws` 与内置的 `LiveWs` 于 2026-12-22 删除；宿主提供 transport 钩子，
+`fluxen-host.js` 的 `sessionTransport` 是默认的 JS 会话——ADR 0040、ADR 0044。）
 
 ## 决策
 
@@ -32,8 +32,9 @@ prism 侧最早写的草案要求 fluxen 加一层"prism 帧适配"（`{ev,args}
    这个契约里：它们住在宿主自己的信封内，渲染器不认——`ev` 通道（ADR 0003）随信封一起归宿主，
    见决策 6。
 3. **boot 从核心拆出。** `ui_leptos` → `ui-core`（`ctx` / `render` / `components` / `widgets`，
-   无挂载/配置、无 `transport-ws`）+ `boot`（`mount(element, options)`、`#fluxen` 默认目标、WS 接线、
-   上行句柄）。`fluxen` 门面总是重导出 `ui-core`，`boot` 走 feature。
+   无挂载/配置、无 socket）+ `boot`（`mount(element, options)`、`#fluxen` 默认目标、上行句柄；宿主
+   必须提供 transport 钩子，`fluxen-host.js` 的 `mountFluxen` 提供默认的 JS 会话——ADR 0040/0044/0045
+   修订）。`fluxen` 门面总是重导出 `ui-core`，`boot` 走 feature。
 4. **布局是数据，且是第一个视图操作。** 宿主以普通 `create` 帧下发，没有"布局信封"；客户端不需要
    为布局留一条与其它视图操作不同的路径。
 5. **生产端的输出格式由调用参数决定。** 例：gravity 的 turn 调用带 `protocol` 参数，默认 `data`
@@ -59,8 +60,9 @@ prism 侧最早写的草案要求 fluxen 加一层"prism 帧适配"（`{ev,args}
 | `crates/` | `forcegraph` | 三维图核心，核心依赖 |
 | `crates/` | `fluxen`（门面） | 消费者按这一个名字依赖 |
 | `crates/` | `stage` | **例外**：调试工具（mirror/console/静态服务），是给人用的工具，不是示例 |
-| `crates/transport-ws` | `transport-ws` | 92 行，唯一的消费者是 boot；WS 只是一个宿主的倾向，不是协议 |
-| `crates/ui_leptos` | boot（`mount(element, options)`、`#fluxen` 默认目标、上行句柄、`index.html`、trunk 配置、assets） | 发布产物的那半；reflux 用产物、prism 自写 boot，没有人按名字依赖它 |
+| `crates/ui_leptos` | boot + 宿主库（`mount(element, options)`、`#fluxen` 默认目标、上行句柄、`fluxen-host.js`、`index.html`、trunk 配置、assets） | 发布产物的那半；reflux 用产物、prism 自写 boot，没有人按名字依赖它 |
+
+（原来的 `crates/transport-ws` crate 已于 2026-12-22 删除：socket 归宿主——ADR 0040/0044。）
 
 目录名就是包名：`crates/ui_leptos` 的产物是 `ui_leptos-<hash>.js` 与 `ui_leptos-<hash>_bg.wasm`，
 reflux 在 `www/static/vendor/fluxen/` 里钉住的就是这两个名字，改名是一次跨仓 re-pin。
@@ -70,7 +72,7 @@ workspace，其余是零构建的 JS 模块），`crates/ui_leptos/assets/` 是�
 dist）。源与产物分开放，是因为 dist 不该带进模块的 `Cargo.toml`。
 
 于是三者的界线不再是"crates 给消费者、examples 给我们"，而是"**发出去的代码** vs **用它的例子**"：
-`crates/` 是发行物（核心、工具，以及我们自己的宿主——`ui_leptos` 与 `transport-ws` 也在其中，它们是**支持性**
+`crates/` 是发行物（核心、工具，以及我们自己的宿主——`ui_leptos`（boot 加 `fluxen-host.js`）也在其中，它是**支持性**
 crate：我们的宿主，不是外部依赖的目标）；`assets/` 是页面资源；`examples/` 只剩可运行的示例（yaml 页面、
 walkthrough 脚本）。把宿主放进 `examples/` 会让它看起来可删——它是发布产物的那一半。
 

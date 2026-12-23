@@ -13,15 +13,15 @@ Two consumption shapes already exist:
 
 The earliest draft written on prism's side asked fluxen to add a layer of "prism frame adaptation"
 (`{ev,args}` ↔ `Message`), making the renderer recognise the connection plane's frame shape. The
-direction is backwards: fluxen is pure UI and cannot adapt separately to every consumer;
-`transport-ws` was only ever an **interface example** (its own comment: "the framework-bound part
-stays in each UI crate"), and `stage` is only the server's reference implementation — its mirror does
-not look at content, it forwards raw frames. A host should be that shape: speak the same frames,
-rather than ask the renderer to change protocol.
+direction is backwards: fluxen is pure UI and cannot adapt separately to every consumer; `stage` is
+only the server's reference implementation — its mirror does not look at content, it forwards raw frames. A
+host should be that shape: speak the same frames, rather than ask the renderer to change protocol.
 
-The motive for splitting `ui_leptos` is the same: `mount()` hardwires configuration parsing,
-`transport-ws` and the page-level uplink handle next to the render core, so of "core + own boot" and
-"boot + own frames" only the latter can hold, and the `fluxen` facade has nothing left to be about.
+The motive for splitting `ui_leptos` is the same: `mount()` hardwired configuration parsing, a socket and
+the page-level uplink handle next to the render core, so of "core + own boot" and "boot + own frames" only
+the latter can hold, and the `fluxen` facade has nothing left to be about. (Since revised: the socket is gone
+too — `transport-ws` and the built-in `LiveWs` were deleted 2026-12-22; the host supplies a transport hook,
+with `fluxen-host.js`'s `sessionTransport` as the default JS session — ADR 0040, ADR 0044.)
 
 ## Decision
 
@@ -34,9 +34,10 @@ The motive for splitting `ui_leptos` is the same: `mount()` hardwires configurat
    does not recognise — the `ev` channel (ADR 0003) goes back to the host with the envelope, see
    decision 6.
 3. **boot splits out of the core.** `ui_leptos` → `ui-core` (`ctx` / `render` / `components` /
-   `widgets`, no mounting/configuration, no `transport-ws`) + `boot` (`mount(element, options)`, the
-   `#fluxen` default target, WS wiring, the uplink handle). The `fluxen` facade always re-exports
-   `ui-core`, with `boot` behind a feature.
+   `widgets`, no mounting/configuration, no socket) + `boot` (`mount(element, options)`, the
+   `#fluxen` default target, the uplink handle; the host's transport hook is required, and
+   `fluxen-host.js`'s `mountFluxen` supplies the default JS session — ADR 0040/0044/0045 revised). The
+   `fluxen` facade always re-exports `ui-core`, with `boot` behind a feature.
 4. **The layout is data, and it is the first view operation.** A host sends it as an ordinary `create`
    frame, with no "layout envelope"; a client needs no path for the layout different from the other
    view operations.
@@ -68,8 +69,9 @@ separately (it is a real tool for people, not an example).
 | `crates/` | `forcegraph` | the 3-D graph core, a core dependency |
 | `crates/` | `fluxen` (the facade) | consumers depend on this one name |
 | `crates/` | `stage` | **exception**: a debugging tool (mirror/console/static server), a tool for people, not an example |
-| `crates/transport-ws` | `transport-ws` | 92 lines, its only consumer is boot; WS is one host's leaning, not the protocol |
-| `crates/ui_leptos` | boot (`mount(element, options)`, the `#fluxen` default target, the uplink handle, `index.html`, trunk config, assets) | the half that ships the artifact; reflux uses the artifact and prism writes its own boot, so nobody depends on it by name |
+| `crates/ui_leptos` | boot + host library (`mount(element, options)`, the `#fluxen` default target, the uplink handle, `fluxen-host.js`, `index.html`, trunk config, assets) | the half that ships the artifact; reflux uses the artifact and prism writes its own boot, so nobody depends on it by name |
+
+(The former `crates/transport-ws` crate was deleted 2026-12-22: the host owns the socket — ADR 0040/0044.)
 
 A directory name is the package name: `crates/ui_leptos`'s artifact is `ui_leptos-<hash>.js` and
 `ui_leptos-<hash>_bg.wasm`, the two names reflux pins in `www/static/vendor/fluxen/`, and a rename is
@@ -82,8 +84,8 @@ Source and artifact sit apart because dist should not carry the modules' `Cargo.
 
 So the line between the three is no longer "crates for consumers, examples for us" but "**code that
 ships** vs **the examples that use it**": `crates/` is the release (the core, the tools, and our own
-host — `ui_leptos` and `transport-ws` are in it too, as **supporting** crates: our host, not a target
-for external dependencies); `assets/` is page assets; `examples/` is only runnable examples (yaml
+host — `ui_leptos`, boot plus `fluxen-host.js`, is in it too, as a **supporting** crate: our host, not a
+target for external dependencies); `assets/` is page assets; `examples/` is only runnable examples (yaml
 pages, walkthrough scripts). Putting the host in `examples/` would make it look deletable — it is the
 half that ships the artifact.
 

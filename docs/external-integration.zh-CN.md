@@ -19,14 +19,19 @@ reflux（Python，钉住发布产物）。
 | —（仓库根 `assets/modules/forcegraph`） | 三维图 Addon 模块（相机、布局、拾取）——不认框架、不认 DSL、不认协议 |
 | ——（仓库根 `assets/`） | 样式表与模块：静态源，不是 crate。`ui-assets` 只为 `manganis` 包过一层，而那张登记表在 dioxus 后端退场时就失去了唯一读者 |
 
-刻意不在表里的：`transport-ws` 与 boot（`ui_leptos`）。它们也是 crate，但它们是**我们自己的宿主**——参考构建要发的支持性代码，不是消费者
-依赖的面。判据一句话：`crates/` 只放外部按名字依赖的东西；我们自己的宿主实现住 `examples/`；`stage` 留在
-crate 里，因为它是调试**工具**而不是示例。核心不依赖这两者中的任何一个。
+刻意不在表里的：boot（`ui_leptos`）与它的 JS 宿主库（`fluxen-host.js`）。它们也是 crate/文件，但它们是
+**我们自己的宿主**——参考构建要发的支持性代码，不是消费者依赖的面。线上格式那条 transport crate
+`transport-ws` 已经退场：boot 自己不带 socket（ADR 0040、ADR 0044，2026-12-22 修订），浏览器侧的
+transport 是宿主提供的钩子，而 `fluxen-host.js` 是它的一个实现。判据一句话：`crates/` 只放外部按名字
+依赖的东西；`assets/` 是页面资源与页面加载的 JS/wasm 模块的源；`examples/` 只有可运行的线上示例。
+核心不依赖 boot，也不依赖宿主的 transport。
 
 自备：
 
-1. **transport**——`transport::Transport` 的一个实现：出字节，入原始帧流。它不编码、不解帧，
-   该 crate 的注释原话如此。
+1. **transport**——Rust 侧是 `transport::Transport` 的一个实现；浏览器侧是 JS 钩子
+   `{emit(bytes), subscribe(push)}`，传给 `mount(element, { transport })` 或挂载前装在
+   `window.fluxenTransport` 上。出字节，入原始帧流。它不编码、不解帧，该 crate 的注释原话如此。
+   `fluxen-host.js` 的 `mountFluxen` 用 WebSocket 会话实现了这样一个 transport。
 2. **boot**——页面从哪来、socket 在哪、页面是否得到一个 JS 上行把手。
 3. **帧**——应用的视图操作；若应用有静态骨架，还有一份布局文档。
 
@@ -64,8 +69,9 @@ crate 里，因为它是调试**工具**而不是示例。核心不依赖这两�
 
 ### 3.1 下行：宿主 → 页面 → 屏幕
 
-1. **字节。** `WsTransport::new(url, codec)` 打开 socket 并拆成写、读两半，一个读循环把每条入站
-   消息推进无界通道——`Text` 取其 UTF-8 字节，`Bytes` 原样。`Transport::on()` 把这个通道暴露为
+1. **字节。** 字节由宿主提供的 transport 送来——boot 包装的 JS 钩子（`options.transport` 或
+   `window.fluxenTransport`），或者宿主自己的 Rust boot 喂给同一个 trait。一个读循环把每条入站帧推进
+   无界通道——字符串取 UTF-8 字节，二进制原样。`Transport::on()` 把这个通道暴露为
    `Stream<Vec<u8>>`。你的 transport 到此为止：不编码，不解帧。
 2. **字节进队列。** `Ctx::new` 起一个循环，把每帧字节 push 进 `ctx.transport.frame`——那是待处理的
    **队列**（`RwSignal<Vec<Vec<u8>>>`），不是「最近一帧」信号。读循环一次可以连取多帧，而 Effect
@@ -134,10 +140,10 @@ data: { type: text, source: {default: "hello"} }
    拖拽货物、页码。`dest` 缺席的 sink 无处可去：`emit` 返回 false，什么也不发。`input` 的改动按它自己的
    时钟到达 loom（`emit`：缺省 250ms 静默，另有 `{throttle: ms}` 与 `{debounce: 0}`，ADR 0032 §8），所以
    `submit: [change]` 发几帧是生产端选的速率，不是击键次数。
-2. **`Event` 上线。** `ctx.send` → `Transport::emit(transport::Event)` → `WsTransport::emit`：组装
-   `content::Outflow { dest, id?, data }`，用页面构建时钉住的编码（JSON → text 帧，`acc` → 二进制
-   帧）编码后发出。`send` 是 future：socket 尚在连接时 gloo 的 sink 挂起、open 时唤醒，所以抢在
-   `open` 之前的发射不会丢。
+2. **`Event` 上线。** `ctx.send` → `Transport::emit(transport::Event)` → 宿主的 transport
+   `emit(bytes)`：组装 `content::Outflow { dest, id?, data }`，用页面构建时钉住的编码（JSON → text
+   帧，`acc` → 二进制帧）编码后发出。socket 还没打开时发出的 emit 由宿主 transport 排队、打开时按序
+   冲出（`fluxen-host.js` 留 256 帧的发件箱），所以抢在 `open` 之前的发射不会丢。
 3. **`scope: local` 不出页面。** 带 `path` 的本地写只改那个槽里值的一个成员（合并写，ADR 0031 §2）；
    不带 `path` 的把整个 `Outflow` 存进以 `dest` 命名的槽——本地 emit 与上行帧因此共一种形状
    （ADR 0010），整条链可以在没有 socket 的情况下演练。
@@ -155,17 +161,18 @@ data: { type: text, source: {default: "hello"} }
   生产端可以连着发 `create` 与 `patch`；但不能指望渲染器替它重放或改写任何东西。
 - **transport 里没有状态。** 重连就重发布局；页面只是它挂载以来收到那些帧的投影。
 
-### 页面自己的传输
+### transport 归宿主
 
-`window.fluxenTransport = { emit(bytes), subscribe(push), close? }`——在 mount 之前装好，它就接管整条链路：boot
-读一次、只搬字节（编解码仍在 Rust，仍由 `mount(el, {codec})`／`?codec=` 决定；也可以把同一个对象作为
-`mount(element, { transport })` 传进来），上行下行都经它；重连、退避与恢复正常是
-宿主的责任（ADR 0040 §3）。没装则跑默认的 `LiveWs`：页面自己声明的死窗（入向静默多久算断）、
-静默 10 秒判死并由页面自己关掉 socket、重连从 500ms 起翻倍到 10 秒封顶并加抖动（ADR 0044）。整条策略写在
-挂载调用里：`policy: {dead: 0}` 不设死窗、`{retry: false}` 关掉重连，两个数字与退避
-表都可以写出来；不认识的键是 mount 报错，不是"设了但没用的旋钮"。装了却缺
-`emit` 或 `subscribe` 是 mount 错误——绝不静默回退到自带的 socket，那会让页面的 JS 与 wasm 各持一条彼此看不见的
-连接。
+渲染器自己不带 socket（ADR 0040，2026-12-22 修订）。每次挂载都需要一个 transport 钩子：
+`window.fluxenTransport = { emit(bytes), subscribe(push) }` 在 mount 之前装好，或者把同一个对象作为
+`mount(element, { transport })` 传进来。boot 读一次、只搬字节（编解码仍在 Rust，仍由 `mount(el, {codec})`
+／`?codec=` 决定），上行下行都经它。没有钩子、或钩子缺 `emit`/`subscribe`，都是 mount 错误——没有内置
+socket 可以回退。重连、退避与恢复正常是宿主的责任（ADR 0040 §3）；`fluxen-host.js` 的 `mountFluxen` 是
+现成的 JS 会话：它建一个 `sessionTransport` WebSocket，页面自己声明死窗（入向静默多久算断，静默判死后由
+页面自己关掉 socket），重连从 500ms 起翻倍到 10 秒封顶并加抖动（ADR 0044）。整条策略写在 `mountFluxen`
+的选项里：`policy: {dead: 0}` 不设死窗、`{retry: false}` 关掉重连，两个数字与退避表都可以写出来；
+不认识的键是这次调用报错，不是"设了但没用的旋钮"。`mountFluxen` 还提供 `host` / `path` / `query` 以及
+会话钩子 `handshake` / `ping` / `open` / `close`；渲染器自己的 `mount` 一概不收这些。
 
 ### 上传：`hooks.upload` 与 `fluxen-host.js`
 
@@ -180,18 +187,23 @@ XHR 层；自定义 `hooks.upload` 函数始终是可用的逃生口。没有钩
 
 ## 4. boot，以及它为什么该独立成 crate
 
-`ui_leptos::mount(element, options)` 是唯一的 boot：页面自己指定挂载元素、把 `host` / `path` / `codec` /
-`token` 作为数据传入（调用没说的地方，URL 上的 `?token=`／`?codec=` 仍然生效），它开
-`ws://<host><path>`，挂响应式根，并返回这个实例的上行句柄（`{ send }`）。一页只想用全部缺省、
-不写脚本时，放一个 `<div id="fluxen">` 即可——那是我们的 id，不是宿主的 `#main`（ADR 0045）。自己调 `init` 的页面
-必须把 wasm 路径传进去（`init('/vendor/fluxen/ui_leptos-<hash>_bg.wasm')`）：带哈希的文件名只有 trunk 生成的页面知道，
-而 `init()` 不带参数会去找 `ui_leptos_bg.wasm`，那个文件不存在。
-这对**钉住的发布产物**是好 boot，对"在自己二进制里重新包装核心"的宿主是不合身的。
+`ui_leptos::mount(element, options)` 是渲染器的 boot：页面自己指定挂载元素、把渲染器自己的事实作为数据传入
+——`codec`、`config`、`hooks`（`create` / `slots` / `dests` / `upload`）以及 `transport` 钩子（必填；
+或预先安装 `window.fluxenTransport`）——挂响应式根，并返回这个实例的上行句柄（`{ send }`）。它自己不管
+socket、传输事实和会话钩子：`host` / `path` / `query` / `policy` 以及 `open` / `close` / `handshake` /
+`ping` 属于 JS 会话层，发布包以 `fluxen-host.js` 提供（`mountFluxen(target, options)` 建一个
+`sessionTransport` 并作为 `transport` 传进去）。一页只想用全部缺省、不写脚本时，放一个
+`<div id="fluxen">` 即可——那是我们的 id，不是宿主的 `#main`（ADR 0045）——并在模块加载前装上 transport
+（`window.fluxenTransport`）。自己调 `init` 的页面必须把 wasm 路径传进去
+（`init('/vendor/fluxen/ui_leptos-<hash>_bg.wasm')`）：带哈希的文件名只有 trunk 生成的页面知道，而 `init()`
+不带参数会去找 `ui_leptos_bg.wasm`，那个文件不存在。这对**钉住的发布产物**是好 boot，对"在自己二进制里
+重新包装核心"的宿主是不合身的。
 
 决定（2026-10-29）：把 `ui_leptos` 拆成
 
-- **`ui-core`**——`ctx` / `render` / `components` / `widgets`。不挂载，没有 `transport-ws`。
-- **`boot`**——`mount(element, options)`、`#fluxen` 默认目标、WS 接线、它返回的上行句柄。
+- **`ui-core`**——`ctx` / `render` / `components` / `widgets`。不挂载，不管 transport。
+- **`boot`**——`mount(element, options)`、`#fluxen` 默认目标、它返回的上行句柄。它不再接 socket：
+  transport 是宿主的钩子，`fluxen-host.js` 的 `sessionTransport` 是它的 JS 实现。
 
 这样 `fluxen` 门面才有内容：它总是重导出 `ui-core`，`boot` 走一个 feature。三种消费方式从此有名字，
 不靠口口相传：
@@ -199,33 +211,34 @@ XHR 层；自定义 `hooks.upload` 函数始终是可用的逃生口。没有钩
 | 方式 | 谁 | 复用 | 自备 |
 |:--|:--|:--|:--|
 | 核心 + 自己的 boot | 今天没有消费者（这条路留给要进程内包装核心的宿主） | `ui-core`、`accrete`、`content` | 自己的 transport、自己的页面入口 |
-| boot + 自己的帧 | prism（Rust，挂产物）、reflux（Python，钉住产物） | 由示例里的 boot 构建出的 loom（`mount(el, opts)`、WS、返回的上行句柄） | 帧本身，走自己的 socket；prism 另备静态根与 `/app.css` |
-| 我们的 boot + 你的 transport | 需要 JS 传输的宿主（ADR 0040） | 示例里的 boot 构建出的 loom（`mount(el, opts)`、`Ctx`、`mount_to`、返回的上行句柄） | 只有 transport：`window.fluxenTransport` 的 `emit`/`subscribe`/`close?`，字节进出；codec 仍归 Rust |
+| boot + 自己的帧 | prism（Rust，挂产物）、reflux（Python，钉住产物） | 渲染器 boot 加宿主会话（`mount(el, opts)` + 一个 transport 钩子；`fluxen-host.js` 提供 WebSocket 会话） | 帧本身与宿主的 transport；prism 另备静态根与 `/app.css` |
+| boot + 自己的 transport | 自带 transport 的宿主（ADR 0040） | 渲染器 boot（`mount(el, opts)`、返回的上行句柄） | 只有 transport 钩子：`{emit(bytes), subscribe(push)}`，作为 `transport` 传入或装在 `window.fluxenTransport` 上，字节进出；codec 仍归 Rust |
 
 两条路的判据是「谁建 socket」，不是「谁写 Rust」：prism 用 Rust 写的是**生产端**（网关、身份、turn），
 渲染器那一侧它和 reflux 一样只挂产物——`crates/prism` 唯一的 fluxen 依赖是 `content`（线上词汇），
 没有 `ui-core`，也没有自己的 boot。
 
-### 第三种走法：留着我们的 boot，只换 transport
+### transport 钩子：字节唯一的路
 
-需要 POST+SSE、与页面其它 JS 共用一条 socket、带鉴权头、或自己那套重连退避的宿主，不必写一个 Rust boot，也不必另编一个 `ui-core` 的 wasm（那条路的代价见 ADR 0040 §2：它并没有把 boot 移出 Rust，只多出一份 ABI、一份 codec 与第二个产物）。做法是一个全局钩子：
+需要 POST+SSE、与页面其它 JS 共用一条 socket、带鉴权头、或自己那套重连退避的宿主，不必写一个 Rust boot，也不必另编一个 `ui-core` 的 wasm（那条路的代价见 ADR 0040 §2：它并没有把 boot 移出 Rust，只多出一份 ABI、一份 codec 与第二个产物）。每个宿主都要提供一个 transport 钩子，作为挂载选项，或者挂载前装在全局：
 
 ```
 window.fluxenTransport = {
   emit(bytes)      { /* 一帧上行，已编码 */ },
   subscribe(push)  { /* 收下 sink；每条下行帧交给 push(bytes) */ },
-  close?()         { /* 可选 */ },
 }
 ```
 
-五条规矩：**在 mount 之前读一次**（`Ctx::new` 构造时就吃掉 transport，之后不能换）；**只搬字节**——codec 仍归 Rust，仍来自 `mount(el, {codec})` / `?codec=`；**挂了但形状不对 = mount 报错**，绝不静默回退到我们的 WS（那会让页面以为 JS 掌控传输、而 wasm 自己开了一条）；**重连归钩子**，框架从不重试；两种模式下 `mount()` 都返回同一只上行句柄，页面代码不知道用的是哪条传输。代价只有一条：钩子模式下每帧多一次 JS↔wasm 跨界，而默认路径一分钱不付。
+`fluxen-host.js` 的 `mountFluxen` 是一个实现：给了 `host` / `path` / `query` / `policy`，它就建 `sessionTransport` 并作为 `transport` 传进去；自带 socket 的宿主写同样形状的对象。
+
+规矩：**在 mount 之前读一次**（`Ctx::new` 构造时就吃掉 transport，之后不能换）；**只搬字节**——codec 仍归 Rust，仍来自 `mount(el, {codec})` / `?codec=`；**缺失或形状不对 = mount 报错**——没有内置 socket 可以回退；**重连归宿主的 transport**（ADR 0040 §3），渲染器从不重试；`mount()` 无论谁搬字节都返回同一只上行句柄，页面代码不知道跑的是哪条 transport。每帧上下行各跨一次 JS↔wasm——没有别的路。
 
 ### 页面脚本看到什么
 
-一次工厂调用，回来一个对象。`mount(element, options)` 的结果就是这个实例的上行句柄：
+一次工厂调用，回来一个对象。`mountFluxen(element, options)`（或裸的 `mount`）的结果就是这个实例的上行句柄：
 
 ```js
-const ui = await mount(document.querySelector('#main'), {
+const ui = await mountFluxen(document.querySelector('#main'), {
   codec: 'json',
   path: '/ws',
   hooks: { open: (h) => h.send('hello', where()) },   // 每次 socket 打开，重连也算一次
@@ -236,10 +249,10 @@ ui.send('nav', where());                              // 之后任何地方，�
 由此有三条规矩，合起来就是整个页面侧的契约：
 
 - **句柄属于这次挂载，不属于页面。** `window.fluxen` 不存在——v0.3.10 之前它在，而它只有一个页面级的槽位，于是挂两个区域的一页拿到的是最后一次挂载的句柄，`hello` 和 `nav` 跟着走上一条随机的渲染通道。现在挂两个区域就持有两个句柄，各在自己的 socket 上。
-- **`open` 拿到的是同一个对象**，每次 socket 打开调用一次（重连同样），签名是 `open: (ui) => ui.send('hello', where())`——是对象，不是裸函数。活连接上它不可能是 `null`：`Ctx` 一建好句柄就填进去了，那时视图还没挂，socket 更没打开。
-- **自动入口没有句柄。** `<div id="fluxen">` 仍然按全部缺省挂载，但它把句柄交给谁都不交——要发上行的页面必须自己调 `mount`。那条入口留给静态 demo，以及自己写 boot 的宿主。
+- **`open` 是会话钩子，拿到的是同一个对象**，每次 socket 打开调用一次（重连同样），签名是 `open: (ui) => ui.send('hello', where())`——是对象，不是裸函数。宿主会话层从 `mount()` 收到它，socket 一开就调 `open`；那里它不可能是 `null`。
+- **自动入口没有句柄。** `<div id="fluxen">` 仍然按全部缺省挂载（并需要装上 transport），但它把句柄交给谁都不交——要发上行的页面必须自己调 `mount`。那条入口留给静态 demo，以及自己写 boot 的宿主。
 
-这些都不变：选项对象（`host` / `path` / `codec` / `query` / `config` / `policy` / `transport` / `hooks`）、传输钩子的 `{ emit(bytes), subscribe(push) }` 形状与"挂载前读一次"、`hooks.slots` / `dests` / `create` / `close` 的实参、以及帧的词汇表本身。
+这些都不变：渲染器的选项对象（`codec` / `config` / `transport` / `hooks` = `upload` / `slots` / `dests` / `create`）、host.js 的选项（`host` / `path` / `query` / `codec` / `config` / `policy` / `upload` / `transport` / `hooks`，其中含会话钩子 `handshake`、`ping`、`open`、`close`）、传输钩子的 `{ emit(bytes), subscribe(push) }` 形状与"挂载前读一次"，以及帧的词汇表本身。
 
 还有一件事页面脚本必须知道，因为它的落点变了：页面选项以 `data-<member>` 属性送到**被挂载的那个元素**上，不是 `<html>`，样式表读的是 `[data-*]`。把属性变成 CSS 变量的页面，要从自己那块区域上读：
 
@@ -253,11 +266,11 @@ root.style.setProperty(`--${member}`, value);
 最常见的混合部署：角落一个悬浮聊天窗口连对话后端，导航栏一条状态连监控后端。两块区域不共享任何东西——没有状态、没有回合、没有 socket——而这是一次挂载的参数，不是一道网关：
 
 ```js
-mount(document.getElementById('chat'), { host: 'talk.example:443', path: '/ui', codec: 'acc' });
-mount(document.getElementById('nav'),  { host: 'ops.example:443',  path: '/ui', codec: 'json' });
+mountFluxen(document.getElementById('chat'), { host: 'talk.example:443', path: '/ui', codec: 'acc' });
+mountFluxen(document.getElementById('nav'),  { host: 'ops.example:443',  path: '/ui', codec: 'json' });
 ```
 
-`host` / `path` / `codec` / `policy` 都是每次挂载的参数，`boot` 每次调用各建一条 socket，所以这就是两条 WebSocket 直连两个生产端，中间不需要任何东西替它们分流。实测：两次 `mount` 指向两个 WS 后端，加载后约 0.4 秒，两块区域各画出自己后端送来的那张画。
+`host` / `path` / `codec` / `policy` 都是 `mountFluxen` 的参数，每次调用里的 `sessionTransport` 各建一条 socket，所以这就是两条 WebSocket 直连两个生产端，中间不需要任何东西替它们分流。实测：两次调用指向两个 WS 后端，加载后约 0.4 秒，两块区域各画出自己后端送来的那张画。
 
 另一种形状是一个后端驱动多块区域——那是一个实例、多个槽名，隔离靠地址模型（区域是一个名字，不是一条 socket）：一次排序、一次翻页，那一页上的每块区域都属于同一个生产端的那张画。要哪种形状，由一个问题决定：这几块区域是不是同一个生产端的。
 

@@ -74,31 +74,33 @@ A Fluxen component spaces itself with padding, not margin. The layout vocabulary
 
 ## Mounting it in a page
 
-The renderer is a library, not an application: a page names an element and passes its settings as data (ADR 0045). There are no transport attributes — the only one is `data-codec` on `#fluxen`, which the page's own snippet writes — so the question "which of my two configurations wins" does not exist. The address is not an input at all (ADR 0046): the snippet reads `?codec=` and hands it in, and a token is just another entry in `query`. The boot joins and escapes; it decides nothing.
+The renderer is a library, not an application: a page names an element and passes its settings as data (ADR 0045). It ships no socket of its own (ADR 0040): the host supplies the transport. The release's `fluxen-host.js` wraps that for the common case — `mountFluxen(target, options)` loads the wasm, owns the WebSocket session (reconnect, dead window, optional `handshake`/`ping`/`open`/`close` session hooks) and supplies the upload adapters. A host with its own transport calls the raw `mount(element, options)` from the glue with a `transport` object (or installs `window.fluxenTransport` before mounting). There are no transport attributes — the only one is `data-codec` on `#fluxen`, which the page's own snippet writes — so the question "which of my two configurations wins" does not exist. The address is not an input at all (ADR 0046): the snippet reads `?codec=` and hands it in, and a token is just another entry in `query`.
 
 ```html
 <div id="app"></div>
 <script type="module">
-  import init, { mount } from '/vendor/fluxen/ui_leptos-<hash>.js';
-  await init({ module_or_path: '/vendor/fluxen/ui_leptos-<hash>_bg.wasm' });
-  await mount(document.querySelector('#app'), { codec: 'json', path: '/ws' });
+  import { mountFluxen } from '/vendor/fluxen/fluxen-host.js';
+  await mountFluxen(document.querySelector('#app'), { codec: 'json', path: '/ws' });
 </script>
 ```
 
-Every field is optional:
+`mountFluxen(target, options)` (fluxen-host.js) fields, all optional:
 
 - `host` — where the socket goes; absent means the document's own host.
 - `path` — the socket's path (default `/channel`), which must start with `/`.
 - `codec` — what this page *sends*: `acc` (default) or `json`. What arrives is detected per frame, so a gateway may mix encodings freely.
-- `hooks` — four seams: the socket's `open`/`close`, a whole-page rebuild (`create`), slot observation (`slots`), and uplink rewriting (`dests`). The semantics (when they fire, coalescing, error isolation) are ADR 0047.
 - `query` — extra parameters for the socket's address (`Record<string, string>`), order kept, each escaped; what the keys mean is the host's business. A **token** rides here: one more query parameter, not a special setting.
 - `config` — the slot this page's options live in (`__CONFIG__` by default); an empty string says this page has no option slot at all (ADR 0038).
-- `policy` — the socket's own numbers: `{dead, retry: {base, max, jitter}}` (ADR 0044 §2). `dead` is the inbound silence that means the link is gone (absent or `0`: no window — a page that pushes on change is silent when nothing changed); `retry: false` means one connection, then a terminal `closed` rather than pretending to reconnect. The framework never asks "are you there": that would be an event in the producer's vocabulary.
-- `transport` — a live hook object, `{emit(bytes), subscribe(push)}`, when the page brings its own socket (ADR 0040). Same shape as `window.fluxenTransport`, but by value: a live object is not data.
+- `policy` — the socket's own numbers: `{dead, retry: {base, max, jitter}}` (ADR 0044 §2). `dead` is the inbound silence that means the link is gone (absent or `0`: no window); `retry: false` means one connection, then a terminal `closed`. The session layer never asks "are you there": that would be an event in the producer's vocabulary.
+- `hooks` — the session hooks `open(handle)` / `close()` / `handshake({fluxenVersion})` / `ping({fluxenVersion})` (called by the JS session layer on every socket open, reconnects included), passed through with the renderer's own hooks (`create`, `slots`, `dests`, `upload`, ADR 0047/0074).
+- `upload` — an upload adapter (`multipart`/`raw`/`presigned`/`route`, ADR 0074); `hooks.upload` is the same thing as a function (mutually exclusive).
+- `transport` — bring your own transport `{emit(bytes), subscribe(push)}` instead of the built-in session (ADR 0040).
 
-`<div id="fluxen">` means "mount me with the defaults", and there loading the module is the whole integration — `init` runs that path. It is our id, not a page landmark: a host's `#main` mounts nothing, so "this page has a renderer" and "this page configures a renderer" never overlap and no opt-out flag exists to arbitrate them.
+The raw wasm `mount(element, options)` (glue) takes only the renderer's own facts: `codec`, `config`, `hooks` (`upload`, `slots`, `dests`, `create`), and `transport` — which is **required** (or `window.fluxenTransport` installed first). Transport facts (`host`/`path`/`query`/`policy`) and session hooks (`open`/`close`/`handshake`/`ping`) are refused there: they belong to the JS session layer.
 
-A value that is present and unusable is a refusal, not a fallback: an unknown key, a codec that is neither `json` nor `acc`, a `path` without a leading `/`, a policy whose dead window sits inside its probe window. `mount` throws with the reason, and on the `#fluxen` path the same text also lands in the element — a blank page plus one devtools line is how a configuration mistake gets read as a renderer bug.
+`<div id="fluxen">` means "mount me with the defaults": loading the module runs that path, which now also needs a transport installed (`window.fluxenTransport`) since the renderer has no socket of its own. It is our id, not a page landmark: a host's `#main` mounts nothing, so "this page has a renderer" and "this page configures a renderer" never overlap and no opt-out flag exists to arbitrate them.
+
+A value that is present and unusable is a refusal, not a fallback: an unknown key, a malformed or missing transport, a codec that is neither `json` nor `acc` (checked by `mountFluxen`, refused by `mount` too), a `path` without a leading `/`, a policy whose values make no sense. `mount` throws with the reason, and on the `#fluxen` path the same text also lands in the element — a blank page plus one devtools line is how a configuration mistake gets read as a renderer bug.
 
 Uplinks go through the handle `mount()` returns — `handle.send(event, data)` — or through the host's own runtime: reflux drives the renderer from its client runtime and never touches that handle.
 
@@ -157,7 +159,7 @@ never inspects payloads; it routes raw frames between peers.
 
 Endpoints once running (default port 3002):
 
-- `GET /channel` — UI renderer connects here (Fluxen's `WsTransport` path); frames go out as `acc` Binary by default, `?codec=json` pins text (the renderer auto-detects either)
+- `GET /channel` — UI renderer connects here (the host session's socket path, e.g. `fluxen-host.js`'s `sessionTransport`); frames go out as `acc` Binary by default, `?codec=json` pins text (the renderer auto-detects either)
 - `GET /cli` — programmatic peers (the console, curl-ws, your own tools); JSON text by default, `?codec=acc` pins binary; an unknown codec is 400
 - `POST /send` — body is YAML (or JSON — YAML is a superset); parsed into a
   frame and broadcast to all peers. The action head is honored:
@@ -260,12 +262,15 @@ A `v*` tag runs the same script in CI (`.github/workflows/ui-release.yml`) and p
 - `SHA256SUMS`, and `fluxen-ui-<tag>.tar.gz` (the same six plus the manifest)
 
 Fetch by tag — e.g. `https://github.com/orbsh/fluxen/releases/download/v0.3.3/manifest.json` — copy
-the six files into your static root and `/` is a working page: the entry document mounts fluxen into
-`<div id="fluxen">` on its defaults (`path: /channel`, `codec: acc`), so the host configures nothing.
+the six files into your static root and `/` is the entry document: it mounts fluxen into
+`<div id="fluxen">` on its defaults (`codec: acc`). Since fluxen v0.7.13 the renderer ships no socket, so
+that default page needs a host transport installed before the module loads (`window.fluxenTransport`,
+e.g. from `fluxen-host.js`); a host that configures its own mount replaces the page with `mountFluxen(el,
+{codec, path})` from `fluxen-host.js` or its own `transport` + `mount`.
 
 `index.html` is a DEFAULT, not the way in. The boot belongs to the host (ADR 0045): a host that
 configures its own mount replaces that file with its own page — reflux's is `#main` plus a
-`mount(el, {codec, path})` call. Two facts matter if you keep the shipped one: its references are
+`mount(el, {codec, path})` call through its own runtime. Two facts matter if you keep the shipped one: its references are
 **absolute** (`/ui_leptos-…`), so it is right where the bundle IS the origin (prism, reflux) and
 wrong under a path prefix; and its `<title>` is fluxen's. And whatever the page, the **hashed** wasm
 path goes to `init({ module_or_path })` — the glue's default `ui_leptos_bg.wasm` does not exist under
@@ -275,24 +280,24 @@ Not included: `assets/3dbrowser`, `assets/splatviewer`, `assets/monaco`, `assets
 `assets/g2chart`. Those are module media, fetched only when a frame names them and assembled per
 deployment (see the Dockerfile).
 
-### Taking over the five seams
+### Taking over the host's seams
 
 ```js
-await mount(document.querySelector('#app'), {
+await mountFluxen(document.querySelector('#app'), {
   codec: 'json',
+  path: '/ws',
   query: { token },                       // a session is a query parameter, not a special option (ADR 0046)
   hooks: {
-    // Every socket open, reconnects included. The argument is this instance's uplink handle — the host's first word.
+    // Session hooks (host.js session layer): every socket open, reconnects included.
+    // The argument is the instance's uplink handle — the host's first word.
     open: (ui) => ui.send('identify', { token }),
     close: () => {},
-    // The root was replaced (create): any DOM reference the host holds is stale.
+    // Renderer hooks (wasm mount): create fires when the root was replaced; slots report slot values; dests rewrites uplinks.
     create: (root) => {},
-    // Slot values: one report per name per render pass, newest wins.
     slots: { 'ui:token': (token) => localStorage.setItem('token', token) },
-    // Uplinks: rewrites run synchronously before encoding; return null to leave the payload alone, throw to drop the frame.
     dests: { '*': (dest, data) => ({ ...data, trace: myTrace() }) },
   },
 });
 ```
 
-The semantics are [ADR 0047](docs/decisions/0047-one-table-four-seams.md).
+`handshake({fluxenVersion})` and `ping({fluxenVersion})` are the other two session hooks; the renderer's own hooks are `create`, `slots`, `dests` and `upload`. All semantics are in [ADR 0044](docs/decisions/0044-a-socket-that-says-it-is-alive.md), [ADR 0047](docs/decisions/0047-one-table-four-seams.md) and [ADR 0074](docs/decisions/0074-an-upload-field-and-its-host-hook.md).

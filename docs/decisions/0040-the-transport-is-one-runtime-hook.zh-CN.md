@@ -1,6 +1,8 @@
 # 0040 — transport 是一个运行时钩子，不是第二个产物
 
-状态：**已接受**（2026-11-25）。已实现：`crates/ui_leptos/src/hook.rs`（读取与包装，形状不对的情形作为 mount 报错）与 `crates/transport-ws/src/live.rs`（默认的 socket，带 §3 交给它的主人负责的重连——见 ADR 0044）。
+状态：**已接受**（2026-11-25；2026-12-22 修订——内置 transport 已删除）。已实现：
+`crates/ui_leptos/src/hook.rs`（读取与包装，缺失或形状不对是 mount 报错）与 `crates/ui_leptos/host.js`
+的 `sessionTransport`（默认的 JS socket，带 §3 交给它主人负责的重连——见 ADR 0044）。
 
 ---
 
@@ -23,41 +25,52 @@
 
 而第二个产物比钩子多买到的唯一一样东西，是第三方 boot 作者——一个谁也没有的消费者。
 
-## 3. 决定：一个可选的钩子，在 mount 之前读一次
+## 3. 决定：一个必填的钩子，在 mount 之前读一次
 
-产物仍然只有一个。boot 在构建任何东西之前先找一个全局：
+产物仍然只有一个。boot 在构建任何东西之前先在 `options.transport` 里找这个钩子，再找一个全局：
 
 ```
 window.fluxenTransport = {
   emit(bytes: Uint8Array): void        // 一帧上行，已编码
   subscribe(push: (bytes: Uint8Array) => void): void   // boot 把 sink 交给你；每条下行帧都由你来 push
-  close?(): void
 }
 ```
 
-存在 → boot 把它包装成一个 `Transport` 并挂载。不存在 → 与今天完全一样的 `WsTransport::new(url, codec)`，零 JS，零额外跨界。
+存在 → boot 把它包装成一个 `Transport` 并挂载。缺失或形状不对 → mount 报错。自 2026-12-22 起没有内置
+transport 可以回退：`transport-ws` crate、`LiveWs` 与 boot 里的 `TransportConfig` 都已删除；`fluxen-host.js`
+里的 JS 会话（`mountFluxen` → `sessionTransport`）是默认宿主对这个钩子的实现（WS、重连、死窗、policy）。
 
-五条规矩，每一条都是有意为之：
+规矩，每一条都是有意为之：
 
 - **在 mount 时读一次。** transport 在 `Ctx::new` 之前选定，因为 `Ctx::new` 会把它吃掉。没有「事后再换 transport」这回事：在一个活着的响应式根下面换掉 transport，意味着重放我们并不保存的状态。
-- **只搬字节流。** 钩子搬的是字节。`ActiveCodec` 仍然住在 Rust，仍然来自 `mount(el, {codec})` / `?codec=`（缺省 CBOR）；boot 编码上行、解码下行。一个连 codec 也选的钩子，会把「字节不对，页面空白」变成缺省的失败方式。
-- **存在但形状不对，是 mount 报错**，并在控制台里点名。绝不静默回退到我们的 WebSocket：一个页面的 JS 以为 socket 归它管、而 wasm 自己又开了一条，是两边最坏的情形，而且它坏得看不见。
-- **框架里没有重连。** 框架什么都不重试：`Transport` 没有重连，`Ctx` 也没有。重连归 socket 的主人——钩子模式下归钩子，默认模式下归 `LiveWs`（ADR 0044），在框架下面一层。框架在一条关掉的 transport 上做的事，与它在一条关掉的 socket 上做的事一样：页面还在，连接不在。
-- **两种模式下，上行句柄都从 `mount()` 回来。** 页面代码不知道跑的是哪条 transport；句柄都是同一条通往 `Ctx::send` 的腿。
+- **只搬字节流。** 钩子搬的是字节。`ActiveCodec` 仍然住在 Rust，仍然来自 `mount(el, {codec})` / `?codec=`（缺省 `acc`）；boot 编码上行、解码下行。一个连 codec 也选的钩子，会把「字节不对，页面空白」变成缺省的失败方式。
+- **缺失或形状不对，是 mount 报错**，并在控制台里点名。fluxen 自己不打开任何 socket，所以没有可以躲在后面的回退。
+- **框架里没有重连。** 框架什么都不重试：`Transport` 没有重连，`Ctx` 也没有。重连归 socket 的主人——宿主的 transport（ADR 0044）；默认宿主的 `sessionTransport` 实现了那份时间表。框架在一条关掉的 transport 上做的事，与它在一条关掉的 socket 上做的事一样：页面还在，连接不在。
+- **无论谁搬字节，上行句柄都从 `mount()` 回来。** 页面代码不知道跑的是哪条 transport；句柄都是同一条通往 `Ctx::send` 的腿。
 
-## 3.1 默认路径不再是原来那条 socket
+## 3.1 默认路径后来怎样了
 
-把钩子从 boot 里拿出去之后，默认路径承担了全部工作却没有任何监管：一次 `open`，没有心跳，没有重连。一条丢了 socket 的页面留在屏幕上，看起来还活着（ADR 0044 §1），而这正是钩子存在的目的——让宿主自己去解决的那个失败——我们自己的宿主也不该把它发布出去。所以默认是 `LiveWs`：页面自己声明的死窗、带退避的重连，全在 transport 里（而且没有探测：ADR 0044 §2）。钩子不套在它里面，理由见 §3。
+直到 2026-12-22，默认路径是 boot 里的一条 Rust socket（`LiveWs`）：页面自己声明的死窗、带退避的重连、没有
+探测（ADR 0044 §2）。修订：那条 socket 随 `transport-ws` 一起删了——渲染器没有 socket。默认宿主的 socket 住在
+`fluxen-host.js` 的 `sessionTransport` 里（同样的死窗、同样的退避、同样的 256 帧发件箱、同样的
+`mountFluxen` 上的 `policy` 对象），作为 `transport` 钩子交给 boot。ADR 0044 的数字跟着一起搬了过去。
 
 ## 4. 代价
 
-- **钩子模式下每帧一次跨界。** 下行：JS → wasm。上行：wasm → JS。默认模式保持零次，这正是它是钩子而不是重写的原因：默认路径没有为这个选项的存在付任何代价。
-- **一份公开契约。** `window.fluxenTransport` 变成有文档、有测试的 API，而这个字段在 boot 里被读——那是一个以前完全属于我们的地方。
-- **闸里多一种模式。** 每一个挂载页面的闸都对两条 transport 各跑一遍；JS 那条可以是一个极小的页内回环，所以代价是一套 harness，不是第二套测试。
+- **每帧上下行各跨一次界。** 下行：JS → wasm。上行：wasm → JS。现在每个宿主都走钩子：没有默认路径；
+  这是渲染器不拥有 socket 的代价。
+- **一份公开契约。** `window.fluxenTransport` 是有文档、有测试的 API，而这个字段在 boot 里被读——那是一个
+  以前完全属于我们的地方。
+- **闸对着真 transport 跑。** 默认宿主的 `sessionTransport` 就是 harness 的 transport；页内极小的回环绕
+  覆盖钩子那条路。
 
 ## 5. 这不是什么
 
-- **不是「自带服务器」。** 宿主说的仍然是这份文档的线上格式：下行同一种动作列表，上行同一个 `Outflow`。钩子改变的是谁搬这些字节，不是它们是什么意思。
+- **不是「自带服务器」。** 宿主说的仍然是这份文档的线上格式：下行同一种动作列表，上行同一个 `Outflow`。
+  钩子改变的是谁搬这些字节，不是它们是什么意思。
 - **不是一个重连／退避框架。** 见 §3。
-- **不是一次冲着我们已有宿主的改动。** prism 与 reflux 挂的是不带钩子的默认 boot：它们跑的那条代码路径与今天存在的逐字节相同。
-- **不是「核心 + 自己的 boot」那一行。** 那一行是链接 `ui-core`、用 Rust 写自己 boot 的宿主；这一行是留着我们的 boot、只替换 transport 的宿主。两行，其中一行是新的——`external-integration` 里的表把它加进去，而不是假装一行能覆盖两种。
+- **对每个宿主都是一次改动（2026-12-22）。** prism 与 reflux 以前挂不带钩子的默认 boot；内置 socket 没了
+  之后，两家都得提供一条——reflux 用它自己的 `socketTransport`，prism 用它自己的会话，默认宿主用
+  `fluxen-host.js` 的 `sessionTransport`。
+- **不是「核心 + 自己的 boot」那一行。** 那一行是链接 `ui-core`、用 Rust 写自己 boot 的宿主；这一行是留着
+  我们的 boot、只提供 transport 钩子的宿主。两行——`external-integration` 里的表两行都写明了。

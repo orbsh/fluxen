@@ -1,8 +1,9 @@
 # 0045 — 页面通过调用 `mount` 来 boot 我们，别的什么都不说
 
-状态：**已接受**（2026-11-25）。已实现：`crates/ui_leptos/src/settings.rs`（解析器）、
-`crates/ui_leptos/src/lib.rs`（`mount(element, options)` 与 `#fluxen` 缺省目标）、
-`crates/ui_leptos/index.html`。取代 ADR 0021 与 ADR 0044 曾携带的 `data-*` 词汇。
+状态：**已接受**（2026-11-25；2026-12-22 修订——传输事实搬去 host.js）。已实现：
+`crates/ui_leptos/src/settings.rs`（解析器）、`crates/ui_leptos/src/lib.rs`（`mount(element, options)` 与
+`#fluxen` 缺省目标）、`crates/ui_leptos/host.js`（`mountFluxen`：host/path/query/policy、上传适配器与会话
+钩子）、`crates/ui_leptos/index.html`。取代 ADR 0021 与 ADR 0044 曾携带的 `data-*` 词汇。
 
 ---
 
@@ -27,18 +28,26 @@ boot 从 `#main` 上的属性读它的配置——`data-host`、`data-path`、`d
 
     <div id="app"></div>
     <script type="module">
-      import init, { mount } from '/static/vendor/fluxen/ui_leptos-<hash>.js';
-      await init('/static/vendor/fluxen/ui_leptos-<hash>_bg.wasm');   // 胶水层要 wasm 自己的路径
-      await mount(document.querySelector('#app'), {
-        host: 'prism.d', path: '/channel', codec: 'json', token,
+      import { mountFluxen } from '/static/vendor/fluxen/fluxen-host.js';
+      await mountFluxen(document.querySelector('#app'), {
+        host: 'prism.d', path: '/channel', codec: 'json',
+        query: { token },                         // token 就是查询参数里的一条（ADR 0046）
         config: 'options',                        // '' 意味着：这个页面没有选项槽
         policy: { dead: 10000, retry: { base: 500 } },  // ADR 0044 §2 定义的形状
-        transport: window.mySocketHook,            // ADR 0040 的钩子，按值传入
+        upload: { url: '/upload' },               // 或者 hooks.upload / transport: window.mySocketHook
+        hooks: { open: (ui) => ui.send('identify', { token }) },
       });
     </script>
 
-boot 现在恰好有两个入口，而地址不是其中之一（ADR 0046）：`#fluxen` 缺省 boot，和一次 `mount`
-调用。一个配置了任何东西的页面就调 `mount`；它的字段就是整份配置。
+boot 现在恰好有两个入口，而地址不是其中之一（ADR 0046）：`#fluxen` 缺省 boot，和一次调用。一个配置了
+任何东西的页面就调其中一个；它的字段就是整份配置。自 2026-12-22 起选项分两层（ADR 0040/0044 修订）：
+
+- **渲染器的 `mount(element, options)`** 只收 `codec`、`config`、`hooks`（`upload` / `slots` / `dests` /
+  `create`）以及 `transport` 钩子（必填，或预先安装 `window.fluxenTransport`）。它不管 socket、传输事实
+  和会话钩子。
+- **`fluxen-host.js` 的 `mountFluxen(target, options)`** 包住它，掌管会话事实：`host` / `path` / `query` /
+  `policy`、会话钩子 `open` / `close` / `handshake` / `ping`、上传适配器（`upload` 或 `hooks.upload`）；
+  它建 `sessionTransport` 并作为 `transport` 传进去。
 
 没了的：`data-host`、`data-path`、`data-token`、`data-config`、`data-transport`，以及随它们一起
 没了的「这两个必须调和」这整个概念。解析器是对纯数据做的算术，里面没有 DOM（`settings::Boot::resolve`），
@@ -47,7 +56,7 @@ URL，所以缺省 boot（它没有 `mount` 调用）需要这一处由页面写
 属性都不读。
 
 钩子随选项走。`transport` 在其余部分被反序列化之前从同一个对象上读出来，由那个同时服务
-`window.fluxenTransport` 的 `hook::wrap` 包起来，形状不对时也以同样的方式被拒。
+`window.fluxenTransport` 的 `hook::wrap` 包起来，缺失或形状不对时也以同样的方式被拒。
 `window.fluxenTransport` 仍然有效——它不是配置，是宿主接管 socket，而这么做的页面不想通过一次挂载
 调用传对象。
 
@@ -75,18 +84,17 @@ JavaScript 的页面根本跑不了这个渲染器，所以「没有 JS 的页�
 
 ## 5. 后果
 
-- `reflux` 的页面（`www/index.html`）目前依赖旧契约：`<div id="main" data-codec="json"
-  data-path="/ws">`，没有脚本。它变成 `<div id="main">` 加一个五行的模块，调
-  `mount(el, { codec: 'json', path: '/ws' })`，按钉住的名字导入内置的产物。它的测试与闸门继续
-  断言 `#main`——那个 id 仍是它们的，这正是 §3 的要点。
+- `reflux` 的页面已经迁移（后来按 ADR 0040/0044 再修订）：`<div id="main">` 加一个模块，按钉住的名字
+  导入产物并挂载；今天它通过 `mount(el, { codec, transport })` 提供自己的 `transport`，不再是 `path`。
+  它的测试与闸门继续断言 `#main`——那个 id 仍是它们的，这正是 §3 的要点。
 - boot 的产物现在是**库**（`cdylib`），不是二进制：同一个 wasm 同时带着自动的 `#fluxen` 启动和
   导出的 `mount`。`crates/ui_leptos/src/main.rs` 没了。
 - 自己调 `init` 的宿主必须把 wasm URL 交给它：trunk 的带哈希文件名只有 trunk 生成的页面知道，所以
   不带参数的 `init()` 会去找 `ui_leptos_bg.wasm`，那个文件不存在（硬着头皮发现的——wasm 上一个
   404 看起来和「模块从没跑过」一模一样）。上面那五行包含它。
-- `data-transport` 的词汇活下来了，但只是作为数据：选项里的 `policy` 就是同一个
-  `transport::reconnect::TransportConfig`（§2），所以 `{"dead": 9000}` 与 `{"retry": false}`
-  的意思就是 ADR 0044 §2 说的意思。
+- `data-transport` 的词汇活下来了，但只是作为宿主会话里的数据：`mountFluxen` 选项里的 `policy` 就是同一个
+  对象（`fluxen-host.js` 的 `policyOf`），所以 `{"dead": 9000}` 与 `{"retry": false}` 的意思就是
+  ADR 0044 §2 说的意思。
 - 拼错的选项键、不可用的值，或一条自相矛盾的策略，是一次**被拒的挂载**——`mount` 的 promise 带着
   原因被拒，页面的 `catch` 看到它，什么都没挂上。自动路径上的挂载失败仍会落进目标元素的文本里，
   同时进日志（ADR 0044 §5）。

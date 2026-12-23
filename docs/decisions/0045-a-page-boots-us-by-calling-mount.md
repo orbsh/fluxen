@@ -1,8 +1,10 @@
 # 0045 — A page boots us by calling `mount`, and by saying nothing else
 
-Status: **Accepted** (2026-11-25). Implemented: `crates/ui_leptos/src/settings.rs` (the resolver),
-`crates/ui_leptos/src/lib.rs` (`mount(element, options)` and the `#fluxen` default target),
-`crates/ui_leptos/index.html`. Supersedes the `data-*` vocabulary that ADR 0021 and ADR 0044 used to carry.
+Status: **Accepted** (2026-11-25; revised 2026-12-22 — transport facts moved to host.js). Implemented:
+`crates/ui_leptos/src/settings.rs` (the resolver), `crates/ui_leptos/src/lib.rs` (`mount(element, options)`
+and the `#fluxen` default target), `crates/ui_leptos/host.js` (`mountFluxen`: host/path/query/policy, upload
+adapters and session hooks), `crates/ui_leptos/index.html`. Supersedes the `data-*` vocabulary that ADR 0021
+and ADR 0044 used to carry.
 
 ---
 
@@ -28,24 +30,34 @@ each other. **So there is one door.**
 
     <div id="app"></div>
     <script type="module">
-      import init, { mount } from '/static/vendor/fluxen/ui_leptos-<hash>.js';
-      await init('/static/vendor/fluxen/ui_leptos-<hash>_bg.wasm');   // the glue wants the wasm's own path
-      await mount(document.querySelector('#app'), {
-        host: 'prism.d', path: '/channel', codec: 'json', token,
+      import { mountFluxen } from '/static/vendor/fluxen/fluxen-host.js';
+      await mountFluxen(document.querySelector('#app'), {
+        host: 'prism.d', path: '/channel', codec: 'json',
+        query: { token },                         // a token is one more query entry (ADR 0046)
         config: 'options',                        // '' means: this page has no option slot
         policy: { dead: 10000, retry: { base: 500 } },  // the shape ADR 0044 §2 defines
-        transport: window.mySocketHook,            // the hook of ADR 0040, by value
+        upload: { url: '/upload' },               // or hooks.upload / transport: window.mySocketHook
+        hooks: { open: (ui) => ui.send('identify', { token }) },
       });
     </script>
 
-The boot now has exactly two ways in, and the address is not one of them (ADR 0046): the `#fluxen` default boot, and a `mount` call. A page that configures anything calls `mount`; its fields are the whole configuration.
+The boot now has exactly two ways in, and the address is not one of them (ADR 0046): the `#fluxen` default
+boot, and a call. A page that configures anything calls one; its fields are the whole configuration. Since
+2026-12-22 the options sit in two layers (ADR 0040/0044 revised):
+
+- **The renderer's `mount(element, options)`** takes only `codec`, `config`, `hooks` (`upload` / `slots` /
+  `dests` / `create`) and the `transport` hook (required, or `window.fluxenTransport` installed first). It
+  owns no socket, no transport facts, no session hooks.
+- **`mountFluxen(target, options)` in `fluxen-host.js`** wraps it and owns the session facts: `host` / `path` /
+  `query` / `policy`, the session hooks `open` / `close` / `handshake` / `ping`, and the upload adapters
+  (`upload` or `hooks.upload`); it builds `sessionTransport` and passes it as `transport`.
 
 What is gone: `data-host`, `data-path`, `data-token`, `data-config`, `data-transport`, and with them the whole notion of "these two must be reconciled". The resolver is arithmetic over plain data with no DOM in it (`settings::Boot::resolve`), and its tests need no browser. One survivor: `data-codec` on `#fluxen`, written by the page's own snippet — the boot does not read the URL, so the default boot (which has no `mount` call) needs this one page-written handoff for the codec; the `mount` path reads no attribute at all.
 
 The hook moves with the options. `transport` is read off the same object before the rest is deserialized,
-wrapped by the same `hook::wrap` that serves `window.fluxenTransport`, and refused the same way when it is the
-wrong shape. `window.fluxenTransport` still works — it is not configuration, it is the host taking the socket
-over, and a page that does that does not want to pass an object through a mount call.
+wrapped by the same `hook::wrap` that serves `window.fluxenTransport`, and refused the same way when it is
+missing or the wrong shape. `window.fluxenTransport` still works — it is not configuration, it is the host
+taking the socket over, and a page that does that does not want to pass an object through a mount call.
 
 ## 3. `#fluxen`, not `#main`
 
@@ -71,18 +83,18 @@ configuration surface for every setting.
 
 ## 5. Consequences
 
-- `reflux`'s page (`www/index.html`) currently relies on the old contract: `<div id="main" data-codec="json"
-  data-path="/ws">` with no script. It becomes `<div id="main">` plus a five-line module that calls
-  `mount(el, { codec: 'json', path: '/ws' })`, importing the vendored artifact by its pinned name. Its tests
-  and gates keep asserting on `#main` — that id stays theirs, which is the point of §3.
+- `reflux`'s page was migrated (and later revised with ADR 0040/0044): `<div id="main">` plus a module
+  that mounts the vendored artifact by its pinned name; today it supplies its own `transport` through
+  `mount(el, { codec, transport })` rather than a `path`. Its tests and gates keep asserting on `#main` —
+  that id stays theirs, which is the point of §3.
 - The boot's artifact is now the **library** (`cdylib`), not a binary: the same wasm carries the automatic
   `#fluxen` start and the exported `mount`. `crates/ui_leptos/src/main.rs` is gone.
 - A host that calls `init` itself must hand it the wasm URL: trunk's hashed filename is only known to the page
   trunk generates, so `init()` with no argument asks for `ui_leptos_bg.wasm`, which does not exist (found the
   hard way — a 404 on the wasm looks exactly like "the module never ran"). The five lines above include it.
-- `data-transport`'s vocabulary survives, but only as data: `policy` in the options is the same
-  `transport::reconnect::TransportConfig` (§2), so `{"dead": 9000}` and `{"retry": false}` mean what ADR 0044
-  §2 says they mean.
+- `data-transport`'s vocabulary survives, but only as data in the host session: `policy` in `mountFluxen`'s
+  options is the same object (`fluxen-host.js`'s `policyOf`), so `{"dead": 9000}` and `{"retry": false}`
+  mean what ADR 0044 §2 says they mean.
 - A misspelled option key, an unusable value, or a self-contradicting policy is a **rejected mount** — the
   promise from `mount` rejects with the reason, the page's `catch` sees it, and nothing is mounted. Mount
   failures on the automatic path still land in the target element's text as well as the log (ADR 0044 §5).

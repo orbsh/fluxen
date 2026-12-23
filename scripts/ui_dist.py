@@ -17,8 +17,11 @@ What ships, and what deliberately does not:
   The document is here because without it the artifact is not a page: a host still had to write one,
   which means knowing the hashed wasm name and the shape of `init({module_or_path})` — the two things
   only the build knows (trunk renames the default `ui_leptos_bg.wasm`). Shipping it makes the release
-  self-sufficient: copy the five files into a static root and `/` is a working page — the
-  `<div id="fluxen">` default, which boots on `path: /channel`, `codec: acc`.
+  self-sufficient: copy the six files into a static root and `/` is a page — the `<div id="fluxen">`
+  default (`codec: acc`). Since fluxen v0.7.13 the renderer has no socket of its own, so that default
+  page needs a transport installed before the module loads (`window.fluxenTransport`); a host that
+  configures its own mount replaces `index.html` with its own page (reflux's is `#main` plus a
+  `mount(el, {codec, path})` call through `fluxen-host.js`'s `mountFluxen`).
   What it is NOT: a contract. The boot belongs to the host (ADR 0045), so a host that configures its
   own mount replaces `index.html` with its own page and ignores this one. Two facts a host that keeps
   it must know — its references are ABSOLUTE (`/ui_leptos-…`), so it is correct where the bundle IS the

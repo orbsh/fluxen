@@ -1,8 +1,9 @@
 # 0040 — The transport is one runtime hook, not a second artifact
 
-Status: **Accepted** (2026-11-25). Implemented: `crates/ui_leptos/src/hook.rs` (the read-and-wrap, with the
-malformed case as a mount error) and `crates/transport-ws/src/live.rs` (the default socket, with the retry
-that §3 hands to whoever owns it — see ADR 0044).
+Status: **Accepted** (2026-11-25; revised 2026-12-22 — the built-in transport is gone). Implemented:
+`crates/ui_leptos/src/hook.rs` (the read-and-wrap, with missing/malformed as a mount error) and
+`crates/ui_leptos/host.js`'s `sessionTransport` (the default JS socket, with the retry that §3 hands to
+whoever owns it — see ADR 0044).
 
 ---
 
@@ -37,62 +38,64 @@ four reasons that all outlive the first release:
 
 And the only thing a second artifact buys over the hook is third-party boot writers — a consumer nobody has.
 
-## 3. Decision: one optional hook, read once, before mount
+## 3. Decision: one required hook, read once, before mount
 
-The artifact stays one. The boot looks for a global before it builds anything:
+The artifact stays one. The boot looks for the hook in `options.transport`, then in a global before it builds
+anything:
 
 ```
 window.fluxenTransport = {
   emit(bytes: Uint8Array): void        // one uplink frame, already encoded
   subscribe(push: (bytes: Uint8Array) => void): void   // the boot hands you the sink; you push every downlink frame
-  close?(): void
 }
 ```
 
-Present → the boot wraps it as a `Transport` and mounts. Absent → `WsTransport::new(url, codec)` exactly as today,
-zero JS, zero extra crossings.
+Present → the boot wraps it as a `Transport` and mounts. Missing or malformed → mount error. Since 2026-12-22
+there is no built-in transport to fall back to: the `transport-ws` crate, `LiveWs` and the `TransportConfig`
+in the boot are deleted; the JS session in `fluxen-host.js` (`mountFluxen` → `sessionTransport`) is the default
+host's implementation of this hook (WS, reconnect, dead window, policy).
 
-Five rules, all of them deliberate:
+Rules, all of them deliberate:
 
 - **Read once, at mount.** The transport is chosen before `Ctx::new`, because `Ctx::new` consumes it. There is no
   "swap the transport later": replacing a transport under a live reactive root means replaying state we do not keep.
 - **Bytestream only.** The hook moves bytes. `ActiveCodec` still lives in Rust and still comes from
-  `mount(el, {codec})` / `?codec=` (default CBOR); the boot encodes uplink and decodes downlink. A hook that also
+  `mount(el, {codec})` / `?codec=` (default `acc`); the boot encodes uplink and decodes downlink. A hook that also
   chose the codec would make "wrong bytes, blank page" the default failure.
-- **Present but malformed is a mount error**, named in the console. Never a silent fallback to our WebSocket: a page
-  whose JS believes it owns the socket while wasm opens its own is the worst of both worlds, and it fails invisibly.
+- **Missing or malformed is a mount error**, named in the console. Fluxen opens no socket of its own, so there is
+  no fallback to hide behind.
 - **No reconnect inside the framework.** The framework retries nothing: `Transport` has no retry and `Ctx` has
-  none. Retry belongs to whoever owns the socket — the hook in hook mode, and `LiveWs` in the default mode
-  (ADR 0044), one layer below the framework. What the framework does on a closed transport is what it does on a
+  none. Retry belongs to whoever owns the socket — the host's transport (ADR 0044); the default host's
+  `sessionTransport` implements the schedule. What the framework does on a closed transport is what it does on a
   closed socket: the page stays, the connection does not.
-- **The uplink handle comes back from `mount()` in both modes.** Page code does not know which transport is
-  running; the handle is the same leg into `Ctx::send`.
+- **The uplink handle comes back from `mount()` whoever carries the bytes.** Page code does not know which
+  transport is running; the handle is the same leg into `Ctx::send`.
 
-## 3.1 The default path is not the same socket it was
+## 3.1 What happened to the default path
 
-Taking a hook out of the boot left the default path doing all of the work with none of the supervision: one
-`open`, no heartbeat, no retry. A page that lost its socket stayed on screen looking alive (ADR 0044 §1), which
-is the same failure the hook exists to let hosts solve — our own host should not ship it either. So the default
-is `LiveWs`: a dead window the page declares, reconnection with backoff, all in the transport (and no probe:
-ADR 0044 §2). The hook is not
-wrapped in it, for the reason §3 gives.
+Through 2026-12-22 the default path was a Rust socket inside the boot (`LiveWs`): a dead window the page
+declares, reconnection with backoff, no probe (ADR 0044 §2). Revision: that socket was deleted together with
+`transport-ws` — the renderer has no socket. The default host's socket lives in `fluxen-host.js`'s
+`sessionTransport` (same dead window, same backoff, same 256-frame backlog, same `policy` object on
+`mountFluxen`), handed to the boot as the `transport` hook. ADR 0044's numbers moved with it.
 
 ## 4. What it costs
 
-- **One crossing per frame in hook mode.** Downlink: JS → wasm. Uplink: wasm → JS. The stock mode keeps zero, which
-  is why this is a hook and not a rewrite: the default path pays nothing for the option existing.
-- **A public contract.** `window.fluxenTransport` becomes documented API with a test, and the field is read in the
+- **One crossing per frame each way.** Downlink: JS → wasm. Uplink: wasm → JS. Every host uses the hook now:
+  there is no stock path, and that is the price of the renderer not owning a socket.
+- **A public contract.** `window.fluxenTransport` is documented API with a test, and the field is read in the
   boot, which is a place that used to be entirely ours.
-- **A second mode in the gates.** Every gate that mounts a page runs against both transports; the JS one can be a
-  tiny in-page loopback, so the cost is one harness, not a second suite.
+- **The gates run against real transports.** The default host's `sessionTransport` is the harness's transport;
+  a tiny in-page loopback covers the hook path.
 
 ## 5. What this is not
 
 - **Not "bring your own server".** The host still speaks this document's wire: the same action list down, the same
   `Outflow` up. The hook changes who carries the bytes, not what they mean.
 - **Not a retry/backoff framework.** See §3.
-- **Not a change for the hosts we already have.** Prism and reflux mount the stock boot with no hook: the code path
-  they exercise is byte-for-byte the one that exists today.
+- **A change for every host (2026-12-22).** Prism and reflux used to mount the stock boot with no hook; with the
+  built-in socket gone both supply one — reflux through its own socket transport, prism through its own session,
+  the default host through `fluxen-host.js`'s `sessionTransport`.
 - **Not the "core + own boot" row.** That row is a host that links `ui-core` and writes its own boot in Rust; this is
-  a host that keeps our boot and replaces only the transport. Two rows, one of them new — the table in
-  `external-integration` gains it rather than pretending one covers both.
+  a host that keeps our boot and supplies only the transport hook. Two rows — the table in `external-integration`
+  names both.

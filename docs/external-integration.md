@@ -20,16 +20,22 @@ Reuse — the core, no I/O, no browser assumptions:
 | — (repo `assets/modules/forcegraph`) | the 3-D graph Addon module (camera, layout, picking) — no framework, no DSL, no protocol |
 | — (repo `assets/`) | the sheets and the modules: static sources, not a crate. `ui-assets` only ever wrapped them for `manganis`, and that registry lost its reader when the dioxus backend went |
 
-Deliberately NOT in that list: `transport-ws` and the boot (`ui_leptos`). They are crates like everything
-else, but they are OUR host — supporting code the reference build ships, not a surface a consumer depends
-on. The criterion is one line: `crates/` holds what ships (core, tools, and our own host);
-`assets/` holds page assets and the sources of the JS/wasm modules a page loads; `examples/` holds
-runnable demonstrations of the wire. Core depends on neither the boot nor the transport.
+Deliberately NOT in that list: the boot (`ui_leptos`) with its JS host library (`fluxen-host.js`). They
+are crates and files like everything else, but they are OUR host — supporting code the reference build
+ships, not a surface a consumer depends on. The wire transport crate `transport-ws` has been retired:
+the boot carries no socket (ADR 0040 and ADR 0044, revised 2026-12-22); the browser-side transport is a
+host-supplied hook, and `fluxen-host.js` is one implementation of it. The criterion is one line:
+`crates/` holds what ships (core, tools, and our own host); `assets/` holds page assets and the sources
+of the JS/wasm modules a page loads; `examples/` holds runnable demonstrations of the wire. Core depends
+on neither the boot nor the transport.
 
 Supply:
 
-1. **A transport** — one impl of `transport::Transport`: bytes out, a stream of raw frames in. It
-   encodes nothing and interprets nothing; the crate's own header says so.
+1. **A transport** — in Rust one impl of `transport::Transport`; in the browser the JS hook
+   `{emit(bytes), subscribe(push)}` passed to `mount(element, { transport })` or installed as
+   `window.fluxenTransport`. Bytes out, a stream of raw frames in. It encodes nothing and interprets
+   nothing; the crate's own header says so. `fluxen-host.js`'s `mountFluxen` supplies a WebSocket
+   session as one such transport.
 2. **A boot** — where the page comes from, where the socket is, whether the page gets a JS uplink
    handle.
 3. **Frames** — the application's view operations, and a layout document if the application has a
@@ -76,10 +82,11 @@ directions pass through one seam: everything below is `ui-core` plus the transpo
 
 ### 3.1 Downstream: host → page → screen
 
-1. **Bytes.** `WsTransport::new(url, codec)` opens the socket, splits it into write and read halves,
-   and a read loop pushes every incoming message into an unbounded channel — `Text` as its UTF-8
-   bytes, `Bytes` as-is. `Transport::on()` exposes that channel as `Stream<Vec<u8>>`. Your
-   transport's job ends here: it encodes nothing and interprets nothing.
+1. **Bytes.** A host-supplied transport delivers them — the boot wraps the JS hook (`options.transport`
+   or `window.fluxenTransport`), or a host's own Rust boot feeds the same trait. A read loop pushes
+   every incoming frame into an unbounded channel — a string as its UTF-8 bytes, binary as-is.
+   `Transport::on()` exposes that channel as `Stream<Vec<u8>>`. Your transport's job ends here: it
+   encodes nothing and interprets nothing.
 2. **Bytes into a queue.** `Ctx::new` spawns a loop that pushes each frame's bytes onto
    `ctx.transport.frame` — a pending queue (`RwSignal<Vec<Vec<u8>>>`), not "the latest frame". The
    read loop can take several frames in one poll while the effect only runs at a microtask boundary,
@@ -156,11 +163,11 @@ appending does not remount the rows above it.
    and sends nothing. An `input`'s change reaches the loom on its own clock (`emit`: a 250 ms
    debounce by default, `{throttle: ms}` or `{debounce: 0}` otherwise — ADR 0032 §8), so a
    `submit: [change]` frame count is a rate the producer chose, not a keystroke count.
-2. **`Event` goes on the wire.** `ctx.send` → `Transport::emit(transport::Event)` →
-   `WsTransport::emit`, which builds `content::Outflow { dest, id?, data }`, encodes it with the
-   codec the page was built with (JSON → text frame, `acc` → binary frame) and sends. `send` is a
-   future: gloo's sink suspends while the socket is still connecting and wakes when it opens, so an
-   emit fired before `open` is not lost.
+2. **`Event` goes on the wire.** `ctx.send` → `Transport::emit(transport::Event)` → the host's transport
+   `emit(bytes)`, which builds `content::Outflow { dest, id?, data }`, encodes it with the codec the
+   page was built with (JSON → text frame, `acc` → binary frame) and sends. A host transport queues
+   emits made before its socket opens and flushes them in order on open (`fluxen-host.js` keeps a
+   256-frame backlog), so an emit fired before open is not lost.
 3. **`scope: local` never leaves the page.** A local write with a `path` changes one member of the
    value in that slot and leaves the rest alone (ADR 0031 §2); without a `path` the whole `Outflow` is
    stored in the slot named by `dest`. A local emit and an uplink frame therefore carry one shape
@@ -183,18 +190,21 @@ appending does not remount the rows above it.
 - **Nothing is stateful in the transport.** Reconnect and re-send the layout; the page is a
   projection of the frames it has received since it mounted.
 
-### The page's own transport
+### The transport is the host's
 
-`window.fluxenTransport = { emit(bytes), subscribe(push), close? }` — or the same object passed as
-`mount(element, { transport })` — install it before mount and it owns the whole link: the boot reads it once,
-moves only bytes (the codec stays in Rust and still comes from `mount(el, {codec})` / `?codec=`), and both
-directions go through it. Retry, backoff and resumption are then the host's business (ADR 0040 §3). Without it
-the default `LiveWs` runs: a dead window the page declares (silence that means the link is gone), a dead link
-declared after 10 s of silence and closed by the page itself, and reconnection from 500 ms doubling to a 10 s
-cap with jitter (ADR 0044). The policy travels with the mount call — `policy: {dead: 0}` keeps no window at all
-off, `{retry: false}` turns reconnection off, and both numbers plus the schedule can be written out; an unknown
-key rejects the mount rather than being a knob that does nothing. A hook that is present but missing `emit` or `subscribe` is a mount error — never a silent fallback to our own socket, which would
-leave the page's JS and its wasm each holding a socket that the other cannot see.
+The renderer has no socket of its own (ADR 0040, revised 2026-12-22). Every mount needs a transport hook:
+`window.fluxenTransport = { emit(bytes), subscribe(push) }` installed before mount, or the same object as
+`mount(element, { transport })`. The boot reads it once, moves only bytes (the codec stays in Rust and
+still comes from `mount(el, {codec})` / `?codec=`), and both directions go through it. A missing hook, or
+one without `emit`/`subscribe`, is a mount error — there is no built-in socket to fall back to. Retry,
+backoff and resumption are the host's business (ADR 0040 §3); `fluxen-host.js`'s `mountFluxen` is the
+ready-made JS session: it builds a `sessionTransport` WebSocket with a dead window the page declares
+(silence that means the link is gone, closed by the page itself after 10 s) and reconnection from 500 ms
+doubling to a 10 s cap with jitter (ADR 0044). Its policy travels in `mountFluxen`'s options — `policy:
+{dead: 0}` keeps no window at all off, `{retry: false}` turns reconnection off, and both numbers plus the
+schedule can be written out; an unknown key rejects the call rather than being a knob that does nothing.
+`mountFluxen` also supplies `host` / `path` / `query` and the session hooks `handshake` / `ping` / `open` /
+`close`; the renderer's own `mount` takes none of those.
 
 ### Uploads: `hooks.upload` and `fluxen-host.js`
 
@@ -211,11 +221,15 @@ disabled and warns; a missing configuration is an error at the call site, never 
 
 ## 4. The boot, and why it becomes its own crate
 
-`ui_leptos::mount(element, options)` is the only boot: the page names the element and passes `host` / `path` /
-`codec` / `token` as data (`?token=` and `?codec=` on the URL still apply where the call is silent), it opens
-`ws://<host><path>`, mounts the reactive root, and returns this instance's uplink handle (`{ send }`). A
-page that wants all the defaults and no script gets them by having `<div id="fluxen">` — our id, not the host's
-`#main` (ADR 0045). A page that calls `init` itself must pass the wasm's path
+`ui_leptos::mount(element, options)` is the renderer's boot: the page names the element and passes the
+renderer's own facts as data — `codec`, `config`, `hooks` (`create` / `slots` / `dests` / `upload`), and the
+`transport` hook (required; or `window.fluxenTransport` installed first) — mounts the reactive root, and
+returns this instance's uplink handle (`{ send }`). It owns no socket, no transport facts and no session
+hooks: `host` / `path` / `query` / `policy` and `open` / `close` / `handshake` / `ping` belong to the JS
+session layer, shipped in the release as `fluxen-host.js` (`mountFluxen(target, options)` builds a
+`sessionTransport` and passes it as `transport`). A page that wants the defaults and no script gets them by
+having `<div id="fluxen">` — our id, not the host's `#main` (ADR 0045) — and installing a transport
+(`window.fluxenTransport`) before the module loads. A page that calls `init` itself must pass the wasm's path
 (`init('/vendor/fluxen/ui_leptos-<hash>_bg.wasm')`): the hashed name is only known to the page trunk generates,
 and `init()` with no argument looks for `ui_leptos_bg.wasm`, which does not exist. That is a good boot for a
 **pinned loom** and a
@@ -223,9 +237,10 @@ bad fit for a host that re-wraps the core in its own binary.
 
 Decision (2026-10-29): split `ui_leptos` into
 
-- **`ui-core`** — `ctx` / `render` / `components` / `widgets`. No mounting, no `transport-ws`.
-- **`boot`** — `mount(element, options)`, the `#fluxen` default target, the WS transport wiring,
-  the uplink handle it returns.
+- **`ui-core`** — `ctx` / `render` / `components` / `widgets`. No mounting, no transport.
+- **`boot`** — `mount(element, options)`, the `#fluxen` default target, the uplink handle it returns. It
+  wires no socket: transport is the host's hook, and `fluxen-host.js`'s `sessionTransport` is the JS
+  implementation of it.
 
 `fluxen` then has something to be a facade about: it re-exports `ui-core` always, and `boot` behind
 a feature. The three consumption styles get names instead of folklore:
@@ -233,43 +248,45 @@ a feature. The three consumption styles get names instead of folklore:
 | style | who | reuses | supplies |
 |:--|:--|:--|:--|
 | core + own boot | nobody today (the road is there for a host that wraps the core in-process) | `ui-core`, `accrete`, `content` | its own transport, its own page entry |
-| boot + own frames | prism (Rust, serves the artifact), reflux (Python, pinned loom) | the loom built from the example boot (`mount(el, opts)`, WS, the uplink handle it returns) | the frames, over its own socket; prism also the static root and `/app.css` |
-| our boot + your transport | a host that needs a JS transport (ADR 0040) | the loom built from the example boot (`mount(el, opts)`, `Ctx`, `mount_to`, the uplink handle it returns) | only the transport: `window.fluxenTransport`'s `emit`/`subscribe`/`close?`, bytes in and out; the codec stays in Rust |
+| boot + own frames | prism (Rust, serves the artifact), reflux (Python, pinned loom) | the renderer boot plus a host session (`mount(el, opts)` + a transport hook; `fluxen-host.js` supplies the WebSocket session) | the frames and the host's transport; prism also the static root and `/app.css` |
+| boot + own transport | a host that needs its own transport (ADR 0040) | the renderer boot (`mount(el, opts)`, the uplink handle it returns) | only the transport hook: `{emit(bytes), subscribe(push)}` passed as `transport` or `window.fluxenTransport`, bytes in and out; the codec stays in Rust |
 
 The test for the two rows is who builds the socket, not who writes Rust: what prism writes in Rust is
 the **producer** (gateway, identity, turns). On the renderer's side it serves the artifact, exactly as
 reflux does — `crates/prism`'s only fluxen dependency is `content` (the wire vocabulary), with no
 `ui-core` and no boot of its own.
 
-### A third style: keep our boot, replace only the transport
+### The transport hook: the only way bytes move
 
 A host that needs POST + SSE, one socket shared with the rest of its page, auth headers, or its own retry and
 backoff does not have to write a Rust boot — and does not have to build a second `ui-core` wasm either (what that
 costs is ADR 0040 §2: it does not move the boot out of Rust, it only adds an ABI, a second codec home and a second
-artifact). Instead, one global hook:
+artifact). Every host supplies one transport hook, as a mount option or a global installed before mount:
 
 ```
 window.fluxenTransport = {
   emit(bytes)      { /* one uplink frame, already encoded */ },
   subscribe(push)  { /* take the sink; hand every downlink frame to push(bytes) */ },
-  close?()         { /* optional */ },
 }
 ```
 
-Five rules: **read once, before mount** (`Ctx::new` consumes the transport, so it cannot be swapped later);
-**bytes only** — the codec stays in Rust and still comes from `mount(el, {codec})` / `?codec=`; **present but
-malformed is a mount error**, never a silent fall back to our WebSocket (which would leave a page believing JS owns
-the socket while wasm opened its own); **retry belongs to the hook** — the framework never retries; and the same
-uplink handle comes back from `mount()` in both modes, so page code never learns which transport is running. The only
-cost is
-one extra JS↔wasm crossing per frame in hook mode, and nothing at all on the default path.
+`fluxen-host.js` with `mountFluxen` is one implementation: given `host` / `path` / `query` / `policy` it builds
+`sessionTransport` and passes it as `transport`; a host with its own socket writes the same object.
+
+Rules: **read once, before mount** (`Ctx::new` consumes the transport, so it cannot be swapped later);
+**bytes only** — the codec stays in Rust and still comes from `mount(el, {codec})` / `?codec=`; **missing or
+malformed is a mount error** — there is no built-in socket to fall back to; **retry belongs to the host
+transport** (ADR 0040 §3) — the renderer never retries; and `mount()` returns the same uplink handle whoever
+carries the bytes, so page code never learns which transport is running. Every frame crosses JS↔wasm once each
+way — there is no other path.
 
 ### What a page script sees
 
-One factory call, one object back. `mount(element, options)` resolves to this instance's uplink handle:
+One factory call, one object back. `mountFluxen(element, options)` (or the raw `mount`) resolves to this
+instance's uplink handle:
 
 ```js
-const ui = await mount(document.querySelector('#main'), {
+const ui = await mountFluxen(document.querySelector('#main'), {
   codec: 'json',
   path: '/ws',
   hooks: { open: (h) => h.send('hello', where()) },   // every socket open, reconnects included
@@ -280,10 +297,10 @@ ui.send('nav', where());                              // anywhere later, e.g. a 
 Three rules follow from that, and together they are the whole page-side contract:
 
 - **The handle belongs to the mount, never to the page.** `window.fluxen` does not exist. It did until v0.3.10, and because it was one page-wide slot, a page with two regions had the handle of whichever mount ran last — `hello` and `nav` then rode one arbitrary render channel. Now a page that mounts two regions holds two handles, each on its own socket.
-- **`open` is handed the same object**, once per socket open including every reconnect: `open: (ui) => ui.send('hello', where())` — an object, not a bare function. It can never be `null` on a live connection: the boot fills it the moment `Ctx` exists, which is before the view is mounted and long before a socket can open.
-- **The automatic entrance has no handle.** `<div id="fluxen">` still mounts with all defaults, but it hands its handle to nobody — a page that wants to send must call `mount` itself. That entrance exists for a static demo and for a host whose own boot is the caller.
+- **`open` is a session hook and is handed that same object**, once per socket open including every reconnect: `open: (ui) => ui.send('hello', where())` — an object, not a bare function. The host session layer receives it from `mount()` and calls `open` as soon as the socket is open; it can never be `null` there.
+- **The automatic entrance has no handle.** `<div id="fluxen">` still mounts with all defaults (and needs a transport installed), but it hands its handle to nobody — a page that wants to send must call `mount` itself. That entrance exists for a static demo and for a host whose own boot is the caller.
 
-Stable across all of this: the option object (`host` / `path` / `codec` / `query` / `config` / `policy` / `transport` / `hooks`), the transport hook's `{ emit(bytes), subscribe(push) }` shape and its read-once rule, the arguments of `hooks.slots` / `dests` / `create` / `close`, and the frame vocabulary itself.
+Stable across all of this: the renderer option object (`codec` / `config` / `transport` / `hooks` = `upload` / `slots` / `dests` / `create`), the host.js options (`host` / `path` / `query` / `codec` / `config` / `policy` / `upload` / `transport` / `hooks` including the session hooks `handshake`, `ping`, `open`, `close`), the transport hook's `{ emit(bytes), subscribe(push) }` shape and its read-once rule, and the frame vocabulary itself.
 
 One more thing a page script has to know, because it moved: page options arrive as `data-<member>` attributes on **the element that was mounted**, not on `<html>`, and the stylesheet reads `[data-*]`. A page that turns those attributes into CSS variables reads them from its own region:
 
@@ -297,11 +314,11 @@ root.style.setProperty(`--${member}`, value);
 The ordinary mixed deployment: a floating chat window in a corner wired to the conversation backend, a status strip in the nav bar wired to the monitoring one. The two regions share nothing — no state, no turn, no socket — and that is a mount option, not a gateway:
 
 ```js
-mount(document.getElementById('chat'), { host: 'talk.example:443', path: '/ui', codec: 'acc' });
-mount(document.getElementById('nav'),  { host: 'ops.example:443',  path: '/ui', codec: 'json' });
+mountFluxen(document.getElementById('chat'), { host: 'talk.example:443', path: '/ui', codec: 'acc' });
+mountFluxen(document.getElementById('nav'),  { host: 'ops.example:443',  path: '/ui', codec: 'json' });
 ```
 
-`host` / `path` / `codec` / `policy` are per-mount arguments and the boot builds one socket per call, so this is two WebSockets straight to two producers; nothing in the middle has to split them. Measured: two `mount` calls against two WS backends, each region drawing what its own backend sent, about 0.4 s after load.
+`host` / `path` / `codec` / `policy` are `mountFluxen` arguments and each call's `sessionTransport` opens its own socket, so this is two WebSockets straight to two producers; nothing in the middle has to split them. Measured: two calls against two WS backends, each region drawing what its own backend sent, about 0.4 s after load.
 
 The other shape is one backend driving several regions — then it is ONE instance with several slot names, and the isolation is the address model (a region is a name, not a socket): one ordering, one page turn, and every region on that page belongs to the same producer's picture. Which shape you want is decided by one question: do these regions belong to the same producer or not.
 

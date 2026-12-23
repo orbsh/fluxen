@@ -58,31 +58,33 @@ Fluxen 的组件只用 padding 撑开自己，不用 margin。布局词表里有
 
 ## 在页面里挂载
 
-渲染器是库，不是应用：页面点名一个元素，把设置当数据传进来（ADR 0045）。没有传输属性——唯一的一个是 `#fluxen` 上的 `data-codec`，由页面自己的脚本写——所以"我这两份配置谁赢"这个问题不存在。**地址也不是它的输入**（ADR 0046）：`?codec=` 由页面自己的四行脚本读出来交给它，token 是宿主塞进 `query` 的一个普通参数。渲染器只负责拼接与转义。
+渲染器是库，不是应用：页面点名一个元素，把设置当数据传进来（ADR 0045）。它自己不带 socket（ADR 0040）：transport 由宿主提供。发布包里的 `fluxen-host.js` 为常见情形包了一层——`mountFluxen(target, options)` 加载 wasm、掌管 WebSocket 会话（重连、死窗、可选的 `handshake`/`ping`/`open`/`close` 会话钩子）并提供上传适配器。自带 transport 的宿主从胶水层调裸的 `mount(element, options)` 并传入 `transport` 对象（或挂载前安装 `window.fluxenTransport`）。没有传输属性——唯一的一个是 `#fluxen` 上的 `data-codec`，由页面自己的脚本写——所以"我这两份配置谁赢"这个问题不存在。**地址也不是它的输入**（ADR 0046）：`?codec=` 由页面自己的四行脚本读出来交给它，token 是宿主塞进 `query` 的一个普通参数。
 
 ```html
 <div id="app"></div>
 <script type="module">
-  import init, { mount } from '/vendor/fluxen/ui_leptos-<hash>.js';
-  await init({ module_or_path: '/vendor/fluxen/ui_leptos-<hash>_bg.wasm' });
-  await mount(document.querySelector('#app'), { codec: 'json', path: '/ws' });
+  import { mountFluxen } from '/vendor/fluxen/fluxen-host.js';
+  await mountFluxen(document.querySelector('#app'), { codec: 'json', path: '/ws' });
 </script>
 ```
 
-每个字段都可省：
+`mountFluxen(target, options)`（fluxen-host.js）的字段都可省：
 
 - `host` —— socket 去哪；不写即文档自身的 host。
 - `path` —— socket 路径（缺省 `/channel`），必须以 `/` 开头。
 - `codec` —— 这个页面**发出去**的编码：`acc`（缺省）或 `json`。收到的帧按首字节逐帧识别，所以网关可以自由混用。
-- `hooks` —— 四个口子：连接开/关（`open`/`close`）、整页重铺（`create`）、槽观察（`slots`）、上行改写（`dests`）。全部语义（何时触发、合并、异常隔离）见 ADR 0047。
 - `query` —— 额外拼进 socket 地址的参数（`Record<string, string>`），保序、逐项转义；键名的含义是宿主的，不是渲染器的。**token 就在这里**：它是一个普通查询参数，不再是一个特殊设置。
 - `config` —— 本页选项所在的槽（缺省 `__CONFIG__`）；空串表示本页没有选项槽（ADR 0038）。
-- `policy` —— socket 自己的那几个数：`{dead, retry: {base, max, jitter}}`（ADR 0044 §2）。`dead` 是"入向静默多久算断"（缺省或 `0` = 不设窗：按需推送的页面在没变化时本来就静默）；`retry: false` 表示只连一次，之后是终态 `closed`，不假装在重连。框架从不问"你还在吗"——那会是一条用生产端词汇写的事件。
-- `transport` —— 页面自带 socket 时传入的活钩子 `{emit(bytes), subscribe(push)}`（ADR 0040）。与 `window.fluxenTransport` 同形，但按值传：活对象不是数据。
+- `policy` —— socket 自己的那几个数：`{dead, retry: {base, max, jitter}}`（ADR 0044 §2）。`dead` 是"入向静默多久算断"（缺省或 `0` = 不设窗）；`retry: false` 表示只连一次，之后是终态 `closed`。会话层从不问"你还在吗"——那会是一条用生产端词汇写的事件。
+- `hooks` —— 会话钩子 `open(handle)` / `close()` / `handshake({fluxenVersion})` / `ping({fluxenVersion})`（由 JS 会话层在每次 socket 打开时调用，重连也算），以及渲染器自己的钩子（`create`、`slots`、`dests`、`upload`，ADR 0047/0074）。
+- `upload` —— 上传适配器（`multipart`/`raw`/`presigned`/`route`，ADR 0074）；把同一件事写成函数就是 `hooks.upload`（两者只能择一）。
+- `transport` —— 自带 transport `{emit(bytes), subscribe(push)}`，不走内置会话（ADR 0040）。
 
-`<div id="fluxen">` 的意思是"用缺省挂我"，有它在时，加载模块就是全部集成——`init` 会走这条路。它是我们的 id，不是页面的地标：宿主的 `#main` 什么都不挂，所以"这页有渲染器"和"这页配置了渲染器"不会重叠，也就不需要撤销开关来仲裁。
+wasm 胶水层裸的 `mount(element, options)` 只收渲染器自己的事实：`codec`、`config`、`hooks`（`upload`、`slots`、`dests`、`create`）和 `transport`——后者**必填**（或预先安装 `window.fluxenTransport`）。传输事实（`host`/`path`/`query`/`policy`）与会话钩子（`open`/`close`/`handshake`/`ping`）在那里会被拒：它们属于 JS 会话层。
 
-值给了但不可用是拒绝，不是降级：未知键、既不是 `json` 也不是 `acc` 的 codec、不以 `/` 开头的 `path`、`dead` 写成 0 以外的无意义值。`mount` 抛出原因；在 `#fluxen` 那条路上，同一句话还会写进元素——空白页面加一行 devtools 日志，正是把配置错误读成渲染 bug 的方式。
+`<div id="fluxen">` 的意思是"用缺省挂我"：加载模块会走这条路，而它现在也需要装上 transport（`window.fluxenTransport`），因为渲染器自己不再带 socket。它是我们的 id，不是页面的地标：宿主的 `#main` 什么都不挂，所以"这页有渲染器"和"这页配置了渲染器"不会重叠，也就不需要撤销开关来仲裁。
+
+值给了但不可用是拒绝，不是降级：未知键、形状不对或缺失的 transport、既不是 `json` 也不是 `acc` 的 codec（`mountFluxen` 检查，`mount` 也拒）、不以 `/` 开头的 `path`、数值说不通的 policy。`mount` 抛出原因；在 `#fluxen` 那条路上，同一句话还会写进元素——空白页面加一行 devtools 日志，正是把配置错误读成渲染 bug 的方式。
 
 上行走 `mount()` 返回的句柄——`handle.send(event, data)`——或者由宿主自己的 runtime 驱动：reflux 用它的客户端 runtime 驱动渲染器，从不碰这个句柄。
 
@@ -129,7 +131,7 @@ loom 可以嵌在 loom 里：内层按自己的时机打包（比如自动补全
 
 启动后的端点（默认端口 3002）：
 
-- `GET /channel` —— UI 渲染端连接此处（Fluxen 的 `WsTransport` 路径）；下行缺省 `acc` 二进制，`?codec=json` 固定文本（渲染端两种都自适应）
+- `GET /channel` —— UI 渲染端连接此处（宿主会话的 socket 路径，例如 `fluxen-host.js` 的 `sessionTransport`）；下行缺省 `acc` 二进制，`?codec=json` 固定文本（渲染端两种都自适应）
 - `GET /cli` —— 程序化 peer（console、curl-ws、你自己的工具）；缺省 JSON 文本，`?codec=acc` 固定二进制；未知 codec 返回 400
 - `POST /send` —— 请求体为 YAML（或 JSON）；解析成动作列表后逐 peer 按各自 codec 广播
 - 其余路径 —— UI 本体：启动时若 trunk 端口（默认 8281）可达则反向代理过去，
@@ -209,8 +211,10 @@ python3 scripts/ui_dist.py --no-build # 装配已有的 crates/ui_leptos/dist
 - `SHA256SUMS`，以及 `fluxen-ui-<tag>.tar.gz`（同样六件 + manifest）
 
 按 tag 取用（例如 `https://github.com/orbsh/fluxen/releases/download/v0.3.3/manifest.json`），把六件
-拷进你的静态根，`/` 就是一个能用的页面：入口文档把 fluxen 挂到 `<div id="fluxen">`，用它的默认值
-（`path: /channel`，`codec` 取地址上的 `?codec=`、缺省 `acc`），宿主什么都不用配。
+拷进静态根，`/` 就是入口文档：它把 fluxen 挂到 `<div id="fluxen">` 上，用缺省（`codec: acc`）。自 fluxen
+v0.7.13 起渲染器不带 socket，所以那张默认页需要在模块加载前装上宿主 transport（`window.fluxenTransport`，
+例如来自 `fluxen-host.js`）；要自己配置的宿主用 `fluxen-host.js` 的 `mountFluxen(el, {codec, path})` 或自己
+的 `transport` + `mount` 换掉那页。
 
 `index.html` 是**默认值**，不是唯一入口。boot 属于宿主（ADR 0045）：要自己配置的宿主用自己那页替换它
 （reflux 那页是 `#main` 加一句 `mount(el, {codec, path})`）。保留这份自带的页面时有两件事要知道：它的
@@ -224,21 +228,21 @@ python3 scripts/ui_dist.py --no-build # 装配已有的 crates/ui_leptos/dist
 ### 宿主接管那五个口子
 
 ```js
-await mount(document.querySelector('#app'), {
+await mountFluxen(document.querySelector('#app'), {
   codec: 'json',
+  path: '/ws',
   query: { token },                       // 会话就是查询参数，不是特殊设置（ADR 0046）
   hooks: {
-    // 每次 socket 打开（含重连）。句柄就是 mount() 返回的那一只，也是页面发第一条的地方。
+    // 会话钩子（host.js 会话层）：每次 socket 打开（含重连）调用。
+    // 句柄就是这次挂载返回的上行句柄，也是页面发第一条的地方。
     open: (ui) => ui.send('identify', { token }),
     close: () => {},
-    // 整页被替换（create）：手上的 DOM 引用过期了。
+    // 渲染器钩子（wasm mount）：create 在根被替换时触发；slots 报告槽值；dests 改写上行。
     create: (root) => {},
-    // 槽的值：一次渲染 pass 里同名只报最新一次。
     slots: { 'ui:token': (token) => localStorage.setItem('token', token) },
-    // 上行：编码前同步改载荷；返回 null 表示不改，抛错则丢弃该帧。凭证不需要在这里——它是连接级事实。
     dests: { '*': (dest, data) => ({ ...data, trace: myTrace() }) },
   },
 });
 ```
 
-全部语义见 [ADR 0047](docs/decisions/0047-one-table-four-seams.md)。
+另外两个会话钩子是 `handshake({fluxenVersion})` 与 `ping({fluxenVersion})`；渲染器自己的钩子是 `create`、`slots`、`dests` 与 `upload`。全部语义见 [ADR 0044](docs/decisions/0044-a-socket-that-says-it-is-alive.md)、[ADR 0047](docs/decisions/0047-one-table-four-seams.md) 与 [ADR 0074](docs/decisions/0074-an-upload-field-and-its-host-hook.md)。

@@ -1,6 +1,8 @@
 # 0047 — One table of hooks, four seams
 
-Status: **Accepted** (implemented; the unit tests are still owed).
+Status: **Accepted** (implemented; the unit tests are still owed). Revised 2026-12-22: `open` / `close` are
+the host session layer's hooks (`fluxen-host.js` `sessionTransport`), not the renderer's; the renderer's
+mount hooks are `create` / `slots` / `dests` (plus `upload`, ADR 0074).
 
 ## Problem
 
@@ -14,17 +16,22 @@ downlink observation, or the host has to remember two sets of addresses.
 ## Decision
 
 ```js
-await mount(el, {
+await mountFluxen(el, {
   codec, path, query,
   hooks: {
-    open:   (send) => send("identify", { token }),        // every socket open (reconnects included)
-    close:  () => {},
-    create: (root) => {},                                  // the root was replaced: a full repave
-    slots:  { "ui:token": (value) => {}, "*": (value) => {} },
-    dests:  { "*": (dest, data) => data },
+    open:   (send) => send("identify", { token }),        // session hook: every socket open (reconnects included)
+    close:  () => {},                                      // session hook: socket closed
+    create: (root) => {},                                  // renderer hook: the root was replaced: a full repave
+    slots:  { "ui:token": (value) => {}, "*": (value) => {} },   // renderer hook
+    dests:  { "*": (dest, data) => data },                 // renderer hook
   },
 });
 ```
+
+Since 2026-12-22 `open` / `close` are called by the host session layer (`fluxen-host.js`'s
+`sessionTransport`), which owns the socket; the renderer's `mount` takes `create`, `slots`, `dests` (and
+`upload`, ADR 0074). The two tables are one object on a page with `mountFluxen`, so the seams read as one
+table from the host's side.
 
 ### The criterion: by action, not by "is there a slot field"
 
@@ -47,15 +54,16 @@ write** (`remove` included, with an empty value).
   runs once at the end of each batch in the Effect that consumes frames. That needs no scheduler
   (`spawn_local` is unavailable in this crate: it compiles for the server too) and keeps a host
   callback out of the write that triggered it.
-- **`create` is reported where the layout is replaced**, `open`/`close` by `LiveWs::on_lifecycle`:
-  `open` after the outbox flush (so the host's first sentence is this connection's first frame),
-  `close` after unsent frames are dropped.
+- **`create` is reported where the layout is replaced** (renderer); `open` / `close` by the host session's
+  `sessionTransport` (`fluxen-host.js`): `open` after the outbox flush (so the host's first sentence is this
+  connection's first frame), `close` after unsent frames are dropped.
 
 ### Five semantics
 
 1. **`open` runs on every connection** (the first and every reconnect). Frames the transport
-   `emit`s before open are queued and flushed in order at open (`transport-ws/src/live.rs:20`,
-   `:117`), so the first sentence said in `open` is not lost and sits ahead of every queued uplink.
+   `emit`s before open are queued and flushed in order at open (`fluxen-host.js`'s `sessionTransport`,
+   backlog up to 256 frames), so the first sentence said in `open` is not lost and sits ahead of every
+   queued uplink.
 2. **At `close`, unsent frames are dropped and logged**, never carried to the next session — a
    "clicked a button" action from the previous session resent into the new one is a duplicate
    submission nobody claims.
