@@ -24,7 +24,7 @@ Its companion is `islands.md`: islands answer *who owns which region*, this note
 
 ## Viewport, in three layers
 
-- **Presentation only** — stack vs side by side, what to deemphasise — belongs to CSS in the shell. `custom.css` already carries `@media (max-width: 1000px)` and `(max-width: 720px)`, and `.hide` sits in the custom layer so it beats `.f`. No wire involved.
+- **Presentation only** — stack vs side by side, what to deemphasise — belongs to CSS in the shell. `core.css` already carries the `@media (max-width: 1000px)` and `(max-width: 720px)` rules for the example pages, and `.hide` sits in the `utilities` layer so it beats `.flex`. No wire involved.
 - **Which block is shown** — discrete, structural — belongs to a `tiles` step slot. The client flips it in-page (`sink {scope: local}` + an emit); the far side can pre-set a cursor with `set`, which the page's own choice then outranks (ADR 0031 §1). Viewport is only an input to that decision, and the client is the one holding it.
 - **The server must know in order to build a different tree** — a page that does not exist on this device, data trimmed per device — is the only case that needs an uplink. It does not exist today; it would be one host event sent on a threshold crossing, never a frame per resize.
 

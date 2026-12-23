@@ -1,19 +1,20 @@
-@layer semantic, reset, components, utilities, custom;
+@layer semantic, reset, components, utilities;
 
-/* Layer order must be declared before the imports: order is decided by **first appearance**, so an
-   import written first makes `custom` the first (weakest) layer, and every declaration in custom.css
-   sharing a property with components/utilities is overridden (the root cause of `.hide` losing to `.flex`, see docs/PLAN.md §19). Four layers, weakest to strongest:
+/* Layer order is declared before anything else: order is decided by **first appearance**. Four layers,
+   weakest to strongest:
 
      semantic   theme (colour roles), typography (type, whitespace) and decoration (edge, shadow, blur): base values, then derived
      reset      normalises elements (html/body/forms/typography)
      components structural nouns (.flex/.grid/.box/.text/.tiles…)
      utilities  sizing (gap- / pad- / text-), tone (.accent/.tone-clear…), state (.is-)
-     custom     the page's own classes (custom.css, and prism's shell.yaml side)
 
-   A higher layer always beats a lower one, regardless of selector specificity — so utilities need no `!important`, and no
-   piling up of class names (`.sm.f.gap`) to win. */
+   A higher layer always beats a lower one, regardless of selector specificity — so utilities need no
+   `!important`, and no piling up of class names (`.sm.f.gap`) to win.
 
-@import url("custom.css") layer(custom);
+   A page's own stylesheet loads AFTER this file and writes into the same layers (a host's sheet, or
+   this repo's overlay.css): within one layer the later declaration wins, so an override is the same
+   selector in the same layer — no `!important`. A layer name introduced after these four (e.g.
+   `@layer reflux { … }`) sorts after `utilities`, stronger than all of them. */
 
 /* ---- Types: only a registered property fails loudly -------------------------
    A custom property nobody registered has the universal syntax `*`: `--depth: hgih` inherits as a
@@ -814,6 +815,78 @@
         }
     }
 
+    /* The colour field's sliders (ADR 0052). What each bar paints lives HERE, once: a row carries
+       three numbers (`--l`, `--c`, `--h`) and its `data-term`, and the rule turns that into a
+       gradient. The chart module's copy of this panel is plain JS with no renderer behind it — it
+       draws the same rows (`.color-row`, `data-term`) and sets the same three numbers, so the two
+       panels cannot drift apart in what they show.
+
+       The thumb is a DOT INSIDE the bar, not a handle across it: the bar's colour is the
+       information, and a tall thumb covers the position it is reporting. */
+    .color-row[data-term="L"] input[type="range"] {
+        --bar: linear-gradient(to right, oklch(0 0 0), oklch(1 0 0));
+    }
+
+    /* Chroma at the lightness and hue the field currently holds: moving this bar can only take colour in or out. */
+    .color-row[data-term="C"] input[type="range"] {
+        --bar: linear-gradient(to right, oklch(var(--l, 0.7) 0 var(--h, 0)),
+            oklch(var(--l, 0.7) 0.4 var(--h, 0)));
+    }
+
+    /* The wheel, at one stop every 30°: a ramp whose ends are two hues interpolates between those two in oklab
+       and misses everything on the other side. Lightness is held at 0.7 so the spectrum stays readable. */
+    .color-row[data-term="H"] input[type="range"] {
+        --bar: linear-gradient(to right, oklch(0.7 0.15 0), oklch(0.7 0.15 30), oklch(0.7 0.15 60), oklch(0.7 0.15 90), oklch(0.7 0.15 120), oklch(0.7 0.15 150), oklch(0.7 0.15 180), oklch(0.7 0.15 210), oklch(0.7 0.15 240), oklch(0.7 0.15 270), oklch(0.7 0.15 300), oklch(0.7 0.15 330), oklch(0.7 0.15 360));
+    }
+
+    .color-row input[type="range"] {
+        appearance: none;
+        -webkit-appearance: none;
+        height: 14px;
+        background: transparent;
+        cursor: pointer;
+    }
+
+    .color-row input[type="range"]::-webkit-slider-runnable-track {
+        height: 14px;
+        border-radius: 7px;
+        background: var(--bar, var(--secondary));
+        box-shadow: inset 0 0 0 1px var(--border-color);
+    }
+
+    .color-row input[type="range"]::-webkit-slider-thumb {
+        appearance: none;
+        -webkit-appearance: none;
+        width: 10px;
+        height: 10px;
+        margin-top: 2px;
+        border: none;
+        border-radius: 50%;
+        background: var(--fg);
+        box-shadow: 0 0 0 2px var(--bg);
+    }
+
+    .color-row input[type="range"]::-moz-range-track {
+        height: 14px;
+        border-radius: 7px;
+        background: var(--bar, var(--secondary));
+        box-shadow: inset 0 0 0 1px var(--border-color);
+    }
+
+    .color-row input[type="range"]::-moz-range-thumb {
+        width: 10px;
+        height: 10px;
+        border: none;
+        border-radius: 50%;
+        background: var(--fg);
+        box-shadow: 0 0 0 2px var(--bg);
+    }
+
+    .color-row input[type="range"]:focus-visible {
+        outline: 2px solid var(--fg);
+        outline-offset: 2px;
+    }
+
     /* A number field's two buttons (ADR 0050): the browser's own spinner is a few pixels tall and
        only found by hovering the exact corner, so "one more" gets a surface a finger can hit. The
        order follows the number line — minus, then plus — and no field mirrors it: an `input` is a
@@ -1388,8 +1461,8 @@
     }
 
     /* A drag target (ADR 0034): the target is the box itself, and the style grows on the box too — the inner
-       `dock` panel is gone, so `--rail`'s thin-strip geometry moved along to custom.css (that is a page
-       decision, not the renderer's). Only three states remain here: at rest one dashed line says "this can take a drop", while a drag is in
+       `dock` panel is gone, so `--rail`'s thin-strip geometry moved along to the page classes at the
+       end of this sheet (that is a page decision, not the renderer's). Only three states remain here: at rest one dashed line says "this can take a drop", while a drag is in
        flight every target lights up saying "this is where it can go", and hovering over one says "drop it here". No geometry moves at all:
        during a drag the content under the cursor must not move. */
     .drop {
@@ -1410,6 +1483,11 @@
 }
 
 @layer utilities {
+    /* ---- Visibility: the one hiding utility ---- */
+    .hide {
+        display: none;
+    }
+
     /* ---- The six flex knobs: a class IS the property and the value ------
        `ac` / `ai` / `as` / `jc` / `ji` / `js` (align- and justify-, across content / items / self), then the CSS
        value's own word: `jc-between`, `ac-stretch`, `as-baseline`. One compression is allowed and it is the only
@@ -2357,8 +2435,7 @@
 
    `utilities`, not `components`: both rules press on the content (`.layer > *` changes a
    child's position and stacking), so as a `components` rule they would lose and be dead
-   code. It is core semantics, which is also why it is not in `custom.css` — that layer is
-   the page's own. */
+   code. It is core semantics, which is why it is not left to a page's own sheet. */
 @layer utilities {
     .layer {
         &::before {
@@ -2384,8 +2461,8 @@
 /* ---- The sketch skin (ADR 0038 §3-4) ----------------------------------------------
    The producer sets the `skin` option when it builds a page; the option is mirrored onto
    `[data-<member>]` of the instance's root element (ADR 0062 §5: a page may hold several regions). A skin is core state (it lives with the `.is-*` family in
-   `utilities`), so it belongs on the core side: `custom.css` is the page's own layer,
-   there to override the look, not where the core grows things.
+   `utilities`), so it belongs on the core side: a page's own sheet is there to override the
+   look, not where the core grows things.
 
    Two jobs only — the radius goes to 0 (the drawing owns the shape), and the painted edge
    is dropped once the drawing is in place (`data-rough` is the layer's mark; the space
@@ -2740,6 +2817,111 @@
         .notch {
             min-width: 2rem;
             min-height: 2rem;
+        }
+    }
+}
+
+/* ---- Page classes: the geometry the examples name by class ---------------------------
+   These are the class names carried by the example frames (examples/yaml/*) and the walkthrough
+   (examples/walkthrough.py): a named class owns the box instead of inline style (ADR 0071). They
+   live in `utilities` so they beat the component defaults (`.flex`, `.popup`) without a higher
+   specificity. */
+@layer utilities {
+    .--body {
+        margin: 0 4px;
+    }
+
+    .--header {
+        color: oklch(from var(--primary) calc(l - 0.2) c h);
+    }
+
+    .--leftside {
+        background-color: oklch(from var(--secondary) calc(l + 0.05) c h);
+
+        & * {
+            background-color: transparent;
+        }
+    }
+
+    .--cart {
+        border-radius: 2rem;
+    }
+
+    /* Addon example sizes: a named class owns the box, never inline style (ADR 0071). */
+    .stage-fill { width: 100%; height: 100%; }
+    .addon-model { width: 300px; height: 260px; }
+    .addon-splat { width: 600px; height: 400px; }
+    .addon-editor { width: 100%; height: 320px; }
+    .addon-editor-short { width: 100%; height: 240px; }
+    .addon-graph { width: 100%; height: 460px; }
+
+    /* Walkthrough sizes (examples/walkthrough.py) */
+    .walkthrough-splat { width: 720px; height: 460px; }
+    .walkthrough-model { width: 640px; height: 420px; }
+    .walkthrough-editor { width: 100%; height: 280px; }
+
+    /* Graph left, stream right: the relation graph lives on the left and the message stream on the right. When the width runs short the left side shrinks first —
+       the stream column carries a 620px basis and does not shrink, so the graph column absorbs all the compression;
+       below 800px the graph is pressed down to 240px and stops shrinking, and only a narrower viewport lets the stream narrow itself. */
+    .stage-graph {
+        flex: 1 1 40%;
+        min-width: 0;
+        /* The corner switch is a float over the graph (ADR 0030): the graph's edge is space nothing else
+           uses, and the panel's own geometry is relative to this box. */
+        position: relative;
+    }
+
+    /* Pinned to the graph's bottom-right corner: the graph's edges are space nothing else uses, and the
+       bottom is the one corner the component's own buttons leave alone. `position: absolute` has to be
+       said from this layer: `.popup` is `position: relative` in `components`. */
+    .stage-corner {
+        position: absolute;
+        right: 0.5rem;
+        bottom: 0.5rem;
+        z-index: 20;
+    }
+
+    /* The card opens up and to the left, staying inside the graph: the default anchor area puts
+       `.body` below the trigger and left-aligned, which from this corner would leave the box.
+       Geometry is anchor positioning, so a page re-points the area (utilities beats components). */
+    .stage-corner > .body {
+        position-area: top span-left;
+    }
+
+    .stage-stream {
+        flex: 1 0 620px;
+        min-width: 0;
+    }
+
+    /* The drop target hugging the right edge (ADR 0034): the target is the box itself (there is no inner
+       panel any more), so the "a thin strip at rest, expands while a drag is in flight" geometry grows on the box too.
+       Absolutely positioned at the right edge: a width change pushes no neighbour around (the content
+       under the cursor must not move during a drag), and `right: 0` lets it grow leftwards — in the flow it would grow straight off screen. */
+    .--rail {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 0.75rem;
+        z-index: 10;
+        background-color: var(--bg);
+        transition: width 0.16s ease-out;
+    }
+
+    .--rail.drop-armed {
+        width: 14rem;
+        z-index: 30;
+    }
+
+    @media (max-width: 1000px) {
+        .stage-graph {
+            flex: 0 0 240px;
+        }
+    }
+
+    @media (max-width: 720px) {
+        .stage-stream {
+            flex-shrink: 1;
         }
     }
 }

@@ -5,7 +5,7 @@
 # The sources that live in the repo's own `assets/`, linked in here: a served
 # path, not a second copy.
 !core.css
-!custom.css
+!overlay.css
 !loading.js
 # mermaid.min.js is NOT here: the Dockerfile fetches
 # mermaid@11.6.0/dist/mermaid.min.js from unpkg and checks the sha256. Locally, run

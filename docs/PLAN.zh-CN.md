@@ -198,3 +198,10 @@
 - [x] Enter 什么也不做：console 把 CBOR 上行丢了 — 2026-09-30 修
 - [x] 输入框回车即清空（dioxus 移植遗留）— 2026-09
 - [x] 槽的键永远不离开表：一次会话的导航次数就是条目数 — 2026-12-08 加 `drop`（ADR 0058），SDK 翻页时丢弃它那一版创建的列表槽；三张表如今各有自己的生产者（`list` 行槽、`data` 绑定/区域/`set` 槽、`vals` 的 `scope: local` 名字）
+
+## custom.css 退场，默认样式并入 core.css，新增 overlay.css — 2026-12-23
+
+- [x] 删除 `assets/custom.css`（及其符号链接）：默认样式只剩 `core.css` 一张表。`custom` 层与 `@import url("custom.css") layer(custom)` 一并去掉——层序为 `semantic, reset, components, utilities`；页面自己的样式表在 `core.css` 之后加载、写进同一层（同层后出现者胜）。
+- [x] 有用的规则并入 `core.css`：颜色面板的滑块条（`.color-row`、`--bar` 渐变）进 `@layer components`；`.hide { display: none }` 进 `@layer utilities`；示例/页面类（`--body`、`--header`、`--leftside`、`--cart`、`stage-fill`、`stage-graph`、`stage-corner`、`stage-stream`、`addon-*`、`walkthrough-*`、`--rail` 及其媒体查询）进文件末尾的 `@layer utilities` 页面类块。作为过时/未用删掉：`#main`（不是 fluxen 的元素）、`--tooltip`（无引用）、`.markdown img { max-width: var(--img-max-width) }`（变量从未定义）。
+- [x] 新增 `assets/overlay.css`（`crates/ui_leptos/index.html` 在 `core.css` 之后链接它，`crates/ui_leptos/assets/` 下有符号链接）：逐节镜像 `core.css` 的空骨架，是本仓自己用来集中调整、再并回 `core.css` 的覆盖层；`scripts/ui_dist.py` 以它替换 `custom.css` 进发布包（`CSS = ("assets/core.css", "assets/overlay.css")`），README 文件清单与 Trunk.toml 代理同步。
+- [x] 测试/文档：`crates/ui_core/tests/tokens.rs` 去掉 `custom.css` 那张表的检查，框架表的颜色字面量检查包一层 `without_the_bars`（滑块条是声明的例外）；`color.rs`、`panel.rs`、`g2chart/index.js`、`walkthrough.py`、`00.main.yaml` 的注释与文档（why-not-tailwind、why-not-json-render、emergent-ui、ADR 0038、ADR 0071——双语）改指 `core.css`；`cargo test --workspace` 通过。

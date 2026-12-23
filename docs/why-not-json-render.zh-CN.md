@@ -95,7 +95,7 @@ fluxen 的渲染器是自带的 wasm（release 3.25 MB，dev 12.7 MB，`crates/u
 - **终端只有一个实现。** 今天能画的是浏览器 DOM 一个终端（§4 的 wasm 与样式表）。这是**现在只有一个实现**，不是接缝只允许一个：`accrete` / `content` / `transport` 都不知道框架与 DOM（`crates/stage` 就是同一批 crate 上的原生二进制），ADR 0002 的关门条件是「渲染模型仍在零编译期结构里、且不要求 DSL 携带运行时句柄」——第二个终端满足它就能过审。`docs/ideas/gpui-host.md` 记着那条路的价钱：`ui_core` 不复用（`components/` 与 `widgets/` 是 leptos + `web_sys`，`ctx.rs` 的四张表按 `RwSignal` / `Owner` 构造），五个挂载型词汇（`addon` / `g2chart` / `editor` / `diagram` / `forcegraph`）在原生侧各要一份实现，样式通道（`variant` → class → 样式表）消失。json-render 的多目标是一份目录出多个终端；fluxen 的第二终端要先写一个 `ui_gpui`，两者不是同一件事。
 - **没有客户端表达式。** `$computed` / `$template` / `$cond` 这类在渲染端求值的能力 fluxen 没有：值怎么算属于生产者，渲染器只画它收到的。这是刻意的（一个求值器就是第二套语言），但确实少了一种便利。
 - **生产者要讲一门协议。** 八个动作、三张表、两种通道形状，这是一份 SDK 的工作量（reflux 就是那份 SDK）。json-render 的生产者只需输出 JSON。
-- **嵌进一棵既有应用要认它的边界。** 它可以嵌：入口就是工厂 `mount(element, options)`（ADR 0045），参数交代宿主、路径、编码、额外 query、选项槽、socket 策略、以及一个现成的 `transport`；混合部署就是一页多实例，一块区域一条通道（§5）。样式表（`core.css` / `custom.css`）与 class 令牌仍由宿主页面引入，渲染器不自己注入。
+- **嵌进一棵既有应用要认它的边界。** 它可以嵌：入口就是工厂 `mount(element, options)`（ADR 0045），参数交代宿主、路径、编码、额外 query、选项槽、socket 策略、以及一个现成的 `transport`；混合部署就是一页多实例，一块区域一条通道（§5）。样式表（`core.css`，加页面自己在它之后加载的覆盖层）与 class 令牌仍由宿主页面引入，渲染器不自己注入。
 - **产物归宿主伺服。** 3.25 MB 的 wasm 加一份随版本走的样式表由宿主发布；json-render 是一个 npm 依赖，宿主的打包器本来就在做这件事。
 
 ## 被否决的替代

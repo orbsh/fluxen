@@ -187,7 +187,7 @@ fn row_view(
     div()
         .class("color-row flex row")
         .attr("data-term", name)
-        // The bar each slider paints is one rule in `custom.css` (`.color-row[data-term=…]`), so the chart
+        // The bar each slider paints is one rule in `core.css` (`.color-row[data-term=…]`), so the chart
         // module's copy of this panel — plain JS, no renderer involved — gets the same bars by carrying the
         // same class and the same three numbers.
         .style(move || {

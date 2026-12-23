@@ -466,10 +466,10 @@ fn anchor_shown_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> Any
 /// the next write is necessarily a new value, and the same-value short circuit cannot wrongly block a reopen. So dismiss needs a slot binding: a layer with an inline
 /// default has no slot to clear and only warns.
 ///
-/// The geometry must be inline, two measured lessons: (1) the ordering defect of the custom layer loses to the
+/// The geometry must be inline, two measured lessons: (1) the ordering defect of a page layer loses to the
 /// element layer until core.css's layer order declaration is put back (PLAN §19), while inline has no cascade ambiguity at all, the same as ADR 0012's inline display; (2) on this machine's
 /// headless chromium the height of `position: fixed` + `inset: 0` does not fill (a clean div measured 20px),
-/// so `height` must be given explicitly. The mask (blur/tint) comes from `.layer::before` in custom.css.
+/// so `height` must be given explicitly. The mask (blur/tint) comes from `.layer::before` in core.css.
 /// The host is a top-layer popover: the page behind is covered whatever stacking context the
 /// panel's ancestors create (a modal declared inside a list row must still cover the page).
 fn overlay_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView {

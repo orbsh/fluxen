@@ -62,9 +62,9 @@ Here `color-scheme: light dark` and `light-dark()` make each token a pair at the
 
 ## 6. Layer order ends the specificity war
 
-Five layers, declared before the imports because order is decided by first appearance: `semantic` < `reset` < `components` < `utilities` < `custom`. A higher layer beats a lower one regardless of selector weight, so a utility needs no `!important` and no pile-up of classes to win.
+Four layers, declared before anything else because order is decided by first appearance: `semantic` < `reset` < `components` < `utilities`. A higher layer beats a lower one regardless of selector weight, so a utility needs no `!important` and no pile-up of classes to win.
 
-Components are wrapped in `:where()`, so their specificity starts at zero. A host's `custom.css` overrides a component with a plain selector; it does not have to out-specify it.
+Components are wrapped in `:where()`, so their specificity starts at zero. A page's own stylesheet — loaded after `core.css` and writing into the same layer — overrides a component with a plain selector; it does not have to out-specify it.
 
 ## 7. Components, not pixels
 

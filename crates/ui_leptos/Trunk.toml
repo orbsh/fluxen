@@ -14,5 +14,5 @@ backend = "http://localhost:3000/assets/core.css"
 rewrite = "/assets/core.css"
 
 [[proxy]]
-backend = "http://localhost:3000/assets/custom.css"
-rewrite = "/assets/custom.css"
+backend = "http://localhost:3000/assets/overlay.css"
+rewrite = "/assets/overlay.css"

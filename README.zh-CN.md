@@ -204,11 +204,11 @@ python3 scripts/ui_dist.py --no-build # 装配已有的 crates/ui_leptos/dist
 打 `v*` tag 时 CI 跑同一个脚本（`.github/workflows/ui-release.yml`），发布：
 
 - `manifest.json` —— `entry.js`／`entry.wasm`、`page`（入口文档），以及每个文件的 sha256 与大小
-- 它点名的五件（`ui_leptos-<hash>.js`、`…_bg.wasm`、`assets/core.css`、`assets/custom.css`、
-  `index.html`）
-- `SHA256SUMS`，以及 `fluxen-ui-<tag>.tar.gz`（同样五件 + manifest）
+- 它点名的六件（`ui_leptos-<hash>.js`、`…_bg.wasm`、`assets/core.css`、`assets/overlay.css`、
+  `index.html`、`fluxen-host.js`）
+- `SHA256SUMS`，以及 `fluxen-ui-<tag>.tar.gz`（同样六件 + manifest）
 
-按 tag 取用（例如 `https://github.com/orbsh/fluxen/releases/download/v0.3.3/manifest.json`），把五件
+按 tag 取用（例如 `https://github.com/orbsh/fluxen/releases/download/v0.3.3/manifest.json`），把六件
 拷进你的静态根，`/` 就是一个能用的页面：入口文档把 fluxen 挂到 `<div id="fluxen">`，用它的默认值
 （`path: /channel`，`codec` 取地址上的 `?codec=`、缺省 `acc`），宿主什么都不用配。
 

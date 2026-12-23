@@ -256,7 +256,7 @@ A `v*` tag runs the same script in CI (`.github/workflows/ui-release.yml`) and p
 - `manifest.json` — `entry.js` / `entry.wasm`, `page` (the entry document), plus sha256 and size for
   every file
 - the six files it names (`ui_leptos-<hash>.js`, `…_bg.wasm`, `assets/core.css`,
-  `assets/custom.css`, `index.html`, `fluxen-host.js`)
+  `assets/overlay.css`, `index.html`, `fluxen-host.js`)
 - `SHA256SUMS`, and `fluxen-ui-<tag>.tar.gz` (the same six plus the manifest)
 
 Fetch by tag — e.g. `https://github.com/orbsh/fluxen/releases/download/v0.3.3/manifest.json` — copy

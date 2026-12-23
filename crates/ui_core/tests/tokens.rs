@@ -1,10 +1,10 @@
 //! Colours live in the token layer, once (ADR 0055).
 //!
-//! Two sheets ship: `core.css` (the framework) and `custom.css` (the skin). Outside the palette and the values
-//! derived from it neither may write a colour literal — `oklch(0.7 0.12 182.49)` is a literal, while
-//! `oklch(from var(--tone) l c h / 0.25)` and `color-mix(in oklab, var(--fg) 12%, transparent)` are derivations
-//! and allowed. The colour field's bars are the stated exception: they draw the colour space itself (black to
-//! white, the wheel), which is content, not chrome.
+//! One sheet ships: `core.css` (the framework). Outside the palette and the values derived from it
+//! the sheet may not write a colour literal — `oklch(0.7 0.12 182.49)` is a literal, while
+//! `oklch(from var(--tone) l c h / 0.25)` and `color-mix(in oklab, var(--fg) 12%, transparent)` are
+//! derivations and allowed. The colour field's bars are the stated exception: they draw the colour
+//! space itself (black to white, the wheel), which is content, not chrome.
 //!
 //! The module that draws its own chrome (the chart's legend and panels) writes styles from JS and is covered
 //! too: it may read `var(--ring)` / `var(--wash)` / `var(--surface)` and may not spell a colour out.
@@ -16,10 +16,9 @@
     clippy::panic_in_result_fn
 )]
 
-// The sheets live in the repo's own `assets/`, which is where everything the renderer serves is sourced from;
+// The sheet lives in the repo's own `assets/`, which is where everything the renderer serves is sourced from;
 // the tests stay in the crate that emits the class names they check.
 const CORE: &str = include_str!("../../../assets/core.css");
-const CUSTOM: &str = include_str!("../../../assets/custom.css");
 
 fn without_comments(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -256,21 +255,12 @@ fn a_semantic_base_is_a_leaf_a_host_can_swap() {
 
 #[test]
 fn the_framework_sheet_paints_only_tokens() {
-    let found = literals_in(&outside_the_tokens(CORE));
+    let found = literals_in(&without_the_bars(&outside_the_tokens(CORE)));
     assert!(
         found.is_empty(),
-        "colour literals outside `@layer tokens` in core.css: {found:?}\n\
-         Put the value in the token layer (palette, or a derivation of it) and read the token here."
-    );
-}
-
-#[test]
-fn the_skin_paints_only_tokens_but_its_bars_are_content() {
-    let found = literals_in(&without_the_bars(CUSTOM));
-    assert!(
-        found.is_empty(),
-        "colour literals outside `--bar` in custom.css: {found:?}\n\
-         The bars draw the colour space itself; everything else has to come from a token."
+        "colour literals outside `@layer semantic` in core.css: {found:?}\n\
+         Put the value in the token layer (palette, or a derivation of it) and read the token here.\n\
+         The colour field's `--bar` gradients are the one stated exception (they draw the colour space)."
     );
 }
 
