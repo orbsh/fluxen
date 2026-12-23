@@ -1351,7 +1351,8 @@
         }
 
         & textarea.input-inner {
-            resize: vertical;
+            field-sizing: content;
+            resize: none;
         }
     }
 

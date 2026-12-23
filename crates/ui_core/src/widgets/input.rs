@@ -519,6 +519,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
         };
         let base = textarea()
             .class(el_css.as_str())
+            .attr("rows", "1")
             .attr("disabled", is_locked)
             .node_ref(node_area)
             .child(text)
