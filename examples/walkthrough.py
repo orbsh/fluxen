@@ -5,8 +5,8 @@ Steps (each waits for one Enter; --auto runs unattended, --delay paces the text)
   1  send 00.main.yaml      the two-column shell (left graph, right stream), with the
                             page's `sketch` option set first: every border in the
                             walkthrough is hand-drawn (ADR 0038)
-  2  append the ONE message row (13 children, every child bound to a slot) and
-                            seed the six text slots
+  2  append the ONE message row (15 children, every child bound to a slot) and
+                            seed the text slots
   3  TYPE the analytics intro
   4  drag the bubble's pin tile to the rail at the window's right edge — the
                             stage console shows the `pin` drop, `{id, tag}` (ADR 0034)
@@ -15,20 +15,24 @@ Steps (each waits for one Enter; --auto runs unattended, --delay paces the text)
   6  one update per day     the line chart grows to 30 days
   7  TYPE the summary
   8  append the review table + form into the row's review slot -> the form appears
-  9  TYPE the car paragraph, then set the splat payload
- 10  TYPE the shoe paragraph, then set the shoe payload
- 11  TYPE the code-review paragraph, then set the editor's {code, lang} payload
+  9  TYPE the controls paragraph, then append the controls block: an input whose
+     field box carries a button (children, ADR 0082) and the two date-time picker
+     kinds — a point (zh, date) and a range (en, minute); a pick uplinks
+     `{day}` / `{span}` under `controls`
+ 10  TYPE the car paragraph, then set the splat payload
+ 11  TYPE the shoe paragraph, then set the shoe payload
+ 12  TYPE the code-review paragraph, then set the editor's {code, lang} payload
      (Monaco is pulled at THAT moment — ADR 0015) and press Ctrl/Cmd+S to watch
      the uplink land on the stage console
- 12  TYPE the graph paragraph — the left graph has been growing all along: every
+ 13  TYPE the graph paragraph — the left graph has been growing all along: every
      beat above appended a delta, so a chart appearing on the right also added
      its node on the left (ADR 0061)
 
 The box in child order (what the reader watches fill in):
 
     intro text | pin tile | line chart | radar band | summary text | review form |
-    car text | splat addon | shoe text | shoe addon | patch text | code editor |
-    graph text
+    controls text | controls block | car text | splat addon | shoe text | shoe addon |
+    patch text | code editor | graph text
 
 Frames go to the mirror's POST /send, so no WS handshake is needed and the stage
 console echoes each one. The typewriter is a per-token PATCH stream (3 chars per
@@ -113,6 +117,9 @@ ANALYTICS = "analytics_intro"  # data slot: the opening paragraph
 SAY_CAR = "say_car"            # data slot: the splat paragraph
 SAY_SHOE = "say_shoe"          # data slot: the shoe paragraph
 SAY_PATCH = "say_patch"        # data slot: the code-review paragraph
+SAY_CONTROLS = "say_controls"  # data slot: the controls paragraph
+CONTROLS = "controls_demo"     # data slot: the controls block (input children + date-time pickers)
+CONTROLS_CHANNEL = "controls"  # uplink dest the control looms submit on
 CAR_SLOT = "intro_car"         # data slot: the splat scene's payload
 SHOE_SLOT = "intro_shoe"       # data slot: the mesh model's payload
 CODE_SLOT = "patch_code"       # data slot: the editor's payload {code, lang}
@@ -306,6 +313,10 @@ ANALYTICS_TEXT = """Start with a set of simulated numbers: 11 people, 3 departme
 
 SUMMARY_TEXT = """Summary: over the last 30 days the three departments' averages held steady or rose slightly; R&D swung widest (3.20-4.07), Marketing second, Operations the steadiest and ending high — and all three slipped together over the final two days."""
 
+CONTROLS_TEXT = """Before the two products, two controls that came in with the same vocabulary. The first is an input whose field box carries a button of its own — the `children` of an `input` are content inside the box, drawn before the editable area, and they are not part of the value: the text still packs from `source` / `tag`, while the chip's × is its own small loom that sends `controls.clear` when pressed.
+
+The next two are date-time pickers, declared as `kind: {type: datetime, ...}` — one point at day precision (`lang: zh`, `precision: date`) and one range at minute precision (`lang: en`, `range: true`). The value is RFC 3339 text (one string for the point, `[start, end]` for the range): the declaration says it is a date-time, a strict parser checks the text, and a pick sends the loom's fields under `controls`. Click the point trigger for the calendar; click a day in the range to open its two side-by-side panels and the time wheels."""
+
 CAR_TEXT = """Start with the big one. This car is not a mesh — no polygons, no UVs, no textures. It is a few hundred thousand Gaussian ellipsoids stacked by position, scale and orientation (the academic name is 3D Gaussian Splatting).
 
 Think of it as a cloud of glowing fog: every point carries its own colour, opacity and direction; at render time the points are sorted by view direction and each ellipsoid is projected onto the screen and blended into the image — not reconstructed into triangles and then lit. The payoff is immediate: what it keeps is how the real thing looked when captured. The reflection in the panels, the thickness of the glass, the rim of highlights — all arrive at once, with no modelling and no guessing at material parameters. The cost is just as clear: big files, per-view sorting, and no way to retopologise it or rig it for animation the way a mesh allows. So today it is "put a real scene in a browser", not a replacement for a game's mesh assets.
@@ -437,6 +448,8 @@ def frame_message():
                 # the review form is static layout, not a module host: it rides a
                 # tiles so it can be appended when its turn comes (empty = nothing)
                 {"type": "tiles", "source": {"slot": REVIEW}},
+                text_node(SAY_CONTROLS),
+                {"type": "tiles", "source": {"slot": CONTROLS}},
                 text_node(SAY_CAR),
                 addon_node(SPLAT_URL, CAR_SLOT, SPLAT_CLASS),
                 text_node(SAY_SHOE),
@@ -595,6 +608,116 @@ def frame_review_form():
     ]
 
 
+def frame_controls():
+    """The controls block: an input with a button inside its field box (ADR 0082) and the
+    two date-time picker kinds (ADR 0085) — a point (zh, date) and a range (en, minute).
+
+    The input's `children` sit inside its box before the editable area; they are content,
+    not the field's value. The chip's × is a small loom of its own (id + sink), so a press
+    uplinks `Outflow {dest: controls.clear, ...}` while typing still packs `q` into the
+    enclosing loom. The two pickers share a loom whose `change` submit carries `{day}` or
+    `{span}` under `controls`; their `source.default` is the RFC 3339 text shape (one
+    string for a point, `[start, end]` for a range).
+    """
+    input_loom = {
+        "type": "loom",
+        "attrs": {"submit": ["change"]},
+        "sink": {"dest": CONTROLS_CHANNEL},
+        "children": [
+            {
+                "type": "input",
+                "tag": "q",
+                "placeholder": {"default": "type a filter…"},
+                "children": [
+                    {
+                        "type": "frame",
+                        "attrs": {"horizontal": True, "class": ["flex", "ac", "gap-sm"]},
+                        "children": [
+                            {
+                                "type": "text",
+                                "attrs": {"class": ["muted", "nogrow", "text-sm"]},
+                                "source": {"default": "filter"},
+                            },
+                            {
+                                "type": "loom",
+                                "id": "controls-input-clear",
+                                "attrs": {"submit": ["button"]},
+                                "sink": {"dest": "controls.clear"},
+                                "children": [
+                                    {
+                                        "type": "button",
+                                        "children": [
+                                            {
+                                                "type": "text",
+                                                "source": {"default": "×"},
+                                            }
+                                        ],
+                                    }
+                                ],
+                            },
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    picker_loom = {
+        "type": "loom",
+        "attrs": {"submit": ["change"]},
+        "sink": {"dest": CONTROLS_CHANNEL},
+        "children": [
+            {
+                "type": "picker",
+                "tag": "day",
+                "kind": {"type": "datetime", "lang": "zh", "precision": "date"},
+                "source": {"default": "2026-12-23"},
+            },
+            {
+                "type": "picker",
+                "tag": "span",
+                "kind": {
+                    "type": "datetime",
+                    "lang": "en",
+                    "precision": "minute",
+                    "range": True,
+                },
+                "source": {
+                    "default": [
+                        "2026-12-23T09:00:00Z",
+                        "2026-12-24T18:30:00Z",
+                    ]
+                },
+            },
+        ],
+    }
+    return {
+        "action": "append",
+        "slot": CONTROLS,
+        "data": {
+            "type": "frame",
+            "attrs": {"class": ["gap"]},
+            "children": [
+                {
+                    "type": "text",
+                    "attrs": {"class": ["muted", "text-sm"]},
+                    "source": {
+                        "default": "input with a button inside its field box — click × to send controls.clear"
+                    },
+                },
+                input_loom,
+                {
+                    "type": "text",
+                    "attrs": {"class": ["muted", "text-sm"]},
+                    "source": {
+                        "default": "date-time picker — point (zh, date) and range (en, minute)"
+                    },
+                },
+                picker_loom,
+            ],
+        },
+    }
+
+
 def chart_data():
     """00.radar.yaml's SET frames, verbatim — the example's own append frame stays
     behind (posting it would open a second box). A text-level split on the frame
@@ -723,7 +846,7 @@ def main():
 
     step.wait("the whole message arrives (one box: intro / line / radar / summary / review table / car / shoe / editor / graph, every child bound to a slot)")
     print(f"    append row → {send_json(mirror, frame_message())}")
-    for slot in (ANALYTICS, SUMMARY, SAY_CAR, SAY_SHOE, SAY_PATCH, SAY_GRAPH):
+    for slot in (ANALYTICS, SUMMARY, SAY_CONTROLS, SAY_CAR, SAY_SHOE, SAY_PATCH, SAY_GRAPH):
         print(f"    seed slot  → {send_json(mirror, frame_seed_text(slot))}")
 
     step.wait("typewriter: the analytics intro")
@@ -758,6 +881,17 @@ def main():
     step.wait("the review table + form arrive (appended into this row's review slot; the row is the entry in review_rows)")
     print(f"    append form + rows → {send_json(mirror, frame_review_form())}")
     grow("review table and form")
+
+    step.wait("typewriter: the controls paragraph")
+    type_out(mirror, SAY_CONTROLS, CONTROLS_TEXT, delay, "controls")
+
+    step.wait(
+        "the controls block arrives: an input with a × button inside its field box, and two "
+        "date-time pickers (point zh/date, range en/minute); click the point for its calendar, "
+        "click a day in the range for both panels and the time wheels, type in the input and "
+        "press Enter — the stage console shows <- controls (and controls.clear on the ×)"
+    )
+    print(f"    append controls → {send_json(mirror, frame_controls())}")
 
     step.wait("typewriter: the first product (the splat car)")
     type_out(mirror, SAY_CAR, CAR_TEXT, delay, "car")
