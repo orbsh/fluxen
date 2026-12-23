@@ -629,7 +629,7 @@ pub fn datetime_(
             let w = words(lang);
             let view_sig = views[side];
 
-            let nav = |label: &'static str, dy: i32, dm: i32, aria: &'static str| -> AnyView {
+            let nav = |icon: &'static str, dy: i32, dm: i32, aria: &'static str| -> AnyView {
                 button()
                     .r#type("button")
                     .class("dt-nav")
@@ -645,14 +645,18 @@ pub fn datetime_(
                         };
                         view_sig.set((ny, nm));
                     })
-                    .child(label)
+                    .child(
+                        span()
+                            .class(format!("dt-icon {icon}"))
+                            .attr("aria-hidden", "true"),
+                    )
                     .into_any()
             };
 
             let head = div()
                 .class("dt-head")
-                .child(nav("《", -1, 0, "previous year"))
-                .child(nav("<", 0, -1, "previous month"))
+                .child(nav("prev-year", -1, 0, "previous year"))
+                .child(nav("prev-month", 0, -1, "previous month"))
                 .child(
                     div()
                         .class("dt-title")
@@ -661,8 +665,8 @@ pub fn datetime_(
                             month_title(y, m, lang)
                         }),
                 )
-                .child(nav(">", 0, 1, "next month"))
-                .child(nav("》", 1, 0, "next year"));
+                .child(nav("next-month", 0, 1, "next month"))
+                .child(nav("next-year", 1, 0, "next year"));
 
             let now_line = div().class("dt-now").child(move || {
                 let current = picked.get()[side].unwrap_or_else(now_local);
@@ -680,17 +684,44 @@ pub fn datetime_(
             let grid_ctx = ctx.clone();
             let grid = div().class("dt-grid").child(move || {
                 let (vyear, vmonth) = view_sig.get();
-                let selected = picked.get()[side];
+                let pair = picked.get();
+                let selected = pair[side];
                 let today = now_local();
                 let first_wd = i64::from(weekday(vyear, vmonth, 1));
                 let first_day = days_from_civil(vyear, vmonth, 1);
+                let month_end = days_from_civil(vyear, vmonth, days_in_month(vyear, vmonth));
+                let highlight = if range {
+                    match side {
+                        0 => pair[0].map(|s| {
+                            let lo = days_from_civil(s.year, s.month, s.day);
+                            let hi = pair[1]
+                                .map(|e| days_from_civil(e.year, e.month, e.day))
+                                .unwrap_or(i64::MAX)
+                                .min(month_end);
+                            (lo, hi)
+                        }),
+                        _ => pair[1].map(|e| {
+                            let hi = days_from_civil(e.year, e.month, e.day);
+                            let lo = pair[0]
+                                .map(|s| days_from_civil(s.year, s.month, s.day))
+                                .unwrap_or(i64::MIN)
+                                .max(first_day);
+                            (lo, hi)
+                        }),
+                    }
+                } else {
+                    None
+                };
                 (0..42)
                     .map(|i| {
-                        let (cy, cm, cd) = civil_from_days(first_day - first_wd + i);
+                        let cell_days = first_day - first_wd + i;
+                        let (cy, cm, cd) = civil_from_days(cell_days);
                         let outside = cy != vyear || cm != vmonth;
                         let is_today = cy == today.year && cm == today.month && cd == today.day;
                         let is_selected = selected
                             .is_some_and(|m| m.year == cy && m.month == cm && m.day == cd);
+                        let in_range = highlight
+                            .is_some_and(|(lo, hi)| lo <= hi && cell_days >= lo && cell_days <= hi);
                         let write = grid_write.clone();
                         let lock_ctx = grid_ctx.clone();
                         let time_sig = time_open[side];
@@ -699,6 +730,7 @@ pub fn datetime_(
                             .class("dt-day")
                             .class(("outside", outside))
                             .class(("today", is_today))
+                            .class(("in-range", in_range))
                             .class(("selected", is_selected))
                             .attr(
                                 "aria-pressed",

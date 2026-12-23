@@ -893,6 +893,56 @@
         }
     }
 
+    .dt-icon {
+        position: relative;
+        display: inline-block;
+        width: 16px;
+        height: 14px;
+        vertical-align: middle;
+
+        &::before,
+        &::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            width: 6px;
+            height: 6px;
+            margin-top: -3px;
+            border-left: 1.5px solid currentColor;
+            border-bottom: 1.5px solid currentColor;
+        }
+
+        &.prev-month::before {
+            left: 5px;
+            transform: rotate(45deg);
+        }
+
+        &.next-month::before {
+            left: 3px;
+            transform: rotate(-135deg);
+        }
+
+        &.prev-year::before {
+            left: 1px;
+            transform: rotate(45deg);
+        }
+
+        &.prev-year::after {
+            left: 7px;
+            transform: rotate(45deg);
+        }
+
+        &.next-year::before {
+            left: 3px;
+            transform: rotate(-135deg);
+        }
+
+        &.next-year::after {
+            left: 9px;
+            transform: rotate(-135deg);
+        }
+    }
+
     .dt-title {
         text-align: center;
         font-weight: 600;
@@ -942,6 +992,10 @@
 
         &.today {
             box-shadow: inset 0 0 0 1px var(--primary);
+        }
+
+        &.in-range {
+            background: var(--wash);
         }
 
         &.selected {
