@@ -225,3 +225,19 @@ What landed after a full-repo audit (gates + defect sweep, four read-only review
 - [x] `assets/modules/g2chart/index.js`: `apply` only appended to `state.data`, which exists in `layers` mode; a single-mark chart with a colour field normalizes into `series` mode items whose rows live on each item's `child.data`, so deltas were stored on an unused field and the line chart never grew. Added `appendDelta`: `layers` appends to `state.data`, series groups rows by the child's colour field (creating a new series item when a value is new), a single series appends whole, and multi-series fixed children match rows by field/name.
 - [x] `examples/yaml/00.radar.yaml`: department labels aligned to the walkthrough's `DEPTS` (`R&D`, `Marketing`, `Operations`), so the 15 tail deltas extend the three existing series instead of creating three new ones.
 - [x] Verified in Chromium: after the walkthrough's updates step the line chart's three series each carry 30 rows (15 initial + 15 deltas); a standalone delta changed the canvas digest, zero JS errors from the module.
+
+## Date-time picker: CSS arrows and range shading — 2026-12-23
+
+- [x] Header arrows are CSS-drawn chevrons: `.dt-nav` children are empty `span.dt-icon` with pseudo-element borders rotated into single (month) or double (year) chevrons; no `《<>》` text glyphs.
+- [x] Range mode shades the selected interval per side (`in-range` class): the start panel from its start through its month end, clipped by the chosen end; the end panel from its month start, clipped by the chosen start, through its end. Same-month ends shade the same interval on both panels, while `.selected` stays only on each side's own endpoint (start left, end right).
+- [x] Verified in Chromium (29.datetime): both December panels shade 23–24 in range mode, selection pill on 23 left / 24 right, all `.dt-nav` texts empty, four chevron icon classes per panel; screenshot shows clean double/single chevrons.
+
+## 3dbrowser: OffscreenCanvas render worker — 2026-12-23
+
+- [x] `assets/modules/3dbrowser/index.js` is now a thin main-thread facade (canvas + pointer/wheel events + loading overlay); `render-worker.js` owns the OffscreenCanvas WebGL2 context, the 16 ms render loop, fetch, GLB/JPEG decode and GPU upload. Unmount terminates the worker (cancellation path).
+- [x] Rust `mount` accepts an `OffscreenCanvas`; `load_model(ctx, id, url, bytes)` decodes and lands in the worker. Removed `decode_model`/`land_model`, the 42–151 MB CBOR/bincode worker→main model transfer, `decode-worker.js`, and the `ciborium`/`bincode` dependencies; Dockerfile/README copied-file lists now name `render-worker.js`; wasm-bindgen stays 0.2.129.
+- [x] Verified in Chromium/SwiftShader on 13.canvas.3dbrowser: before the change main thread saw ~1770 ms long task + 2420 ms max gap loading the shoe; after, max long task during load is 76 ms (initial layout gap 251 ms), loading overlay hides, and both shoe and car render (screenshot checked).
+
+## Walkthrough typing — 2026-12-23
+
+- [x] All paragraphs stream one word per frame (`split_by_words`), default per-word delay 0.01 s with `--auto` / 0.015 s interactive; the closing graph paragraph is shortened to 850 characters. Verified `python3 examples/walkthrough.py --auto --port ...` exits 0.

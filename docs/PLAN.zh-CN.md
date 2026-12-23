@@ -225,3 +225,19 @@
 - [x] `assets/modules/g2chart/index.js`：`apply` 之前只往 `state.data` 追加，而 `state.data` 只存在于 `layers` 模式；带颜色字段的单 mark 图会归一化成 `series` 模式，数据挂在每个 item 的 `child.data` 上，所以增量全落在一个没人读的字段上，折线图永远不会增长。新增 `appendDelta`：`layers` 追加到 `state.data`，series 按 child 的颜色字段对行分组（出现新值就新建 series item），单序列整体追加，多序列固定子节点按字段/名字匹配。
 - [x] `examples/yaml/00.radar.yaml`：部门名对齐 walkthrough 的 `DEPTS`（`R&D`、`Marketing`、`Operations`），15 天的尾部增量才会延长原有三条序列，而不是多出三条新序列。
 - [x] Chromium 实测：walkthrough 更新步骤之后折线图三个序列各 30 行（初始 15 行 + 增量 15 行）；单独追加一条 delta 画布摘要发生变化，模块零 JS 错误。
+
+## 日期时间选择器：CSS 箭头与区间高亮 — 2026-12-23
+
+- [x] 头部箭头改为 CSS 自绘 chevron：`.dt-nav` 里是空 `span.dt-icon`，用伪元素边框旋转成单箭头（月）或双箭头（年），不再用 `《<>》` 文字符号。
+- [x] 区间模式按侧铺选中区间底色（`in-range` 类）：左面板从选中起点到当月月末（不超过选中的终点），右面板从当月月初（不早于选中的起点）到选中终点；同月时两块面板同时高亮同一段区间，而 `.selected` 仍只出现在各自那一侧的端点（左起右止）。
+- [x] Chromium 实测（29.datetime）：12 月两块面板在区间模式下都高亮 23–24，选中填充左 23 右 24，所有 `.dt-nav` 文本为空，每块面板四个 chevron 图标类名齐全；截图确认单/双箭头方向正常。
+
+## 3dbrowser：OffscreenCanvas 渲染 worker — 2026-12-23
+
+- [x] `assets/modules/3dbrowser/index.js` 只留主线程壳（canvas + 指针/滚轮事件 + 加载遮罩）；`render-worker.js` 掌管 OffscreenCanvas WebGL2 上下文、16ms 渲染循环、fetch、GLB/JPEG 解码与 GPU 上传；卸载时 terminate worker 即取消路径。
+- [x] Rust `mount` 接收 `OffscreenCanvas`；`load_model(ctx, id, url, bytes)` 在 worker 内解码并落地。删掉 `decode_model`/`land_model`、42–151 MB 的 CBOR/bincode worker→主线程模型传输、`decode-worker.js` 以及 `ciborium`/`bincode` 依赖；Dockerfile/README 的拷贝清单改为 `render-worker.js`；wasm-bindgen 仍为 0.2.129。
+- [x] Chromium/SwiftShader 实测（13.canvas.3dbrowser）：改前加载鞋子在主线程出现约 1770 ms long task 与 2420 ms 最大卡顿间隔；改后加载期间主线程最长 long task 仅 76 ms（初始布局 gap 251 ms），加载遮罩正常隐藏，鞋子与 ToyCar 都正常渲染（截图核对）。
+
+## 走查打字节奏 — 2026-12-23
+
+- [x] 所有文字段落都按单词逐帧输出（`split_by_words`），每个单词的默认间隔：`--auto` 0.01 s、交互 0.015 s；末尾图段落缩短到 850 字符。验证 `python3 examples/walkthrough.py --auto --port ...` 以 exit 0 结束。
