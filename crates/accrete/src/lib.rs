@@ -1465,6 +1465,9 @@ pub struct TextAttr {
     pub selector: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
+    /// Streaming tail indicator while text grows (block caret, etc.); omitted when absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tail: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

@@ -690,6 +690,8 @@ pub fn datetime_(
                 let first_wd = i64::from(weekday(vyear, vmonth, 1));
                 let first_day = days_from_civil(vyear, vmonth, 1);
                 let month_end = days_from_civil(vyear, vmonth, days_in_month(vyear, vmonth));
+                let start_days = pair[0].map(|s| days_from_civil(s.year, s.month, s.day));
+                let end_days = pair[1].map(|e| days_from_civil(e.year, e.month, e.day));
                 let highlight = if range {
                     match side {
                         0 => pair[0].map(|s| {
@@ -722,6 +724,11 @@ pub fn datetime_(
                             .is_some_and(|m| m.year == cy && m.month == cm && m.day == cd);
                         let in_range = highlight
                             .is_some_and(|(lo, hi)| lo <= hi && cell_days >= lo && cell_days <= hi);
+                        let is_disabled = range
+                            && match side {
+                                0 => end_days.is_some_and(|e| cell_days > e),
+                                _ => start_days.is_some_and(|s| cell_days < s),
+                            };
                         let write = grid_write.clone();
                         let lock_ctx = grid_ctx.clone();
                         let time_sig = time_open[side];
@@ -732,13 +739,14 @@ pub fn datetime_(
                             .class(("today", is_today))
                             .class(("in-range", in_range))
                             .class(("selected", is_selected))
+                            .attr("disabled", is_disabled.then_some(""))
                             .attr(
                                 "aria-pressed",
                                 if is_selected { "true" } else { "false" },
                             )
                             .on(ev::click, move |ev: web_sys::MouseEvent| {
                                 ev.stop_propagation();
-                                if locked(lock_ctx.loom.as_ref()) {
+                                if is_disabled || locked(lock_ctx.loom.as_ref()) {
                                     return;
                                 }
                                 let base = picked.get_untracked()[side]

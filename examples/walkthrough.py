@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Fluxen walkthrough demo: ONE chat box, every element streamed into a data slot.
 
-Steps (each waits for one Enter; --auto runs unattended, --delay paces the text):
+Steps (each waits for one Enter; --auto [SECONDS] runs unattended and pauses at
+each step — 1 s by default, or e.g. `--auto 3` for 3 s; --delay paces the text):
   1  send 00.main.yaml      the two-column shell (left graph, right stream), with the
                             page's `sketch` option set first: every border in the
                             walkthrough is hand-drawn (ADR 0038)
@@ -95,7 +96,7 @@ into the wasm bundle.
 Run from the repo root (paths below are relative to it).
 
 Usage:
-  python3 examples/walkthrough.py [--host 127.0.0.1] [--port 3002] [--auto]
+  python3 examples/walkthrough.py [--host 127.0.0.1] [--port 3002] [--auto [SECONDS]]
 
 Ctrl-C quits.
 """
@@ -343,10 +344,11 @@ The dots are crates and modules, the lines are who renders or mounts whom, and b
 
 def text_node(slot):
     """A paragraph subscribing to a data slot. Bubble styling comes from the chat
-    rack's own item template, not from this node."""
+    rack's own item template, not from this node. `tail: block` shows the
+    streaming caret while a PATCH grows the paragraph."""
     return {
         "type": "text",
-        "attrs": {"format": "md"},
+        "attrs": {"format": "md", "tail": "block"},
         "source": {"slot": slot},
     }
 
@@ -769,21 +771,30 @@ class Step:
     def wait(self, title):
         self.n += 1
         print(f"\n[{self.n}] {title}")
-        if self.auto:
-            time.sleep(0.3)
+        if self.auto is not None:
+            time.sleep(self.auto)
         else:
             try:
                 input("    ↵ Enter to continue … ")
             except EOFError:
                 print("    (stdin closed — switching to --auto)")
-                self.auto = True
+                self.auto = 1.0
+                time.sleep(self.auto)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=3002)
-    ap.add_argument("--auto", action="store_true", help="no Enter waits (fixed delay per step)")
+    ap.add_argument(
+        "--auto",
+        nargs="?",
+        const=1.0,
+        default=None,
+        type=float,
+        metavar="SECONDS",
+        help="run unattended; pause SECONDS (default 1) at every Enter point",
+    )
     ap.add_argument(
         "--delay",
         type=float,
@@ -791,7 +802,7 @@ def main():
         help="seconds per typewriter word (default 0.01 with --auto, else 0.015)",
     )
     args = ap.parse_args()
-    delay = args.delay if args.delay is not None else (0.01 if args.auto else 0.015)
+    delay = args.delay if args.delay is not None else (0.01 if args.auto is not None else 0.015)
 
     mirror = Mirror(args.host, args.port)
     step = Step(args.auto)

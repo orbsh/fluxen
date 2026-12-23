@@ -215,7 +215,7 @@
 ## 日期时间选择器 — 2026-12-23
 
 - [x] `accrete`：`PickerStated::DateTime { lang, range, precision }`（`type: datetime`），配 `DateTimeLang`（缺省 `zh` / `en`）与 `DateTimePrecision`（`date` / `hour` / `minute` / `second`，缺省 `second`）、`has_time()`、`PickerKind::is_datetime()`。
-- [x] `ui_core`：新增 `widgets/datetime.rs`，由 `picker_` 分派；严格 RFC 3339 解析器（完整日期 `YYYY-MM-DD` 或带 `Z`/`±HH:MM` 的完整时间戳，小数丢弃，校验日历）、纯 Rust 公历算术、zh/en 文字表、值形状（点：RFC 3339 字符串；区间：`[start, end]` 数组）、精度截断、保留偏移；`loom::field_default` 保留区间数组默认值；日历面板含 `《 < > 》` 年月头部、已选/今天日期+星期一行、星期行、六周网格，精度细于日时点日期弹出时分秒可滚动单选滚轮时间二级面板，区间两块并排面板，top-layer 弹层锚定触发器，Esc/遮罩关闭，`Emit::IMMEDIATE` 写入。
+- [x] `ui_core`：新增 `widgets/datetime.rs`，由 `picker_` 分派；严格 RFC 3339 解析器（完整日期 `YYYY-MM-DD` 或带 `Z`/`±HH:MM` 的完整时间戳，小数丢弃，校验日历）、纯 Rust 公历算术、zh/en 文字表、值形状（点：RFC 3339 字符串；区间：`[start, end]` 数组）、精度截断、保留偏移；`loom::field_default` 保留区间数组默认值；日历面板含 CSS 自绘 chevron 年月头部、已选/今天日期+星期一行、星期行、六周网格，精度细于日时点日期弹出时分秒可滚动单选滚轮时间二级面板，区间两块并排面板，top-layer 弹层锚定触发器，Esc/遮罩关闭，`Emit::IMMEDIATE` 写入。
 - [x] CSS：`assets/core.css` 里 `.picker.datetime` / `.dt-*`（只用令牌，无颜色字面量）；示例 `examples/yaml/29.datetime.yaml` 覆盖 zh 日期、en 分钟、zh 秒与 zh 分钟区间。
 - [x] 验证：`cargo test --workspace` 全绿（含 4 个 datetime 解析/日历测试）；开发构建真浏览器探针（4 个 picker 都渲染、中英文头部与星期、点日期即关、分钟点击弹 2 个滚轮并选中 15:45、Esc 关闭、区间选 10:00 并保留终点 18:30、控制台零错误）。
 - [x] 文档：ADR 0085（中英双语）、`docs/forms{,.zh-CN}.md`、`llms.txt` / `llms.zh-CN.md` 的 picker kind 表与段落。
@@ -226,11 +226,22 @@
 - [x] `examples/yaml/00.radar.yaml`：部门名对齐 walkthrough 的 `DEPTS`（`R&D`、`Marketing`、`Operations`），15 天的尾部增量才会延长原有三条序列，而不是多出三条新序列。
 - [x] Chromium 实测：walkthrough 更新步骤之后折线图三个序列各 30 行（初始 15 行 + 增量 15 行）；单独追加一条 delta 画布摘要发生变化，模块零 JS 错误。
 
-## 日期时间选择器：CSS 箭头与区间高亮 — 2026-12-23
+## 日期时间选择器：CSS 箭头、区间高亮与边界 — 2026-12-23
 
-- [x] 头部箭头改为 CSS 自绘 chevron：`.dt-nav` 里是空 `span.dt-icon`，用伪元素边框旋转成单箭头（月）或双箭头（年），不再用 `《<>》` 文字符号。
+- [x] 头部箭头改为 CSS 自绘单 chevron：`.dt-nav` 里是空 `span.dt-icon`，用 `clip-path` 画形状（外侧一对年、内侧一对月；右侧用 `scaleX(-1)` 镜像），不再用 `《<>》` 文字符号。
 - [x] 区间模式按侧铺选中区间底色（`in-range` 类）：左面板从选中起点到当月月末（不超过选中的终点），右面板从当月月初（不早于选中的起点）到选中终点；同月时两块面板同时高亮同一段区间，而 `.selected` 仍只出现在各自那一侧的端点（左起右止）。
-- [x] Chromium 实测（29.datetime）：12 月两块面板在区间模式下都高亮 23–24，选中填充左 23 右 24，所有 `.dt-nav` 文本为空，每块面板四个 chevron 图标类名齐全；截图确认单/双箭头方向正常。
+- [x] 区间边界禁用会越界的格子（`disabled` + `--muted-fg` 灰色、opacity 0.55）：左面板禁用晚于选中终点的日期，右面板禁用早于选中起点的日期；点禁用格不改变选择。顺带把整个 datetime CSS 里未定义的 `--muted` 改为 `--muted-fg`。
+- [x] Chromium 实测（29.datetime）：12 月两块面板在区间模式下都高亮 23–24，选中填充左 23 右 24；左禁用 25–31、右禁用 1–22，计算色为 muted，点 25 后选择不变；所有 `.dt-nav` 文本为空，每块面板都是干净的单 chevron 图标；控制台零错误。
+
+## text 流式尾标 — 2026-12-23
+
+- [x] `accrete::TextAttr` 新增可选 `tail`（预设字符串，未知值回退 block）；`ui_core::widgets::text_` 把图形画成文本节点（纯文本）或最后 markdown 块（`format: md`）的 `::after`，以 `now.len() > prev.len() && now.starts_with(prev)` 判定增长，置 `is-live` 并重置 1 秒空闲定时器（代际计数忽略旧超时）。ADR 0086（中英双语）、`llms.txt` / `llms.zh-CN.md`。
+- [x] CSS：`.text.tail-block` / `.tail-gear` / `.tail-runner` 伪元素图形；动画连续运行（闪烁走 background-color、齿轮旋转、火柴人精灵 mask），`is-live` 只过渡图形 opacity（180 ms），因此 1 秒内的增量保持同一相位；`prefers-reduced-motion` 停动效。walkthrough 的 `text_node` 声明 `tail: block`。
+- [x] Chromium 实测：markdown 文本追加后加上 `is-live`、`tail-blink` 动画 opacity 1；0.3 秒后再追加动画仍在；安静 1.25 秒后 `is-live` 消失、opacity 0；之后再追加恢复显示；控制台零错误。
+
+## 走查打字节奏 — 2026-12-23
+
+- [x] 所有文字段落都按单词逐帧输出（`split_by_words`），每个单词的默认间隔：`--auto` 0.01 s、交互 0.015 s；末尾图段落缩短到 850 字符。`--auto` 现在可带可选秒数（`--auto` = 每步停 1 秒，`--auto 3` = 每步停 3 秒；stdin EOF 切到 1 秒）。验证 `python3 examples/walkthrough.py --auto --port ...` 以 exit 0 结束。
 
 ## 3dbrowser：OffscreenCanvas 渲染 worker — 2026-12-23
 

@@ -215,7 +215,7 @@ What landed after a full-repo audit (gates + defect sweep, four read-only review
 ## Date-time picker — 2026-12-23
 
 - [x] `accrete`: `PickerStated::DateTime { lang, range, precision }` (`type: datetime`) with `DateTimeLang` (`zh` default / `en`) and `DateTimePrecision` (`date` / `hour` / `minute` / `second`, default `second`), `has_time()`, `PickerKind::is_datetime()`.
-- [x] `ui_core`: new `widgets/datetime.rs` dispatched from `picker_`; strict RFC 3339 parser (full date `YYYY-MM-DD` or full timestamp with `Z`/`±HH:MM`, fraction dropped, calendar-validated), pure-Rust civil calendar math, locale tables zh/en, value shapes (point: RFC 3339 string; range: `[start, end]` array), precision truncation, offset preserved; `loom::field_default` keeps a range's array default; calendar panel with `《 < > 》` year/month header, selected-or-today date+weekday line, weekday row, six-week grid, time second panel of scrollable single-choice hour/minute/second wheels on day click when precision is finer than day, two side-by-side panels for a range, top-layer popover anchored to the trigger, Esc/scrim close, `Emit::IMMEDIATE` writes.
+- [x] `ui_core`: new `widgets/datetime.rs` dispatched from `picker_`; strict RFC 3339 parser (full date `YYYY-MM-DD` or full timestamp with `Z`/`±HH:MM`, fraction dropped, calendar-validated), pure-Rust civil calendar math, locale tables zh/en, value shapes (point: RFC 3339 string; range: `[start, end]` array), precision truncation, offset preserved; `loom::field_default` keeps a range's array default; calendar panel with CSS-drawn chevron year/month header, selected-or-today date+weekday line, weekday row, six-week grid, time second panel of scrollable single-choice hour/minute/second wheels on day click when precision is finer than day, two side-by-side panels for a range, top-layer popover anchored to the trigger, Esc/scrim close, `Emit::IMMEDIATE` writes.
 - [x] CSS: `.picker.datetime` / `.dt-*` rules in `assets/core.css` (tokens only, no colour literals); example `examples/yaml/29.datetime.yaml` covering zh date, en minute, zh second and zh minute range.
 - [x] Verified: `cargo test --workspace` green (4 datetime parser/calendar tests included); browser probe on the dev build (4 pickers rendered, zh/en headers and weekdays, date click closes, minute click opens 2 wheels and selects 15:45, Esc closes, range selects 10:00 while keeping 18:30 end, zero console errors).
 - [x] Docs: ADR 0085 (en + zh), `docs/forms{,.zh-CN}.md`, `llms.txt` / `llms.zh-CN.md` picker kind table and paragraph.
@@ -226,11 +226,22 @@ What landed after a full-repo audit (gates + defect sweep, four read-only review
 - [x] `examples/yaml/00.radar.yaml`: department labels aligned to the walkthrough's `DEPTS` (`R&D`, `Marketing`, `Operations`), so the 15 tail deltas extend the three existing series instead of creating three new ones.
 - [x] Verified in Chromium: after the walkthrough's updates step the line chart's three series each carry 30 rows (15 initial + 15 deltas); a standalone delta changed the canvas digest, zero JS errors from the module.
 
-## Date-time picker: CSS arrows and range shading — 2026-12-23
+## Date-time picker: CSS arrows, range shading and bounds — 2026-12-23
 
-- [x] Header arrows are CSS-drawn chevrons: `.dt-nav` children are empty `span.dt-icon` with pseudo-element borders rotated into single (month) or double (year) chevrons; no `《<>》` text glyphs.
+- [x] Header arrows are CSS-drawn single chevrons: `.dt-nav` children are empty `span.dt-icon` shapes clipped by `clip-path` (outer pair year, inner pair month; right arrows mirrored with `scaleX(-1)`); no `《<>》` text glyphs.
 - [x] Range mode shades the selected interval per side (`in-range` class): the start panel from its start through its month end, clipped by the chosen end; the end panel from its month start, clipped by the chosen start, through its end. Same-month ends shade the same interval on both panels, while `.selected` stays only on each side's own endpoint (start left, end right).
-- [x] Verified in Chromium (29.datetime): both December panels shade 23–24 in range mode, selection pill on 23 left / 24 right, all `.dt-nav` texts empty, four chevron icon classes per panel; screenshot shows clean double/single chevrons.
+- [x] Range bounds disable crossing cells (`disabled` + muted `--muted-fg` color at 0.55 opacity): the start panel disables dates after the chosen end, the end panel disables dates before the chosen start; clicking a disabled cell changes nothing. Also fixed the whole datetime CSS from undefined `--muted` to `--muted-fg`.
+- [x] Verified in Chromium (29.datetime): both December panels shade 23–24 in range mode, selection pill on 23 left / 24 right; disabled days 25–31 left and 1–22 right, computed color muted, click on 25 leaves selection unchanged; all `.dt-nav` texts empty, single clean chevron icons per panel; zero console errors.
+
+## Streaming tail on text — 2026-12-23
+
+- [x] `accrete::TextAttr` gains optional `tail` (preset string; unknown falls back to block); `ui_core::widgets::text_` renders the glyph as `::after` on the text node (plain) or its last markdown block (`format: md`), detects growth (`now.len() > prev.len() && now.starts_with(prev)`), sets `is-live` and resets a 1 s idle timer (generation counter ignores stale timeouts). ADR 0086 (en + zh), `llms.txt` / `llms.zh-CN.md`.
+- [x] CSS: `.text.tail-block` / `.tail-gear` / `.tail-runner` pseudo-element glyphs; animation runs continuously (blink via background-color, gear spin, runner sprite mask), `is-live` only transitions glyph opacity (180 ms) so a delta inside 1 s keeps the same phase; `prefers-reduced-motion` stops motion. Walkthrough `text_node` declares `tail: block`.
+- [x] Verified in Chromium: markdown text append adds `is-live` with `tail-blink` animation at opacity 1; second delta 0.3 s later keeps the animation; 1.25 s idle removes `is-live` and opacity reaches 0; later append returns; zero console errors.
+
+## Walkthrough typing — 2026-12-23
+
+- [x] All paragraphs stream one word per frame (`split_by_words`), default per-word delay 0.01 s with `--auto` / 0.015 s interactive; the closing graph paragraph is shortened to 850 characters. `--auto` now takes an optional seconds value (`--auto` = 1 s, `--auto 3` = 3 s pause at each Enter point; stdin EOF switches to 1 s). Verified `python3 examples/walkthrough.py --auto --port ...` exits 0.
 
 ## 3dbrowser: OffscreenCanvas render worker — 2026-12-23
 

@@ -58,8 +58,7 @@ to learn).
    clicking opens a top-layer popover anchored below it (same mechanism as the folded menu, so a
    table row cannot cover it). The panel is:
 
-   - a header with four CSS-drawn chevron arrows (no text glyphs): double previous year, single previous
-     month, single next month, double next year, around the current month title;
+   - a header with four CSS-drawn single chevron arrows (no text glyphs; outer pair year, inner pair month, month title between them);
    - a line showing the current (selected, else today) date with its weekday;
    - a seven-column weekday row and a six-week (42-cell) grid, days outside the month muted, today
      ringed, the selected day filled;
@@ -75,7 +74,9 @@ to learn).
    panel from the chosen start to its month end (clipped to the chosen end), the end panel from its
    month start (clipped to the chosen start) to the chosen end; when both ends fall in the same month
    both panels shade that same interval simultaneously, while the filled selection button is drawn
-   only for the side's own endpoint (start on the left, end on the right).
+   only for the side's own endpoint (start on the left, end on the right). Cells that would cross the
+   other endpoint are unselectable and painted muted: in the start panel dates after the chosen end,
+   in the end panel dates before the chosen start.
 
 6. **Writing is immediate.** A day or wheel click is a discrete action: it writes the loom's field copy
    and sends with `Emit::IMMEDIATE`, like a menu row or switch. A picker without a tag only displays
