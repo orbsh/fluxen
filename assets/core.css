@@ -1354,6 +1354,20 @@
             field-sizing: content;
             resize: none;
         }
+
+        /* A multiline field sharing its box with buttons: the caret's line box and the buttons
+           share one centre and one height. `field-sizing: content` grows the padding with the
+           lines, so the last line stays on the buttons' centre while the buttons keep their own
+           height at the bottom edge. */
+        &:has(textarea.input-inner) {
+            & textarea.input-inner {
+                padding-block: calc(0.2em + var(--border-width));
+            }
+
+            & .button {
+                line-height: var(--line-height);
+            }
+        }
     }
 
     /* A labelled switch (ADR 0050 §three): the two words flank the control, off first — the order
