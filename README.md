@@ -264,9 +264,9 @@ A `v*` tag runs the same script in CI (`.github/workflows/ui-release.yml`) and p
 Fetch by tag — e.g. `https://github.com/orbsh/fluxen/releases/download/v0.3.3/manifest.json` — copy
 the six files into your static root and `/` is the entry document: it mounts fluxen into
 `<div id="fluxen">` on its defaults (`codec: acc`). Since fluxen v0.7.13 the renderer ships no socket, so
-that default page needs a host transport installed before the module loads (`window.fluxenTransport`,
-e.g. from `fluxen-host.js`); a host that configures its own mount replaces the page with `mountFluxen(el,
-{codec, path})` from `fluxen-host.js` or its own `transport` + `mount`.
+the entry document installs a minimal WebSocket transport on `window.fluxenTransport` itself before the
+module loads (reconnect included); a host that configures its own mount replaces the page with
+`mountFluxen(el, {codec, path})` from `fluxen-host.js` or its own `transport` + `mount`.
 
 `index.html` is a DEFAULT, not the way in. The boot belongs to the host (ADR 0045): a host that
 configures its own mount replaces that file with its own page — reflux's is `#main` plus a

@@ -54,7 +54,7 @@ pub async fn serve(port: u16, trunk_port: u16, dist: std::path::PathBuf) -> anyh
     };
     let app = Router::new()
         .route("/ui", get(ws_ui))
-        .route("/channel", get(ws_ui)) // UI's WsTransport path
+        .route("/channel", get(ws_ui)) // UI's host session transport path
         .route("/cli", get(ws_cli))
         .route("/send", post(http_send))
         .fallback(get(crate::ui::ui_fallback))

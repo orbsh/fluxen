@@ -7,6 +7,57 @@
   <meta charset="UTF-8" />
   <link rel="stylesheet" href="/assets/core.css" />
   <link rel="stylesheet" href="/assets/overlay.css" />
+  <script>
+    // The entry document's own host transport (ADR 0040): fluxen has no socket of its own, so the
+    // shipped default page supplies one — a plain WebSocket to `channel` with reconnect. A page
+    // that embeds fluxen should use fluxen-host.js's mountFluxen (or its own transport) instead.
+    (() => {
+      const codec = new URLSearchParams(location.search).get("codec") || "acc";
+      const scheme = location.protocol === "https:" ? "wss" : "ws";
+      let sink = null;
+      let socket = null;
+      let ready = false;
+      let retry = 500;
+      let timer = null;
+      const backlog = [];
+      function connect() {
+        socket = new WebSocket(`${scheme}://${location.host}/channel?codec=${encodeURIComponent(codec)}`);
+        socket.binaryType = "arraybuffer";
+        socket.addEventListener("open", () => {
+          ready = true;
+          retry = 500;
+          while (backlog.length) socket.send(backlog.shift());
+        });
+        socket.addEventListener("message", (event) => {
+          if (!sink) return;
+          if (typeof event.data === "string") sink(new TextEncoder().encode(event.data));
+          else if (event.data instanceof ArrayBuffer) sink(new Uint8Array(event.data));
+          else if (event.data instanceof Blob) event.data.arrayBuffer().then((buf) => sink(new Uint8Array(buf)));
+        });
+        socket.addEventListener("close", () => {
+          ready = false;
+          if (timer !== null) return;
+          timer = setTimeout(() => {
+            timer = null;
+            connect();
+          }, retry);
+          retry = Math.min(retry * 2, 10000);
+        });
+        socket.addEventListener("error", () => {});
+      }
+      window.fluxenTransport = {
+        subscribe(push) {
+          sink = push;
+          connect();
+        },
+        emit(bytes) {
+          const data = new Uint8Array(bytes);
+          if (ready && socket && socket.readyState === WebSocket.OPEN) socket.send(data);
+          else if (backlog.length < 256) backlog.push(data);
+        },
+      };
+    })();
+  </script>
 </head>
 <body>
   <link data-trunk rel="copy-dir" href="assets" />

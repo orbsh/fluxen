@@ -212,9 +212,9 @@ python3 scripts/ui_dist.py --no-build # 装配已有的 crates/ui_leptos/dist
 
 按 tag 取用（例如 `https://github.com/orbsh/fluxen/releases/download/v0.3.3/manifest.json`），把六件
 拷进静态根，`/` 就是入口文档：它把 fluxen 挂到 `<div id="fluxen">` 上，用缺省（`codec: acc`）。自 fluxen
-v0.7.13 起渲染器不带 socket，所以那张默认页需要在模块加载前装上宿主 transport（`window.fluxenTransport`，
-例如来自 `fluxen-host.js`）；要自己配置的宿主用 `fluxen-host.js` 的 `mountFluxen(el, {codec, path})` 或自己
-的 `transport` + `mount` 换掉那页。
+v0.7.13 起渲染器不带 socket，所以入口文档在模块加载前自己给 `window.fluxenTransport` 装了一条最小
+WebSocket transport（带重连）；要自己配置的宿主用 `fluxen-host.js` 的 `mountFluxen(el, {codec, path})`
+或自己的 `transport` + `mount` 换掉那页。
 
 `index.html` 是**默认值**，不是唯一入口。boot 属于宿主（ADR 0045）：要自己配置的宿主用自己那页替换它
 （reflux 那页是 `#main` 加一句 `mount(el, {codec, path})`）。保留这份自带的页面时有两件事要知道：它的
