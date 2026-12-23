@@ -79,8 +79,7 @@ A button's **placement inside `input.children` does not change which loom owns i
 children are rendered with the same `Ctx`, so the button sees the same `ctx.loom` chain as a sibling
 outside the input box: moving it into the box is a layout change, not a scope change. The corollary
 is that a second action in the same box needs its own exit — wrap its `button` in a nested `loom`
-with its own `sink` and `submit: [button]`, and omit the nested loom's `tag` so it contributes no
-packed key. The button then finds the nearer loom, and the outer send loom is untouched. A button
+with its own `sink` and `submit: [button]`, and leave the nested loom untagged so it reads as an action, not a field. It contributes no packed key because the input already stopped the outer field walk; the tag would be unread there. The button then finds the nearer loom, and the outer send loom is untouched. A button
 that is not wrapped in that nested loom would find the outer send loom and submit it.
 
 **Change (`change`)** is driven by the field. On each edit the field writes its own value at once
