@@ -1,4 +1,4 @@
-# 0086 — A frame is the area: content, head, explicit open and place
+# 0089 — A frame is the area: content, head, explicit open and place
 
 Status: **Accepted** (2026-12-23)
 Date: 2026-12-23

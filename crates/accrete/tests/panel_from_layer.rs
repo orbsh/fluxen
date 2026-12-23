@@ -1,4 +1,4 @@
-//! ADR 0086: one container `frame` with optional head, explicit open state and place.
+//! ADR 0089: one container `frame` with optional head, explicit open state and place.
 //! Every shape goes through the real codec round trip — the wire is the contract.
 #![allow(
     clippy::unwrap_used,

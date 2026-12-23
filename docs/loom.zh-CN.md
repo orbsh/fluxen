@@ -168,6 +168,6 @@ loom(tag: q, sink: compose.send, submit: [enter, button], flatten: true)
 
 ## 参考
 
-- ADR：[0032 — loom 收集字段](decisions/0032-a-loom-gathers-fields.zh-CN.md)、[0072 — 展平的 loom 拉取子 loom 的键](decisions/0072-a-flattening-loom-pulls-its-child-looms-keys.zh-CN.md)、[0082 — 输入框盒内的 children](decisions/0082-children-inside-the-input-box.zh-CN.md)、[0086 — frame 就是区域](decisions/0086-a-frame-is-the-area.zh-CN.md)。
+- ADR：[0032 — loom 收集字段](decisions/0032-a-loom-gathers-fields.zh-CN.md)、[0072 — 展平的 loom 拉取子 loom 的键](decisions/0072-a-flattening-loom-pulls-its-child-looms-keys.zh-CN.md)、[0082 — 输入框盒内的 children](decisions/0082-children-inside-the-input-box.zh-CN.md)、[0089 — frame 就是区域](decisions/0089-a-frame-is-the-area.zh-CN.md)。
 - 相关文档：[forms](forms.zh-CN.md) 记录字段 kind 与控件；[interaction patterns](interaction-patterns.zh-CN.md) §4 展示一个字段套多层 loom 的组合；`llms.txt` / `llms.zh-CN.md` 是简短作者指南。
 - 代码：`crates/ui_core/src/components/loom.rs`（`collect_scope`、打包）、`crates/ui_core/src/hooks.rs`（`nearest`、`submit`、`enter_pressed`、`field_changed`、reset）、`crates/ui_core/src/widgets/input.rs`（字段 + 模板 + Enter/change）、`crates/ui_core/src/widgets/button.rs`（button → 最近的 `[button]` loom）、`crates/ui_core/src/components/area.rs`（head/open/place 区域）。

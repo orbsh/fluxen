@@ -6,7 +6,7 @@ data:
   children:
   - type: frame
   - type: frame
-  # Disclosure (ADR 0086): a frame with head + open toggle. Collapsed shows the head line only;
+  # Disclosure (ADR 0089): a frame with head + open toggle. Collapsed shows the head line only;
   # expanded shows the head and all of the body.
   - type: frame
     attrs:

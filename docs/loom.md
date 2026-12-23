@@ -233,6 +233,6 @@ The two walks never meet: `collect_scope` builds the static list of `Field`s at 
 
 ## Reference
 
-- ADRs: [0032 — a loom gathers fields](decisions/0032-a-loom-gathers-fields.md), [0072 — a flattening loom pulls its child looms' keys](decisions/0072-a-flattening-loom-pulls-its-child-looms-keys.md), [0082 — children inside the input box](decisions/0082-children-inside-the-input-box.md), [0086 — a frame is the area](decisions/0086-a-frame-is-the-area.md).
+- ADRs: [0032 — a loom gathers fields](decisions/0032-a-loom-gathers-fields.md), [0072 — a flattening loom pulls its child looms' keys](decisions/0072-a-flattening-loom-pulls-its-child-looms-keys.md), [0082 — children inside the input box](decisions/0082-children-inside-the-input-box.md), [0089 — a frame is the area](decisions/0089-a-frame-is-the-area.md).
 - Related documents: [forms](forms.md) maps the field kinds and controls; [interaction patterns](interaction-patterns.md) §4 shows the field-with-several-looms composition; `llms.txt` / `llms.zh-CN.md` is the short author guide.
 - Code: `crates/ui_core/src/components/loom.rs` (`collect_scope`, packing), `crates/ui_core/src/hooks.rs` (`nearest`, `submit`, `enter_pressed`, `field_changed`, reset), `crates/ui_core/src/widgets/input.rs` (field + template + Enter/change), `crates/ui_core/src/widgets/button.rs` (button → nearest `[button]` loom), `crates/ui_core/src/components/area.rs` (head/open/place areas).

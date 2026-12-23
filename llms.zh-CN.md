@@ -103,7 +103,7 @@ sink: {dest: moved}                                            # 投放落点的
 children: [...]                                                # 默认内容
 ```
 
-**`frame` 的 head、open 与 place（ADR 0086）** —— 同一个 frame 也组成折叠、popup、drawer、模态和字段壳；没有 `panel` 节点：
+**`frame` 的 head、open 与 place（ADR 0089）** —— 同一个 frame 也组成折叠、popup、drawer、模态和字段壳；没有 `panel` 节点：
 
 ```yaml
 type: frame

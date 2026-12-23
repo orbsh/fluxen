@@ -1,6 +1,6 @@
 # Frame：内容、head/body、open 状态与 place
 
-`frame` 是唯一的内容/区域节点（ADR 0086）。它吸收了 `panel`：边框带标签的字段壳、折叠时只显示一行摘要的 disclosure、popup、drawer 和模态，都是同一个节点配上不同的可选部件。
+`frame` 是唯一的内容/区域节点（ADR 0089）。它吸收了 `panel`：边框带标签的字段壳、折叠时只显示一行摘要的 disclosure、popup、drawer 和模态，都是同一个节点配上不同的可选部件。
 
 ## 节点
 
@@ -100,4 +100,4 @@ body 关闭时保持挂载，只是隐藏（`display: none` / 离开顶层）；
 - [forms](forms.md) —— 字段 kind 与字段壳组合
 - [data areas](data-areas.md) —— 各种容器画什么
 - [loom](loom.md) —— 字段和发送出口
-- ADR 0086 —— 本模型；ADR 0030 —— 退役的 panel 模型
+- ADR 0089 —— 本模型；ADR 0030 —— 退役的 panel 模型

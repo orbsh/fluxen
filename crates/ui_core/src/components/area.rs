@@ -1,4 +1,4 @@
-//! The frame's head/body, open state and placement (ADR 0086).
+//! The frame's head/body, open state and placement (ADR 0089).
 //!
 //! A frame with no `head`, no `open` and `place: inline` is the plain frame path in `frame.rs`.
 //! Everything else is here: a headed always-open inline frame (the field shell), a disclosure

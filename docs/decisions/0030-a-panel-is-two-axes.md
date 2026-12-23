@@ -1,6 +1,6 @@
 # 0030 — A panel is one container with two axes; a mount point is a name
 
-Superseded by ADR 0086 (2026-12-23): `panel` is retired; its axes live on `frame` as `head`/`open`/`place`.
+Superseded by ADR 0089 (2026-12-23): `panel` is retired; its axes live on `frame` as `head`/`open`/`place`.
 
 Status: Accepted (2026-11-16)
 

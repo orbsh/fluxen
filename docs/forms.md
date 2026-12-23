@@ -146,7 +146,7 @@ keeps working. That is what the framework's `Combobox` cannot do, and what "seve
 buys here.
 
 The list floats anchored to the input: a `frame` with `head` (the input), `place: anchor` and a boolean `open`
-slot is the cell that follows that slot while staying beside its head (ADR 0086). Opening is a write — the producer's, or a sink in the page —
+slot is the cell that follows that slot while staying beside its head (ADR 0089). Opening is a write — the producer's, or a sink in the page —
 and every way out clears the slot: Esc, a click outside, and a press on the trigger. The body stays mounted
 while hidden, so the rows keep their scroll between openings. A press on the trigger while the float is
 closed does nothing on purpose: the page cannot conjure a value out of an empty slot, and a local "open

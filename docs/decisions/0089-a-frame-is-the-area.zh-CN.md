@@ -1,4 +1,4 @@
-# 0086 — frame 就是区域：内容、head、显式 open 与 place
+# 0089 — frame 就是区域：内容、head、显式 open 与 place
 
 Status: **Accepted** (2026-12-23)
 Date: 2026-12-23

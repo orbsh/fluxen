@@ -172,7 +172,7 @@ fn collect_scope(
 
         Accrete::frame(f) => {
             // The head is an ordinary node subtree: a field inside a head belongs to the enclosing
-            // loom exactly as a field in the body does (ADR 0086).
+            // loom exactly as a field in the body does (ADR 0089).
             if let Some(h) = f.head.as_deref() {
                 collect_scope(h, pull, strict, out, conflicts);
             }

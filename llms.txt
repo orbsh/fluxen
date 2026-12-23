@@ -109,7 +109,7 @@ sink: {dest: moved}                                            # landing uplink 
 children: [...]                                                # default content
 ```
 
-**`frame` head, open and place (ADR 0086)** — the same frame also forms disclosures, popups, drawers, modals and field shells; there is no `panel` node:
+**`frame` head, open and place (ADR 0089)** — the same frame also forms disclosures, popups, drawers, modals and field shells; there is no `panel` node:
 
 ```yaml
 type: frame

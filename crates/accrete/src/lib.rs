@@ -568,7 +568,7 @@ pub struct Payload {
     pub value: Value,
 }
 
-/// Where a frame's body sits relative to its head (ADR 0086). `inline` takes layout; `anchor`
+/// Where a frame's body sits relative to its head (ADR 0089). `inline` takes layout; `anchor`
 /// floats beside the head; `viewport` covers the viewport (modal or drawer).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -581,7 +581,7 @@ pub enum Place {
     Viewport,
 }
 
-/// A frame body's visibility state (ADR 0086). The state is explicit — never inferred from the
+/// A frame body's visibility state (ADR 0089). The state is explicit — never inferred from the
 /// body slot being empty.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -1499,7 +1499,7 @@ pub struct FrameAttr {
     /// a drop that cannot emit is a frame error at load.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accept: Option<Accept>,
-    /// Where the body sits (ADR 0086). Absent = `inline`.
+    /// Where the body sits (ADR 0089). Absent = `inline`.
     #[serde(default, skip_serializing_if = "is_default_place")]
     pub place: Place,
     /// `viewport` only: which edge the body hugs. Absent = `L` (the drawer).
@@ -1554,12 +1554,12 @@ pub struct Frame {
     /// a local slot, the same channel `dock` had.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sink: Option<Sink>,
-    /// The always-visible head (ADR 0086): a summary line, a trigger, or a field label. Optional;
+    /// The always-visible head (ADR 0089): a summary line, a trigger, or a field label. Optional;
     /// the body is `children`/`source`. The head is never replaced by `source` and stays visible
     /// while `open` hides the body.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub head: Option<Box<Accrete>>,
-    /// The body's visibility state (ADR 0086). Absent = always shown. Explicit — never inferred
+    /// The body's visibility state (ADR 0089). Absent = always shown. Explicit — never inferred
     /// from whether the body content is empty.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open: Option<Open>,

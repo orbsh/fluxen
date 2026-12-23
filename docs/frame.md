@@ -1,6 +1,6 @@
 # Frame: content, head/body, open state and place
 
-`frame` is the only content/area node (ADR 0086). It absorbed `panel`: a field shell with a label on its border, a disclosure that shows one summary line when collapsed, a popup, a drawer and a modal are all the same node with different optional parts.
+`frame` is the only content/area node (ADR 0089). It absorbed `panel`: a field shell with a label on its border, a disclosure that shows one summary line when collapsed, a popup, a drawer and a modal are all the same node with different optional parts.
 
 ## The node
 
@@ -100,4 +100,4 @@ The usual frame — no `head`, no `open`, no `place` — takes the unchanged pla
 - [forms](forms.md) — field kinds and the field-shell composition
 - [data areas](data-areas.md) — what draws in which container
 - [loom](loom.md) — fields and the sending exit
-- ADR 0086 — this model; ADR 0030 — the retired panel model
+- ADR 0089 — this model; ADR 0030 — the retired panel model
