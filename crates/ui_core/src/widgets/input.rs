@@ -331,11 +331,41 @@ fn enter_chord(ev: &web_sys::KeyboardEvent) -> Option<Option<accrete::EnterModif
     }
 }
 
-/// Enter. The field only hands the chord to the nearest enclosing loom whose `enter` trigger matches
-/// it; only a consumed Enter is prevented. Everything else falls through to the browser, which is
-/// why a multiline field inserts a newline on plain Enter (or Shift+Enter) when no trigger claims it,
-/// and why an untagged field or a loom without `enter` never needs a special fallback.
-fn on_key(field: Option<RwSignal<Value>>, ctx: Ctx) -> impl Fn(web_sys::KeyboardEvent) + 'static {
+/// Insert a line break at the caret by hand. Chromium only gives Shift+Enter a native line break;
+/// Ctrl+Enter and Alt+Enter have none, so the field writes it through `setRangeText` and announces
+/// it as an `input` event for its own value handler.
+fn insert_newline(ev: &web_sys::KeyboardEvent) {
+    let Some(target) = ev.target() else {
+        return;
+    };
+    let Some(el) = target.dyn_ref::<web_sys::HtmlTextAreaElement>() else {
+        return;
+    };
+    ev.prevent_default();
+    let caret = el
+        .selection_start()
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| el.value().encode_utf16().count() as u32);
+    if el.set_range_text("\n").is_err() {
+        return;
+    }
+    let _ = el.set_selection_range(caret + 1, caret + 1);
+    if let Ok(input) = web_sys::Event::new("input") {
+        let _ = el.dispatch_event(&input);
+    }
+}
+
+/// Enter. The field's own `newline` chord (multiline only) inserts a line break and returns, so
+/// that chord never reaches a loom. Every other chord is handed to the nearest enclosing loom whose
+/// `enter` trigger matches it; only a consumed Enter is prevented. Nothing else intercepts, so a
+/// multiline field falls back to the browser's native newline and an untagged field needs no rule.
+fn on_key(
+    multiline: bool,
+    newline: Option<accrete::EnterModifier>,
+    field: Option<RwSignal<Value>>,
+    ctx: Ctx,
+) -> impl Fn(web_sys::KeyboardEvent) + 'static {
     move |ev: web_sys::KeyboardEvent| {
         if ev.key() != "Enter" || ev.is_composing() {
             return;
@@ -343,6 +373,10 @@ fn on_key(field: Option<RwSignal<Value>>, ctx: Ctx) -> impl Fn(web_sys::Keyboard
         let Some(chord) = enter_chord(&ev) else {
             return;
         };
+        if multiline && newline.is_some() && chord == newline {
+            insert_newline(&ev);
+            return;
+        }
         if field.is_some() && enter_pressed(&ctx, ctx.loom.as_ref(), chord) {
             ev.prevent_default();
         }
@@ -538,7 +572,10 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
                 ev::input,
                 on_input(kind.clone(), slot, field, tag.clone(), emit, ctx.clone()),
             )
-            .on(ev::keydown, on_key(field, ctx.clone()));
+            .on(
+                ev::keydown,
+                on_key(true, accrete.newline, field, ctx.clone()),
+            );
         let el = match placeholder {
             Some(ph) => base.placeholder(ph).into_any(),
             None => base.into_any(),
@@ -568,7 +605,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
             ev::input,
             on_input(kind.clone(), slot, field, tag.clone(), emit, ctx.clone()),
         )
-        .on(ev::keydown, on_key(field, ctx.clone()));
+        .on(ev::keydown, on_key(false, None, field, ctx.clone()));
     let bool_kind = kind.as_ref().is_some_and(|k| k.is_bool());
     let el = match (bool_kind, placeholder) {
         (true, Some(ph)) => base.checked(checked).placeholder(ph).into_any(),

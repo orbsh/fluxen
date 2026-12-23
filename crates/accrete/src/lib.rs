@@ -1319,6 +1319,12 @@ pub struct Input {
     /// Multi-line is a layout of the field, not a different node.
     #[serde(default, skip_serializing_if = "is_false")]
     pub multiline: bool,
+    /// Which modifier + Enter inserts a newline in a multiline field (ADR 0032). Absent = the
+    /// browser's native Enter newline. Set = only that chord inserts a newline (the field inserts
+    /// it in place and stops there); other chords fall through to the nearest loom's `enter`
+    /// trigger. Ignored on single-line fields.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub newline: Option<EnterModifier>,
     /// Second value: the placeholder text (literal or slot) — the channel
     /// `textarea` used to carry on its own type.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -50,7 +50,7 @@ loom (submit: [enter, button]) > loom (submit: [change], tag: mention) > input (
 
 它与 `input` 有同样的通道，只在高度上不同。多行是字段的一种版式，所以它是 `multiline: true`——一个节点、一个字段名、一组通道。`placeholder` 通道随之搬到 `input` 上。
 
-Enter 是字段的原生手势，不是字段的模式开关：多行 textarea 按 Enter 插入换行，loom 只在它的 `enter` 触发器匹配当前和弦时才拦截 Enter。loom 的 `enter` 触发器默认是普通 Enter；`attrs.enter_modifier: ctrl | alt | shift` 把它改成该修饰键 + Enter，普通 Enter 不再到达它（多行字段保留原生换行）。没有匹配的 `enter` 和弦、或字段没有 tag 时，不阻止浏览器默认，所以 Enter 自然换行，不需要任何额外的兜底规则。
+Enter 在同一个键上有两个独立的和弦旋钮，一边一个：多行 `input` 可以设 `newline: ctrl | alt | shift`（该和弦原地插入换行并直接返回，不会到达 loom——例如 `newline: ctrl` 配默认 loom 得到「Enter 提交 / Ctrl+Enter 换行」）；loom 的 `enter` 触发器默认匹配普通 Enter，写了 `attrs.enter_modifier` 则匹配该修饰键 + Enter（例如 `enter_modifier: ctrl` 得到「Ctrl+Enter 提交 / 普通 Enter 换行」）。字段先检查自己的 `newline` 和弦；两个旋钮写了同一和弦时字段换行优先。其余和弦继续往下走：最近一个 `enter` 和弦匹配的 loom 可以消费它，否则走浏览器默认（多行 textarea 换行），不靠任何额外规则也不会被吞。
 
 ## 6. 一次发送之后，字段变成三者之一
 

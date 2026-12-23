@@ -77,7 +77,7 @@ is therefore one send: a nested loom cannot make its parent send again, and a pa
 steal an inner exit. The lookup walks the loom tree, not the Accrete child tree, though `ctx.loom` is
 passed down as a node renders its children.
 
-**Enter (`enter`)** is the default mode. The field hands the key's chord to the nearest enclosing loom whose `enter` trigger matches: plain Enter by default, or `attrs.enter_modifier` + Enter (`ctrl` / `alt` / `shift`) when the loom declares one. Only a consumed Enter is prevented; when no enclosing loom matches that chord (or the field is untagged), the browser default runs — a multiline textarea inserts a newline, a single-line field has no newline behaviour.
+**Enter (`enter`)** is the default mode. Two independent chord knobs share the key: a multiline `input` may set `newline: ctrl | alt | shift` (that chord inserts the line break in place and never reaches a loom), and the loom's `enter` trigger is plain Enter by default or `attrs.enter_modifier` + Enter when set. The field consumes its `newline` chord first; otherwise the chord goes to the nearest enclosing loom whose `enter` trigger matches, and only a consumed Enter is prevented. When no loom matches (or the field is untagged), the browser default runs — a multiline textarea inserts a newline, a single-line field has no newline behaviour.
 
 **A button (`button`)** finds the nearest enclosing loom whose `submit` set includes `button` when
 the button renders. Outside such a loom a `button` node renders nothing — a press there would have

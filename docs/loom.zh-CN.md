@@ -66,7 +66,7 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
 
 一次触发沿 `Ctx.loom` 的父链——从字段或按钮所在的 loom 经 `parent` 往上——寻找**最近的、声明了该模式的 enclosing loom** 并停下。所以一次交互只发一次：嵌套 loom 不会让父 loom 再发一次，父级的模式也抢不走内层的出口。查找走的是 loom 树，不是 Accrete 子节点树，尽管节点渲染子节点时会继续传递 `ctx.loom`。
 
-**Enter（`enter`）**是缺省模式。字段把按键和弦交给最近外层、匹配该和弦的 `enter` 触发器：loom 默认匹配普通 Enter，写了 `attrs.enter_modifier`（`ctrl`/`alt`/`shift`）则匹配该修饰键 + Enter。只有被消费的 Enter 才阻止默认行为；没有匹配的 loom（或字段没有 tag）时走浏览器默认——多行 textarea 插入换行，单行字段没有换行行为。
+**Enter（`enter`）**是缺省模式。同一个键上有两个独立的和弦旋钮：多行 `input` 可以设 `newline: ctrl`/`alt`/`shift`（该和弦原地插入换行，不到达 loom）；loom 的 `enter` 触发器默认匹配普通 Enter，写了 `attrs.enter_modifier` 则匹配该修饰键 + Enter。字段先消费自己的 `newline` 和弦；否则把和弦交给最近外层、匹配该和弦的 `enter` 触发器，只有被消费的 Enter 才阻止默认行为。没有匹配的 loom（或字段没有 tag）时走浏览器默认——多行 textarea 插入换行，单行字段没有换行行为。
 
 **按钮（`button`）**在渲染时寻找最近的、`submit` 集合包含 `button` 的 enclosing loom。不在这样的 loom 里时，`button` 节点什么都不画——按了也没有地方发。按下后调用那个 loom 的提交：打包对象归该 loom，上行 `id` 也是该 loom 的 `id`；按钮自己的 `id` 存在时只是节点身份，不是请求身份。
 
