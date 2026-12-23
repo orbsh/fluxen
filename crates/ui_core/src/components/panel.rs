@@ -269,7 +269,20 @@ fn shown_now(
     inline: &Option<Value>,
     path: &Option<String>,
 ) -> bool {
-    !payload_is_empty(&read_payload(ctx, local, data, inline, path))
+    !payload_is_empty(&read_payload(ctx, local, data, inline, path, true))
+}
+
+/// The same read without subscribing the current render scope. A panel's initial body style is
+/// computed during render; a tracked read there would make the whole row a subscriber to the
+/// `shown` slot, so opening the menu would re-render the row and rebuild the input.
+fn shown_now_untracked(
+    ctx: &Ctx,
+    local: &Option<String>,
+    data: &Option<String>,
+    inline: &Option<Value>,
+    path: &Option<String>,
+) -> bool {
+    !payload_is_empty(&read_payload(ctx, local, data, inline, path, false))
 }
 
 /// `place: anchor` with `shown`: the float whose existence follows a slot — the autocomplete popup.
@@ -350,34 +363,30 @@ fn anchor_shown_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> Any
         });
     }
 
-    let trigger_view = {
-        let ctx = ctx.clone();
-        move || match &trigger {
-            Some(t) => render_accrete(&ctx, t),
-            None => ().into_any(),
-        }
+    // Both halves are built once: the float's visibility is an Effect on the body element, not
+    // a reactive child. A dynamic child here would re-render the sibling trigger whenever the
+    // menu opened, rebuilding the input and clearing what was typed.
+    let trigger_view = match &trigger {
+        Some(t) => render_accrete(&ctx, t),
+        None => ().into_any(),
     };
     let body_ref = NodeRef::<Div>::new();
     let shown_style = format!("position-anchor: {anchor}; display: flex;");
     let hidden_style = format!("position-anchor: {anchor}; display: none;");
-    let style_now = if shown_now(&ctx, &local_slot, &data_source, &inline, &path) {
+    let style_now = if shown_now_untracked(&ctx, &local_slot, &data_source, &inline, &path) {
         shown_style.clone()
     } else {
         hidden_style.clone()
     };
-    let body_view = {
-        let ctx = ctx.clone();
-        let style_now = style_now.clone();
-        move || match &body {
-            Some(b) => div()
-                .class("flex body")
-                .attr("popover", "manual")
-                .style(style_now.clone())
-                .node_ref(body_ref)
-                .child(render_accrete(&ctx, b))
-                .into_any(),
-            None => ().into_any(),
-        }
+    let body_view = match &body {
+        Some(b) => div()
+            .class("flex body")
+            .attr("popover", "manual")
+            .style(style_now.clone())
+            .node_ref(body_ref)
+            .child(render_accrete(&ctx, b))
+            .into_any(),
+        None => ().into_any(),
     };
 
     // The same switch that paints `.open` puts the body in or out of the top layer; `display` is
@@ -391,8 +400,17 @@ fn anchor_shown_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> Any
             path.clone(),
         );
         let (shown_style, hidden_style) = (shown_style.clone(), hidden_style.clone());
+        let open_class = format!("{base} open");
+        let closed_class = base.clone();
         Effect::new(move |_| {
             let open = shown_now(&c, &l, &d, &i, &p);
+            // Toggle `.open` imperatively: a reactive class on the root would re-render its
+            // children, so showing the menu would rebuild the trigger input and clear what was
+            // typed. The class is the switch ADR 0026 names; the DOM node stays put.
+            if let Some(root_el) = root.get_untracked() {
+                let class = if open { &open_class } else { &closed_class };
+                root_el.set_attribute("class", class).ok();
+            }
             let el = body_ref.get();
             if let Some(el) = el {
                 if open {
@@ -406,24 +424,9 @@ fn anchor_shown_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> Any
         });
     }
 
-    // The switch, read from the slot: `.open` on the root is all `core.css` needs. A press on the trigger
-    // closes an open float and does nothing to a closed one (opening is a write, and only the page can).
-    let open_class = {
-        let (c, l, d, i, p) = (
-            ctx.clone(),
-            local_slot.clone(),
-            data_source.clone(),
-            inline.clone(),
-            path.clone(),
-        );
-        move || {
-            if shown_now(&c, &l, &d, &i, &p) {
-                format!("{base} open")
-            } else {
-                base.clone()
-            }
-        }
-    };
+    // The switch is read from the slot in the Effect above; the trigger is static. A press on the
+    // trigger closes an open float and does nothing to a closed one (opening is a write, and only
+    // the page can).
     let press = {
         let (c, l, d, i, p) = (ctx, local_slot, data_source, inline, path);
         move |ev: web_sys::MouseEvent| {
@@ -446,7 +449,7 @@ fn anchor_shown_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> Any
     div()
         .id(id)
         .attr("data-dir", direction)
-        .class(open_class)
+        .class(base)
         .style(style)
         .node_ref(root)
         .child(
@@ -501,6 +504,7 @@ fn overlay_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView 
         &data_source,
         &inline,
         &path,
+        false,
     )) {
         HIDDEN_STYLE.to_string()
     } else {
@@ -518,7 +522,7 @@ fn overlay_(accrete: Panel, ctx: &Ctx, id: String, attrs: PanelAttr) -> AnyView 
         );
         let shown = shown_style.clone();
         Effect::new(move |_| {
-            let open = !payload_is_empty(&read_payload(&ctx, &l, &s, &i, &p));
+            let open = !payload_is_empty(&read_payload(&ctx, &l, &s, &i, &p, true));
             let want = if open {
                 shown.clone()
             } else {
@@ -747,16 +751,21 @@ fn read_payload(
     source: &Option<String>,
     inline: &Option<Value>,
     path: &Option<String>,
+    tracked: bool,
 ) -> Value {
     // `scope: both`: the local assignment is the draft, the remote slot the fallback — an
     // empty `vals` table must not hide a value that did arrive.
-    if let Some(slot) = local
-        && let Some(v) = ctx.slot_for_value(slot).get()
-    {
-        return extract(v.clone(), path.as_ref()).unwrap_or(v);
+    if let Some(slot) = local {
+        let sig = ctx.slot_for_value(slot);
+        let value = if tracked { sig.get() } else { sig.get_untracked() };
+        if let Some(v) = value {
+            return extract(v.clone(), path.as_ref()).unwrap_or(v);
+        }
     }
     if let Some(src) = source {
-        return match ctx.slot_for_data(src).get().map(|a| (*a).clone()) {
+        let sig = ctx.slot_for_data(src);
+        let value = if tracked { sig.get() } else { sig.get_untracked() };
+        return match value.map(|a| (*a).clone()) {
             Some(node) => {
                 let out = node
                     .get_source()
