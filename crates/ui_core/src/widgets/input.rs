@@ -316,11 +316,39 @@ fn on_input(
     }
 }
 
+fn insert_newline(ev: &web_sys::KeyboardEvent) {
+    let Some(target) = ev.target() else {
+        return;
+    };
+    let Some(el) = target.dyn_ref::<web_sys::HtmlTextAreaElement>() else {
+        return;
+    };
+    ev.prevent_default();
+    let caret = el
+        .selection_start()
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| el.value().encode_utf16().count() as u32);
+    if el.set_range_text("\n").is_err() {
+        return;
+    }
+    // Keep the caret after the inserted newline: the default `setRangeText` selection sits before
+    // it in this browser, so typing would land on the old line.
+    let _ = el.set_selection_range(caret + 1, caret + 1);
+    // `setRangeText` changes the DOM value without firing `input`; the field's own input handler
+    // needs it so the typing event reaches the loom's signal and `emit`.
+    if let Ok(input) = web_sys::Event::new("input") {
+        let _ = el.dispatch_event(&input);
+    }
+}
+
 /// Enter. A single-line field hands Enter to the nearest enclosing loom that declares `enter` (a
 /// field with no tag has no exit at all). A multiline field decides between newline and submit with
 /// `newline`: absent means Enter always inserts a newline; a named modifier inserts it only with
 /// that modifier held, leaving plain Enter for the loom's `enter` exit. If there is no enter exit to
-/// reach (or no tag), plain Enter still inserts a newline rather than being swallowed.
+/// reach (or no tag), plain Enter still inserts a newline rather than being swallowed. The newline
+/// is inserted by hand because Chromium only gives Shift+Enter a native line break; Ctrl+Enter and
+/// Alt+Enter must be written through `setRangeText` and announced as an `input` event.
 fn on_key(
     multiline: bool,
     newline: Option<accrete::NewlineModifier>,
@@ -344,6 +372,7 @@ fn on_key(
             Some(accrete::NewlineModifier::shift) => ev.shift_key(),
         };
         if inserts_newline {
+            insert_newline(&ev);
             return;
         }
         if field.is_some() && nearest(ctx.loom.as_ref(), accrete::SubmitMode::Enter).is_some() {
