@@ -309,3 +309,14 @@
 - [x] `examples/yaml/32.tiles-wall.yaml`；`crates/accrete/tests/tiles.rs` 的往返与缺省不上线测试；文档 ADR 0096 中英、`llms.txt`/`llms.zh-CN.md`、`docs/data-areas{,.zh-CN}.md`。
 - [x] 验证：`cargo test --workspace` 全绿；Chromium 探针（stage :3133，trunk release dist）得到 `--tiles-- tiles d1 wall _ grid __ gap-xl`、内联 `--tile-min-column: 14rem;`，1100px 框 → 三列各 346.66px（A–C 第一行、D/E 第二行、末格留空），180px 框 → 单轨 160px 无横向溢出，`window: {size: 1}` 保持 `rot` 堆叠。
 - [x] `trait.css` 的 `gap` 重新成为容器 trait：flex `.gap` 为 1em，grid `.gap` 为更紧的 0.5em；`gap-*` 步长在两种容器上仍固定不变。浏览器实测：flex `.gap` 20px，`tiles.d1.wall` `.gap` 10px。`llms.txt` / `llms.zh-CN.md` 与 `why-not-tailwind` 已更新；`utilities.rs` 钉住两种容器。
+
+## frame head/body 与 picker 弹层的两轴相对位置 — 2026-12-24
+
+计划：ADR 0097（中英双语）。**proposed。** 待实现。
+
+- [ ] `crates/accrete/src/lib.rs`：用两轴 `Spot` 取代 `Direction`（`h: left|center|right`、`v: top|center|bottom`）；`FrameAttr.direction: Option<Spot>`；新增 `FrameAttr.head_pos: Option<Spot>`；新增 `PickerAttr.direction: Option<Spot>`；更新注释与 schema。
+- [ ] `crates/ui_core/src/components/area.rs` + `classify.rs`：把 `Spot` 映射到 `data-pos`/CSS position-area；`place: anchor` 的 body 支持角位，`viewport` 抽屉做贴边校验，`head_pos` 做 inline 边框摆放；`picker.rs`：折叠菜单读 `PickerAttr.direction`（默认左下；向上为 `{h: left, v: top}`），触发箭头翻转。
+- [ ] `crates/content/src/lib.rs` `PROTOCOL_VERSION` 13 → 14；重建 `extensions/devtools/acc_decoder.wasm`；迁移示例（`12.placeholder.yaml`、`24.compose.yaml`、`28.input-tags.yaml`）并新增 `examples/yaml/33.popup-menu.yaml`。
+- [ ] 文档：ADR 0097 中英、`docs/frame{,.zh-CN}.md`、`docs/forms{,.zh-CN}.md`、`llms.txt` / `llms.zh-CN.md`，以及 `docs/loom.md` 在 §11 复合输入框案例**之前**新增经典案例。
+- [ ] 测试/探针：accrete 两轴往返与缺省不上线；UI class/data-pos 测试；Chromium 探针验证 picker 向上弹、frame anchor 角位、inline `head_pos`；然后下游 reflux schema/SDK 与 reSKILL composer 状态迁移。
+
