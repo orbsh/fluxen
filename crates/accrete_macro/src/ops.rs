@@ -3,6 +3,28 @@ use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use syn::DeriveInput;
 
+fn acrete_flag(attrs: &[syn::Attribute], key: &str) -> bool {
+    attrs.iter().any(|attr| {
+        if !attr.path().is_ident("ui_acrete") {
+            return false;
+        }
+        let mut found = false;
+        let ok = attr.parse_args_with(|input: syn::parse::ParseStream| {
+            while !input.is_empty() {
+                let k: syn::Ident = input.parse()?;
+                let _: syn::Token![=] = input.parse()?;
+                let val: syn::LitStr = input.parse()?;
+                if k == key && val.value() == "true" {
+                    found = true;
+                }
+                let _: Option<syn::Token![,]> = input.parse()?;
+            }
+            Ok(())
+        });
+        ok.is_ok() && found
+    })
+}
+
 pub fn impl_accrete_ops(ast: &DeriveInput) -> syn::Result<TokenStream2> {
     let name = &ast.ident;
 
@@ -41,6 +63,7 @@ pub fn impl_accrete_ops(ast: &DeriveInput) -> syn::Result<TokenStream2> {
     } else {
         quote! { None }
     };
+    let default_col = acrete_flag(&ast.attrs, "default_col");
 
     Ok(quote! {
         impl AccreteOps for #name {
@@ -49,6 +72,9 @@ pub fn impl_accrete_ops(ast: &DeriveInput) -> syn::Result<TokenStream2> {
             }
             fn get_type(&self) -> &str {
                 stringify!(#name)
+            }
+            fn default_col(&self) -> bool {
+                #default_col
             }
             fn borrow_children(&self) -> Option<&Vec<Accrete>> {
                 #sub_ref
@@ -124,6 +150,12 @@ pub fn impl_accrete_ops_variant(ast: &DeriveInput) -> syn::Result<TokenStream2> 
             fn get_type(&self) -> &str {
                 match self {
                     #(#name::#r(c) => { stringify!(#name::#r) }),*
+                }
+            }
+
+            fn default_col(&self) -> bool {
+                match self {
+                    #(#name::#r(c) => c.default_col()),*
                 }
             }
 

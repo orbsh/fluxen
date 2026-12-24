@@ -67,10 +67,11 @@ pub fn external_classes(accrete: &impl AccreteOps) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// The shared vertical-cell class (`col`): every box-like node except horizontal rows and `tiles`.
+/// The shared vertical-cell class (`col`): the component's declared default orientation, unless
+/// its attrs carry `horizontal: true`. The declaration lives on the component type
+/// (`AccreteOps::default_col`), not in a renderer-side list of type names.
 pub fn common_internal<T: Classify + AccreteOps>(accrete: &T, internal: &mut Vec<String>) {
-    let t = accrete.get_type();
-    let mut vertical = t != "Tiles" && ["Box", "Frame", "Entry", "Text", "Tab", "Picker", "Tree"].contains(&t);
+    let mut vertical = accrete.default_col();
     if let Some(attrs) = accrete.borrow_attrs() {
         if attrs.is_horizontal() {
             vertical = false;
@@ -84,6 +85,28 @@ pub fn common_internal<T: Classify + AccreteOps>(accrete: &T, internal: &mut Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+    use accrete::Accrete;
+
+    #[test]
+    fn col_follows_the_component_metadata_and_horizontal_override() {
+        let frame: Accrete = serde_json::from_value(serde_json::json!({"type":"frame"})).unwrap();
+        let mut internal = vec![];
+        common_internal(&frame, &mut internal);
+        assert!(internal.iter().any(|c| c == "col"));
+
+        let row: Accrete = serde_json::from_value(serde_json::json!({
+            "type": "frame", "attrs": {"horizontal": true}
+        }))
+        .unwrap();
+        let mut internal = vec![];
+        common_internal(&row, &mut internal);
+        assert!(!internal.iter().any(|c| c == "col"));
+
+        let tiles: Accrete = serde_json::from_value(serde_json::json!({"type":"tiles"})).unwrap();
+        let mut internal = vec![];
+        common_internal(&tiles, &mut internal);
+        assert!(!internal.iter().any(|c| c == "col"));
+    }
 
     #[test]
     fn marker_internal_separator_external() {

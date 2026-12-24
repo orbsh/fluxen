@@ -20,6 +20,12 @@ use std::fmt::Debug;
 #[cfg(feature = "ops")]
 pub trait AccreteOps {
     fn get_type(&self) -> &str;
+    /// Component metadata: does this component's root default to a vertical cell (`col`) when its
+    /// attrs do not say `horizontal: true`? Declared on the component type, not inferred from a
+    /// renderer-side list of type names; default is false.
+    fn default_col(&self) -> bool {
+        false
+    }
     fn borrow_children(&self) -> Option<&Vec<Accrete>>;
     fn borrow_children_mut(&mut self) -> Option<&mut Vec<Accrete>>;
     fn set_children(&mut self, accrete: Vec<Accrete>);
@@ -1015,6 +1021,7 @@ pub struct TilesAttr {
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
 #[derive(AccWire)]
+#[cfg_attr(feature = "ops", ui_acrete(default_col = "true"))]
 pub struct Tree {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -1386,6 +1393,7 @@ pub struct PickerAttr {
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
 #[serde(deny_unknown_fields)]
 #[derive(AccWire)]
+#[cfg_attr(feature = "ops", ui_acrete(default_col = "true"))]
 pub struct Picker {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -1435,6 +1443,7 @@ pub struct Picker {
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
 #[derive(AccWire)]
+#[cfg_attr(feature = "ops", ui_acrete(default_col = "true"))]
 pub struct Entry {
     /// The item's key (ADR 0031 §4, "Every item has a key"): an entry that names itself keeps that
     /// name across removals and re-sorts; one that does not is addressed by where it arrived.
@@ -1469,6 +1478,7 @@ pub struct TextAttr {
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
 #[derive(AccWire)]
+#[cfg_attr(feature = "ops", ui_acrete(default_col = "true"))]
 pub struct Text {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -1551,6 +1561,7 @@ pub struct Accept {
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
 #[derive(AccWire)]
+#[cfg_attr(feature = "ops", ui_acrete(default_col = "true"))]
 pub struct Frame {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
