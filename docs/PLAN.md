@@ -321,3 +321,8 @@ Plan: ADR 0097 (en + zh). **accepted and implemented.**
 - [x] Docs: ADR 0097 en/zh, `docs/frame{,.zh-CN}.md`, `docs/forms{,.zh-CN}.md`, `llms.txt` / `llms.zh-CN.md`, and a new `docs/loom.md` case study **before** §11 compose box.
 - [x] Tests/probe: accrete round-trip for both axes + absent-off-wire; UI class/data-pos tests; Chromium probe for upward picker menu, frame anchor corners, inline `head_pos`; then downstream reflux schema/SDK and reSKILL composer status migration.
 
+## Open — responsive template trait and URL-loaded templates — 2026-12-24
+
+- [ ] Responsive input-template layout as a fluxen trait: when horizontal space is enough, keep the field and its actions in one row; when it is not, put the template content above and the action group below. Put this in fluxen as a trait (general for many templates), not in each application's stylesheet. Grouping action nodes and the inline-size breakpoint contract belong to the trait.
+- [ ] URL-loaded predefined templates: let a page load template definitions from a URL and register them before the first frame. `mount` accepts a `templates` option (one URL or a list) and registers them into `Ctx` before consuming page frames; CSS stays in the stylesheets.
+

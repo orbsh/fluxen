@@ -321,3 +321,8 @@
 - [x] 文档：ADR 0097 中英、`docs/frame{,.zh-CN}.md`、`docs/forms{,.zh-CN}.md`、`llms.txt` / `llms.zh-CN.md`，以及 `docs/loom.md` 在 §11 复合输入框案例**之前**新增经典案例。
 - [x] 测试/探针：accrete 两轴往返与缺省不上线；UI class/data-pos 测试；Chromium 探针验证 picker 向上弹、frame anchor 角位、inline `head_pos`；然后下游 reflux schema/SDK 与 reSKILL composer 状态迁移。
 
+## 待办 — 模板响应式 trait 与按 URL 加载预定义模板 — 2026-12-24
+
+- [ ] 输入框模板的横向/纵向自适应做成 fluxen 的 trait：横向空间够时字段与操作按钮同一行，不够时模板内容在上、按钮组在下。规则放进 fluxen（trait，很多模板都能用），不要每个应用各写一份。操作节点成组与 inline-size 断点契约由 trait 承担。
+- [ ] 按 URL 加载预定义模板：页面可以从 URL 加载模板定义，并在首帧前注册。`mount` 接收 `templates` 选项（一个 URL 或列表），在消费页面帧之前注册进 `Ctx`；CSS 仍留在样式表。
+
