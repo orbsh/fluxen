@@ -30,6 +30,7 @@
           - {key: price/list, title: List, width: 6rem, align: end}
           - {key: note, title: Note}
           header: {selector: --table-head, layers: 2}
+          rules: [inner-horizontal]
         source: {slot: table-rows}
     - type: button
       attrs:

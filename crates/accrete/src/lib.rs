@@ -1011,6 +1011,30 @@ pub struct TilesAttr {
     /// Absent = no header row. The cells carry `selector`, so the frame styles its own header.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub header: Option<Header>,
+    /// Which straight rules the grid draws (ADR 0094). Absent or empty = no rules. Any subset of
+    /// `outer-horizontal` / `outer-vertical` / `inner-horizontal` / `inner-vertical`, read in
+    /// physical screen orientation; the order is not significant. Only meaningful with `fields`
+    /// (the two-dimensional mode); on a one-dimensional list it draws nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rules: Option<Vec<Rule>>,
+}
+
+/// One straight rule a two-dimensional `tiles` draws (ADR 0094). The four words name the four
+/// independent places a table has — an outer edge and an inner separator on each axis:
+/// `outer-horizontal` is the top and bottom edge, `outer-vertical` the left and right edge,
+/// `inner-horizontal` the boundary between adjacent rows, `inner-vertical` the boundary between
+/// adjacent fields. They describe what the reader sees, not the model's axes: under `dir: row*`
+/// the table is transposed, so horizontal rules separate field rows and vertical rules separate
+/// entry columns. The four words combine freely (any subset, sixteen combinations).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+#[derive(AccWire)]
+pub enum Rule {
+    OuterHorizontal,
+    OuterVertical,
+    InnerHorizontal,
+    InnerVertical,
 }
 
 /// A node editor over a list slot (ADR 0063). Rows are the items; a row's `id` is its path
@@ -1092,16 +1116,23 @@ pub struct Field {
     /// A CSS track size (`12rem`, `minmax(0, 2fr)`); absent is `minmax(0, 1fr)`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub width: Option<String>,
+    /// Where the field's content sits horizontally inside its cell (ADR 0094): inside the cell
+    /// box, which always fills the field's track. Absent = `start`. Header leaf cells follow it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub align: Option<Align>,
     /// Extra class tokens for this field's cells: a field is not an element, so it is addressed
     /// the way the rest of the renderer addresses things (ADR 0031 §4).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selectors: Option<Vec<String>>,
+    /// Where the field's content sits vertically inside its cell (ADR 0094). Absent = `center`,
+    /// which is what a row already did. Header leaf cells follow it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub valign: Option<Align>,
 }
 
-/// Where a cell's content sits inside its field. `start` is what a text cell already does, so it is
-/// the default and stays off the wire.
+/// Where a cell's content sits inside its field (ADR 0094): `align` horizontally, `valign`
+/// vertically. `start` is what a text cell already does horizontally and `center` is what a row
+/// already does vertically; both defaults stay off the wire.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]

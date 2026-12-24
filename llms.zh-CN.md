@@ -137,9 +137,10 @@ attrs:
   window: {size: 1}      # 可选：同时上台的连续 N 项（缺省 = 全部铺开）
   step: {timer: 4000}    # 推进窗口：{timer: ms} 或 {slot: "page"}；只能与 window 同用
   fields:                # 存在 = 二维网格；每个 item 必须是 `entry`
-    - {key: area, title: 地区, width: 6rem, align: start, selectors: [area-cell]}
+    - {key: area, title: 地区, width: 6rem, align: start, valign: center, selectors: [area-cell]}
     - {key: sale, title: 销量, width: 4rem}
   header: {selector: hd, layers: 1}   # 可选的表头钩子；layers 为 1 或 2
+  rules: [inner-horizontal]  # 仅二维：outer-horizontal | outer-vertical | inner-horizontal | inner-vertical 的任意子集；缺省 = 不画
 source: {slot: rows}     # 列表槽；每行一个 item（节点，存在 fields 时是 entry）
 children: [...]          # 默认项，在 source 槽从未被写过时显示
 items:                   # 行模板（ADR 0020/0090）：每个 attrs.selector 一个，外加一个默认模板
@@ -151,8 +152,9 @@ items:                   # 行模板（ADR 0020/0090）：每个 attrs.selector 
 ```
 
 - **一维列表（无 `fields`）**：每个 item 就是一个节点，原样画成一个块。`dir` + `wrap` 安排这些块（纵向列表、横向条带、卡片墙）；`children` 是默认项，`items` 是行模板（`attrs.selector` 选中模板，未带 selector 的模板兜底其余行）。模板是带可选洞的节点树（嵌套 `{type: tiles}` 是洞，洞的 `attrs.class` 叠到行根）；没有洞就是隐式尾洞——模板自己的 children 保留，行追加在后面。模板根必须是容器；多于一个洞或叶子根会告警并直接画行。`tree.items` 用同样规则，洞是 `{type: tree}`。
-- **二维网格（有 `fields`）**：每个 item 是一个 `entry`；每个 `fields[].key` 把 `entry` 中 `attrs.selector` 等于该 key 的子节点投影成一个单元格（按名字投影，不按位置）。`fields` 的顺序定义字段轴。每个字段有 `title`（表头文字，缺省用 key 的叶子段）、`width`（任意 CSS track 尺寸，例如 `12rem`、`minmax(0, 2fr)`；默认 `minmax(0, 1fr)`）、`align: start（默认）| center | end` 和 `selectors`（该字段单元格上的额外 CSS class token）。
+- **二维网格（有 `fields`）**：每个 item 是一个 `entry`；每个 `fields[].key` 把 `entry` 中 `attrs.selector` 等于该 key 的子节点投影成一个单元格（按名字投影，不按位置）。`fields` 的顺序定义字段轴。每个字段有 `title`（表头文字，缺省用 key 的叶子段）、`width`（任意 CSS track 尺寸，例如 `12rem`、`minmax(0, 2fr)`；默认 `minmax(0, 1fr)`）、`align: start（默认）| center | end`（水平）、`valign: start | center（默认）| end`（垂直）和 `selectors`（该字段单元格上的额外 CSS class token）。单元格盒始终填满轨道；两种对齐都在盒子内部摆放内容，表头叶子单元格跟随字段的对齐。
 - **轴向**：`dir` 是 **item** 的流向。`dir: col`（默认）时 item 从上到下排，每个 entry 的字段横向排开，像表格的一行；`dir: row` 时 item 从左到右排，字段在每个 item 里纵向排开，所以表头变成侧边的一列。`row-reverse` / `col-reverse` 反转 item 到达顺序；`wrap-reverse` 同时翻转字段/表头所在的一侧。
+- **规则线（ADR 0094）**：`attrs.rules` 写 `outer-horizontal`（顶/底边）、`outer-vertical`（左/右边）、`inner-horizontal`（相邻行之间）、`inner-vertical`（相邻字段之间）的任意子集——方向按屏幕所见，所以 `dir: row*` 下横线分隔字段行、竖线分隔 entry 列。缺省或 `[]` 不画线。表头较粗的界线（`0.1em --fg`）属于 entry 轴的内侧规则（col* 为 `inner-horizontal`，row* 为 `inner-vertical`）。跨字段的 group 表头单元格没有内部边界，字段规则线不穿过它。
 - **表头**：`header: {selector, layers}` 启用生成的表头单元格，它们带 `selector`（不是特殊标签，没有 `<thead>`/`<th>`）。`layers: 1` 是一行；`layers: 2` 在叶子层上再铺一层分组，按 key 里的 `/` 拆分（`price/retail` 位于分组 `price` 下）。没有 `header` 就不画表头单元格。
 - **用层级代替合并单元格**：模型里没有 `colspan`/`rowspan`。如果一个 entry 子节点的直接子节点本身也是 entry，网格会把它们画成该行下面的子行——数据本身已经说明了归属关系；嵌套 `entry` = 缩进的子行。
 - **身份**：行通过 `data.id` 寻址（空字符串 = 位置键 `#n`，在插入时读取一次）；`append`/`remove`/`move` 按 `id` 寻址行。需要在删除/重排后保持身份的数据行要自带 `id`。

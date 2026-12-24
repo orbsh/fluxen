@@ -275,3 +275,15 @@
 - [x] 测试：`tests/tokens.rs` 对 `widget.css` 做同样的字面量检查；`motion_traits.rs` / `hover_traits.rs` 跨两张表查，`type_variants.rs` 从 `widget.css` 读 `.text` 块。`cargo test --workspace` 全绿（各 crate 0 failed）。
 - [x] 文档：`llms.txt` / `llms.zh-CN.md` 三段规则与两表归属；`docs/why-not-tailwind{,.zh-CN}.md` 两表措辞、`.tiles` 不再是 trait；ADR 0091 修订指针；ADR 0035 `.cols`→`.d2`；ADR 0086 `is-live`→`live`；ADR 0093 状态 Accepted 并附实测串。
 - [x] Chromium 实测（stage :3102，trunk release dist）：`--frame-- frame root _ flex col __ box gap-md`、`--text-- text t1 markdown tail-block _ col __`、`--tiles-- tiles d1 _ flex col wrap __ gap`、`--tiles-- tiles d2 dir-col _ grid wrap __`、`--picker-- picker menu|pill|slider|interval|switch|datetime _ … __`、`--input-- input rough-host checkbox|multiline|boxed _`；`d2` 计算样式 `display: grid`、`grid-template-columns: 120px`、行 `subgrid`，`d1` 为 `display: flex; flex-direction: column`。`FAILED: none`。
+
+## 二维 tiles 的表格规则线与垂直对齐 — 2026-12-24
+
+计划：ADR 0094（中英双语）。**done 2026-12-24。**
+
+- [x] `crates/accrete/src/lib.rs`：`TilesAttr.rules: Option<Vec<Rule>>`（闭集 `outer-horizontal` / `outer-vertical` / `inner-horizontal` / `inner-vertical`，追加在 `header` 之后）；`Field.valign: Option<Align>`（追加在 `selectors` 之后）；文档注释；`crates/content/src/lib.rs` `PROTOCOL_VERSION` 11 → 12；重建 `extensions/devtools/acc_decoder.wasm`（`build.sh` 与 `decoder.test.mjs` 通过）。
+- [x] `crates/ui_core/src/components/tiles.rs`：规则词按声明顺序发在 tiles 根上（`rules-outer-horizontal` …）；`cell_view` 发 `align-*` / `valign-*` token，去掉内联 `justify-self`；`head_view` 把表头层包进 `.tiles-hlayer.group` / `.tiles-hlayer.leaf`（span 仍放在 group 单元格上），表头叶子单元格带字段的 align/valign token。
+- [x] `assets/widget.css`：单元格始终填满轨道（纵向 flex，`justify-content` 承担 valign，`text-align` 承担 align）；entry 轴规则是行/entry 盒上的边框（跨过字段间隙连续）；字段轴规则是落在 `--tile-gap` 正中的 `::before` 伪元素（实测 10 px 列间隙，线在间隙中心）；外框是容器边框；表头强界线 `0.1em --fg` 跟随 entry 轴内侧规则，`wrap-reverse`/反向 dir 时层的 `order` 翻转且强线换边到朝表体的一侧；没有规则就不画线。
+- [x] `examples/yaml/06.table.yaml` 加 `rules: [inner-horizontal]`；新增 `examples/yaml/31.table-rules.yaml`（col + row、四条规则全开、align/valign）。
+- [x] 测试：`accrete/tests/tiles.rs::the_four_rule_words_combine_freely`（各子集往返、缺省不上线、未定义词被拒）；`accrete/tests/fields.rs` 往返 `valign`；`cargo test --workspace` 全绿（55 个 test result 块，0 失败）。
+- [x] 文档：ADR 0094 中英双语含实测读数；`llms.txt` / `llms.zh-CN.md` 的 tiles YAML、二维段落、rules 条目与 class token 列表；`docs/data-areas{,.zh-CN}.md` 的轨道/对齐说明。
+- [x] Chromium 探针（stage :3113，trunk release dist）：`t1` col 全规则：容器 431.2×227、四边 1 px、表头叶子线 2 px `--fg`、第 2 行 `border-top` 1 px、单元格宽 120/120/169.2 px = 轨道（`align: end` 不再缩盒）、valign start/center 内容顶 67/101、竖线伪元素 1 px 在 10 px 间隙中 `left: -5.5px`；`t2` row 全规则：表头 `border-right` 2 px、第 2 entry `border-left` 1 px、字段界线是第二格 `border-top` 1 px（y 293）；`t3` 两层表头：group 层 `border-bottom` 1 px / 叶子层 2 px；`w1`/`w2` wrap-reverse：表头在下/右，叶子层贴表体，强线在上/左；`w3`–`w5` 单个规则子集只画各自的线；`t4` 无规则：边框全 0、无伪元素；反向 dir 表头在远端，强线朝表体。控制台零错误；`FAILED: none`。

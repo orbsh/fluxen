@@ -934,6 +934,12 @@
            make every real list invalid at computed-value time — the grid would silently collapse to
            a single track instead of failing loudly. */
         --tile-fields: minmax(0, 1fr);
+        /* Field spacing on the track axis. A rule drawn between two fields sits in the middle of
+           this gap (ADR 0094), so the line and the gap share one number. */
+        --tile-gap: 0.5em;
+        --tile-rule-width: 0.05em;
+        --tile-rule: var(--tile-rule-width) solid var(--border-color);
+        --tile-head-rule: 0.1em solid var(--fg);
 
         /* The container is the grid the header and every entry read. Its gap on the TRACK axis is
            the field spacing an entry used to declare for itself; the flow axis keeps whatever gap
@@ -941,24 +947,35 @@
         display: grid;
         grid-template-columns: var(--tile-fields);
         grid-auto-flow: row;
-        column-gap: 0.5em;
+        column-gap: var(--tile-gap);
 
         /* One rule for the header and for every entry: span the field tracks and re-use them.
-           `align-items` and `min-width` stay the entry's own — a long value wraps inside the track
-           the container sized, it does not widen it. */
+           `align-items: stretch` lets every cell fill the row's height, so vertical alignment is
+           the cell's own job and a rule never depends on how tall its content happens to be. */
         & > .tiles-head,
         & > .tiles-row {
             display: grid;
             grid-template-columns: subgrid;
             grid-column: 1 / -1;
-            align-items: center;
+            align-items: stretch;
             min-width: 0;
         }
 
         /* A two-layer header stacks its layers as ROWS of its own (the row axis is not subgridded
            here), so the head's row gap is what separates the group line from the leaf line. */
         & > .tiles-head {
-            row-gap: 0.5em;
+            row-gap: var(--tile-gap);
+        }
+
+        /* One layer of header cells along the field axis (ADR 0094): a normal element, so a rule
+           between two layers or under the header spans every column gap instead of stopping at
+           each cell's track edge. */
+        & > .tiles-head > .tiles-hlayer {
+            display: grid;
+            grid-template-columns: subgrid;
+            grid-column: 1 / -1;
+            align-items: center;
+            min-width: 0;
         }
 
         /* `dir: row*`: the fields are the container's ROW tracks and an entry is one of the
@@ -973,7 +990,7 @@
             grid-auto-flow: column;
             grid-auto-columns: minmax(0, 1fr);
             column-gap: 0;
-            row-gap: 0.5em;
+            row-gap: var(--tile-gap);
 
             & > .tiles-head,
             & > .tiles-row {
@@ -985,10 +1002,21 @@
                 row-gap: 0;
             }
 
-            /* ...and the head's two layers are COLUMNS of its own, so its column gap is what
-               separates them. */
+            /* ...and the head's layers are COLUMNS of its own, so its column gap is what
+               separates them; each layer is one column of cells spanning the field rows. */
             & > .tiles-head {
-                column-gap: 0.5em;
+                column-gap: var(--tile-gap);
+            }
+
+            & > .tiles-head > .tiles-hlayer {
+                grid-auto-flow: row;
+                grid-template-columns: none;
+                grid-template-rows: subgrid;
+                grid-column: auto;
+                grid-row: 1 / -1;
+                row-gap: 0;
+                align-items: stretch;
+                min-width: 0;
             }
         }
 
@@ -1008,38 +1036,75 @@
             order: 1;
         }
 
-        & > .tiles-head > .tiles-hcell {
+        /* When `wrap-reverse` — or a reversed direction, which lays the header out last too —
+           moves the header to the far side, the group layer must stay on the outer edge and the
+           leaf layer next to the entries, the same orientation the rows have in the default
+           table. Ordering the grid items flips the layers without touching the DOM. */
+        &:is(.wrap-reverse, .dir-col-reverse, .dir-row-reverse) > .tiles-head > .tiles-hlayer:first-child {
+            order: 1;
+        }
+
+        & > .tiles-head > .tiles-hlayer > .tiles-hcell {
             padding: 0.4em 0;
-            text-align: left;
-            border-bottom: 0.1em solid var(--fg);
+            text-align: start;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        & > .tiles-head > .tiles-hlayer > .tiles-hcell.valign-start {
+            justify-content: flex-start;
+        }
+
+        & > .tiles-head > .tiles-hlayer > .tiles-hcell.valign-end {
+            justify-content: flex-end;
         }
 
         /* The group layer of a two-layer header: the cell covers the fields under it (the renderer
-           counts them off the keys), and the line it draws is lighter than the header's own. */
-        & > .tiles-head > .tiles-hcell.group {
-            border-bottom: 0.05em solid var(--border-color);
+           counts them off the keys), and its text is the heavier one. */
+        & > .tiles-head > .tiles-hlayer > .tiles-hcell.group {
             font-weight: 600;
         }
 
-        /* `dir: row*` — the items flow across, so the header is a column beside them and its rule
-           faces them: on the right, not underneath. */
-        &.dir-row > .tiles-head > .tiles-hcell,
-        &.dir-row-reverse > .tiles-head > .tiles-hcell {
-            border-bottom: none;
-            border-right: 0.1em solid var(--fg);
+        & > .tiles-head > .tiles-hlayer > .tiles-hcell.align-center {
+            text-align: center;
         }
 
-        &.dir-row > .tiles-head > .tiles-hcell.group,
-        &.dir-row-reverse > .tiles-head > .tiles-hcell.group {
-            border-right: 0.05em solid var(--border-color);
+        & > .tiles-head > .tiles-hlayer > .tiles-hcell.align-end {
+            text-align: end;
         }
 
+        /* A cell is the field's track, filled: its box never shrinks to its content (ADR 0094).
+           Horizontal and vertical alignment live inside the box — `align-*` on the cross axis and
+           `valign-*` on the main axis of this column flex. `align-start` keeps the old stretch so
+           a long value still wraps inside the track instead of widening it. */
         & > .tiles-row > .tiles-cell {
-            /* A long value wraps inside its track instead of widening it: the columns are the
-               frame's, not the longest string's. */
+            position: relative;
             min-width: 0;
             padding: 0.4em 0;
-            border-bottom: 0.05em solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            text-align: start;
+        }
+
+        & > .tiles-row > .tiles-cell.valign-start {
+            justify-content: flex-start;
+        }
+
+        & > .tiles-row > .tiles-cell.valign-end {
+            justify-content: flex-end;
+        }
+
+        & > .tiles-row > .tiles-cell.align-center {
+            align-items: center;
+            text-align: center;
+        }
+
+        & > .tiles-row > .tiles-cell.align-end {
+            align-items: flex-end;
+            text-align: end;
         }
 
         /* A child entry is one step down per level: the indent is the whole of "grouped", and the
@@ -1049,7 +1114,119 @@
            carries a spacer instead because its rows have no column structure. */
         & > .tiles-row.tiles-child > .tiles-cell:first-child {
             padding-left: calc(var(--depth, 1) * var(--indent, 1rem));
-            border-bottom-style: dotted;
+        }
+
+        /* ---- rules (ADR 0094) ---------------------------------------------------------------
+           Four independent words on the root: `rules-outer-horizontal`, `rules-outer-vertical`,
+           `rules-inner-horizontal`, `rules-inner-vertical`. Nothing is drawn when the frame names
+           none. Lines belong to the box that spans the gap: the entry boundary is a border on the
+           row/entry box (continuous across the field gap, which belongs to the container), and
+           the field boundary is a thin pseudo-element inside the container gap (a cell box stops
+           at its track edge). `dir: row*` transposes the table, so the two levels swap and the
+           words keep their screen meaning: horizontal lines separate field rows, vertical lines
+           separate entry columns. */
+        &.rules-outer-horizontal {
+            border-top: var(--tile-rule);
+            border-bottom: var(--tile-rule);
+        }
+
+        &.rules-outer-vertical {
+            border-left: var(--tile-rule);
+            border-right: var(--tile-rule);
+        }
+
+        &:not(.dir-row):not(.dir-row-reverse) {
+            &.rules-inner-horizontal {
+                & > .tiles-row {
+                    border-top: var(--tile-rule);
+                }
+
+                /* The first entry has no line above it: the table's top edge is the outer rule's
+                   business, and a header owns the header/body boundary with its stronger stroke. */
+                & > .tiles-row:first-child,
+                & > .tiles-head + .tiles-row {
+                    border-top: none;
+                }
+
+                & > .tiles-row.tiles-child {
+                    border-top-style: dotted;
+                }
+
+                & > .tiles-head > .tiles-hlayer {
+                    border-bottom: var(--tile-rule);
+                }
+
+                & > .tiles-head > .tiles-hlayer.leaf {
+                    border-bottom: var(--tile-head-rule);
+                }
+
+                &:is(.wrap-reverse, .dir-col-reverse) > .tiles-head > .tiles-hlayer {
+                    border-bottom: none;
+                    border-top: var(--tile-rule);
+                }
+
+                &:is(.wrap-reverse, .dir-col-reverse) > .tiles-head > .tiles-hlayer.leaf {
+                    border-top: var(--tile-head-rule);
+                }
+            }
+
+            &.rules-inner-vertical {
+                & > .tiles-row > .tiles-cell + .tiles-cell::before,
+                & > .tiles-head > .tiles-hlayer.leaf > .tiles-hcell + .tiles-hcell::before {
+                    content: "";
+                    position: absolute;
+                    top: 0;
+                    bottom: 0;
+                    width: var(--tile-rule-width);
+                    left: calc(var(--tile-gap) / -2 - var(--tile-rule-width) / 2);
+                    background: var(--border-color);
+                    pointer-events: none;
+                }
+            }
+        }
+
+        &:is(.dir-row, .dir-row-reverse) {
+            &.rules-inner-horizontal {
+                /* In the transposed table the field rows touch (the subgrid rows carry no row
+                   gap), so the boundary is the top edge of every row after the first — one border
+                   per cell, continuous across entries because the entry columns touch too. */
+                & > .tiles-row > .tiles-cell + .tiles-cell,
+                & > .tiles-head > .tiles-hlayer.leaf > .tiles-hcell + .tiles-hcell {
+                    border-top: var(--tile-rule);
+                }
+            }
+
+            &.rules-inner-vertical {
+                & > .tiles-row {
+                    border-left: var(--tile-rule);
+                }
+
+                & > .tiles-row:first-child,
+                & > .tiles-head + .tiles-row {
+                    border-left: none;
+                }
+
+                & > .tiles-row.tiles-child {
+                    border-left-style: dotted;
+                }
+
+                & > .tiles-head > .tiles-hlayer {
+                    border-right: var(--tile-rule);
+                }
+
+                & > .tiles-head > .tiles-hlayer.leaf {
+                    border-right: var(--tile-head-rule);
+                }
+
+                &:is(.wrap-reverse, .dir-row-reverse) > .tiles-head > .tiles-hlayer {
+                    border-right: none;
+                    border-left: var(--tile-rule);
+                }
+
+                &:is(.wrap-reverse, .dir-row-reverse) > .tiles-head > .tiles-hlayer.leaf {
+                    border-left: var(--tile-head-rule);
+                }
+            }
         }
     }
 

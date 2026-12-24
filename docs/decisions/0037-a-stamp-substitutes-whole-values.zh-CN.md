@@ -43,5 +43,5 @@ data:
 - **一个注册动作、两种 body。** 两种模板都由 `tmpl` 注册，按 body 的标签区分：body 带 `type` 是节点树（节点表，`accrete::template`），body 带 `action` 是 op 模板（op 表，`ui_core::op_tmpl`）。节点模板保留 `params` ↔ 洞的一对一检查；op body 按原样存、按实例解析（ADR 0083），所以 op 的洞可以填任意 JSON 值，整块节点或行也可以留在 body 里写全。
 - **运行期规则。** op 表与节点表一样按连接保存；注册按帧内顺序生效（同一帧里早先的 `tmpl` 对后面的 `stamp` 可见）；嵌套有上限（`MAX_STAMP_DEPTH = 16`）；被拒的实例（名字未注册、拿节点模板当动作用、缺参数、替换后不再是动作）warn 后跳过那一条，帧里其余照常应用。`data: []` 展开成零条动作。
 - **为什么不在节点表里做节点批。** 让 `stamp` 节点展开成多个节点，展开就得依赖 stamp 站的位置（容器的 `children` 要 splice、`set` 载荷要从节点变成行……）——每个节点位置一条规则，也就是展开要查语义。动作列表本来就是线上唯一以条目列表形式存在的形状，批就放在那里。
-- **线上。** 动作头的 kind 从 3 位扩到 4 位（0..7 八个 id 已占满），presence 标志上移；批的参数 map 走 `acc::TypedRecords`，schema 由 stamp 携带（显式或从首行推断，ADR 0083）。fluxen 协议版本为 11（ADR 0084；`acc::VERSION` 保持 10）。见 ADR 0080 与 ADR 0083。
+- **线上。** 动作头的 kind 从 3 位扩到 4 位（0..7 八个 id 已占满），presence 标志上移；批的参数 map 走 `acc::TypedRecords`，schema 由 stamp 携带（显式或从首行推断，ADR 0083）。fluxen 协议版本为 12（ADR 0084；`acc::VERSION` 保持 10；ADR 0094 从 11 升到 12）。见 ADR 0080 与 ADR 0083。
 - **typed records 已采用。** 早先的 `Records` 形态和字节对比被取代：ADR 0083 把 schema 放到 stamp 上、行按 `TypedRecords` 编码。

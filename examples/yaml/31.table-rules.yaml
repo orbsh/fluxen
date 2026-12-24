@@ -1,0 +1,56 @@
+# Table rules and cell alignment (ADR 0094): `attrs.rules` names any subset of
+# `outer-horizontal`, `outer-vertical`, `inner-horizontal`, `inner-vertical`; absent or `[]` draws
+# no lines at all. `fields[].align` places content horizontally inside its track and
+# `fields[].valign` vertically (`start` / `center` / `end`, absent = center). Header leaf cells
+# follow their field's alignment.
+# The first table is the default `dir: col` (entries are rows); the second is `dir: row`
+# (entries are columns, fields are rows) — the words keep their screen meaning in both.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    id: rules-demo
+    attrs: {class: [box, gap-lg]}
+    children:
+    - type: tiles
+      id: rules-table
+      attrs:
+        rules: [outer-horizontal, outer-vertical, inner-horizontal, inner-vertical]
+        fields:
+        - {key: name, title: Name, width: 7rem, valign: start}
+        - {key: qty, title: Qty, width: 5rem, align: end, valign: center}
+        - {key: note, title: Note, valign: end}
+        header: {selector: th}
+      children:
+      - type: entry
+        id: a
+        children:
+        - {type: text, attrs: {selector: name}, source: {default: alpha}}
+        - {type: text, attrs: {selector: qty}, source: {default: "12"}}
+        - {type: text, attrs: {selector: note}, source: {default: "first note"}}
+      - type: entry
+        id: b
+        children:
+        - {type: text, attrs: {selector: name}, source: {default: beta}}
+        - {type: text, attrs: {selector: qty}, source: {default: "345"}}
+        - {type: text, attrs: {selector: note}, source: {default: "second note"}}
+    - type: tiles
+      id: rules-transposed
+      attrs:
+        dir: row
+        rules: [outer-horizontal, outer-vertical, inner-horizontal, inner-vertical]
+        fields:
+        - {key: name, title: Name, valign: start}
+        - {key: qty, title: Qty, align: end, valign: end}
+        header: {selector: th}
+      children:
+      - type: entry
+        id: c
+        children:
+        - {type: text, attrs: {selector: name}, source: {default: gamma}}
+        - {type: text, attrs: {selector: qty}, source: {default: "7"}}
+      - type: entry
+        id: d
+        children:
+        - {type: text, attrs: {selector: name}, source: {default: delta}}
+        - {type: text, attrs: {selector: qty}, source: {default: "89"}}

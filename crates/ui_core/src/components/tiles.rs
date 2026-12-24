@@ -20,7 +20,7 @@ use crate::ctx::render_accrete;
 use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::{self, use_source_id};
 use accrete::classify::Classify;
-use accrete::{Accrete, AccreteOps, Align, Dir, Field, Header, Scope, Source, Step, Tiles, Wrap};
+use accrete::{Accrete, AccreteOps, Align, Dir, Field, Header, Rule, Scope, Source, Step, Tiles, Wrap};
 use leptos::html::*;
 use leptos::leptos_dom::helpers::set_interval_with_handle;
 use leptos::prelude::*;
@@ -144,17 +144,34 @@ fn head_groups(fields: &[Field]) -> Vec<(String, usize)> {
 /// One cell: the field's hooks (its `selectors`), the projection's key for CSS to reach, and the
 /// value drawn inside as it is. No value = an empty cell, because a missing value is a hole in the
 /// entry and drawing nothing is what a hole looks like.
+/// The alignment word as a class token (`align-end`, `valign-center`, ADR 0094). The cell box
+/// always fills its track; the words move the content inside it, so a rule never depends on how
+/// wide a value happens to be.
+fn align_token(kind: &str, align: Align) -> String {
+    let word = match align {
+        Align::Start => "start",
+        Align::Center => "center",
+        Align::End => "end",
+    };
+    format!("{kind}-{word}")
+}
+
+/// One cell: the field's hooks (its `selectors`), the projection's key for CSS to reach, the
+/// alignment tokens, and the value drawn inside as it is. No value = an empty cell, because a
+/// missing value is a hole in the entry and drawing nothing is what a hole looks like.
 fn cell_view(ctx: &Ctx, value: Option<&Accrete>, field: &Field) -> AnyView {
     let mut class = String::from("tiles-cell");
     for selector in field.selectors.iter().flatten() {
         class.push(' ');
         class.push_str(selector);
     }
-    let style = match field.align.unwrap_or_default() {
-        Align::Start => String::new(),
-        Align::Center => "justify-self: center;".to_string(),
-        Align::End => "justify-self: end;".to_string(),
-    };
+    class.push(' ');
+    class.push_str(&align_token("align", field.align.unwrap_or_default()));
+    class.push(' ');
+    class.push_str(&align_token(
+        "valign",
+        field.valign.unwrap_or(Align::Center),
+    ));
     let body = match value {
         Some(f) => render_accrete(ctx, f),
         None => ().into_any(),
@@ -162,7 +179,6 @@ fn cell_view(ctx: &Ctx, value: Option<&Accrete>, field: &Field) -> AnyView {
     div()
         .class(class)
         .attr("data-key", field.key.clone())
-        .style(style)
         .child(body)
         .into_any()
 }
@@ -219,6 +235,17 @@ fn entry_rows(
     rows
 }
 
+/// The rule word as its own class token on the tiles root (ADR 0094): the token keeps the wire
+/// word, so the DOM and the frame say the same four words.
+fn rule_token(rule: Rule) -> &'static str {
+    match rule {
+        Rule::OuterHorizontal => "rules-outer-horizontal",
+        Rule::OuterVertical => "rules-outer-vertical",
+        Rule::InnerHorizontal => "rules-inner-horizontal",
+        Rule::InnerVertical => "rules-inner-vertical",
+    }
+}
+
 /// The direction as the grid mode's own token (ADR 0035, ADR 0093): with `fields` present the
 /// items flow inside a grid and the direction decides which axis the field tracks sit on, which
 /// no flex trait can say, so the token is the component's own word with `widget.css` rules.
@@ -255,8 +282,12 @@ fn direction_traits(dir: Dir) -> &'static [&'static str] {
 fn head_view(header: &Header, fields: &[Field], dir: Dir) -> AnyView {
     // The fields sit on the grid's row axis when the items flow on the horizontal one.
     let field_rows = matches!(dir, Dir::Row | Dir::RowReverse);
-    let mut cells: Vec<AnyView> = Vec::new();
+    // Each layer is one line of header cells along the field axis, wrapped in its own box
+    // (`tiles-hlayer`, ADR 0094): a rule between two layers is continuous across the column gaps
+    // only when it lives on the box that spans them, not on the cells inside it.
+    let mut layers: Vec<AnyView> = Vec::new();
     if header.layers >= 2 {
+        let mut cells: Vec<AnyView> = Vec::new();
         for (group, span) in head_groups(fields) {
             // A group covering several fields is one cell that covers them: the grid placement is
             // the renderer expressing the hierarchy the keys already have, not a span the frame can
@@ -279,30 +310,37 @@ fn head_view(header: &Header, fields: &[Field], dir: Dir) -> AnyView {
                     .into_any(),
             );
         }
+        layers.push(
+            div()
+                .class("tiles-hlayer group")
+                .child(cells)
+                .into_any(),
+        );
     }
+    let mut leaves: Vec<AnyView> = Vec::new();
     for field in fields {
         let (_, leaf) = key_parts(&field.key);
         let title = field.title.clone().unwrap_or_else(|| leaf.to_string());
-        let style = if header.layers >= 2 {
-            if field_rows {
-                "grid-column: 2;"
-            } else {
-                "grid-row: 2;"
-            }
-            .to_string()
-        } else {
-            String::new()
-        };
-        cells.push(
+        let align = align_token("align", field.align.unwrap_or_default());
+        let valign = align_token("valign", field.valign.unwrap_or(Align::Center));
+        leaves.push(
             div()
-                .class(format!("tiles-hcell leaf {}", header.selector))
-                .style(style)
+                .class(format!(
+                    "tiles-hcell leaf {} {align} {valign}",
+                    header.selector
+                ))
                 .attr("data-key", field.key.clone())
                 .child(title)
                 .into_any(),
         );
     }
-    div().class("tiles-head").child(cells).into_any()
+    layers.push(
+        div()
+            .class("tiles-hlayer leaf")
+            .child(leaves)
+            .into_any(),
+    );
+    div().class("tiles-head").child(layers).into_any()
 }
 
 /// A slot's items, cut into blocks (ADR 0031 §4).
@@ -370,6 +408,20 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     }
     if grid_mode {
         own.push(direction_token(dir).into());
+    }
+    // Rule tokens in declaration order (ADR 0094): the four words are a set, so the class list
+    // reads the same whatever order the frame wrote them in.
+    if let Some(rules) = accrete.attrs.as_ref().and_then(|a| a.rules.as_ref()) {
+        for rule in [
+            Rule::OuterHorizontal,
+            Rule::OuterVertical,
+            Rule::InnerHorizontal,
+            Rule::InnerVertical,
+        ] {
+            if rules.contains(&rule) {
+                own.push(rule_token(rule).into());
+            }
+        }
     }
     let mut traits: Vec<String> = Vec::new();
     if grid_mode {

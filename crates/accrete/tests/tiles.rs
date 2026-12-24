@@ -253,3 +253,58 @@ fn a_header_has_one_or_two_layers() {
         "layers: 3 must not decode"
     );
 }
+
+/// ADR 0094: the four rule words combine freely and stay in a set, so the order a frame writes
+/// them in is not a second value. Absent is no rules and stays off the wire; an empty list is the
+/// same claim written out and decodes too. A word nobody defined is refused at decode.
+#[test]
+fn the_four_rule_words_combine_freely() {
+    for words in [
+        vec![],
+        vec!["outer-horizontal"],
+        vec!["outer-vertical", "inner-horizontal"],
+        vec![
+            "outer-horizontal",
+            "outer-vertical",
+            "inner-horizontal",
+            "inner-vertical",
+        ],
+    ] {
+        let wire = format!(
+            r#"{{"type":"tiles","attrs":{{"fields":[{{"key":"q"}}],"rules":[{}]}},"source":{{"slot":"x"}}}}"#,
+            words
+                .iter()
+                .map(|w| format!("\"{w}\""))
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        let t = tiles(&wire);
+        let got = t.attrs.expect("attrs").rules.expect("rules");
+        let want: Vec<accrete::Rule> = words
+            .iter()
+            .map(|w| match *w {
+                "outer-horizontal" => accrete::Rule::OuterHorizontal,
+                "outer-vertical" => accrete::Rule::OuterVertical,
+                "inner-horizontal" => accrete::Rule::InnerHorizontal,
+                "inner-vertical" => accrete::Rule::InnerVertical,
+                other => panic!("unexpected word {other}"),
+            })
+            .collect();
+        assert_eq!(got, want, "rules round-trip: {wire}");
+    }
+
+    let bare: Accrete =
+        serde_json::from_str(r#"{"type":"tiles","source":{"slot":"x"}}"#).expect("decode");
+    assert!(
+        !serde_json::to_string(&bare).expect("encode").contains("rules"),
+        "absent rules stay off the wire"
+    );
+
+    assert!(
+        serde_json::from_str::<Accrete>(
+            r#"{"type":"tiles","attrs":{"rules":["grid"]},"source":{"slot":"x"}}"#
+        )
+        .is_err(),
+        "an undefined rule word must not decode"
+    );
+}

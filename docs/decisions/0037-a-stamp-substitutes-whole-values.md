@@ -91,6 +91,6 @@ the action means is looked at.
 - **Wire.** The action header's kind widened from 3 bits to 4 (ids 0..7 were all in use) and the
   presence flags moved above them; the batch's parameter maps travel as `acc::TypedRecords` with
   the schema carried on the stamp (explicit or inferred from the first row, ADR 0083).
-  fluxen's protocol version is 11 (ADR 0084; `acc::VERSION` stays 10). See ADR 0080 and ADR 0083.
+  fluxen's protocol version is 12 (ADR 0084; `acc::VERSION` stays 10; ADR 0094 raised it from 11). See ADR 0080 and ADR 0083.
 - **Typed records adopted.** The earlier `Records` form and its byte comparison are superseded:
   ADR 0083 puts the schema on the stamp and encodes rows as `TypedRecords`.

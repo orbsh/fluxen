@@ -34,7 +34,8 @@ fn a_grid_round_trips_with_its_header_and_rows() {
             "fields": [
                 {"key": "qty", "title": "", "width": "4rem"},
                 {"key": "name", "title": "Name"},
-                {"key": "price/retail", "title": "Retail", "width": "6rem", "align": "end"},
+                {"key": "price/retail", "title": "Retail", "width": "6rem", "align": "end",
+                 "valign": "start"},
                 {"key": "note", "selectors": ["muted", "wrap"]}
             ],
             "header": {"selector": "--goods-head", "layers": 2}
@@ -73,11 +74,13 @@ fn a_grid_round_trips_with_its_header_and_rows() {
     // Absent width/align stay absent: the renderer's defaults, not a value the frame guessed.
     assert_eq!(fields[1].width, None);
     assert_eq!(fields[1].align, None);
+    assert_eq!(fields[1].valign, None);
     assert_eq!(
         fields[2].key, "price/retail",
         "the key is a path, not a name"
     );
     assert_eq!(fields[2].align, Some(accrete::Align::End));
+    assert_eq!(fields[2].valign, Some(accrete::Align::Start));
     assert_eq!(
         fields[3].selectors.as_deref(),
         Some(&["muted".to_string(), "wrap".to_string()][..])
