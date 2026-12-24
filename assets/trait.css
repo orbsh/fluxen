@@ -340,8 +340,10 @@
             flex-wrap: wrap-reverse;
         }
 
-        /* The default gap stays on the flex container it always applied to; the steps themselves
-           are `gap-*` in the utilities layer, where the token names the property. */
+        /* `gap` is a container trait, not a flex one: flex lays rows/columns with 1em breathing
+           space; grid's tracks are already a structure, so its half of the same trait is tighter
+           (0.5em). The numbered `gap-*` steps are the utilities layer, where the token names the
+           property. */
         &.gap {
             gap: 1em;
         }
@@ -359,6 +361,11 @@
 
     :where(.grid) {
         display: grid;
+
+        /* The grid half of the `gap` trait (see the `.flex` block): one step tighter than flex. */
+        &.gap {
+            gap: 0.5em;
+        }
     }
 
     :where(.flex),

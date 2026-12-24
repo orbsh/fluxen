@@ -308,3 +308,4 @@
 - [x] `crates/stage/src/proto.rs`：`min_column_conflict` 拒绝空的 `min_column`、非空 `fields`、`dir != row`、`wrap != wrap`；单测覆盖合法与冲突形状以及嵌套子节点。
 - [x] `examples/yaml/32.tiles-wall.yaml`；`crates/accrete/tests/tiles.rs` 的往返与缺省不上线测试；文档 ADR 0096 中英、`llms.txt`/`llms.zh-CN.md`、`docs/data-areas{,.zh-CN}.md`。
 - [x] 验证：`cargo test --workspace` 全绿；Chromium 探针（stage :3133，trunk release dist）得到 `--tiles-- tiles d1 wall _ grid __ gap-xl`、内联 `--tile-min-column: 14rem;`，1100px 框 → 三列各 346.66px（A–C 第一行、D/E 第二行、末格留空），180px 框 → 单轨 160px 无横向溢出，`window: {size: 1}` 保持 `rot` 堆叠。
+- [x] `trait.css` 的 `gap` 重新成为容器 trait：flex `.gap` 为 1em，grid `.gap` 为更紧的 0.5em；`gap-*` 步长在两种容器上仍固定不变。浏览器实测：flex `.gap` 20px，`tiles.d1.wall` `.gap` 10px。`llms.txt` / `llms.zh-CN.md` 与 `why-not-tailwind` 已更新；`utilities.rs` 钉住两种容器。

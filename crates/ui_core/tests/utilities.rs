@@ -88,3 +88,21 @@ fn every_layout_utility_names_a_knob_and_a_value() {
         "only {checked} layout utilities found — did the sheet change shape?"
     );
 }
+
+/// `gap` is a container trait, not a flex-only default: flex keeps 1em and grid's tracks are
+/// tighter at 0.5em. (The numbered `gap-*` steps stay the same on both.)
+#[test]
+fn the_gap_trait_is_container_aware() {
+    let flex_at = TRAIT.find(":where(.flex)").expect("the flex block exists");
+    let grid_at = TRAIT.find(":where(.grid)").expect("the grid block exists");
+    assert!(
+        TRAIT[flex_at..grid_at].contains("gap: 1em;"),
+        "the flex half of .gap must stay 1em"
+    );
+    let grid = &TRAIT[grid_at..];
+    assert!(grid.contains("&.gap"), "the grid block must carry .gap");
+    assert!(
+        grid.contains("gap: 0.5em;"),
+        "the grid half of .gap must be tighter (0.5em)"
+    );
+}
