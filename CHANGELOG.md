@@ -1,0 +1,87 @@
+# Changelog
+
+All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
+
+## v0.8.7 — 2026-12-24
+
+English:
+- Component roots carry `--<name>--` as their first class token; `__` separates component-internal classes from consumer-supplied classes (ADR 0091).
+- Components declare their default orientation as metadata, and the layout reads that metadata instead of a central hard-coded component list (ADR 0092).
+
+中文：
+- 组件根元素的 class 首 token 为 `--<组件名>--`；`__` 分隔组件内部类与消费方传入的类（ADR 0091）。
+- 组件用元数据声明默认朝向，布局读取该元数据，不再集中硬编码组件清单（ADR 0092）。
+
+## v0.8.6 — 2026-12-24
+
+English:
+- Row templates (`picker.items`, tiles/tree rows) carry one hole for row content; controls inside a template do not select the row (ADR 0090).
+
+中文：
+- 行模板（`picker.items`、tiles/tree 行）带一个行内容洞；模板内的控件点击不触发选中行（ADR 0090）。
+
+## v0.8.5 — 2026-12-23
+
+English:
+- `frame` absorbs `panel`: optional `head`, explicit `open` (bool, local toggle, or slot/source), and `place` (`inline` / `anchor` / `viewport`) (ADR 0089). Closing hides the body without unmounting it; `panel` is retired.
+
+中文：
+- `frame` 吸收 `panel`：可选 `head`、显式 `open`（布尔、本地 toggle 或槽/源）与 `place`（`inline` / `anchor` / `viewport`）（ADR 0089）。关闭只隐藏 body、不卸载；`panel` 退役。
+
+## v0.8.4 — 2026-12-23
+
+English:
+- Multiline input can choose its newline modifier; Enter is aligned with the loom trigger chord; newline insertion handles every modifier and keeps the caret after the inserted line; multiline fields grow from one line and align trailing buttons.
+- Follow acc v0.10.8.
+- Loom documentation covers the ordinary flow and the compose-box case study.
+
+中文：
+- 多行输入框可选择换行修饰键；Enter 与 loom 的触发和弦对齐；换行插入覆盖各修饰键并把光标留在新行之后；多行输入框从一行起随内容增长，尾部按钮对齐。
+- 跟随 acc v0.10.8。
+- loom 文档补充普通流程与输入框组合案例。
+
+## v0.8.3 — 2026-12-23
+
+English:
+- Add the loom mechanism reference.
+- Document placing the send button inside the input box.
+- Keep the trigger input when an anchored menu opens.
+
+中文：
+- 新增 loom 机制参考文档。
+- 文档说明发送按钮放在输入框内部。
+- 锚定菜单打开时保留触发输入框。
+
+## v0.8.2 — 2026-12-23
+
+English:
+- Keep long English month titles inside the calendar header.
+
+中文：
+- 日历标题中的英文长月份名保持在标题栏内。
+
+## v0.8.1 — 2026-12-23
+
+English:
+- `input.children` is a layout template with an input hole (ADR 0082).
+- Correct the streaming-tail comment in the text documentation.
+
+中文：
+- `input.children` 是带输入洞的布局模板（ADR 0082）。
+- 修正 text 文档中流式 tail 的注释。
+
+## v0.8.0 — 2026-12-23
+
+English:
+- Streaming tail on text (ADR 0086); text defaults to markdown (ADR 0088).
+- One unified 3D viewer entry detects the input format (ADR 0087); the 3dbrowser renders and decodes in an OffscreenCanvas worker.
+- Datetime pickers draw header arrows as inline SVG chevrons and support range shading; picker bounds are constrained.
+- g2chart applies incremental rows to series-chart item data.
+- Walkthrough reveals most paragraphs by punctuation and the graph by words, streams paragraphs word by word, adds `--auto` seconds, and covers the input-with-button and both datetime pickers.
+
+中文：
+- text 支持流式 tail（ADR 0086）；text 默认按 markdown 渲染（ADR 0088）。
+- 统一 3D 查看器入口自动识别输入格式（ADR 0087）；3dbrowser 在 OffscreenCanvas worker 中渲染和解码。
+- 日期时间选择器的标题箭头改用内联 SVG chevron，支持范围底纹，并约束选择器边界。
+- g2chart 把增量行应用到系列图表的条目数据。
+- 走查大体按标点揭示段落、按词揭示图，并逐词流式显示段落，新增 `--auto` 秒数，覆盖带按钮输入框和两种日期时间选择器。
