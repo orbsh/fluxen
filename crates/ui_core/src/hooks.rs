@@ -1,5 +1,5 @@
 use crate::Ctx;
-use accrete::{Accrete, AccreteOps, Sink, Source, classify::Classify};
+use accrete::{Accrete, AccreteOps, Sink, Source};
 use leptos::prelude::*;
 use serde_json::Value;
 
@@ -7,26 +7,6 @@ use serde_json::Value;
 ///
 /// `Tiles` is left out: it names its own direction from `attrs.dir` (ADR 0035), and a second opinion
 /// here would fight it — `dir: row` has to be able to say row, whatever this function would add.
-pub fn use_common_css<'a, 'b: 'a, T>(css: &'a mut Vec<&'b str>, accrete: &'b T)
-where
-    T: Classify + AccreteOps,
-{
-    let t = accrete.get_type();
-    let mut v =
-        t != "Tiles" && ["Box", "Frame", "Entry", "Text", "Tab", "Picker", "Tree"].contains(&t);
-    if let Some(a) = accrete.borrow_attrs() {
-        if a.is_horizontal() {
-            v = false;
-        }
-        if let Some(cc) = a.get_class() {
-            let c = cc.iter().map(|x| &**x).collect::<Vec<_>>();
-            css.extend(c);
-        }
-    }
-    if v {
-        css.push("col");
-    }
-}
 
 /// The primary read channel (ADR 0031 §2: `source` is where a value comes from).
 pub fn source(accrete: &impl AccreteOps) -> Option<&Source> {

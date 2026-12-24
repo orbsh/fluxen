@@ -28,6 +28,7 @@
         clippy::panic_in_result_fn
     )
 )]
+pub mod class;
 pub mod components;
 pub mod ctx;
 pub mod dom;

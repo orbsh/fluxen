@@ -439,18 +439,15 @@ pub fn drawn_border(ctx: &Ctx, id: Option<&str>) -> AnyView {
 /// text). The wrapper is `display: contents` until the skin is on, so normal mode has no
 /// box of its own and the child lays out exactly as it did; sketching turns it into the
 /// host the drawing needs and takes the child's painted edge away.
-pub fn field_host(ctx: &Ctx, id: Option<&str>, check: bool, child: AnyView) -> AnyView {
+pub fn field_host(ctx: &Ctx, id: Option<&str>, host_class: String, child: AnyView) -> AnyView {
     // `is-checkbox` is the stylesheet's handle on "this host holds a switch": a switch keeps its own
     // size in both skins (`flex: 0 0 auto` here, `width: 1.15em` on the child), while every other field
     // takes the width it is given. Without the marker the two cases cannot be told apart from CSS, since
-    // the host has no attributes of its own to read.
-    let class = if check {
-        "rough-host is-checkbox"
-    } else {
-        "rough-host"
-    };
+    // the host has no attributes of its own to read. The caller passes the full root class list
+    // (component marker + rough-host classes + separator + consumer classes, see class.rs).
+    let check = host_class.split_whitespace().any(|c| c == "is-checkbox");
     span()
-        .class(class)
+        .class(host_class)
         .child(child)
         .child(sketch_layer(ctx, seed_for(id), check))
         .into_any()

@@ -1,6 +1,7 @@
 use crate::Ctx;
+use crate::class::{common_internal, external_classes, inner_class, root_class};
 use crate::ctx::render_children;
-use crate::hooks::{enter_pressed, field_changed, locked, use_common_css, value_of};
+use crate::hooks::{enter_pressed, field_changed, locked, value_of};
 use crate::rough;
 use accrete::{Accrete, AccreteOps, Input, InputKind, Text, TextAttr};
 use leptos::ev;
@@ -72,12 +73,6 @@ fn marked_template(
         .collect()
 }
 
-fn with_extra(base: &str, extra: &Option<Vec<String>>) -> String {
-    match extra {
-        Some(extra) if !extra.is_empty() => format!("{base} {}", extra.join(" ")),
-        _ => base.to_string(),
-    }
-}
 
 /// Render the real editable control in a hidden span and, after mount, move that element into
 /// the template's hole marker (replacing it). The element keeps its event listeners and node
@@ -391,12 +386,21 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     // turned every checkbox into a full-width bar with the tick in the middle. Every other kind of field
     // does want that growth, so the class is added per kind rather than for all of them.
     let is_bool = accrete.kind.as_ref().is_some_and(|k| k.is_bool());
-    let mut css = vec!["input", "is-shadow"];
+    let mut internal: Vec<String> = vec!["input".into(), "is-shadow".into()];
     if !is_bool {
-        css.push("flex");
+        internal.push("flex".into());
     }
-    use_common_css(&mut css, &accrete);
-    let css = css.join(" ");
+    common_internal(&accrete, &mut internal);
+    let internal_str = internal.join(" ");
+    let external = external_classes(&accrete);
+    let host_class = root_class(
+        "input",
+        if is_bool {
+            "rough-host is-checkbox"
+        } else {
+            "rough-host"
+        },
+    );
 
     // ADR 0082 (revised): `children` is the field's internal layout template. A nested `input`
     // node marks the hole for the real editable control; without a hole the old behavior stays
@@ -424,22 +428,38 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     };
     let hole_classes = template.as_ref().and_then(|(_, _, c)| c.clone());
     let boxed = children.is_some() && !is_bool;
-    let el_css_base = if boxed {
-        "input-inner".to_owned()
-    } else {
-        css.clone()
-    };
     // Hole classes belong to the root of the control placed in the hole: the editable element
     // for text/textarea/switch, the stepper wrapper for numbers (which carries its inner input).
+    // Neither the control nor the box is a component root; they carry internal classes, `__`, and
+    // the consumer classes that land on them (hole classes / the outer input's attrs.class).
     let el_css = if is_number {
-        el_css_base
+        if boxed {
+            "input-inner".to_owned()
+        } else {
+            inner_class(&internal_str, &external)
+        }
+    } else if boxed {
+        if template.is_some() {
+            inner_class("input-inner", hole_classes.as_deref().unwrap_or(&[]))
+        } else {
+            "input-inner".to_owned()
+        }
     } else {
-        with_extra(&el_css_base, &hole_classes)
+        let mut ext = external.clone();
+        if let Some(extra) = &hole_classes {
+            ext.extend(extra.iter().cloned());
+        }
+        inner_class(&internal_str, &ext)
     };
     let box_css = if boxed {
-        format!("{css} input-box")
+        inner_class(&format!("{internal_str} input-box"), &external)
     } else {
-        css.clone()
+        String::new()
+    };
+    let stepper_css = if template.is_some() {
+        inner_class("stepper flex", hole_classes.as_deref().unwrap_or(&[]))
+    } else {
+        "stepper flex".to_owned()
     };
 
     // A tagged field belongs to its loom: its value lives in the loom's
@@ -588,7 +608,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
         } else {
             el
         };
-        return rough::field_host(&ctx, seed_of(&accrete), false, content);
+        return rough::field_host(&ctx, seed_of(&accrete), host_class.clone(), content);
     }
 
     let value = move || draft.get();
@@ -619,7 +639,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     // where the kind is a number: a text field has nothing to count.
     if is_number {
         let stepper = div()
-            .class(with_extra("stepper flex", &hole_classes))
+            .class(stepper_css.clone())
             .child(step_button(
                 "−",
                 -1.0,
@@ -639,7 +659,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
         } else {
             stepper
         };
-        return rough::field_host(&ctx, seed_of(&accrete), false, content);
+        return rough::field_host(&ctx, seed_of(&accrete), host_class.clone(), content);
     }
     let template_ref = template
         .as_ref()
@@ -653,7 +673,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     } else {
         el
     };
-    rough::field_host(&ctx, seed_of(&accrete), is_switch, content)
+    rough::field_host(&ctx, seed_of(&accrete), host_class, content)
 }
 
 #[cfg(test)]

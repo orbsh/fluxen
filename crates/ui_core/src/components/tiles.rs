@@ -17,7 +17,8 @@
 use crate::Ctx;
 use crate::row_template::{RowHost, RowLayout, apply_row_template};
 use crate::ctx::render_accrete;
-use crate::hooks::{self, use_common_css, use_source_id};
+use crate::class::{common_internal, component_class, external_classes};
+use crate::hooks::{self, use_source_id};
 use accrete::classify::Classify;
 use accrete::{Accrete, AccreteOps, Align, Dir, Field, Header, Scope, Source, Step, Tiles, Wrap};
 use leptos::html::*;
@@ -221,7 +222,7 @@ fn entry_rows(
 /// The direction as classes (ADR 0035). `dir-*` names the way the ITEMS flow — `dir-col` is the
 /// default vertical list, `dir-row` a strip or card wall — and the `.tiles` block reads the same
 /// class for `flex-direction`, so the class IS the axis instead of one of two opinions about it.
-/// (`col` / `rev` from `.f` would be the second opinion, and `use_common_css` already leaves
+/// (`col` / `rev` from `.f` would be the second opinion, and `common_internal` already leaves
 /// `tiles` alone so `dir` can be the only answer.) `wrap` / `wrap-reverse` are the line axis;
 /// `nowrap` is flex's own default, so it adds nothing.
 fn axis_classes(dir: Dir, wrap: Wrap) -> Vec<&'static str> {
@@ -346,28 +347,29 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         .and_then(|a| a.wrap)
         .unwrap_or_default();
 
-    let mut css = vec!["tiles", "flex"];
+    let mut internal: Vec<String> = vec!["tiles".into(), "flex".into()];
+    let css = &mut internal;
     if window.is_some() {
         // One class says the container is a stage, one custom property says how wide it is: a
         // size-N hook rather than a class per answer, because N is a number and CSS cannot count
         // items. `size: 1` keeps the stack (`.rot`) for the non-grid case — one item in the area,
         // the others behind it — which is what "one at a time" always looked like.
-        css.push("window");
+        css.push("window".into());
         if window == Some(1) && fields.is_none() {
-            css.push("rot");
+            css.push("rot".into());
         }
     }
     if fields.is_some() {
-        css.push("cols");
+        css.push("cols".into());
     }
     // The four directions and the line axis, as classes (ADR 0035). `.tiles` used to lean on the
-    // generic `col` that `use_common_css` adds; that would be a second opinion about the axis, so
+    // generic `col` that `common_internal` adds; that would be a second opinion about the axis, so
     // tile names its own — `dir-col` *is* the vertical list here, and the stylesheet turns it into
     // `flex-direction` — and the helper leaves `Tiles` alone.
     let axis = axis_classes(dir, wrap);
-    css.extend(axis.iter().copied());
-    use_common_css(&mut css, &accrete);
-    let css = css.join(" ");
+    css.extend(axis.iter().map(|s| (*s).to_string()));
+    common_internal(&accrete, &mut internal);
+    let css = component_class("tiles", &internal.join(" "), &external_classes(&accrete));
 
     // Every entry of a grid is its own track list, all read from one custom property: the header and
     // the body cannot drift apart, and a frame still overrides any of it with CSS. The property is

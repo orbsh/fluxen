@@ -14,7 +14,8 @@
 use crate::Ctx;
 use crate::ctx::render_accrete;
 use crate::gesture::{self, DragSignal, PressDrag};
-use crate::hooks::{use_common_css, use_source_id};
+use crate::class::{common_internal, component_class, external_classes};
+use crate::hooks::use_source_id;
 use crate::row_template::{RowHost, apply_row_template};
 use accrete::classify::Classify;
 use accrete::{Accrete, AccreteOps, Sink, Tree};
@@ -231,9 +232,9 @@ fn tree_drop_target(token: &str, x: f64, y: f64) -> Option<String> {
 pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
     let ctx = ctx.clone();
     let attrs = accrete.attrs.clone().unwrap_or_default();
-    let mut css: Vec<&str> = vec!["tree"];
-    use_common_css(&mut css, &accrete);
-    let class = css.join(" ");
+    let mut internal: Vec<String> = vec!["tree".into()];
+    common_internal(&accrete, &mut internal);
+    let class = component_class("tree", &internal.join(" "), &external_classes(&accrete));
 
     let source = use_source_id(&accrete).cloned();
     // Templates come from `items`; `children` are the default roots, written as the tree they are

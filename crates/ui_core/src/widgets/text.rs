@@ -1,5 +1,6 @@
 use crate::Ctx;
-use crate::hooks::{use_common_css, use_source};
+use crate::class::{common_internal, component_class, external_classes};
+use crate::hooks::use_source;
 use accrete::{Text, TextAttr};
 use leptos::html::*;
 use leptos::prelude::*;
@@ -35,21 +36,20 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
             _ => "tail-block",
         });
 
-    let mut css = vec!["text"];
+    let mut internal: Vec<String> = vec!["text".into()];
     if let Some(id) = &accrete.id {
-        css.push(id);
+        internal.push(id.clone());
     }
-    use_common_css(&mut css, &accrete);
-    // markdown goes into the same join: two .class() calls on one element land on the same class attribute,
-    // and the latter squeezes the former out entirely (measured: a markdown node's class list kept only "markdown", text/user classes/id all lost).
-    // `markdown` is the default; `plain` keeps the class off so the plain selector and p-free text apply.
+    // `markdown` and `tail` are the component's own classes; they stay before the separator so
+    // consumer classes remain the last tokens.
     if markdown {
-        css.push("markdown");
+        internal.push("markdown".into());
     }
     if let Some(tail_class) = tail {
-        css.push(tail_class);
+        internal.push(tail_class.into());
     }
-    let base_css = css.join(" ");
+    common_internal(&accrete, &mut internal);
+    let base_css = component_class("text", &internal.join(" "), &external_classes(&accrete));
 
     let value = Memo::new(move |_| match use_source(&ctx, &accrete) {
         Some(j) => match j.as_str() {

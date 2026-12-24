@@ -6,6 +6,7 @@
 //! Visibility comes from the explicit `open` state, never from whether the body slot is empty.
 
 use crate::Ctx;
+use crate::class::component_class;
 use crate::components::frame::render_body;
 use crate::ctx::render_accrete;
 use crate::hooks::extract;
@@ -59,9 +60,6 @@ fn frame_classes(attrs: &FrameAttr, id: &str) -> (String, String) {
         for (k, v) in s {
             style.push_str(&format!("{k}: {v};\n"));
         }
-    }
-    if let Some(c) = &attrs.class {
-        css.extend(c.iter().cloned());
     }
     (css.join(" "), style)
 }
@@ -161,7 +159,8 @@ pub fn frame_area(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
 /// Inline: plain headed frame when open is absent/fixed; a disclosure when open is a local toggle
 /// or a bound slot. The body stays mounted; closing only hides it.
 fn inline_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyView {
-    let (base, style) = frame_classes(&attrs, &id);
+    let (internal, style) = frame_classes(&attrs, &id);
+    let base = component_class("frame", &internal, &attrs.class.clone().unwrap_or_default());
     let body = render_body(ctx, &accrete);
     let head = accrete.head.clone();
     let sketch = rough::border_layer(ctx, attrs.class.as_ref(), accrete.id.as_deref());
@@ -258,7 +257,9 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
         return ().into_any();
     };
     let (base0, style0) = frame_classes(&attrs, &id);
-    let base = format!("popup {base0}");
+    let external = attrs.class.clone().unwrap_or_default();
+    let internal0 = format!("popup {base0}");
+    let base = component_class("frame", &internal0, &external);
     let anchor = next_anchor_name("frame");
     let mut style = style0;
     let direction_style = attrs.direction_style();
@@ -409,11 +410,18 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
     div()
         .id(id)
         .attr("data-dir", direction)
-        .class(move || {
-            if is_open() {
-                format!("{base} open")
-            } else {
-                base.clone()
+        .class({
+            let internal0 = internal0.clone();
+            let external = external.clone();
+            let base = base.clone();
+            move || {
+                if is_open() {
+                    let mut internal = internal0.clone();
+                    internal.push_str(" open");
+                    component_class("frame", &internal, &external)
+                } else {
+                    base.clone()
+                }
             }
         })
         .style(style)
@@ -431,11 +439,11 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
 /// Viewport bound: a modal whose existence follows a boolean slot. Dismiss clears the slot.
 fn modal_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr, src: Source) -> AnyView {
     let dismiss = attrs.dismiss.unwrap_or(false);
-    let mut css = vec!["layer".to_string(), "flex".to_string()];
-    if let Some(class) = accrete.attrs.as_ref().and_then(|a| a.class.as_ref()) {
-        css.extend(class.iter().cloned());
-    }
-    let css = css.join(" ");
+    let css = component_class(
+        "frame",
+        "layer flex",
+        &attrs.class.clone().unwrap_or_default(),
+    );
     let state = bind_slot(&src);
     let open_style = attrs
         .pos
@@ -587,9 +595,14 @@ fn drawer_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr, initial:
             )
             .on(click, move |_| show.set(false))
     });
+    let class = component_class(
+        "frame",
+        "panel flex col",
+        &attrs.class.clone().unwrap_or_default(),
+    );
     div()
         .attr("id", id)
-        .class("panel flex col")
+        .class(class)
         .child(
             div()
                 .class("panel-trigger flex")

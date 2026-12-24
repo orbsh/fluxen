@@ -244,6 +244,7 @@ class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin�
 - 表面与效果：`is-card`、`is-border`（+ `round`）、`is-borderless`、`is-shadow`、`is-glass`、`is-highlight`、`is-pointer`、`is-ease`、`is-hover-wash`、`is-hover-line`、`is-hover-fade`、`is-hover-lift`、`is-press`、`is-pulse`、`is-shimmer`、`is-filter-gray`、`is-fade-in-and-out`
 - `is-fade-in-and-out` 是容器直接子节点的一次性变化提示（槽绑定 frame 自动加）：闪动颜色按 `--bg` 亮度算中性灰（浅底→浅灰，深底→稍亮的深灰），不带强调色色偏。
 - `.is-*` 是状态/效果，从不是结构。`.round` 是 `.is-border`（或 `.is-card`）旁边的修饰词。
+- **组件标记与类分隔符（ADR 0091）：** 每个组件根的 class 串以 `--<wire 名>--` 开头（`--frame--`、`--tiles--`、`--tree--`、`--entry--`、`--loom--`、`--text--`、`--button--`、`--link--`、`--image--`、`--input--`、`--upload--`、`--picker--`、`--svg--`、`--path--`、`--addon--`；picker 各 kind 仍是 `--picker--`）。然后是组件自己的类，再是独立的 `__` token，最后是消费方类（`attrs.class`、addon attrs 里的 class、行/input 洞类）：`--frame-- frame flex col __ page-class`。接受外部类的元素即使当前为空也总是输出 `__`；`__` 不带名字，标记才带名字。接受外部类的内部控件（`input` 洞的控件、带壳 input 的 `.input-box`）用 `内部类 __ 外部类`，没有标记。
 
 ## 6. 模式
 

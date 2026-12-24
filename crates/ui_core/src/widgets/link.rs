@@ -1,6 +1,7 @@
 use super::label_view;
 use crate::Ctx;
-use crate::hooks::{use_common_css, use_source};
+use crate::class::{common_internal, component_class, external_classes};
+use crate::hooks::use_source;
 use accrete::Link;
 use leptos::html::*;
 use leptos::prelude::*;
@@ -12,9 +13,9 @@ use serde_json::Value;
 /// any runtime still works as an ordinary anchor.
 pub fn link_(accrete: Link, ctx: &Ctx) -> AnyView {
     let ctx = ctx.clone();
-    let mut css = vec!["link"];
-    use_common_css(&mut css, &accrete);
-    let css = css.join(" ");
+    let mut internal: Vec<String> = vec!["link".into()];
+    common_internal(&accrete, &mut internal);
+    let css = component_class("link", &internal.join(" "), &external_classes(&accrete));
     let href = accrete
         .attrs
         .as_ref()

@@ -7,18 +7,19 @@
 
 use crate::Ctx;
 use crate::ctx::render_children;
-use crate::hooks::use_common_css;
+use crate::class::{common_internal, component_class, external_classes};
 use accrete::Entry;
 use leptos::html::*;
 use leptos::prelude::*;
 
 pub fn entry_(accrete: Entry, ctx: &Ctx) -> AnyView {
-    let mut css = vec!["entry", "flex"];
-    use_common_css(&mut css, &accrete);
+    let mut internal: Vec<String> = vec!["entry".into(), "flex".into()];
+    common_internal(&accrete, &mut internal);
+    let class = component_class("entry", &internal.join(" "), &external_classes(&accrete));
     let children = accrete
         .children
         .as_deref()
         .map(|s| render_children(ctx, s))
         .unwrap_or_default();
-    div().class(css.join(" ")).child(children).into_any()
+    div().class(class).child(children).into_any()
 }

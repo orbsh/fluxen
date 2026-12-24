@@ -1,4 +1,5 @@
 use crate::Ctx;
+use crate::class::component_class;
 use crate::hooks::extract;
 use accrete::{AccreteOps, Addon, AddonAttrs, Sink};
 use leptos::html::*;
@@ -215,6 +216,13 @@ fn mount_module(
         if let Some(attrs) = &attrs_el {
             for (key, value) in &attrs.0 {
                 if key == "id" || key == "style" || value.is_null() {
+                    continue;
+                }
+                if key == "class" {
+                    // The component marker and separator stay first; the free-form attrs bag's
+                    // class joins the external side (ADR 0091).
+                    el.set_attribute("class", &component_class("addon", "", &[attr_text(value)]))
+                        .ok();
                     continue;
                 }
                 el.set_attribute(key, &attr_text(value)).ok();
@@ -495,7 +503,10 @@ fn mount_module(
         });
     });
 
-    let view = custom(tag.to_string()).id(id).style(style_now);
+    let view = custom(tag.to_string())
+        .id(id)
+        .class(component_class("addon", "", &[]))
+        .style(style_now);
     view.node_ref(nr).into_any()
 }
 

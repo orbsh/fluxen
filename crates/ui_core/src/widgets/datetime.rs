@@ -13,7 +13,8 @@
 //! (hour / minute / second). A range is two of these panels side by side.
 
 use crate::Ctx;
-use crate::hooks::{field_changed, locked, node_id, use_common_css, use_source_untracked, value_of};
+use crate::class::{common_internal, component_class, external_classes};
+use crate::hooks::{field_changed, locked, node_id, use_source_untracked, value_of};
 use crate::rough;
 use crate::top_layer::{next_anchor_name, top_layer_hide, top_layer_show};
 use accrete::{DateTimeLang, DateTimePrecision, Emit, Picker};
@@ -577,9 +578,9 @@ pub fn datetime_(
     };
 
     let css = {
-        let mut css = vec!["picker", "datetime", "flex"];
-        use_common_css(&mut css, &accrete);
-        css.join(" ")
+        let mut internal: Vec<String> = vec!["picker".into(), "datetime".into(), "flex".into()];
+        common_internal(&accrete, &mut internal);
+        component_class("picker", &internal.join(" "), &external_classes(&accrete))
     };
     let anchor = next_anchor_name("picker");
     let pop_ref = NodeRef::<Div>::new();

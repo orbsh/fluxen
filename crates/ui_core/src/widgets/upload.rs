@@ -4,10 +4,11 @@
 //! of them with `multiple`; the bytes never appear on the uplink wire.
 
 use super::label_view;
+use crate::class::{common_internal, component_class, external_classes};
 use crate::Ctx;
 use crate::ctx::{UploadCall, UploadCancel};
 use crate::hooks::{
-    field_changed, locked, mark_busy, node_id, unmark_busy, use_common_css, value_of,
+    field_changed, locked, mark_busy, node_id, unmark_busy, value_of,
 };
 use crate::rough;
 use accrete::{AccreteOps, Upload};
@@ -306,9 +307,9 @@ fn start_batch(ui: &Ui, files: Vec<web_sys::File>) {
 /// browser hint, `multiple` picks one record vs a list (ADR 0074). The bytes go through
 /// `ctx.hooks.upload`; nothing here knows an endpoint or a protocol.
 pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
-    let mut css = vec!["upload", "flex", "col"];
-    use_common_css(&mut css, &accrete);
-    let css = css.join(" ");
+    let mut internal: Vec<String> = vec!["upload".into(), "flex".into(), "col".into()];
+    common_internal(&accrete, &mut internal);
+    let css = component_class("upload", &internal.join(" "), &external_classes(&accrete));
 
     let tag = accrete.tag.clone().filter(|t| !t.is_empty());
     let field = tag
@@ -529,7 +530,7 @@ pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
 
     let busy_attr_ui = ui.clone();
     let upload = div()
-        .class(css.as_str())
+        .class(css)
         .attr("aria-busy", move || {
             busy_attr_ui.uploading.get().then_some("true")
         })

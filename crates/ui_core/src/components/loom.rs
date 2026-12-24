@@ -1,6 +1,7 @@
 use crate::Ctx;
 use crate::ctx::render_children;
-use crate::hooks::{Field, LoomState, empty_like, loom_key, node_id, refresh, use_common_css};
+use crate::class::{common_internal, component_class, external_classes};
+use crate::hooks::{Field, LoomState, empty_like, loom_key, node_id, refresh};
 use crate::rough;
 use accrete::{Accrete, AccreteOps, Loom, PickerKind, PickerStated};
 use leptos::html::*;
@@ -260,12 +261,12 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
     // An `id` is a class token for CSS and a DOM id for addressing (tiles and panel do both);
     // a reserved id (`reflux:*`) is read back with `getElementById`.
     let dom_id = node_id.clone();
-    let mut css = vec!["case", "flex"];
+    let mut internal: Vec<String> = vec!["case".into(), "flex".into()];
     if let Some(id) = &accrete.id {
-        css.push(id.as_str());
+        internal.push(id.clone());
     }
-    use_common_css(&mut css, &accrete);
-    let css = css.join(" ");
+    common_internal(&accrete, &mut internal);
+    let css = component_class("loom", &internal.join(" "), &external_classes(&accrete));
 
     let attrs = accrete.attrs.clone().unwrap_or_default();
     let flatten = attrs.flatten;
@@ -397,7 +398,7 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
         accrete.attrs.as_ref().and_then(|a| a.class.as_ref()),
         accrete.id.as_deref(),
     );
-    let view = div().class(css.as_str()).child(children).child(layer);
+    let view = div().class(css).child(children).child(layer);
     match dom_id {
         Some(id) => view.id(id).into_any(),
         None => view.into_any(),

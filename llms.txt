@@ -275,6 +275,7 @@ utilities).
   frame adds it automatically): its tint is computed from `--bg` lightness as neutral grey (light
   ground → light grey, dark ground → lighter dark grey), no accent hue.
 - `.is-*` is state/effect, never structure. `.round` is a modifier beside `.is-border` (or `.is-card`).
+- **Component marker and class separator (ADR 0091):** every component root's class list starts with `--<wire-name>--` (`--frame--`, `--tiles--`, `--tree--`, `--entry--`, `--loom--`, `--text--`, `--button--`, `--link--`, `--image--`, `--input--`, `--upload--`, `--picker--`, `--svg--`, `--path--`, `--addon--`; picker kinds keep `--picker--`). Component classes come next, then the standalone `__` token, then consumer classes (`attrs.class`, addon attrs class, row/input hole classes): `--frame-- frame flex col __ page-class`. `__` is always emitted on elements that accept external classes even when none are given; it carries no name, the marker carries the name. Inner controls that accept external classes (an `input` hole's control, a boxed input's `.input-box`) use `internal __ external` without a marker.
 
 ## 6. Patterns
 
