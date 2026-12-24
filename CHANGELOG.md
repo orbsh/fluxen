@@ -2,6 +2,20 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.8.12 — 2026-12-24
+
+English:
+- `frame` head/body and `picker` popup placement use a two-axis `Spot` (`h`/`v`, three choices per axis): `FrameAttr.direction`, `FrameAttr.head_pos` and `PickerAttr.direction` (ADR 0097). Wire protocol 14.
+- The input template box uses a uniform compact `0.35em` inset on all four sides.
+- Add the FoF chart Addon module and example.
+- Timers and async upload callbacks no longer touch disposed page state: loom debounce/throttle timers keep and clear their timeout handles on replacement/submit/reset/unmount, text streaming-tail idle timers cancel on unmount, and upload progress/done callbacks reject stale batches through an atomic generation. No wire or schema change.
+
+中文：
+- `frame` 的 head/body 与 `picker` 弹层位置改用两轴 `Spot`（`h`/`v`，每轴三选一）：`FrameAttr.direction`、`FrameAttr.head_pos` 与 `PickerAttr.direction`（ADR 0097）。wire 协议 14。
+- 输入框模板盒四边统一使用紧凑的 `0.35em` 内距。
+- 新增 FoF 图表的 Addon 模块与示例。
+- 定时器与上传异步回调不再触碰已释放的页面状态：loom 的 debounce/throttle 定时器在替换/提交/重置/卸载时保存并清除超时句柄，text 流式 tail 空闲定时器随卸载取消，upload 的 progress/done 回调通过原子 generation 拒绝过期批次。无 wire/schema 变化。
+
 ## v0.8.11 — 2026-12-24
 
 English:
