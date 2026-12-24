@@ -2,6 +2,28 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.8.9 — 2026-12-24
+
+English:
+- `tiles` gains explicit table rules (`rules`: any subset of `outer-horizontal`, `outer-vertical`, `inner-horizontal`, `inner-vertical`) and per-field vertical alignment (`valign`); header layers are wrapped in `tiles-hlayer` and rules draw on the row/entry boxes and container gaps (ADR 0094). Wire protocol 12 (presence bitmap 2 bytes for `TilesAttr`).
+- The stylesheets are named by ownership: `assets/core.css` → `assets/trait.css` (shared trait vocabulary) and `assets/widget.css` → `assets/component.css` (component-only rules), loaded trait → component → overlay; no alias kept, published bundles from this release ship the new paths (ADR 0095).
+- Follow acc v0.10.9.
+
+中文：
+- `tiles` 增加显式表格规则（`rules`：`outer-horizontal`、`outer-vertical`、`inner-horizontal`、`inner-vertical` 任意子集）与 per-field 纵向对齐（`valign`）；表头每层包进 `tiles-hlayer`，规则画在行/entry 盒与容器间隙上（ADR 0094）。wire 协议 12（`TilesAttr` presence 位图变 2 字节）。
+- 样式表按归属命名：`assets/core.css` → `assets/trait.css`（公共 trait 词表）、`assets/widget.css` → `assets/component.css`（组件专属规则），加载顺序 trait → component → overlay；不留别名，从本版本起发布包携带新路径（ADR 0095）。
+- 跟随 acc v0.10.9。
+
+## v0.8.8 — 2026-12-24
+
+English:
+- Component root classes are split into three regions with fixed `_` and `__` separators: own semantic tokens (dimension, direction, picker mode, …), shared traits, and external classes; component state tokens lose the `is-` prefix (ADR 0093).
+- Semantic tokens live in one block; component-only rules move to a separate `widget.css` loaded after `core.css` and before `overlay.css`; core.css carries only shared traits (ADR 0093).
+
+中文：
+- 组件根 class 拆成三段固定 `_` / `__` 分隔：自己的语义 token（维度、方向、picker 模式等）、共享 trait、外部类；组件状态 token 去掉 `is-` 前缀（ADR 0093）。
+- 语义 token 集中一块；组件专属规则移到单独的 `widget.css`，加载顺序 core.css → widget.css → overlay.css；core.css 只留公共 trait（ADR 0093）。
+
 ## v0.8.7 — 2026-12-24
 
 English:
