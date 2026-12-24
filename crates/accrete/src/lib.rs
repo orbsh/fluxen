@@ -943,7 +943,8 @@ pub enum Wrap {
 }
 
 /// One container for a slot's items, cut into blocks (ADR 0031 §4): `rack` and `pages` were this
-/// node with different steppers. `children` are the default items; `items` are the row templates.
+/// node with different steppers. `children` are the default items; `items` are the row templates
+/// (a nested `{type: tiles}` is the hole; no hole appends the row after the template's children).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
@@ -960,8 +961,9 @@ pub struct Tiles {
     /// written (ADR 0067 — one owner).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub children: Option<Vec<Accrete>>,
-    /// Row templates (ADR 0020): a shell per `selector`, plus one default for rows that match none.
-    /// A row is cloned into the shell, which replaces the shell's own children.
+    /// Row templates (ADR 0020, revised by ADR 0090): one template per `selector`, plus one
+    /// default for rows that match none. A template is a node tree with an optional hole
+    /// (`{type: tiles}`); without a hole the row is appended after the template's own children.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub items: Option<Vec<Accrete>>,
 }
@@ -1408,6 +1410,12 @@ pub struct Picker {
     /// Second value: the option rows (list plane).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<Source>,
+    /// Row templates for menu rows (ADR 0090): a template per selector, plus one default.
+    /// A template is a node tree with an optional hole (`{type: picker}`); no hole appends
+    /// the row after the template's own children. Applies to menu rows only, not the folded
+    /// face or `pill` segments.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub items: Option<Vec<Accrete>>,
 }
 
 /// An entry: a group of named data fields, as one item of a list — each field a child node whose

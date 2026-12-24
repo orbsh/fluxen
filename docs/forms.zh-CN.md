@@ -34,6 +34,8 @@
 
 **菜单的形状在 `attrs` 里（ADR 0049、ADR 0075）。** `expand` 把行折到当前选择后面，`dir` 选一列行还是一排按钮，`multiple` 允许选多个键，`pill: true` 把菜单画成一条带滑动滑块的横向胶囊（分段控制——同一个菜单的形状，同样的 candidates / options / 单键，不是第二个 kind）。胶囊单选、常显：`pill` 配 `multiple`、`expand` 或纵向 `dir` 在加载期拒绝（`pill_conflict`），配非菜单 kind 同样拒绝。宿主类可用 `--pill-duration`（`var(--motion-duration)`，缺省 180ms）与 `--pill-easing`（`var(--motion-easing)`，缺省 ease）调整滑动；reduced motion 下缩短。
 
+
+**菜单可以带 `items` 行模板（ADR 0090）。** `items` 是和 `tiles` 一样的按 `selector` 索引的模板列表：嵌套的 `{type: picker}` 是洞，选项行放进去（洞的 `attrs.class` 叠到行根上）；没有洞时选项行追加在模板自己的 children 之后。它作用于菜单行（平铺菜单和折叠菜单打开后的行），不作用于折叠读数行和 `pill` 分段；行的 `id` 仍是选中 key。固定外框（比如操作列）写在洞外的模板里；用固定尺寸 / `visibility: hidden`（不是 `display: none`）预留空间，这样 hover 或 `:focus-within` 显示时不会让行跳动。从模板里 `button`/`a`/`input`/`select`/`textarea` 内部开始的点击作用于那个控件，不选中行。需要当前行 key 的按行动作留在行内容里；共享模板没有行上下文。多于一个洞或叶子模板根会告警并把行按无模板画出。
 数字型 picker 还有三个可选项，每一个都改变控件而不改变节点：
 
     unit    一步所用的记号——给了它，区间画成一格格（五颗星）而不是一条轨道；梯子必须落在整数上，

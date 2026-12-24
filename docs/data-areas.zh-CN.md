@@ -1,15 +1,15 @@
 # 数据区：容器画什么，从哪里来
 
-一个节点放内容有四个位置：`children`（这张图自己的内容——容器的默认值）、`items`（行模板）、`source`（一个地址，值从外部到达）、`source.default`（带值节点的字面初值）。各容器的区别在于它接受其中哪几个，以及 source 接管这块区域时怎么处理。这份文档是那张地图；权威是 `crates/ui_core/src/components/` 里的文档注释、ADR 0020 与 ADR 0067。
+一个节点放内容有四个位置：`children`（这张图自己的内容——容器的默认值）、`items`（行模板）、`source`（一个地址，值从外部到达）、`source.default`（带值节点的字面初值）。各容器的区别在于它接受其中哪几个，以及 source 接管这块区域时怎么处理。这份文档是那张地图；权威是 `crates/ui_core/src/components/` 里的文档注释、ADR 0020、ADR 0067 与 ADR 0090。
 
 ## 四个输入
 
     children          书写处直接给出的节点：默认内容，或者默认的 item
-    items             行模板（`Layout`）：按 `selector` 一壳一份，外加一个默认（ADR 0020）
+    items             行模板（`RowLayout`）：按 `selector` 一份模板，外加一个默认（ADR 0020、ADR 0090）
     source            {slot: "a.b"}——一个地址，世界往那里写值
     source.default    字面初值，用于 source 是「数据」而非「树」的节点
 
-`items` 只出现在 `tiles` 与 `tree` 上——只有这两个容器画行列表。`source.default` 对 `addon`、`loom` 的字段、以及带值的节点（`text`、`image`）有意义；它是节点自己 kind 的值，不是一棵子树——容器上写在**布局里**会被拒，因为容器的默认值是它的 `children`。
+`items` 出现在画行的容器 `tiles`、`tree` 与 `picker` 上（picker 用于菜单行，不作用于折叠后的读数行和 pill 分段）。`source.default` 对 `addon`、`loom` 的字段、以及带值的节点（`text`、`image`）有意义；它是节点自己 kind 的值，不是一棵子树——容器上写在**布局里**会被拒，因为容器的默认值是它的 `children`。
 
 `children` 不只是容器的区域。**带标签的控件**（`upload`、`button`、`link`）也携带 `children`，但那里它是画在控件自己元素里的标签；`source` / `placeholder` 仍是字符串回退（ADR 0077）。`input` 携带的 `children` 是**字段盒内的布局模板**，不是值——嵌套的 `{type: input}` 节点就是洞，真实可编辑控件填在洞里（位置占位符，不是第二个字段；可选的 `attrs.class` 叠到控件根元素）；没有洞时 children 仍画在可编辑元素之前；`source` / `tag` 仍是值通道，children 不参与打包与 reset（ADR 0082）。它们都不是内容容器：没有区域、不铸列表、不接受 `items`。“容器”一词仍指内容区域节点（`frame`、`tiles`、`tree`）；不改名成“布局容器”，因为 `frame` 是数据区并可选携带 head/open/place（ADR 0089）、`tiles`/`tree` 是列表视图。`children` 的意思是“这个节点的内容”：容器上是区域的默认内容，带标签控件上是标签，字段上是盒内布局模板。
 
@@ -74,7 +74,7 @@ list 槽只带一个位：铸了没有。`None` = 未铸，下次渲染时图里
 一张列表，三个输入：
 
     children          默认 items——一个 child 一个 item
-    items             行模板：按 `selector` 索引的壳，另有一个默认给匹配不上的行
+    items             行模板：按 `selector` 索引的模板，另有一个默认给匹配不上的行
     source            列表 slot；这张图在首次渲染时把默认 items 铸进去，此后槽里的行就是列表
 
 没有 source 时默认 items 就是列表——一次写好的表格有行。有 source 时，同样这些行在首次渲染被铸进槽，所以那之后（甚至之前）到达的 `append` 是延长这张表，而不是替换它：
@@ -101,7 +101,7 @@ h.tiles(
 
 ## tree——同样的形状
 
-`tree` 接受同样的三个输入：`children` 是默认根（行的 `id` 就是它的路径 `a/b`，嵌套就是前缀），`items` 是行模板，`source` 是行来自的那个 list 槽——`children` 在首次渲染被铸进去，世界的行接在后面。所有结构操作都以一条 uplink 离开（`sink` 上的 `{op: "move" | "delete" | "check", ...}`）。
+`tree` 接受同样的三个输入：`children` 是默认根（行的 `id` 就是它的路径 `a/b`，嵌套就是前缀），`items` 是行模板（洞是 `{type: tree}`，规则同 `tiles`），`source` 是行来自的那个 list 槽——`children` 在首次渲染被铸进去，世界的行接在后面。所有结构操作都以一条 uplink 离开（`sink` 上的 `{op: "move" | "delete" | "check", ...}`）。
 
 ## addon——另一种接口，不是另一种数据区
 

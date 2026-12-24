@@ -1,15 +1,15 @@
 # Data areas: what a container draws, and from where
 
-A node can hold content in four places: `children` (the drawing's own content — the container's default), `items` (row templates), a `source` (an address whose value arrives from outside), and `source.default` (a literal for value-bearing nodes). The containers differ in which of those they take and in how a `source` takes the area over. This document is the map; the authorities are the doc comments in `crates/ui_core/src/components/`, ADR 0020 and ADR 0067.
+A node can hold content in four places: `children` (the drawing's own content — the container's default), `items` (row templates), a `source` (an address whose value arrives from outside), and `source.default` (a literal for value-bearing nodes). The containers differ in which of those they take and in how a `source` takes the area over. This document is the map; the authorities are the doc comments in `crates/ui_core/src/components/`, ADR 0020, ADR 0067 and ADR 0090.
 
 ## The four inputs
 
     children          nodes written at the call site: the default content, or the default items
-    items             row templates (`Layout`): a shell per `selector`, one default (ADR 0020)
+    items             row templates (`RowLayout`): a template per `selector`, one default (ADR 0020, ADR 0090)
     source            {slot: "a.b"} — an address; the world writes the value
     source.default    a literal, for nodes whose source is data rather than a tree
 
-`items` exists only on `tiles` and `tree` — the two containers that draw a list of rows. `source.default` matters for `addon`, `loom`'s fields, and value-bearing nodes (`text`, `image`); it is a value of the node's own kind, not a subtree — and on a container **in a layout** it is refused, because a container's default is its `children`.
+`items` exists on the row-drawing containers `tiles`, `tree` and `picker` (picker uses it for menu rows, not for its folded face or pill segments). `source.default` matters for `addon`, `loom`'s fields, and value-bearing nodes (`text`, `image`); it is a value of the node's own kind, not a subtree — and on a container **in a layout** it is refused, because a container's default is its `children`.
 
 `children` is not only a container's area. **Label-bearing controls** (`upload`, `button`, `link`) also carry `children`, but there it is the label drawn inside the control's own element; `source` / `placeholder` stays the string fallback (ADR 0077). `input` carries `children` as its **internal layout template**, not the value — a nested `{type: input}` node is the hole where the real editable control goes (a position token, not a second field; its optional `attrs.class` lands on the control root); no hole keeps children before the editable element; `source` / `tag` stay the value channel and children take no part in packing or reset (ADR 0082). None of these are content containers: they own no area, cast no list and take no `items`. The term "container" stays with the content-area nodes (`frame`, `tiles`, `tree`); it is not renamed to "layout container" because `frame` is the data area, `tiles`/`tree` are list views and `frame` is the data area and also carries optional head/open/place (ADR 0089). `children` means "this node's content": an area default on a container, the label on a label-bearing control, the internal layout template of a field.
 
@@ -76,7 +76,7 @@ A local value that is not a tree logs a warning and falls through to the far sid
 One list, three inputs:
 
     children          the default items — one child, one item
-    items             the row templates: a shell per `selector`, indexed; one default for rows
+    items             the row templates: one per `selector`, indexed; one default for rows
                       that match none
     source            a list slot; the drawing casts its default items into it at the first draw,
                       and from then on the slot is the list
@@ -99,13 +99,13 @@ Details that hold in every combination:
 - `fields[].key` matches a cell by its `selector`; a cell whose children are all `entry` nodes becomes nested rows (`entry_rows`, one level deeper per nesting).
 - `window`/`step` are built on keys, so they work on the default items too: a fixed list can be paged or rotated.
 - `--tile-fields` carries the track list (`fields[].width`, `align` positions the cell inside it), so the header and the body cannot drift apart.
-- A template is a container: its `children` is replaced whole by the row. A leaf type as a template renders an empty shell with no warning (ADR 0020 §7).
+- A template is a node tree with an optional hole (ADR 0090): a nested `{type: tiles}` is the hole where the row goes; its `attrs.class` lands on the row root. Without a hole the template's own children render first and the row is appended after them (the implicit trailing hole — an empty wrapper frame behaves exactly as under ADR 0020's shell rule). More than one hole or a leaf template root warns and draws the row untemplated; a template that carries its own children keeps them.
 
 Adding a source later does not reshape the node: the templates stay in `items`, and the default items are cast at the first draw after the binding — from then on `append` extends the list and a whole-table `set` replaces it. A table that must hold only the world's rows is written once with `set`, or declared without `children`, which casts nothing. A row that needs a selector-marked cell is a live row; a static table can write plain cells.
 
 ## tree — the same shape
 
-`tree` takes the same three inputs: `children` are the default roots (a row's `id` is its path, `a/b`, so nesting is the prefix), `items` are the row templates, and `source` is the list slot the rows come from — `children` are cast into it at the first draw, and the world's rows follow. Every structural gesture leaves as one uplink on `sink` (`{op: "move" | "delete" | "check", ...}`).
+`tree` takes the same three inputs: `children` are the default roots (a row's `id` is its path, `a/b`, so nesting is the prefix), `items` are the row templates (hole `{type: tree}`, same rules as `tiles`), and `source` is the list slot the rows come from — `children` are cast into it at the first draw, and the world's rows follow. Every structural gesture leaves as one uplink on `sink` (`{op: "move" | "delete" | "check", ...}`).
 
 ## addon — another interface, not another data area
 

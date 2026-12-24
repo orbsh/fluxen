@@ -1,6 +1,6 @@
 # 0090 — Row templates carry a hole
 
-Status: **Accepted** (2026-12-23); implementation pending. Revises ADR 0020 §4 (the template's
+Status: **Accepted** (2026-12-23, implemented). Verified: `cargo test --workspace` green; Chromium probe: picker menu rows take the hole with fixed siblings, the hole class lands on the row root, a link click inside the template does not select the row, and a row click does. Revises ADR 0020 §4 (the template's
 `children` is no longer replaced whole) and extends the hole convention of ADR 0082 to `items` on
 `tiles`, `tree` and `picker`.
 

@@ -54,6 +54,8 @@ single-choice and always open: `pill` with `multiple`, `expand` or a column `dir
 (`pill_conflict`), as is `pill` on a non-menu kind. A host class tunes the slide with
 `--pill-duration` (`var(--motion-duration)`, default 180ms) and `--pill-easing` (`var(--motion-easing)`, default ease); reduced motion shortens it.
 
+**A menu can carry `items` row templates (ADR 0090).** `items` is a selector-indexed template list like `tiles`: a nested `{type: picker}` is the hole where the option row goes (its `attrs.class` lands on the row root), and without a hole the option row is appended after the template's own children. It applies to menu rows (the standing menu and an opened folded menu), not the folded readout or `pill` segments; the row's `id` stays the selection key. Put fixed chrome such as an action column in the template outside the hole; reserve its space with a fixed size / `visibility: hidden` (not `display: none`) so revealing it on hover or `:focus-within` does not shift the row. Clicks that start inside a `button`/`a`/`input`/`select`/`textarea` in the template act on that control and do not choose the row. Row-specific actions that need the current row key stay in the row content; the shared template has no row context. More than one hole or a leaf template root warns and draws the row untemplated.
+
 **A number picker has three optional extras, and each one changes the control without changing the node:**
 
     unit     the sign that stands for one step — given, the interval is drawn as notches (five stars)

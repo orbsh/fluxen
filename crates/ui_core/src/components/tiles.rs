@@ -15,6 +15,7 @@
 //! that key, never by a position recomputed from the current list.
 
 use crate::Ctx;
+use crate::row_template::{RowHost, RowLayout, apply_row_template};
 use crate::ctx::render_accrete;
 use crate::hooks::{self, use_common_css, use_source_id};
 use accrete::classify::Classify;
@@ -27,41 +28,6 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
-
-/// The layout a tile is drawn with: templates indexed by `selector`, plus the default for items
-/// whose own selector matches none (ADR 0020). The templates arrive on `items`; the items being
-/// drawn arrive on `children` or from the source.
-#[derive(Debug, Clone, Default)]
-struct Layout {
-    default: Option<Accrete>,
-    index: HashMap<String, Accrete>,
-}
-
-impl From<Vec<Accrete>> for Layout {
-    fn from(data: Vec<Accrete>) -> Self {
-        let mut default = None;
-        let mut index = HashMap::new();
-        for l in &data {
-            if let Some(x) = l.get_selector() {
-                index.insert(x.to_owned(), l.clone());
-            } else {
-                default = Some(l.clone());
-            }
-        }
-        Layout { index, default }
-    }
-}
-
-impl Layout {
-    fn select(&self, child: &Accrete) -> Option<Accrete> {
-        if let Some(s) = child.get_selector()
-            && let Some(i) = self.index.get(s)
-        {
-            return Some(i.clone());
-        }
-        self.default.clone()
-    }
-}
 
 /// The key of every item, in list order (ADR 0031 §4).
 ///
@@ -427,7 +393,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     // source they are the list, so a table written once still has rows. With a source the drawing
     // casts them into the slot at this first draw — ahead of any rows that arrived first — and from
     // then on the slot is the list, `[]` included.
-    let layout: Layout = accrete.items.clone().unwrap_or_default().into();
+    let layout: RowLayout = accrete.items.clone().unwrap_or_default().into();
     let source = use_source_id(&accrete).cloned();
     let default_items: Arc<Vec<Arc<Accrete>>> = Arc::new(
         accrete
@@ -651,12 +617,16 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                                 .into_any();
                         }
                         let inner = match layout.select(child.as_ref()) {
-                            Some(mut template) => {
-                                // The template is a shell: its `children` are replaced by exactly
-                                // this item, everything else on it stays (ADR 0020).
-                                template.set_children(vec![(*child).clone()]);
-                                render_accrete(&rctx, &template)
-                            }
+                            Some(template) => match apply_row_template(
+                                &template,
+                                child.as_ref(),
+                                RowHost::Tiles,
+                            ) {
+                                // ADR 0090: the template may carry a hole (`{type: tiles}`) or
+                                // append the item after its own children.
+                                Some(shell) => render_accrete(&rctx, &shell),
+                                None => render_accrete(&rctx, child.as_ref()),
+                            },
                             None => render_accrete(&rctx, child.as_ref()),
                         };
                         if window.is_none() {

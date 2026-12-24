@@ -4,6 +4,7 @@ use crate::hooks::{
     bind_list, field_changed, locked, use_common_css, use_source_untracked, value_of,
 };
 use crate::rough;
+use crate::row_template::{RowHost, RowLayout, apply_row_template};
 use crate::top_layer::{next_anchor_name, top_layer_hide, top_layer_show};
 use crate::widgets::color::color_;
 use accrete::{Accrete, AccreteOps, Dir, Picker, PickerKind, PickerStated, classify::Classify};
@@ -1152,6 +1153,7 @@ fn row_views(
     only_chosen: bool,
 ) -> Vec<AnyView> {
     let option = option_rows(ctx, accrete);
+    let layout: RowLayout = accrete.items.clone().unwrap_or_default().into();
     let picked = chosen.get();
     let mut out: Vec<AnyView> = Vec::new();
     for (idx, child) in option.iter().enumerate() {
@@ -1174,10 +1176,31 @@ fn row_views(
         let ctx_row = ctx.clone();
         let tag_row = tag.clone();
         let _value = to_value(&key).unwrap_or_else(|_| Value::String(String::new()));
+        let rendered = match layout.select(child.as_ref()) {
+            Some(template) => match apply_row_template(&template, &node, RowHost::Picker) {
+                Some(shell) => shell,
+                None => node.clone(),
+            },
+            None => node.clone(),
+        };
         out.push(
             div()
                 .on(ev::click, move |ev| {
                     ev.stop_propagation();
+                    // ADR 0090: chrome inside a row template can hold its own controls; a click
+                    // that starts inside one of them acts on it and must not choose the row.
+                    if ev
+                        .target()
+                        .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                        .and_then(|el| {
+                            el.closest("button, a, input, select, textarea, [contenteditable='true']")
+                                .ok()
+                                .flatten()
+                        })
+                        .is_some()
+                    {
+                        return;
+                    }
                     // A spent loom (ADR 0032 §7) refuses the send; the row must not look like it landed.
                     if locked(ctx_row.loom.as_ref()) {
                         return;
@@ -1200,7 +1223,7 @@ fn row_views(
                         open.set(false);
                     }
                 })
-                .child(render_accrete(ctx, &node))
+                .child(render_accrete(ctx, &rendered))
                 .into_any(),
         );
     }

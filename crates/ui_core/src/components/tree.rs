@@ -15,6 +15,7 @@ use crate::Ctx;
 use crate::ctx::render_accrete;
 use crate::gesture::{self, DragSignal, PressDrag};
 use crate::hooks::{use_common_css, use_source_id};
+use crate::row_template::{RowHost, apply_row_template};
 use accrete::classify::Classify;
 use accrete::{Accrete, AccreteOps, Sink, Tree};
 use leptos::html::*;
@@ -452,11 +453,10 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
 
             // The row itself: the template is a shell whose children are replaced by the node.
             let content = match select(&templates, row.node.as_ref()) {
-                Some(template) => {
-                    let mut shell = template.clone();
-                    shell.set_children(vec![row.node.as_ref().clone()]);
-                    render_accrete(&ctx, &shell)
-                }
+                Some(template) => match apply_row_template(template, row.node.as_ref(), RowHost::Tree) {
+                    Some(shell) => render_accrete(&ctx, &shell),
+                    None => render_accrete(&ctx, row.node.as_ref()),
+                },
                 None => render_accrete(&ctx, row.node.as_ref()),
             };
             let row_view = row_view.child(div().class("tree-label").child(content));

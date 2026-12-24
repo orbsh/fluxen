@@ -1,6 +1,6 @@
 # 0090 — 行模板带洞
 
-Status: **Accepted**（2026-12-23）；尚未实现。修订 ADR 0020 §4（模板的 `children` 不再整体替换），并把 ADR 0082 的洞约定推广到 `tiles`、`tree`、`picker` 的 `items`。
+Status: **Accepted**（2026-12-23，已实现）。验证：`cargo test --workspace` 全绿；Chromium 探针：picker 菜单行进入洞并保留固定兄弟，洞的类落到行根上，点模板里的链接不选中行，点行会选中。修订 ADR 0020 §4（模板的 `children` 不再整体替换），并把 ADR 0082 的洞约定推广到 `tiles`、`tree`、`picker` 的 `items`。
 
 ## 背景
 
