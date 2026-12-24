@@ -264,3 +264,14 @@
 - [x] `ui_core::widgets::input`：递归穿过模板容器查找洞，替换为运行时 text 标记；控件只渲染一次（藏在隐藏 host span 里），挂载后移进标记位置（监听、node ref、响应式都保留）；`.input-box .input-inner` CSS 匹配任意深度，嵌套模板 frame 生效；洞的 class 挂到控件根元素。新增 `examples/yaml/30.input-template.yaml`（放大镜 + 洞 + 发送按钮）；`28.input-tags.yaml` 注释说明旧末尾布局。
 - [x] Chromium 实测：图标/输入框/按钮在同一个边框盒内，输入框位于两者之间（`input.input-inner text-sm`），可输入且焦点正常；数字字段整个 `.stepper` 移进洞里并带上洞 class `text-sm`；两个洞的模板什么都不画；旧 28 示例仍是 chips 在输入框前；控制台零错误。
 - [x] 文档：ADR 0082 中英、ADR 0077 备注、`docs/data-areas{,.zh-CN}.md`、`docs/forms{,.zh-CN}.md`、`llms.txt` / `llms.zh-CN.md`、`crates/accrete` 的 `Input.children` 注释、示例注释。
+
+## class 三段区域：组件词、trait、语义 token — 2026-12-24
+
+计划：ADR 0093（中英双语）。进行中——尚未开工。
+
+- [ ] `class.rs`：`component_class(component, own, traits, external)`、`root_class(component, own, traits)`、`inner_class(own, traits, external)`；输出 `[--<wire 名>--] <组件词> _ <trait> __ <外部类>`，`_` 与 `__` 总在；补形态单元测试。
+- [ ] 各调用点把发出的词分成组件词和 trait（一个数组不再混传）：tiles（`d1`/`d2` 取代 `cols`，方向 token 只在 `d2`，按模式发 `flex` 或 `grid`）、picker 各 kind（`menu`/`pill`/`slider`/`ladder`/`switch`/`color`/`datetime`，`is-pill`→`pill`、`is-checkbox`→`checkbox`、`interval` 归组件词）、text（`markdown`、`tail-*`、`is-live`→`live`）、input（`rough-host`、`input-box`、`stepper`、`boxed`/`checkbox`/`multiline`）、frame（`open`/`drop`/`drag-source` 归组件词，`grid`/`flex` 是 trait）、loom（`case` 名词 + trait）、tree/entry/upload/image/svg/path/addon。
+- [ ] 拆表：组件规则（`.tiles*`、`.tree*`、`.picker*`、`.dt-*`、`.color-row`、`.input*`、`.stepper`、`.markdown`、`.tail-*`、`.rough-host`、`.case`……）从 `assets/core.css` 移到新表 `assets/widget.css`，选择器锚在组件类上；`crates/ui_leptos/assets/` 下加符号链接；`index.html` 在 `core.css` 后、`overlay.css` 前链接；`scripts/ui_dist.py`、Dockerfile、README 表清单同步；`overlay.css` 镜像新分节。
+- [ ] `tests/tokens.rs` 对 `widget.css` 做同样的字面量检查；引用了内部类名的 CLI/探针示例同步改名。
+- [ ] 文档：`llms.txt` / `llms.zh-CN.md`、README、`docs/why-not-tailwind{,.zh-CN}.md`、ADR 0091 指针；ADR 0093 状态改为 Accepted 并附实测 class 串。
+- [ ] 验证：`cargo test --workspace` 全绿；Chromium 探针核对 frame / tiles（d1 与 d2）/ picker 各 kind / text / input 的 class 串；现有示例渲染 DOM 一致。
