@@ -346,6 +346,14 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
         pulled,
         busy: RwSignal::new(0),
     });
+    // A field's debounce/throttle timeout outlives the reactive owner (it is a JS timer); clear every
+    // open one when the loom unmounts so a late window never touches disposed field signals.
+    let timer_fields = state.fields.clone();
+    on_cleanup(move || {
+        for f in &timer_fields {
+            f.cancel_timer();
+        }
+    });
     // A nested loom joins its parent's list, so a reset can travel down the tree a pack travels up.
     if let Some(p) = &parent {
         p.children

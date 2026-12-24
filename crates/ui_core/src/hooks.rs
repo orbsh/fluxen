@@ -2,6 +2,7 @@ use crate::Ctx;
 use accrete::{Accrete, AccreteOps, Sink, Source};
 use leptos::prelude::*;
 use serde_json::Value;
+use std::sync::{Arc, Mutex};
 
 /// Append common CSS: a non-horizontal Box/Case/Text/Tab/Picker gets `col`, and the class list is extended.
 ///
@@ -166,9 +167,12 @@ pub struct Field {
     /// What `reset: clear` writes: the field's own empty, not re-derived from the current shape.
     pub empty: Value,
     /// Bumped whenever a scheduled notification must be forgotten: a newer keystroke, a send, a reset.
-    /// The timer that fires with an old generation does nothing — that is the whole cancellation story,
-    /// and it costs no `clearTimeout` handles to keep alive.
+    /// The timer that fires with an old generation does nothing.
     pub pending: RwSignal<u64>,
+    /// The open debounce/throttle timeout. The timer callback runs outside the reactive owner, so it
+    /// must be cleared when the loom unmounts: otherwise the page is gone and its field signals are
+    /// disposed by the time a 250 ms window closes.
+    pub timer: Arc<Mutex<Option<leptos::leptos_dom::helpers::TimeoutHandle>>>,
     /// When this field's change last reached the loom, in `Date.now()` milliseconds — the throttle's
     /// clock.
     pub last_fire: RwSignal<f64>,
@@ -189,6 +193,7 @@ impl Field {
             initial,
             empty,
             pending: RwSignal::new(0),
+            timer: Arc::new(Mutex::new(None)),
             last_fire: RwSignal::new(0.0),
         }
     }
@@ -197,6 +202,17 @@ impl Field {
     /// have carried is no longer the one on screen).
     fn cancel(&self) {
         self.pending.set(self.pending.get_untracked() + 1);
+        self.cancel_timer();
+    }
+
+    /// Clear the open timeout without touching the generation counter: used when replacing a window
+    /// and when the owning loom unmounts.
+    pub(crate) fn cancel_timer(&self) {
+        if let Ok(mut open) = self.timer.lock() {
+            if let Some(handle) = open.take() {
+                handle.clear();
+            }
+        }
     }
 }
 
@@ -505,9 +521,14 @@ fn after_quiet(ctx: &Ctx, b: &std::sync::Arc<LoomState>, name: &str, ms: u32, fi
     };
     let generation = f.pending.get_untracked() + 1;
     f.pending.set(generation);
+    f.cancel_timer();
+    let timer = Arc::clone(&f.timer);
     let (b2, name2, ctx2) = (std::sync::Arc::clone(b), name.to_string(), ctx.clone());
-    let _ = leptos::leptos_dom::helpers::set_timeout_with_handle(
+    match leptos::leptos_dom::helpers::set_timeout_with_handle(
         move || {
+            if let Ok(mut open) = timer.lock() {
+                open.take();
+            }
             let Some(f) = b2.fields.iter().find(|f| f.name == name2) else {
                 return;
             };
@@ -521,7 +542,14 @@ fn after_quiet(ctx: &Ctx, b: &std::sync::Arc<LoomState>, name: &str, ms: u32, fi
             settle_change(&ctx2, &b2);
         },
         std::time::Duration::from_millis(u64::from(ms)),
-    );
+    ) {
+        Ok(handle) => {
+            if let Ok(mut open) = f.timer.lock() {
+                *open = Some(handle);
+            }
+        }
+        Err(e) => tracing::warn!("loom: could not start the field timer: {e:?}"),
+    }
 }
 
 /// Enter was pressed in a field with `modifier`: the nearest enclosing loom that declares `enter`

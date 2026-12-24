@@ -97,7 +97,9 @@ that is not wrapped in that nested loom would find the outer send loom and submi
 immediately and then at most once per window with the last value landing at window close. The
 change resolves the nearest loom declaring `change`. A submit of any mode cancels pending
 debounce/throttle timers before packing, so Enter or a button never carries a value older than the
-screen; a reset cancels them too, so a late keystroke cannot resurrect a cleared value.
+screen; a reset cancels them too, so a late keystroke cannot resurrect a cleared value. Unmounting the
+loom clears its open timers as well: a timer runs outside the reactive owner, so it must not fire into
+a page whose field signals are already disposed.
 
 ## 6. Packing and the outgoing frame
 
