@@ -812,6 +812,18 @@
        generic `col` / `rev` pair `.flex` reads is deliberately not emitted, because two statements
        of one axis can disagree. Otherwise what is written here is only how "one at a time" is drawn. */
     .tiles {
+        /* The built-in window indicator is absolutely placed inside the tile (ADR 0100). Its
+           shape is a flex line: end inset, gap, max bar length, bar thickness, highlight colour.
+           Every default is relative to the tile's font, and a page/class may override any of
+           them; the wire only carries the side (`indicator: top|bottom|left|right`). */
+        position: relative;
+        --tiles-indicator-inset: 0.5em;
+        --tiles-indicator-gap: 0.25em;
+        --tiles-indicator-length: 2em;
+        --tiles-indicator-width: 0.1875em;
+        --tiles-indicator-color: var(--primary);
+        --tiles-indicator-dim: 0.5;
+        --tiles-indicator-offset: 0.5em;
         /* The default follows the semantic slow motion step; a frame may still set the property. */
         --leave-ms: var(--motion-slow);
         /* The item axis is not restated here (ADR 0093): in the list mode (`d1`) it is the shared
@@ -1280,6 +1292,87 @@
     .tiles.window:not(.rot) > .tiles-row.off,
     .tiles.window:not(.rot) > .slide.off {
         display: none;
+    }
+
+    /* The built-in pager bars (ADR 0100): a state display inside a windowed tile, placed by
+       `attrs.indicator` (default bottom). One thin bar per item/position, the window's first
+       item highlighted: active is full colour, the rest are the same colour at `--dim`. No
+       track, border, capsule or expand style — skiff's line, with only the highlight cue.
+       Geometry is a flex line: bars share the available length (`flex: 1 1 0`) and cap at
+       `--length`, so a short list sits centred at max length and a long list shrinks equally;
+       `--inset` pads both ends along the strip axis and `--gap` separates bars. The root is
+       `position: relative` so these coordinates are the tile's box, not the page. */
+    .tiles-indicator {
+        position: absolute;
+        z-index: 2;
+        display: flex;
+        gap: var(--tiles-indicator-gap);
+        min-width: 0;
+        min-height: 0;
+        pointer-events: none;
+
+        &:empty {
+            display: none;
+        }
+
+        &[data-side="top"],
+        &[data-side="bottom"] {
+            left: 0;
+            right: 0;
+            align-items: center;
+            justify-content: center;
+            padding-inline: var(--tiles-indicator-inset);
+        }
+
+        &[data-side="top"] {
+            top: var(--tiles-indicator-offset);
+        }
+
+        &[data-side="bottom"] {
+            bottom: var(--tiles-indicator-offset);
+        }
+
+        &[data-side="left"],
+        &[data-side="right"] {
+            top: 0;
+            bottom: 0;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding-block: var(--tiles-indicator-inset);
+        }
+
+        &[data-side="left"] {
+            left: var(--tiles-indicator-offset);
+        }
+
+        &[data-side="right"] {
+            right: var(--tiles-indicator-offset);
+        }
+
+        .tiles-bar {
+            flex: 1 1 0;
+            min-width: 0;
+            max-width: var(--tiles-indicator-length);
+            height: var(--tiles-indicator-width);
+            border-radius: 0;
+            background: var(--tiles-indicator-color);
+            opacity: var(--tiles-indicator-dim);
+
+            &.active {
+                opacity: 1;
+            }
+        }
+
+        &[data-side="left"] .tiles-bar,
+        &[data-side="right"] .tiles-bar {
+            min-width: auto;
+            min-height: 0;
+            width: var(--tiles-indicator-width);
+            max-width: none;
+            height: auto;
+            max-height: var(--tiles-indicator-length);
+        }
     }
 
     /* One at a time: every item stacks in one cell and only the current one is opaque. Both

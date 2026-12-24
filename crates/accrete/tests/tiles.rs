@@ -12,7 +12,7 @@
     clippy::panic_in_result_fn
 )]
 
-use accrete::{Accrete, AccreteOps, HeaderSide, Overflow, Step, Window};
+use accrete::{Accrete, AccreteOps, HeaderSide, Indicator, Overflow, Step, Window};
 
 fn tiles(src: &str) -> accrete::Tiles {
     let node: Accrete = serde_json::from_str(src).expect("decode");
@@ -254,6 +254,34 @@ fn header_side_round_trips_and_stays_off_the_wire_when_absent() {
             .expect("encode")
             .contains("side"),
         "absent header side stays off the wire"
+    );
+}
+
+/// ADR 0100: the window indicator's side is an optional field; absent stays off the wire.
+#[test]
+fn indicator_side_round_trips_and_stays_off_the_wire_when_absent() {
+    for (word, side) in [
+        ("top", Indicator::Top),
+        ("bottom", Indicator::Bottom),
+        ("left", Indicator::Left),
+        ("right", Indicator::Right),
+    ] {
+        let t = tiles(&format!(
+            r#"{{"type":"tiles","attrs":{{"window":{{"size":1}},"indicator":"{word}"}},"source":{{"slot":"x"}}}}"#
+        ));
+        assert_eq!(
+            t.attrs.expect("attrs").indicator,
+            Some(side),
+            "indicator: {word}"
+        );
+    }
+    let bare: Accrete = serde_json::from_str(
+        r#"{"type":"tiles","attrs":{"window":{"size":1}},"source":{"slot":"x"}}"#,
+    )
+    .expect("decode");
+    assert!(
+        !serde_json::to_string(&bare).expect("encode").contains("indicator"),
+        "absent indicator stays off the wire"
     );
 }
 

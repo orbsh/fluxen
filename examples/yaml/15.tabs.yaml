@@ -48,7 +48,7 @@
         class:
         - --content
         - shrink
-        window: {size: 1}
+        window: {size: 1}      # windowed tiles get built-in pager dots; indicator: top|left|right moves them
       source: {slot: pages}
       step: {slot: page}
 # ---- menu rows: short label + id (the options of the tab bar) ----

@@ -345,3 +345,15 @@
 - [x] 示例与文档迁移：`22.directions.yaml`（`overflow: grow` / `overflow: wrap-reverse`）、`32.tiles-wall.yaml`（`overflow: wrap` + `min_column`）、`docs/data-areas{,.zh-CN}.md`、`llms.txt` / `llms.zh-CN.md`、`docs/interaction-patterns{,.zh-CN}.md`、ADR 0098 状态 accepted + ADR 0099 中英。
 - [x] `cargo test --workspace` 全绿（所有 test result 块通过，无失败）。浏览器探针：600px 宽 rotate tiles 三项同一行（y 相同），200px 堆叠（y 不同）；`header.side: end` 表头 `order: 1` 位于各行下方；300px 聊天 tiles 类名不含 `wrap`（`tiles d1 _ flex col __`）。
 
+## tiles 窗口指示器 — 2026-12-24
+
+计划：ADR 0100（中英双语）。**已实现。**
+
+- [x] `crates/accrete`：`TilesAttr.indicator: Option<Indicator>`（`top` / `bottom` / `left` / `right`，渲染器默认 bottom；缺席不上线）；导出 `Indicator`。
+- [x] `crates/ui_core/src/components/tiles.rs`：带窗口的 `tiles` 构建响应式 `.tiles-indicator` 细长条（每个条目/位置一条，高亮窗口起点）；无窗口不画，绕过 stage 的直接帧写 indicator 警告；无点击/不写槽。
+- [x] `assets/component.css`：`.tiles { position: relative }`；`.tiles-indicator` 按 `data-side` 定位（top/bottom 水平居中，left/right 垂直排列），`pointer-events: none`，空时隐藏；细长条用 flex 比例分长度（`flex:1 1 0`，上限 `--tiles-indicator-length`），激活全不透明/其余 `--tiles-indicator-dim`；`.tiles` 默认：inset 0.5em、gap 0.25em、length 2em、width 0.1875em、color `--primary`、offset 0.5em。
+- [x] `crates/stage/src/proto.rs`：分派表拒绝无 `window` 的 `indicator` 和未知词；带窗口的合法 `indicator` 通过。单测已加。
+- [x] `crates/content` 协议 15 → 16；重建 DevTools 解码 wasm（`decoder.test.mjs` 通过）；`cargo test --workspace` 全绿。
+- [x] 文档/示例：ADR 0100 双语；ADR 0099 修订（indicator 行、协议 16）；`docs/data-areas{,.zh-CN}.md`、`llms.txt`/`llms.zh-CN.md`、`15.tabs.yaml` 注释。
+- [x] 浏览器探针：默认 4 条指示器在 `bottom`（20px 根字号下每条 40×3.75、gap 5、inset 10、active 3、透明度 0.5/1）；`left` 竖向条 3.75×31.25；30 条在 40px 上限下等比例缩到 5.83px；在 tiles 根上覆盖 `--tiles-indicator-{length,width,gap,color,inset,dim}` 得到 50×6/gap10/inset20/红/dim0.25；无窗口 tiles 没有 `.tiles-indicator`；定时轮播 active 从 2 移到 3；`pointer-events: none`。
+

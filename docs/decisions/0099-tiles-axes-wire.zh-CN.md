@@ -1,6 +1,6 @@
 # 0099 — tiles 线上轴：overflow、header side、follow
 
-状态：**Accepted**（2026-12-24）。把 ADR 0098 的模型落成具体字段。
+状态：**Accepted**（2026-12-24）。把 ADR 0098 的模型落成具体字段。由 ADR 0100 修订（内置窗口指示器；协议 16）。
 
 ## 背景
 
@@ -27,6 +27,9 @@ ADR 0098 把溢出拆成正交轴，具体线上名字留给后续 ADR。旧的 
 
 6. **状态显示本轮留在线上格式之外。** `tiles` 不新增滚动条或指示器/箭头字段：滚动条归 CSS 滚动 trait 与页面/宿主 UI，当前 tiles 也没有画分页指示器的功能。分类标准保留这块独立表面，留待后续 ADR，不凭空发明没有实现的字段。
 
+   **修订（2026-12-24，ADR 0100）：** 带窗口的 `tiles` 现在增加可选的 `indicator:
+   top|bottom|left|right` 字段并画内置分页圆点；滚动视口仍用原生滚动条，对外状态发布仍在线上格式之外。
+
 7. **线上与迁移。** `TilesAttr` 增加 `overflow`、`follow` 和 `Header.side`（都是可选；默认缺席）；删除 `wrap`。`content::PROTOCOL_VERSION` 14 → 15。DevTools 解码 wasm、schema、SDK 和下游 schema 拷贝同轮重建。示例迁移：`22.directions.yaml` 的 `wrap: nowrap` → `overflow: grow`、`wrap: wrap-reverse` → `overflow: wrap-reverse`；`32.tiles-wall.yaml` 在 `min_column` 旁显式写 `overflow: wrap`。文档和 `llms` 使用新名字。
 
 8. **分派表：矛盾组合在加载时直接报错。** 允许的组合写死如下（绕过 stage 的直接帧仍由渲染器警告并回退）：
@@ -43,6 +46,7 @@ ADR 0098 把溢出拆成正交轴，具体线上名字留给后续 ADR。旧的 
    | `step` | `{timer}` 或 `{slot}` 且带 `window` | 没有 `window` 的 `step` |
    | `follow` | 只能在没有 `window` 时写；缺席 = `true` | 有 `window` 却显式写 `follow` |
    | `overflow` + `window` | 独立：几何与容量可以组合 | — |
+   | `indicator` | 缺席/bottom/top/left/right，且带 `window` | 无 `window` 的任何值、未知词 |
    | `rot` token | 派生：d1 上 `window: {size: 1}` | 不是线上字段 |
 
 ### 否决的方案

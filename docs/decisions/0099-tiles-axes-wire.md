@@ -1,6 +1,7 @@
 # 0099 — Tiles wire axes: overflow, header side, follow
 
-Status: **Accepted** (2026-12-24). Implements ADR 0098's model in concrete fields.
+Status: **Accepted** (2026-12-24). Implements ADR 0098's model in concrete fields. Amended by
+ADR 0100 (built-in window indicator; protocol 16).
 
 ## Context
 
@@ -60,6 +61,10 @@ what they mean.
    current tiles feature paints a pager indicator. The classification keeps that surface separate
    for a later ADR rather than inventing unused fields.
 
+   **Amended (2026-12-24, ADR 0100):** a windowed `tiles` now adds the optional `indicator:
+   top|bottom|left|right` field and paints built-in pager dots; scroll viewports still use the
+   native scrollbar, and outbound state publication remains outside the wire.
+
 7. **Wire and migration.** `TilesAttr` gains `overflow`, `follow`, and `Header.side` (all optional;
    default absent); `wrap` is removed. `content::PROTOCOL_VERSION` goes 14 → 15. The DevTools
    decoder wasm, schema, SDKs and downstream schema copies rebuild in the same round. Examples
@@ -82,6 +87,7 @@ what they mean.
    | `step` | `{timer}` or `{slot}` with `window` | `step` without `window` |
    | `follow` | only without `window`; absent = `true` | explicit `follow` with `window` |
    | `overflow` + `window` | independent: geometry and capacity compose | — |
+   | `indicator` | absent/bottom/top/left/right with `window` | any value without `window`, unknown word |
    | `rot` token | derived: `window: {size: 1}` on d1 | not a wire field |
 
 ### Rejected alternatives

@@ -99,6 +99,7 @@ h.tiles(
 - `attrs.min_column`（ADR 0096，ADR 0099 修订）是 `overflow: wrap` 的 CSS 长度参数，用于一维卡片墙（`d1`）：等宽列铺满一行（`repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`），不完整的最后一行空位留在末尾。它只在 `overflow: wrap` 且 `dir` 缺席/`row` 时有效；`fields`、非 `row` 的 `dir`、其他或缺席的 `overflow` 在加载时拒绝。没有 `min_column` 的 flex `d1` 仍用于按内容定宽和按行独立分布。
 - `header.side: start | end`（ADR 0099；仅二维）把表头放在字段轴的起始/末端一侧；`wrap-reverse` 不再移动表头。`header` 与 `rules` 都要求非空 `fields`（否则加载时拒绝）。
 - `attrs.follow`（ADR 0099；缺席 = `true`，显式 `false` 关闭）是无窗口滚动列表的显式尾部跟随自动策略；与 `window` 同现在加载时拒绝。
+- `attrs.indicator: top | bottom | left | right`（ADR 0100；缺席 = `bottom`）是带窗口列表的内置分页细长条状态显示：每个条目/位置一条细长条，高亮窗口的第一个条目（激活全不透明，其余半透明；flex 按比例分长度；`--tiles-indicator-inset/gap/length/width/color/dim/offset` 调样式）；不接收输入、不写槽。无 `window` 时拒绝。`step: {slot}` 仍是入口控制；目前没有对外的 `key`/`index`/`total` 状态输出字段。
 - 模板必须是容器：它的 `children` 会被行整段替换。叶子类型当模板会画出空壳且不警告（ADR 0020 §7）。
 
 之后再加 source 不会改变节点的形状：模板留在 `items`，默认 items 在绑定后的首次渲染被铸进去——此后 `append` 延长这张列表，整表 `set` 换掉它。必须是世界那些行的表格，用一次 `set` 写，或者干脆不写 `children`（那就不铸任何行）。需要带 selector 格子的行是活行；静态表格写素格子即可。

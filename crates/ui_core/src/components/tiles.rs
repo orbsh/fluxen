@@ -21,8 +21,8 @@ use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::{self, use_source_id};
 use accrete::classify::Classify;
 use accrete::{
-    Accrete, AccreteOps, Align, Dir, Field, Header, HeaderSide, Overflow, Rule, Scope, Source, Step,
-    Tiles,
+    Accrete, AccreteOps, Align, Dir, Field, Header, HeaderSide, Indicator, Overflow, Rule, Scope,
+    Source, Step, Tiles,
 };
 use leptos::html::*;
 use leptos::leptos_dom::helpers::set_interval_with_handle;
@@ -368,6 +368,18 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         .and_then(|a| a.window)
         .map(|w| w.size);
     let step = accrete.attrs.as_ref().and_then(|a| a.step.clone());
+    // The built-in indicator (ADR 0100): a windowed `tiles` always has one, bottom by default;
+    // `attrs.indicator` only moves it. A frame that writes one without a window is refused at
+    // load; a direct frame gets the warning and no indicator.
+    let indicator_requested = accrete.attrs.as_ref().and_then(|a| a.indicator);
+    let indicator = if window.is_some() {
+        Some(indicator_requested.unwrap_or(Indicator::Bottom))
+    } else {
+        if indicator_requested.is_some() {
+            tracing::warn!("tiles: attrs.indicator is ignored when attrs.window is absent");
+        }
+        None
+    };
     // `fields` decides the data shape (ADR 0031 §4): present means each item is an ENTRY and the
     // node is a grid; absent means each item is drawn as it is. An empty list of fields says
     // nothing, so it is the same as absent — a grid with no fields has no cells to place.
@@ -890,12 +902,51 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             .zip(fields.as_ref())
             .map(|(h, f)| head_view(h, f, dir));
 
+        // The built-in pager bars (ADR 0100): one bar per item/position, the window's first item
+        // highlighted. It is state display only — no click, no slot write, no protocol; control
+        // remains `step` (timer or slot). Reactive on `start` so a clock tick or slot write moves
+        // the active bar without rebuilding the tiles.
+        let bars = indicator.map(|side| {
+            let side = match side {
+                Indicator::Top => "top",
+                Indicator::Bottom => "bottom",
+                Indicator::Left => "left",
+                Indicator::Right => "right",
+            };
+            let ks = keys.clone();
+            let st = start.clone();
+            move || -> AnyView {
+                let keys_now = ks.get();
+                let at = st.get();
+                let bars: Vec<AnyView> = keys_now
+                    .iter()
+                    .enumerate()
+                    .map(|(i, _)| {
+                        span()
+                            .class(if at == Some(i) {
+                                "tiles-bar active"
+                            } else {
+                                "tiles-bar"
+                            })
+                            .into_any()
+                    })
+                    .collect();
+                div()
+                    .class("tiles-indicator")
+                    .attr("data-side", side)
+                    .attr("aria-hidden", "true")
+                    .child(bars)
+                    .into_any()
+            }
+        });
+
         div()
             .id(id.as_str())
             .class(css.as_str())
             .style(style.clone().unwrap_or_default())
             .child(head)
             .child(children)
+            .child(bars)
             .into_any()
     })
     .into_any()

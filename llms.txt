@@ -146,6 +146,7 @@ attrs:
   follow: true           # automatic tail follow for a window-less scrolling list (absent = true)
   window: {size: 1}      # optional: N consecutive items on stage at once (absent = all laid out)
   step: {timer: 4000}    # advances the window: {timer: ms} or {slot: "page"}; only with window
+  indicator: bottom      # built-in pager bars on a windowed list: top|bottom|left|right (ADR 0100)
   fields:                # present = 2D grid; each item must be an `entry`
     - {key: area, title: 地区, width: 6rem, align: start, valign: center, selectors: [area-cell]}
     - {key: sale, title: 销量, width: 4rem}
@@ -168,7 +169,7 @@ items:                   # row templates (ADR 0020/0090): one per attrs.selector
 - **Header**: `header: {selector, layers, side}` enables generated header cells carrying `selector` (no special tag, no `<thead>`/`<th>`); `side: start` (default) or `end` places them on either side of the field axis (ADR 0099). `header` and `rules` require non-empty `fields`. `layers: 1` is one line; `layers: 2` lays a group layer over a leaf layer derived from keys split on `/` (`price/retail` sits under group `price`). Without `header`, no header cells are drawn.
 - **Hierarchy instead of spans**: there is no `colspan`/`rowspan` in the model. If an entry child has direct children that are themselves entries, the grid draws them as child rows under that row — the data already says what belongs to what; nested `entry` = indented child rows.
 - **Identity**: rows are addressed by `data.id` (empty string = positional `#n` key, read once at insertion); `append`/`remove`/`move` address rows by `id`. A data row that must survive removal/reorder carries its own `id`.
-- **Window/step**: absent `window` lays out every item; `window: {size: N}` puts at most N consecutive items on stage, and `step: {timer: ms}` (renderer clock) or `{slot: "page"}` (external slot) chooses which ones. This stage choice is local view state, never an uplink or a deletion; `step` without `window` is a frame error. `attrs.follow` (absent = true, explicit false disables) is the automatic tail-follow policy for a window-less scrolling list; `follow` with `window` is refused at load.
+- **Window/step**: absent `window` lays out every item; `window: {size: N}` puts at most N consecutive items on stage, and `step: {timer: ms}` (renderer clock) or `{slot: "page"}` (external slot) chooses which ones. This stage choice is local view state, never an uplink or a deletion; `step` without `window` is a frame error. `attrs.follow` (absent = true, explicit false disables) is the automatic tail-follow policy for a window-less scrolling list; `follow` with `window` is refused at load. A windowed `tiles` draws built-in pager bars (one per item/position, the window's first item highlighted; display only) at `attrs.indicator` (`top`/`bottom` default/`left`/`right`); style via CSS variables `--tiles-indicator-inset/gap/length/width/color/dim/offset`; `indicator` without `window` is refused at load, and there is no outbound state publication yet (control stays `step`).
 - A container that must hold only world rows should declare no `children` (or be filled once with `set [...]`).
 
 **`tree`** — a node editor over a list slot; row `id` is its path (`a/b`), nesting is the path prefix, and

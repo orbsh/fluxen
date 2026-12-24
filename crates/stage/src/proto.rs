@@ -263,6 +263,27 @@ fn tiles_conflict(v: &serde_yaml::Value) -> Option<String> {
                             .into(),
                     );
                 }
+                if let Some(indicator) = attrs
+                    .and_then(|a| a.get("indicator"))
+                    .filter(|i| !i.is_null())
+                {
+                    let word = indicator.as_str();
+                    if !matches!(word, Some("top" | "bottom" | "left" | "right")) {
+                        return Some(
+                            "node `tiles` has an invalid `attrs.indicator` — expected \
+                             `top | bottom | left | right`"
+                                .into(),
+                        );
+                    }
+                    if !windowed {
+                        return Some(
+                            "node `tiles` has `attrs.indicator` without `attrs.window` — the \
+                             indicator is the window's state display; add `window` or drop \
+                             `indicator`"
+                                .into(),
+                        );
+                    }
+                }
                 if let Some(min) = min {
                     if min.as_str().is_some_and(|s| s.trim().is_empty()) {
                         return Some(
@@ -805,6 +826,17 @@ mod tests {
         let follow_window = y("type: tiles\nattrs: {window: {size: 1}, follow: false}\nsource: {slot: x}\n");
         let msg = tiles_conflict(&follow_window).expect("follow with window");
         assert!(msg.contains("follow") && msg.contains("window"), "{msg}");
+
+        let indicator_ok = y("type: tiles\nattrs: {window: {size: 1}, indicator: left}\nsource: {slot: x}\n");
+        assert!(tiles_conflict(&indicator_ok).is_none(), "{:?}", tiles_conflict(&indicator_ok));
+
+        let indicator_no_window = y("type: tiles\nattrs: {indicator: bottom}\nsource: {slot: x}\n");
+        let msg = tiles_conflict(&indicator_no_window).expect("indicator needs window");
+        assert!(msg.contains("indicator") && msg.contains("window"), "{msg}");
+
+        let indicator_bad = y("type: tiles\nattrs: {window: {size: 1}, indicator: side}\nsource: {slot: x}\n");
+        let msg = tiles_conflict(&indicator_bad).expect("bad indicator side");
+        assert!(msg.contains("indicator"), "{msg}");
 
         let nested = y("- type: tiles\n  attrs: {min_column: 22rem, dir: col}\n");
         assert!(tiles_conflict(&nested).is_some(), "children are checked too");

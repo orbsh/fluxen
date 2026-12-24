@@ -1088,6 +1088,25 @@ pub struct TilesAttr {
     /// viewport; it is not tied to overflow geometry.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub follow: Option<bool>,
+    /// Where the built-in window indicator sits (ADR 0100): `top` / `bottom` / `left` / `right`.
+    /// Absent = `bottom` whenever `window` is present; an explicit value without `window` is
+    /// refused at load. It is a state display, not an input — control stays `step` / timer / slot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub indicator: Option<Indicator>,
+}
+
+/// Where a windowed `tiles` paints its built-in pager bars (ADR 0100). Only meaningful when
+/// `window` is present; absent defaults to `bottom` in the renderer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+#[derive(AccWire)]
+pub enum Indicator {
+    Top,
+    #[default]
+    Bottom,
+    Left,
+    Right,
 }
 
 /// One straight rule a two-dimensional `tiles` draws (ADR 0094). The four words name the four

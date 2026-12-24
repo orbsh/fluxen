@@ -345,3 +345,15 @@ Plan: ADR 0099 (en + zh). **implemented.**
 - [x] Examples and docs migrated: `22.directions.yaml` (`overflow: grow` / `overflow: wrap-reverse`), `32.tiles-wall.yaml` (`overflow: wrap` + `min_column`), `docs/data-areas{,.zh-CN}.md`, `llms.txt` / `llms.zh-CN.md`, `docs/interaction-patterns{,.zh-CN}.md`, ADR 0098 status accepted + 0099 both languages.
 - [x] `cargo test --workspace` green (all test result blocks ok; no failures). Browser probe on stage: 600px rotate tiles put 3 items on one row (same y), 200px stacked them (different y); `header.side: end` header `order: 1` below the rows; 300px chat tiles class has no `wrap` (`tiles d1 _ flex col __`).
 
+## Tiles window indicator — 2026-12-24
+
+Plan: ADR 0100 (en + zh). **implemented.**
+
+- [x] `crates/accrete`: `TilesAttr.indicator: Option<Indicator>` (`top` / `bottom` / `left` / `right`, default bottom in the renderer; absent stays off the wire); exported `Indicator`.
+- [x] `crates/ui_core/src/components/tiles.rs`: windowed `tiles` builds reactive `.tiles-indicator` bars (one per item/position, window start highlighted); no window → no indicator and a warning when a direct frame asks; no clicks/slot writes.
+- [x] `assets/component.css`: `.tiles { position: relative }`; `.tiles-indicator` placed by `data-side` (top/bottom centered, left/right vertical), `pointer-events: none`, empty hides; thin bars use flex share (`flex:1 1 0`, cap `--tiles-indicator-length`), active full opacity / others `--tiles-indicator-dim`; defaults on `.tiles`: inset 0.5em, gap 0.25em, length 2em, width 0.1875em, color `--primary`, offset 0.5em.
+- [x] `crates/stage/src/proto.rs`: dispatch table refuses `indicator` without `window` and unknown words; valid `indicator` with a window passes. Unit tests added.
+- [x] `crates/content` protocol 15 → 16; DevTools decoder wasm rebuilt (`decoder.test.mjs` OK); `cargo test --workspace` green.
+- [x] Docs/examples: ADR 0100 both languages; ADR 0099 amended (indicator row, protocol 16); `docs/data-areas{,.zh-CN}.md`, `llms.txt`/`llms.zh-CN.md`, `15.tabs.yaml` comment.
+- [x] Browser probe on stage: default 4-bar indicator at `bottom` (bar 40×3.75 at 20px root font, gap 5, inset 10, active 3, opacity 0.5/1); `left` vertical bars 3.75×31.25; 30 bars shrink equally to 5.83px under the 40px cap; overriding `--tiles-indicator-{length,width,gap,color,inset,dim}` on the tiles root gives 50×6/gap10/inset20/red/dim0.25; non-windowed tiles has no `.tiles-indicator`; timer carousel active moved 2 → 3; `pointer-events: none`.
+
