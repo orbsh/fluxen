@@ -2,6 +2,14 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.8.10 — 2026-12-24
+
+English:
+- `tiles` table rules share one colour (`--tile-rule-color: var(--fg)`); the outer frame and the header's leaf boundary use twice the normal stroke width (`--tile-rule-strong`), while inner rules keep the normal width. No wire or schema change.
+
+中文：
+- `tiles` 表格规则线统一为一个颜色（`--tile-rule-color: var(--fg)`）；外框与表头叶子层界线使用普通线宽的两倍（`--tile-rule-strong`），内部规则保持普通宽度。无 wire/schema 变化。
+
 ## v0.8.9 — 2026-12-24
 
 English:
