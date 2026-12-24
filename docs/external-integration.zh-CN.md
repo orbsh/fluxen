@@ -252,7 +252,9 @@ ui.send('nav', where());                              // 之后任何地方，�
 - **`open` 是会话钩子，拿到的是同一个对象**，每次 socket 打开调用一次（重连同样），签名是 `open: (ui) => ui.send('hello', where())`——是对象，不是裸函数。宿主会话层从 `mount()` 收到它，socket 一开就调 `open`；那里它不可能是 `null`。
 - **自动入口没有句柄。** `<div id="fluxen">` 仍然按全部缺省挂载（并需要装上 transport），但它把句柄交给谁都不交——要发上行的页面必须自己调 `mount`。那条入口留给静态 demo，以及自己写 boot 的宿主。
 
-这些都不变：渲染器的选项对象（`codec` / `config` / `transport` / `hooks` = `upload` / `slots` / `dests` / `create`）、host.js 的选项（`host` / `path` / `query` / `codec` / `config` / `policy` / `upload` / `transport` / `hooks`，其中含会话钩子 `handshake`、`ping`、`open`、`close`）、传输钩子的 `{ emit(bytes), subscribe(push) }` 形状与"挂载前读一次"，以及帧的词汇表本身。
+这些都不变：渲染器的选项对象（`codec` / `config` / `templates` / `transport` / `hooks` = `upload` / `slots` / `dests` / `create`）、host.js 的选项（`host` / `path` / `query` / `codec` / `config` / `policy` / `templates` / `upload` / `transport` / `hooks`，其中含会话钩子 `handshake`、`ping`、`open`、`close`）、传输钩子的 `{ emit(bytes), subscribe(push) }` 形状与"挂载前读一次"，以及帧的词汇表本身。
+
+模板定义可以在第一帧前按 URL 预加载（ADR 0102）：`mountFluxen(el, {templates: "/templates.json", …})` 或 URL 列表会在创建会话前抓取 JSON 定义（`{name, params?, data}`、数组或 `{templates: [...]}`）；`host.js` 把解析好的定义作为 `templates` 交给 boot，`Boot::resolve` 校验节点模板并在挂载时拒绝坏定义，`Ctx` 在帧消费者运行前注册它们。CSS 留在样式表；裸 wasm `mount` 接受同一份预加载定义列表，自己不抓取。
 
 还有一件事页面脚本必须知道，因为它的落点变了：页面选项以 `data-<member>` 属性送到**被挂载的那个元素**上，不是 `<html>`，样式表读的是 `[data-*]`。把属性变成 CSS 变量的页面，要从自己那块区域上读：
 

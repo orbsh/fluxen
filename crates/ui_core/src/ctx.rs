@@ -263,6 +263,26 @@ impl Ctx {
         ctx
     }
 
+    /// Register one template definition: the same rule as a `tmpl` action. A body naming an
+    /// action goes to the op table (stored as given); a node tree validates at registration.
+    /// URL-preloaded templates use this before the first frame, and `tmpl` actions use it too.
+    pub fn register_template(&self, def: &content::InfluxTmpl) -> Result<(), String> {
+        let params: Vec<&str> = def.params.iter().map(String::as_str).collect();
+        if def.data.get("action").is_some() {
+            self.op_tmpl
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .register(&def.name, &params, &def.data);
+            Ok(())
+        } else {
+            let body = accrete::json::to_value(&def.data);
+            self.tmpl
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .register(&def.name, &params, &body)
+        }
+    }
+
     pub async fn send(&self, event: impl AsRef<str>, id: Option<String>, content: Value) {
         let name = event.as_ref();
         // The host's rewriters run before the frame is built (ADR 0047 §5): registered order, `"*"`
@@ -699,22 +719,8 @@ fn dispatch_op(c: &Content<Accrete>, ctx: &Ctx, depth: usize) {
             // Node templates still validate at registration (ADR 0037). Op templates are stored
             // as given (ADR 0083) and fail only when a stamp instance expands; a body naming an
             // action goes to the op table, a node tree to the node table (`action` vs `type`).
-            let params: Vec<&str> = x.params.iter().map(String::as_str).collect();
-            if x.data.get("action").is_some() {
-                ctx.op_tmpl
-                    .write()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .register(&x.name, &params, &x.data);
-            } else {
-                let body = accrete::json::to_value(&x.data);
-                let result = ctx
-                    .tmpl
-                    .write()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .register(&x.name, &params, &body);
-                if let Err(e) = result {
-                    tracing::warn!("{e}");
-                }
+            if let Err(e) = ctx.register_template(x) {
+                tracing::warn!("{e}");
             }
         }
         Content::Create(x) => {
@@ -2486,3 +2492,15 @@ mod uplink_bytes_tests {
         });
     }
 }
+
+/// Check a preloaded template definition before a mount starts. Node templates validate at
+/// registration (the same check as `Templates::register`); op templates are stored as given.
+pub fn validate_template(def: &content::InfluxTmpl) -> Result<(), String> {
+    if def.data.get("action").is_some() {
+        return Ok(());
+    }
+    let params: Vec<&str> = def.params.iter().map(String::as_str).collect();
+    let body = accrete::json::to_value(&def.data);
+    accrete::template::Templates::new().register(&def.name, &params, &body)
+}
+

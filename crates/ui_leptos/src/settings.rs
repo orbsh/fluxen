@@ -11,6 +11,11 @@ pub struct Opts {
     pub codec: Option<String>,
     /// The slot this page's options live in (ADR 0038 §2 revised); an empty string means "no slot at all".
     pub config: Option<String>,
+    /// Preloaded template definitions (host.js resolves `templates` URLs before calling wasm).
+    /// Registered before any frame is consumed; node templates validate here so a bad file is
+    /// a mount error, not a half-mounted page.
+    #[serde(default)]
+    pub templates: Vec<content::InfluxTmpl>,
 }
 
 /// What the boot will actually do.
@@ -19,6 +24,8 @@ pub struct Boot {
     pub codec: CodecType,
     /// `None` means "no option slot on this page".
     pub config: Option<String>,
+    /// Definitions loaded from `templates` URLs (or supplied directly by a raw `mount`).
+    pub templates: Vec<content::InfluxTmpl>,
 }
 
 impl Boot {
@@ -42,7 +49,16 @@ impl Boot {
             Some(name) => Some(name.trim().to_owned()),
         };
 
-        Ok(Self { codec, config })
+        let templates = o.templates.clone();
+        for def in &templates {
+            ui_core::ctx::validate_template(def)?;
+        }
+
+        Ok(Self {
+            codec,
+            config,
+            templates,
+        })
     }
 }
 
@@ -80,5 +96,22 @@ mod tests {
     #[test]
     fn an_unknown_option_key_is_refused() {
         assert!(serde_json::from_str::<Opts>(r#"{"hearbeats": 5000}"#).is_err());
+    }
+
+    #[test]
+    fn templates_are_data_and_a_bad_node_tree_is_a_mount_error() {
+        let good = r#"{"templates":[{"name":"row","data":{"type":"text","source":{"default":"ok"}}}]}"#;
+        let b = Boot::resolve(Some(&opts(good))).expect("good node template");
+        assert_eq!(b.templates.len(), 1);
+        assert_eq!(b.templates[0].name, "row");
+
+        // An op template is stored as given and is not validated at mount.
+        let op = r#"{"templates":[{"name":"say","params":["text"],"data":{"action":"set","slot":"x","data":{"type":"text","source":{"default":"$text"}}}}]}"#;
+        assert!(Boot::resolve(Some(&opts(op))).is_ok());
+
+        let bad = r#"{"templates":[{"name":"bad","data":{"type":"not-a-node"}}]}"#;
+        let err = Boot::resolve(Some(&opts(bad))).expect_err("bad node template");
+        assert!(err.contains("bad"), "{err}");
+        assert!(serde_json::from_str::<Opts>(r#"{"templates":"/templates.json"}"#).is_err());
     }
 }

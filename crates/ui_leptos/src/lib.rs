@@ -501,6 +501,14 @@ fn boot(
         // Must be assembled inside the Leptos runtime: `Ctx::new` uses Executor::spawn_local, and calling
         // it before mount_to panics ("before a global executor was initialized").
         let mut ctx = Ctx::new(transport, codec);
+        // URL-preloaded templates (ADR 0102): register before the host's seams and before the reactive
+        // frame consumer can run. Boot::resolve already validated node templates, so this only logs
+        // an impossible refusal instead of leaving a half-mounted page.
+        for def in &boot.templates {
+            if let Err(e) = ctx.register_template(def) {
+                tracing::error!("template preload failed: {e}");
+            }
+        }
         // The host's seams, registered before the first frame can be consumed (ADR 0047). The names
         // are the page's; the closures hold only ids, so nothing here is a JS type in `Ctx`.
         for (name, id) in slots {

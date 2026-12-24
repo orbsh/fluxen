@@ -324,7 +324,7 @@
 ## 待办 — 模板响应式 trait 与按 URL 加载预定义模板 — 2026-12-24
 
 - [x] 输入框模板的横向/纵向自适应做成 fluxen 的 trait：横向空间够时字段与操作按钮同一行，不够时模板内容在上、按钮组在下。规则放进 fluxen（trait，很多模板都能用），不要每个应用各写一份。操作节点成组与 inline-size 断点契约由 trait 承担。分类见 ADR 0098；普通单层 frame 没有额外 wrapper 时做不了真正的容器查询换轴，所以优先用已有的外层布局盒（如输入框的字段盒），否则保持 wrap 行为。**落地为 ADR 0101：** 输入模板根写 `stack`，操作组写 `stack-actions`；`.input-box:has(> .stack)` 是名为 `input-box` 的 inline-size 容器；`@container input-box (max-width: 24rem)` 让内容堆在操作组上方；规则在 `component.css`，无线上变更。示例 30 和 reSKILL 的 composer 已使用；Chromium 探针在 520px/220px 验证了横排/纵排与操作组右对齐。
-- [ ] 按 URL 加载预定义模板：页面可以从 URL 加载模板定义，并在首帧前注册。`mount` 接收 `templates` 选项（一个 URL 或列表），在消费页面帧之前注册进 `Ctx`；CSS 仍留在样式表。
+- [x] 按 URL 加载预定义模板：页面可以从 URL 加载模板定义，并在首帧前注册。`mount` 接收 `templates` 选项（一个 URL 或列表），在消费页面帧之前注册进 `Ctx`；CSS 仍留在样式表。**落地为 ADR 0102：** `mountFluxen` 接收一个 URL 或 URL 列表，在创建会话前抓取 JSON 定义（`{name, params?, data}`、数组或 `{templates: [...]}`）并交给裸 `mount`；`Boot::resolve` 校验节点模板（坏树 = 挂载错误），`Ctx::register_template` 由 `tmpl` 与预加载共用，`boot` 在 `Ctx::new` 之后、帧消费者之前注册。浏览器探针在 `transport.subscribe` 里同步推帧：URL 定义的 `stamp` 渲染成功，第二个 URL 覆盖第一个，缺失 URL 以 HTTP 404 拒绝挂载。
 
 ## 溢出轴与 tiles 模型 — 2026-12-24
 

@@ -412,6 +412,51 @@ function policyOf(options) {
     };
 }
 
+// Resolve the `templates` mount option (ADR 0102): one URL or a list of URLs. Each response is
+// JSON — a template definition (`{name, params?, data}`), an array of them, or `{templates: [...]}`.
+// Loading happens before the host session/mount exists, so no frame can be consumed before the
+// definitions are registered into Ctx; a fetch/parse/shape error rejects the mount loudly.
+async function loadTemplates(spec) {
+    if (spec === undefined || spec === null) return undefined;
+    const urls = Array.isArray(spec) ? spec : [spec];
+    const defs = [];
+    for (const value of urls) {
+        if (typeof value !== "string" || !value.trim()) {
+            throw new Error("fluxen: templates must be a URL string or an array of URL strings");
+        }
+        let response;
+        try {
+            response = await fetch(value);
+        } catch (error) {
+            throw new Error(`fluxen: templates ${JSON.stringify(value)} fetch failed: ${error && error.message ? error.message : error}`);
+        }
+        if (!response.ok) {
+            throw new Error(`fluxen: templates ${JSON.stringify(value)} failed: HTTP ${response.status}`);
+        }
+        let body;
+        try {
+            body = await response.json();
+        } catch (error) {
+            throw new Error(`fluxen: templates ${JSON.stringify(value)} is not JSON: ${error && error.message ? error.message : error}`);
+        }
+        let list;
+        if (Array.isArray(body)) list = body;
+        else if (body && typeof body === "object" && Array.isArray(body.templates)) list = body.templates;
+        else if (body && typeof body === "object" && typeof body.name === "string") list = [body];
+        else {
+            throw new Error(`fluxen: templates ${JSON.stringify(value)} must be a template definition, an array, or {templates: [...]}`);
+        }
+        for (const def of list) {
+            if (!def || typeof def !== "object" || typeof def.name !== "string" || !def.name.trim()
+                || !def.data || typeof def.data !== "object") {
+                throw new Error(`fluxen: templates ${JSON.stringify(value)} has a definition without name/data`);
+            }
+            defs.push(def);
+        }
+    }
+    return defs;
+}
+
 // Load the wasm once per page and mount one region. `options` is mount()'s vocabulary plus an
 // optional top-level `upload` adapter; hooks.upload and options.upload are mutually exclusive.
 export async function mountFluxen(target, options = {}) {
@@ -421,16 +466,20 @@ export async function mountFluxen(target, options = {}) {
     if (!element) {
         throw new Error(`fluxen: mountFluxen: element ${JSON.stringify(target)} not found`);
     }
-    const { upload: config, hooks = {}, policy, transport: givenTransport, ...rest } = options || {};
+    const { upload: config, hooks = {}, policy, transport: givenTransport, templates, ...rest } = options || {};
     if (config && hooks.upload) {
         throw new Error("fluxen: give either options.upload or options.hooks.upload, not both");
     }
     const merged = { ...hooks };
     if (config) merged.upload = buildUpload(config);
-    // The renderer only receives renderer facts: codec, option slot, hooks and the transport hook.
+    // Resolve templates before creating the session transport: a URL definition is registered
+    // into Ctx before the first page frame is consumed (ADR 0102).
+    const loadedTemplates = await loadTemplates(templates);
+    // The renderer only receives renderer facts: codec, option slot, templates, hooks and the transport hook.
     const opts = {};
     if (rest.codec !== undefined) opts.codec = rest.codec;
     if (rest.config !== undefined) opts.config = rest.config;
+    if (loadedTemplates !== undefined) opts.templates = loadedTemplates;
     if (Object.keys(merged).length) opts.hooks = merged;
 
     let session = null;

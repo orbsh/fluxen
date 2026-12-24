@@ -1,0 +1,10 @@
+[
+  {
+    "name": "hello",
+    "params": ["msg"],
+    "data": {
+      "type": "text",
+      "source": {"default": "$msg"}
+    }
+  }
+]

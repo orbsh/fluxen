@@ -78,9 +78,10 @@ Fluxen 的组件只用 padding 撑开自己，不用 margin。布局词表里有
 - `policy` —— socket 自己的那几个数：`{dead, retry: {base, max, jitter}}`（ADR 0044 §2）。`dead` 是"入向静默多久算断"（缺省或 `0` = 不设窗）；`retry: false` 表示只连一次，之后是终态 `closed`。会话层从不问"你还在吗"——那会是一条用生产端词汇写的事件。
 - `hooks` —— 会话钩子 `open(handle)` / `close()` / `handshake({fluxenVersion})` / `ping({fluxenVersion})`（由 JS 会话层在每次 socket 打开时调用，重连也算），以及渲染器自己的钩子（`create`、`slots`、`dests`、`upload`，ADR 0047/0074）。
 - `upload` —— 上传适配器（`multipart`/`raw`/`presigned`/`route`，ADR 0074）；把同一件事写成函数就是 `hooks.upload`（两者只能择一）。
+- `templates` —— 一个 URL 或 URL 列表，指向 JSON 模板定义（ADR 0102）；在挂载存在之前抓取，并在第一帧之前注册进 `Ctx`；响应可以是单个 `{name, params?, data}`、数组或 `{templates: [...]}`；后出现的同名定义覆盖前面的；抓取/解析失败会拒绝挂载。
 - `transport` —— 自带 transport `{emit(bytes), subscribe(push)}`，不走内置会话（ADR 0040）。
 
-wasm 胶水层裸的 `mount(element, options)` 只收渲染器自己的事实：`codec`、`config`、`hooks`（`upload`、`slots`、`dests`、`create`）和 `transport`——后者**必填**（或预先安装 `window.fluxenTransport`）。传输事实（`host`/`path`/`query`/`policy`）与会话钩子（`open`/`close`/`handshake`/`ping`）在那里会被拒：它们属于 JS 会话层。
+wasm 胶水层裸的 `mount(element, options)` 只收渲染器自己的事实：`codec`、`config`、`templates`（已经加载好的定义，不是 URL）、`hooks`（`upload`、`slots`、`dests`、`create`）和 `transport`——后者**必填**（或预先安装 `window.fluxenTransport`）。传输事实（`host`/`path`/`query`/`policy`）与会话钩子（`open`/`close`/`handshake`/`ping`）在那里会被拒：它们属于 JS 会话层。
 
 `<div id="fluxen">` 的意思是"用缺省挂我"：加载模块会走这条路，而它现在也需要装上 transport（`window.fluxenTransport`），因为渲染器自己不再带 socket。它是我们的 id，不是页面的地标：宿主的 `#main` 什么都不挂，所以"这页有渲染器"和"这页配置了渲染器"不会重叠，也就不需要撤销开关来仲裁。
 
