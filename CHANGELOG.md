@@ -2,6 +2,14 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.8.14 — 2026-12-24
+
+English:
+- Template definitions can be preloaded from URL before the first frame: `mountFluxen(el, {templates: URL | URL[]})` fetches JSON definitions (one `{name, params?, data}`, an array, or `{templates: [...]}`) before creating the session; the raw wasm `mount` accepts the already-loaded definitions list. Node templates are validated at mount, definitions are registered into `Ctx` before the frame consumer runs, and fetch/parse/shape failures reject the mount (ADR 0102). No wire protocol change (protocol 17).
+
+中文：
+- 模板定义可以在第一帧前按 URL 预加载：`mountFluxen(el, {templates: URL | URL[]})` 在创建会话前抓取 JSON 定义（单个 `{name, params?, data}`、数组或 `{templates: [...]}`）；裸 wasm `mount` 接收已经加载好的定义列表。节点模板在挂载时校验，定义在帧消费者运行前注册进 `Ctx`，抓取/解析/形状错误会拒绝挂载（ADR 0102）。无 wire 协议变化（协议 17）。
+
 ## v0.8.13 — 2026-12-24
 
 English:
