@@ -2,6 +2,14 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.8.15 — 2026-12-24
+
+English:
+- `text` markdown rendering is incremental: each node keeps one `brookmd-core` stream parser, prefix growth feeds only the appended chunk, and top-level blocks render as keyed `.text-block` elements so committed blocks keep their DOM/HTML and only the active tail updates. A non-prefix replacement resets the parser; `format: plain` is unchanged; tail selectors follow the last block (ADR 0103). No wire protocol change (protocol 17).
+
+中文：
+- `text` 的 markdown 渲染改为增量：每个节点持有一个 `brookmd-core` 流式解析器，前缀增长只喂追加片段，顶层块渲染为键控的 `.text-block` 元素，已提交块保留 DOM/HTML，只有活动尾块更新。非前缀替换重置解析器；`format: plain` 不变；尾标选择器跟随最后一个块（ADR 0103）。无 wire 协议变化（协议 17）。
+
 ## v0.8.14 — 2026-12-24
 
 English:
