@@ -323,6 +323,13 @@ Plan: ADR 0097 (en + zh). **accepted and implemented.**
 
 ## Open — responsive template trait and URL-loaded templates — 2026-12-24
 
-- [ ] Responsive input-template layout as a fluxen trait: when horizontal space is enough, keep the field and its actions in one row; when it is not, put the template content above and the action group below. Put this in fluxen as a trait (general for many templates), not in each application's stylesheet. Grouping action nodes and the inline-size breakpoint contract belong to the trait.
+- [ ] Responsive input-template layout as a fluxen trait: when horizontal space is enough, keep the field and its actions in one row; when it is not, put the template content above and the action group below. Put this in fluxen as a trait (general for many templates), not in each application's stylesheet. Grouping action nodes and the inline-size breakpoint contract belong to the trait. Classification in ADR 0098; a plain single-layer frame cannot do a true container-query axis switch without an extra wrapper, so use an existing outer layout box (such as the input field's box) or keep the behaviour wrap-based.
 - [ ] URL-loaded predefined templates: let a page load template definitions from a URL and register them before the first frame. `mount` accepts a `templates` option (one URL or a list) and registers them into `Ctx` before consuming page frames; CSS stays in the stylesheets.
+
+## Overflow axes and tiles model — 2026-12-24
+
+Plan: ADR 0098 (en + zh). **proposed — classification recorded; tiles refactor not implemented.**
+
+- [x] Recorded the overflow classification (geometry expansion: cross-axis wrap / main-axis grow / axis-switch rotate; viewport/sliding; capacity window; advance; automatic handling; state display) and the frame/tiles boundary.
+- [x] Recorded the current `tiles` model and the refactor direction; concrete wire fields, names, migration and protocol bump are left to a follow-up ADR.
 
