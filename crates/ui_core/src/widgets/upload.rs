@@ -16,7 +16,7 @@ use leptos::ev;
 use leptos::html::*;
 use leptos::prelude::*;
 use serde_json::{Map, Value};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use wasm_bindgen::JsCast;
 
@@ -44,7 +44,10 @@ struct Ui {
     tag: Option<String>,
     id: Option<String>,
     multiple: bool,
-    generation: RwSignal<u64>,
+    /// Batch identity, not a reactive value: upload hooks call `progress`/`done` later, possibly
+    /// after this widget's owner is gone. Keeping the counter outside the reactive graph lets the
+    /// callbacks reject a stale batch without touching a disposed signal.
+    generation: Arc<AtomicU64>,
     uploading: RwSignal<bool>,
     progress: RwSignal<Vec<Progress>>,
     error: RwSignal<Option<String>>,
@@ -114,8 +117,7 @@ impl Ui {
 
     /// Stop the in-flight batch and release the busy mark (remove, reset, unmount).
     fn cancel_now(&self) {
-        self.generation
-            .set(self.generation.get_untracked().wrapping_add(1));
+        self.generation.fetch_add(1, Ordering::SeqCst);
         if let Some(cancel) = self.abort.get_untracked() {
             cancel();
         }
@@ -130,7 +132,7 @@ impl Ui {
 
     /// The current batch finished (success or failure): clean up, keeping any error text.
     fn finish(&self, generation: u64) {
-        if self.generation.get_untracked() != generation {
+        if self.generation.load(Ordering::SeqCst) != generation {
             return;
         }
         self.abort.set(None);
@@ -155,8 +157,10 @@ fn start_batch(ui: &Ui, files: Vec<web_sys::File>) {
     if let Some(cancel) = ui.abort.get_untracked() {
         cancel();
     }
-    let generation = ui.generation.get_untracked().wrapping_add(1);
-    ui.generation.set(generation);
+    let generation = ui
+        .generation
+        .fetch_add(1, Ordering::SeqCst)
+        .wrapping_add(1);
     ui.abort.set(None);
     ui.error.set(None);
 
@@ -201,7 +205,7 @@ fn start_batch(ui: &Ui, files: Vec<web_sys::File>) {
     for (i, file) in chosen.into_iter().enumerate() {
         let progress_ui = ui.clone();
         let progress: crate::ctx::UploadProgress = Arc::new(move |loaded, total| {
-            if progress_ui.generation.get_untracked() != generation {
+            if progress_ui.generation.load(Ordering::SeqCst) != generation {
                 return;
             }
             progress_ui.progress.update(|rows| {
@@ -217,7 +221,7 @@ fn start_batch(ui: &Ui, files: Vec<web_sys::File>) {
         let done_remaining = Arc::clone(&remaining);
         let done_meta = Arc::clone(&meta);
         let done: crate::ctx::UploadDone = Arc::new(move |result: Result<Value, String>| {
-            if done_ui.generation.get_untracked() != generation {
+            if done_ui.generation.load(Ordering::SeqCst) != generation {
                 return;
             }
             {
@@ -231,7 +235,7 @@ fn start_batch(ui: &Ui, files: Vec<web_sys::File>) {
             if done_remaining.fetch_sub(1, Ordering::SeqCst) != 1 {
                 return;
             }
-            if done_ui.generation.get_untracked() != generation {
+            if done_ui.generation.load(Ordering::SeqCst) != generation {
                 return;
             }
             let finished = {
@@ -255,7 +259,7 @@ fn start_batch(ui: &Ui, files: Vec<web_sys::File>) {
                     }
                 }
             }
-            if done_ui.generation.get_untracked() != generation {
+            if done_ui.generation.load(Ordering::SeqCst) != generation {
                 return;
             }
             match error {
@@ -291,7 +295,7 @@ fn start_batch(ui: &Ui, files: Vec<web_sys::File>) {
             .push(cancel);
     }
 
-    if ui.generation.get_untracked() == generation && ui.uploading.get_untracked() {
+    if ui.generation.load(Ordering::SeqCst) == generation && ui.uploading.get_untracked() {
         ui.abort.set(Some(Arc::new(move || {
             let handles = cancels
                 .lock()
@@ -343,7 +347,7 @@ pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
         tag,
         id: node_id(&accrete),
         multiple: accrete.multiple,
-        generation: RwSignal::new(0),
+        generation: Arc::new(AtomicU64::new(0)),
         uploading: RwSignal::new(false),
         progress: RwSignal::new(Vec::new()),
         error: RwSignal::new(None),

@@ -5,6 +5,8 @@ use accrete::{Text, TextAttr};
 use leptos::html::*;
 use leptos::prelude::*;
 use markdown::{Options, to_html_with_options};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Idle time after the last text growth before the streaming tail fades out.
@@ -62,28 +64,54 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
     });
     let live = RwSignal::new(false);
     let beat = RwSignal::new(false);
+    let tail_timer: Arc<Mutex<Option<leptos::leptos_dom::helpers::TimeoutHandle>>> =
+        Arc::new(Mutex::new(None));
     if tail.is_some() {
+        let timer_cleanup = Arc::clone(&tail_timer);
+        on_cleanup(move || {
+            if let Ok(mut open) = timer_cleanup.lock() {
+                if let Some(handle) = open.take() {
+                    handle.clear();
+                }
+            }
+        });
         let seen = StoredValue::new(value.get_untracked());
-        let generation = RwSignal::new(0u32);
+        let generation = Arc::new(AtomicU32::new(0));
         Effect::new(move |_| {
             let now = value.get();
             let previous = seen.get_value();
             let grew = now.len() > previous.len() && now.starts_with(&previous);
             if grew {
-                generation.update(|g| *g = g.wrapping_add(1));
-                let mine = generation.get_untracked();
+                let mine = generation.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
                 live.set(true);
                 // A fresh delta restarts the cycle from its first frame (beat-a/beat-b alternate
                 // the animation-name so CSS actually restarts instead of resuming mid-phase).
                 beat.update(|b| *b = !*b);
-                let _ = leptos::leptos_dom::helpers::set_timeout_with_handle(
+                if let Ok(mut open) = tail_timer.lock() {
+                    if let Some(handle) = open.take() {
+                        handle.clear();
+                    }
+                }
+                let timer_slot = Arc::clone(&tail_timer);
+                let gen_check = Arc::clone(&generation);
+                match leptos::leptos_dom::helpers::set_timeout_with_handle(
                     move || {
-                        if generation.get_untracked() == mine {
+                        if let Ok(mut open) = timer_slot.lock() {
+                            open.take();
+                        }
+                        if gen_check.load(Ordering::SeqCst) == mine {
                             live.set(false);
                         }
                     },
                     Duration::from_millis(TAIL_IDLE_MS),
-                );
+                ) {
+                    Ok(handle) => {
+                        if let Ok(mut open) = tail_timer.lock() {
+                            *open = Some(handle);
+                        }
+                    }
+                    Err(e) => tracing::warn!("text: could not start the tail timer: {e:?}"),
+                }
             } else if now != previous {
                 live.set(false);
             }
