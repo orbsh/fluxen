@@ -23,7 +23,7 @@ Every action:
 | `remove` | `slot`, `id` | drop one list row by `id` |
 | `move` | `slot`, `id`, `position` | reorder a row already in the list without rebuilding it; `position` counts on the list with the row lifted out |
 | `patch` | `slot`, `id?`, `path`, `op`, `value` | change one value by JSON Pointer (RFC 6901); `op`: `replace` (default) or `append` (string concat / array push); `slot: ""` targets the layout root, `id` targets that list row, else it targets the named data slot; `path` uses serde wire field names |
-| `tmpl` | `name`, `params?`, `data` | register a template; a body with `type` is a node tree (instantiated by a `stamp` node), a body with `action` is an op template (instantiated by a `stamp` action); `"$name"` values inside `data` are filled whole |
+| `tmpl` | `name`, `params?`, `data` | register a template; a body with `type` is a node tree (instantiated by a `stamp` node), a body with `action` is an op template (instantiated by a `stamp` action); `"$name"` values inside `data` are filled whole. A page can also preload the same definitions before the first frame with `mountFluxen(el, {templates: URL | URL[]})` (ADR 0102; JSON item, array, or `{templates: [...]}`; raw `mount` takes already-loaded definitions) |
 | `stamp` | `name`, `data` (one param map or array of maps) | instantiate a registered op template at this position in the action list: one map → one action, a list → a batch spliced in wire order |
 | `empty` | — | no-op |
 

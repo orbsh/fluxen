@@ -20,7 +20,7 @@
 | `remove` | `slot`、`id` | 按 `id` 删掉一行 |
 | `move` | `slot`、`id`、`position` | 在不重建该行的前提下调整它在列表中的位置；`position` 在把该行抽走后计算 |
 | `patch` | `slot`、`id?`、`path`、`op`、`value` | 用 JSON Pointer（RFC 6901）修改一个值；`op`：`replace`（默认）或 `append`（字符串拼接 / 数组追加）；`slot: ""` 指向布局根，`id` 指向该列表行，否则指向命名数据槽；`path` 使用 serde 的 wire 字段名 |
-| `tmpl` | `name`、`params?`、`data` | 注册模板；body 带 `type` 是节点树（由 `stamp` 节点实例化），带 `action` 是 op 模板（由 `stamp` 动作实例化）；`data` 里的 `"$name"` 值整体替换 |
+| `tmpl` | `name`、`params?`、`data` | 注册模板；body 带 `type` 是节点树（由 `stamp` 节点实例化），带 `action` 是 op 模板（由 `stamp` 动作实例化）；`data` 里的 `"$name"` 值整体替换。页面也可以在首帧前用 `mountFluxen(el, {templates: URL | URL[]})` 预加载同一份定义（ADR 0102；JSON 单项、数组或 `{templates: [...]}`；裸 `mount` 接收已经加载好的定义） |
 | `stamp` | `name`、`data`（一份参数 map 或 map 数组） | 在动作列表的当前位置实例化注册的 op 模板：一份 map → 一条动作，数组 → 一批，按线上顺序 splice |
 | `empty` | — | 空操作 |
 
