@@ -1,10 +1,10 @@
 # 为什么不用 Tailwind
 
-Tailwind 是给手写页面的前端团队准备的好工具。本文不是对它的一般性否定，只记录渲染器为什么自带一份样式表，以及这份样式表是做什么的。`core.css` 不是缩小版的 Tailwind，它回答的是另一个问题：服务端驱动的 UI，如何在不引入构建步骤的前提下，得到一层完整、静态、宿主可配置的样式。
+Tailwind 是给手写页面的前端团队准备的好工具。本文不是对它的一般性否定，只记录渲染器为什么自带一份样式表，以及这份样式表是做什么的。`trait.css` 不是缩小版的 Tailwind，它回答的是另一个问题：服务端驱动的 UI，如何在不引入构建步骤的前提下，得到一层完整、静态、宿主可配置的样式。
 
 ## 1. 组合是原则
 
-`core.css` 里没有 `.card`。一张卡片是 `.box` 加 `.is-card`——表面与它的边框，而布局、间距与强调各自是独立的类：结构用 `.flex`、`.grid`，间距用 `gap-*` 与 `pad-*`，高度用 `.is-shadow`，颜色用 `.tone-*` 与 `.accent`，状态用 `.is-*`。每个类只表达一个属性、一个值，没有任何一个类携带着别人必须先去战胜的外观。
+`trait.css` 里没有 `.card`。一张卡片是 `.box` 加 `.is-card`——表面与它的边框，而布局、间距与强调各自是独立的类：结构用 `.flex`、`.grid`，间距用 `gap-*` 与 `pad-*`，高度用 `.is-shadow`，颜色用 `.tone-*` 与 `.accent`，状态用 `.is-*`。每个类只表达一个属性、一个值，没有任何一个类携带着别人必须先去战胜的外观。
 
 组合是契约，不是便利。想要方一点的宿主改 `--round`，组合照旧成立；不想要阴影的页面省掉 `.is-shadow`，别的什么都不动；工具类从不需要压过一个组件包，因为没有包——它只是加一个特性，剩下由层序决定。
 
@@ -16,7 +16,7 @@ Tailwind 是给手写页面的前端团队准备的好工具。本文不是对�
 
 Tailwind 的词汇不是手写的，是由预处理器产出的：构建期扫描模板字符串，把用到的类名生成出来。渲染器的布局是随协议到达的，没有模板可扫——构建期没见过的一种组合，就是一个不存在的类，页面按规则从未写过那样渲染。
 
-`core.css`（公共 trait）与 `widget.css`（组件专属规则，ADR 0093）是两张静态文件。浏览器直接加载它们；协议到像素之间没有 Node、没有 PostCSS、没有任何管线。没有任何东西按部署生成，也就没有东西会缺失。
+`trait.css`（公共 trait）与 `component.css`（组件专属规则，ADR 0093）是两张静态文件。浏览器直接加载它们；协议到像素之间没有 Node、没有 PostCSS、没有任何管线。没有任何东西按部署生成，也就没有东西会缺失。
 
 ## 3. 现代 CSS 是不用编译器的前提
 
@@ -42,7 +42,7 @@ Tailwind 的词汇不是手写的，是由预处理器产出的：构建期扫�
 
 Tailwind 的自由度就是它的产品：成百上千个阶梯，每一步都有一个颜色。对白标宿主来说，这份自由度是负担——接管皮肤意味着覆写一整套词汇，而不是几个变量；结果与原版漂移，而不是替换它。
 
-`core.css` 在 `@layer semantic` 的语义基础段里暴露三十一个选项，分四块：**主题**（十三个颜色角色：`primary`/`on-primary`、`secondary`/`on-secondary`、`accent`/`on-accent`、`disabled`/`on-disabled`、`warn`/`on-warn`、`error`/`on-error`、`border-color`）、**排版**（`fg`/`bg` 作为 `light-dark()` 成对端点，`font-size`、`font-family`、`line-height`、`indent`、`pad`）、**装饰**（`round`、`input-round`、`border-width`、`border-style`、`focus-width`、`shadow-opacity`、`blur`）、**动效**（`motion-duration`、`motion-easing`、`frame-fade-duration`、`frame-fade-easing`）。其余全部由它们推导：表面色、弱化文字、悬停水波、焦点环、阴影色、留白台阶、字号台阶与快/慢两档动效时长。没有按色相命名的原始层：宿主覆写语义角色，剩下的跟着变；它从不需要为某个组件单独挑颜色。
+`trait.css` 在 `@layer semantic` 的语义基础段里暴露三十一个选项，分四块：**主题**（十三个颜色角色：`primary`/`on-primary`、`secondary`/`on-secondary`、`accent`/`on-accent`、`disabled`/`on-disabled`、`warn`/`on-warn`、`error`/`on-error`、`border-color`）、**排版**（`fg`/`bg` 作为 `light-dark()` 成对端点，`font-size`、`font-family`、`line-height`、`indent`、`pad`）、**装饰**（`round`、`input-round`、`border-width`、`border-style`、`focus-width`、`shadow-opacity`、`blur`）、**动效**（`motion-duration`、`motion-easing`、`frame-fade-duration`、`frame-fade-easing`）。其余全部由它们推导：表面色、弱化文字、悬停水波、焦点环、阴影色、留白台阶、字号台阶与快/慢两档动效时长。没有按色相命名的原始层：宿主覆写语义角色，剩下的跟着变；它从不需要为某个组件单独挑颜色。
 
 留白遵守同一条切分。没有 `margin`：兄弟间距是容器的 `gap`（flex/grid），居中用对齐，点击热区用最小尺寸，滚动条用 `scrollbar-gutter`。`padding` 是排版自己的特质（由 `--pad` 驱动）：媒体单独存在时没有留白，与文字同处时共享文字壳的留白；滚动容器为露出阴影／焦点环所需的自身 inset 归滚动特质。表格不是组件——fluxen 的 accrete 层已删掉 table 一族，数据布局用 grid/tiles；真需要无障碍表格内容时输出 Markdown。
 
@@ -50,7 +50,7 @@ Tailwind 的自由度就是它的产品：成百上千个阶梯，每一步都�
 
 ### 特质组合，不用临时 style——`style` 等于线协议里的 `unsafe`
 
-节点的 `style` 映射越过层序、令牌、主题与特质词汇，而且不能组合：下游没有任何东西能继承或覆盖它。把它当作 Rust 的 `unsafe`：只允许给类无法拼出的运行期绑定（设置页色片按当前令牌写 `background: var(--<token>)`，并注释原因），不允许写几何值。正常代码组合类；缺少的特质在 `core.css` 补一次（`.span-all` 占满所有轨道），所有节点都继承它。生产端只写变体名，宿主把变体映射成类。
+节点的 `style` 映射越过层序、令牌、主题与特质词汇，而且不能组合：下游没有任何东西能继承或覆盖它。把它当作 Rust 的 `unsafe`：只允许给类无法拼出的运行期绑定（设置页色片按当前令牌写 `background: var(--<token>)`，并注释原因），不允许写几何值。正常代码组合类；缺少的特质在 `trait.css` 补一次（`.span-all` 占满所有轨道），所有节点都继承它。生产端只写变体名，宿主把变体映射成类。
 
 这也决定了 flex 与 grid 的分工。卡片墙用 grid：`display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); align-items: start`。宽度归轨道，各列等宽；窗口变窄时轨道数减少，多出的卡片流到下一行，不需要给卡片写宽度。flex wrap 也能换行，但前提是每个子项自己声明 `flex-basis`——当初的内联宽度就是这么来的（也正因如此，同一批卡片里按钮高度会有的 127 px、有的 39 px）。flex wrap 适合子项有固有尺寸的条带（标签、工具栏）。
 
@@ -64,7 +64,7 @@ Tailwind 的自由度就是它的产品：成百上千个阶梯，每一步都�
 
 四个层，在一切之前声明——顺序由首次出现决定：`semantic` < `reset` < `components` < `utilities`。高层永远压过低层，与选择器权重无关；所以工具类不需要 `!important`，也不需要靠堆类名取胜。
 
-组件包在 `:where()` 里，初始权重为零。页面自己的样式表——在 `core.css` 之后加载、写进同一层——用一个普通选择器就能覆盖组件，不需要先去赢过它。
+组件包在 `:where()` 里，初始权重为零。页面自己的样式表——在 `trait.css` 之后加载、写进同一层——用一个普通选择器就能覆盖组件，不需要先去赢过它。
 
 ## 7. 组件，不是像素
 
@@ -80,9 +80,9 @@ Tailwind 没有组件。带参考线的树、步进器、开关、刻度选择�
 
 ## 什么时候 Tailwind 是对的答案
 
-| 场景 | Tailwind | `core.css` |
+| 场景 | Tailwind | `trait.css` |
 |---|---|---|
 | 静态页面、以像素交付的设计稿、自己拥有标记的团队 | 正解 | 不合适 |
 | 服务端驱动的 UI、零构建、白标宿主 | 沉重，且需要预处理器 | 就是为它做的 |
 
-一句话：Tailwind 是画页面的笔，`core.css` 是渲染协议的排版引擎。
+一句话：Tailwind 是画页面的笔，`trait.css` 是渲染协议的排版引擎。

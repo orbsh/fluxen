@@ -10,12 +10,12 @@ backend = "http://localhost:3000/assets/mermaid.min.js"
 rewrite = "/assets/mermaid.min.js"
 
 [[proxy]]
-backend = "http://localhost:3000/assets/core.css"
-rewrite = "/assets/core.css"
+backend = "http://localhost:3000/assets/trait.css"
+rewrite = "/assets/trait.css"
 
 [[proxy]]
-backend = "http://localhost:3000/assets/widget.css"
-rewrite = "/assets/widget.css"
+backend = "http://localhost:3000/assets/component.css"
+rewrite = "/assets/component.css"
 
 [[proxy]]
 backend = "http://localhost:3000/assets/overlay.css"

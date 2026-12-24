@@ -34,7 +34,7 @@ non-interactive; a `dismiss` option lets a click on the blurred area close it.**
    (`position: fixed; inset: 0; z-index: 100` plus flex centring) is **inline** on the host div; CSS
    only owns the `::before` blur and tint and putting the content above the blurred layer. The
    geometry has to be inline because of a measured layer-order defect: the custom layer actually
-   sorted first — `@import url("custom.css") layer(custom)` on line 1 of core.css mentions `custom`
+   sorted first — `@import url("custom.css") layer(custom)` on line 1 of trait.css mentions `custom`
    before `@layer theme, base, layout, element, custom, style;` on line 3, and layer order is
    decided by first appearance, so a `position` written in the custom layer lost to element's
    `.float{position:absolute}` (the same defect is the root cause of the old trap "`.hide` cannot

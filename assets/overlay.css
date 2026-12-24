@@ -1,25 +1,25 @@
 /* fluxen 自己的样式覆盖层。
  *
- * 这个文件只放 fluxen 本仓对默认样式表的调整：通用 trait 归 core.css（`assets/core.css`），
- * 组件专属规则归 widget.css（`assets/widget.css`，ADR 0093），
- * 这里集中放还没并回 core.css 的调法。结构逐节对着 core.css —— 同一层序、同一分节顺序、同一批分节
+ * 这个文件只放 fluxen 本仓对默认样式表的调整：通用 trait 归 trait.css（`assets/trait.css`），
+ * 组件专属规则归 component.css（`assets/component.css`，ADR 0093），
+ * 这里集中放还没并回 trait.css 的调法。结构逐节对着 trait.css —— 同一层序、同一分节顺序、同一批分节
  * 标题：
- *   - 规则写进 core.css 里的对应分节，落在同一层、加载更晚 ⇒ 同层后出现者胜，不需要 !important；
- *   - 要合并回 core.css 时，把某节里的规则搬进 core.css 的同名分节即可，位置不用另找；
- *   - 只有确认是 core.css 自身的缺陷、且要作为默认改进时，才在规则上方标 `core.css bug:` 并写清现象。
+ *   - 规则写进 trait.css 里的对应分节，落在同一层、加载更晚 ⇒ 同层后出现者胜，不需要 !important；
+ *   - 要合并回 trait.css 时，把某节里的规则搬进 trait.css 的同名分节即可，位置不用另找；
+ *   - 只有确认是 trait.css 自身的缺陷、且要作为默认改进时，才在规则上方标 `trait.css bug:` 并写清现象。
  *
- * 加载：`crates/ui_leptos/index.html` 在 core.css、widget.css 之后链 `/assets/overlay.css`，trunk 的 dist 与
+ * 加载：`crates/ui_leptos/index.html` 在 trait.css、component.css 之后链 `/assets/overlay.css`，trunk 的 dist 与
  * 发布包都带着它（`scripts/ui_dist.py` 的 CSS 清单）。宿主应用要覆盖默认样式，用自己的样式表在
- * core.css 之后加载即可（reflux 是 `App(stylesheet=…)`）；本文件是 fluxen 自己的那份。
+ * trait.css 之后加载即可（reflux 是 `App(stylesheet=…)`）；本文件是 fluxen 自己的那份。
  *
- * 顶部的层序声明必须留着：层顺序由首次出现决定，core.css 先声明了这四层。同名层的规则写在这里
- * 才和 core.css 里的同名层同场竞争；不写层（unlayered）会盖掉所有层，不可控。
+ * 顶部的层序声明必须留着：层顺序由首次出现决定，trait.css 先声明了这四层。同名层的规则写在这里
+ * 才和 trait.css 里的同名层同场竞争；不写层（unlayered）会盖掉所有层，不可控。
  */
 
 @layer semantic, reset, components, utilities;
 
 /* ---- Types: only a registered property fails loudly -------------------------
-   core.css 用 @property 注册的单个类型值：--depth、--tile-window、--leave-ms、--tone、
+   trait.css 用 @property 注册的单个类型值：--depth、--tile-window、--leave-ms、--tone、
    --on-tone、--round、--input-round、--border-width、--focus-width、--line-height、--indent、
    --pad、--shadow-opacity、--blur。
    @property 的首次注册生效，覆盖层不能改写注册本身；要改这些令牌的实际值，写到下面
@@ -55,8 +55,8 @@
 @layer components {
     /* ---- Content: .box, .circle, .toast, drag target (.drop) --------------------------- */
 
-    /* ---- widget.css 的镜像（组件专属规则，ADR 0093）----------------------------------
-       组件自己的结构/皮肤都在 widget.css，按同名层写在这里同样能覆盖（加载更晚）：
+    /* ---- component.css 的镜像（组件专属规则，ADR 0093）----------------------------------
+       组件自己的结构/皮肤都在 component.css，按同名层写在这里同样能覆盖（加载更晚）：
        .text 与语义类型变体、流式尾标；.picker 及其子组件（.interval/.slider/.datetime/
        .color-row/.pill）；.stepper/.input-box/.switch/.rough-host；.tiles（.d1/.d2，
        window/rot，dir-* 方向 token）与 .tree；.popup/.layer/.panel；.upload；触摸尺寸表；

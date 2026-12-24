@@ -206,7 +206,7 @@ python3 scripts/ui_dist.py --no-build # 装配已有的 crates/ui_leptos/dist
 打 `v*` tag 时 CI 跑同一个脚本（`.github/workflows/ui-release.yml`），发布：
 
 - `manifest.json` —— `entry.js`／`entry.wasm`、`page`（入口文档），以及每个文件的 sha256 与大小
-- 它点名的七件（`ui_leptos-<hash>.js`、`…_bg.wasm`、`assets/core.css`、`assets/widget.css`、
+- 它点名的七件（`ui_leptos-<hash>.js`、`…_bg.wasm`、`assets/trait.css`、`assets/component.css`、
   `assets/overlay.css`、`index.html`、`fluxen-host.js`）
 - `SHA256SUMS`，以及 `fluxen-ui-<tag>.tar.gz`（同样七件 + manifest）
 

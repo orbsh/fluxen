@@ -8,11 +8,11 @@
     clippy::panic_in_result_fn
 )]
 
-const CORE: &str = include_str!("../../../assets/core.css");
-const WIDGET: &str = include_str!("../../../assets/widget.css");
+const TRAIT: &str = include_str!("../../../assets/trait.css");
+const COMPONENT: &str = include_str!("../../../assets/component.css");
 
 fn in_sheets(needle: &str) -> bool {
-    CORE.contains(needle) || WIDGET.contains(needle)
+    TRAIT.contains(needle) || COMPONENT.contains(needle)
 }
 
 #[test]
@@ -50,7 +50,7 @@ fn motion_tokens_and_traits_exist() {
         "@keyframes fx-shimmer {",
         "@keyframes fx-pulse {",
     ] {
-        assert!(in_sheets(needle), "core.css and widget.css lost `{needle}`");
+        assert!(in_sheets(needle), "trait.css and component.css lost `{needle}`");
     }
 }
 
@@ -58,23 +58,23 @@ fn motion_tokens_and_traits_exist() {
 fn motion_composition_and_reduced_motion_are_present() {
     // One transition list carries fade's colours plus translate/scale; a per-trait shorthand would
     // overwrite another trait's transition by source order.
-    let shared = CORE
+    let shared = TRAIT
         .find("translate var(--lift-duration, 0ms) var(--lift-easing, linear)")
         .expect("shared transition lacks translate");
-    let scale = CORE
+    let scale = TRAIT
         .find("scale var(--press-duration, 0ms) var(--press-easing, linear)")
         .expect("shared transition lacks scale");
     assert!(shared < scale);
     assert!(
-        CORE.contains("--lift-distance: 0px;"),
+        TRAIT.contains("--lift-distance: 0px;"),
         "reduced motion must stop the lift"
     );
     assert!(
-        CORE.contains("--press-scale: 1;"),
+        TRAIT.contains("--press-scale: 1;"),
         "reduced motion must stop the press scale"
     );
     assert!(
-        CORE.contains("animation: none;"),
+        TRAIT.contains("animation: none;"),
         "reduced motion must stop the looping states"
     );
 }

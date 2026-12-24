@@ -14,7 +14,7 @@ could answer for it.
 ## Decision
 
 1. **Traits are classes.** Geometry, spacing, colour, edges and effects come from class tokens in
-   `core.css` and the host's profile. A missing trait is added once to `core.css` (for example
+   `trait.css` and the host's profile. A missing trait is added once to `trait.css` (for example
    `.span-all` for a grid item that claims every track) and reused by every node that needs it — not a
    `style` on one node.
 2. **Card walls are grid, not wrapped flex.** A wall uses `display: grid` with
@@ -34,8 +34,8 @@ could answer for it.
 - reSKILL's chat views use the grid wall (`rx-views` with grid tracks and `.rx-views > :not(.is-card)`
   spanning every track); its tool rows, header zones, notification layer, login card, skill body and
   settings swatch are class tokens. The search-products skill's product card carries no style.
-- Fluxen's own examples follow the same rule: the addon frames in `examples/yaml/{00.main,13.canvas.3dbrowser,16.canvas.splat,18.editor,20.forcegraph,21.forcegraph.addon}.yaml` take their sizes from named classes in `assets/core.css` (`stage-fill`, `addon-model`, `addon-splat`, `addon-editor`, `addon-editor-short`, `addon-graph`), and `examples/walkthrough.py` uses `walkthrough-splat` / `walkthrough-model` / `walkthrough-editor`; `crates/stage/tests/examples.rs` fails if an example node carries `attrs.style`. G2 chart spec `style` (line width, fill opacity) is module payload, not node attrs, and stays.
+- Fluxen's own examples follow the same rule: the addon frames in `examples/yaml/{00.main,13.canvas.3dbrowser,16.canvas.splat,18.editor,20.forcegraph,21.forcegraph.addon}.yaml` take their sizes from named classes in `assets/trait.css` (`stage-fill`, `addon-model`, `addon-splat`, `addon-editor`, `addon-editor-short`, `addon-graph`), and `examples/walkthrough.py` uses `walkthrough-splat` / `walkthrough-model` / `walkthrough-editor`; `crates/stage/tests/examples.rs` fails if an example node carries `attrs.style`. G2 chart spec `style` (line width, fill opacity) is module payload, not node attrs, and stays.
 - Measured on the product wall: five 187 px tracks at 951 px, buttons all 122 × 39 px, no inline `style`
   attribute on the cards.
-- New layout needs become a trait in `core.css` (or a host CSS class); documentation states the rule in
+- New layout needs become a trait in `trait.css` (or a host CSS class); documentation states the rule in
   `why-not-tailwind` and the wiki.

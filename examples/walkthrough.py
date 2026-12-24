@@ -141,7 +141,7 @@ SHOE_URL = "/assets/3dbrowser/MaterialsVariantsShoe.glb"
 TRUCK_URL = "/assets/splatviewer/truck.ksplat"
 
 # The two model areas inside the box. The node carries the size through a named class in
-# core.css, and an empty data area takes no space (ADR 0012), so the area appears with its payload.
+# trait.css, and an empty data area takes no space (ADR 0012), so the area appears with its payload.
 SPLAT_CLASS = "walkthrough-splat"
 SHOE_CLASS = "walkthrough-model"
 

@@ -32,7 +32,7 @@
    （`input[type=…]` 规则），`.rough-host` 是 `display: contents`；`data-sketch` 下 host 变成盒子。
    有 children 时 widget 把模板与可编辑控件包进一个 `.input-box` div，由它携带节点自己的类
    （`input`、`is-shadow`、`flex`、页面的 `attrs.class`）——一个控件一条边框。里面的可编辑元素是
-   `.input-inner`，在 `core.css` 里去掉自己的边（匹配 `.input-box` 内任意深度，所以嵌套的模板 frame
+   `.input-inner`，在 `trait.css` 里去掉自己的边（匹配 `.input-box` 内任意深度，所以嵌套的模板 frame
    也能用）；`:focus-within` 接上裸输入框自己的聚焦边框；sketch 规则把 `.input-box` 当作要 flex、
    要清边框的字段子元素。控件只渲染一次（藏在隐藏的 host span 里），挂载后移进洞的标记位置，
    事件监听、node ref 和响应式都保留。开关（`bool`）没有可共享的字段盒：它的 children 坐在 host 里

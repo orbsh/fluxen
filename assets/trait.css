@@ -1711,7 +1711,7 @@
         }
     }
 
-    /* `body` standardises the scrollbars with the standard properties (core.css:115), and in Chromium those
+    /* `body` standardises the scrollbars with the standard properties (trait.css:115), and in Chromium those
        silently switch the pseudo-elements OFF — a page in that mode cannot be drawn on at all, which is why
        the zigzag first came out as a plain thin slab (measured). So the skin hands them back to the UA, and
        Gecko — which never had the pseudo-elements — gets its thin ink bar instead, inside the guard. */

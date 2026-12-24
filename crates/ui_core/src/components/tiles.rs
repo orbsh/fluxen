@@ -248,7 +248,7 @@ fn rule_token(rule: Rule) -> &'static str {
 
 /// The direction as the grid mode's own token (ADR 0035, ADR 0093): with `fields` present the
 /// items flow inside a grid and the direction decides which axis the field tracks sit on, which
-/// no flex trait can say, so the token is the component's own word with `widget.css` rules.
+/// no flex trait can say, so the token is the component's own word with `component.css` rules.
 fn direction_token(dir: Dir) -> &'static str {
     match dir {
         Dir::Row => "dir-row",
@@ -1007,7 +1007,7 @@ mod tests {
     }
 
     /// ADR 0035 / ADR 0093: the direction is the way the ITEMS flow. In the grid mode (`fields`
-    /// present) it is the component's own token (`dir-*`, widget.css rules — the direction decides
+    /// present) it is the component's own token (`dir-*`, component.css rules — the direction decides
     /// which axis the field tracks sit on); in the list mode it is the shared flex traits
     /// (`col` / `rev`). `wrap` / `wrap-reverse` are the line axis in both modes.
     #[test]

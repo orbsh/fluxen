@@ -36,7 +36,7 @@ now.
 
 3. `attrs` uniformly uses `FrameAttr` (`class`/`selector`/`horizontal`/`grid`), so grid layouts
    that `placeholder` could not support now work the same way.
-4. The fade is now a one-off CSS animation (`core.css`'s `.is-fade-in-and-out`): the element is
+4. The fade is now a one-off CSS animation (`trait.css`'s `.is-fade-in-and-out`): the element is
    rebuilt with the slot value and the animation replays itself, with no JS having to find the
    id, add a class and remove it again. Its timing and easing are the semantic tokens
    `--frame-fade-duration` (600ms) and `--frame-fade-easing` (ease), exposed in hosts' settings
@@ -65,5 +65,5 @@ now.
   to add `col` by default, and the table said `"Case"`. Renaming has to update that string table
   in step, or every frame stops being a column by default — the whole layout falls apart and the
   compiler does not warn.
-- The class in the DOM goes from `case`/`placeholder` to `frame`. `core.css` has no styles for
+- The class in the DOM goes from `case`/`placeholder` to `frame`. `trait.css` has no styles for
   those two classes (`.f`/`.g`/`.col` handle layout), so no styling falls back.

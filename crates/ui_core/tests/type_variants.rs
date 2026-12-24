@@ -2,7 +2,7 @@
 //!
 //! A variant is ONE class, and it has to draw what its name says. `heading-*` changes the page's
 //! layout, so it is a modifier beside `.text` (like `.bold`) rather than an `is-` state — the
-//! grammar in `core.css` says `is-*` never changes layout. `muted` and `danger` are the tone
+//! grammar in `trait.css` says `is-*` never changes layout. `muted` and `danger` are the tone
 //! dimension's intents, kept here so a producer names what it means and the sheet picks the role.
 //!
 //! This test holds the names to what they draw, the way `utilities.rs` holds the layout knobs:
@@ -10,8 +10,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-const CORE: &str = include_str!("../../../assets/core.css");
-const WIDGET: &str = include_str!("../../../assets/widget.css");
+const TRAIT: &str = include_str!("../../../assets/trait.css");
+const COMPONENT: &str = include_str!("../../../assets/component.css");
 
 /// The body of the rule whose selector is `selector`, by brace counting: the CSS is read as text,
 /// so the nesting has to be followed rather than assumed.
@@ -43,7 +43,7 @@ fn variant(text: &str, name: &str) -> String {
 
 #[test]
 fn every_variant_draws_what_its_name_says() {
-    let text = block(WIDGET, ":where(.text) {");
+    let text = block(COMPONENT, ":where(.text) {");
     let h1 = variant(&text, "heading-1");
     assert!(
         h1.contains("font-size: var(--size-xl)"),
@@ -77,7 +77,7 @@ fn every_variant_draws_what_its_name_says() {
 
 #[test]
 fn the_reading_rhythm_comes_from_the_line_height_token() {
-    let text = block(WIDGET, ":where(.text) {");
+    let text = block(COMPONENT, ":where(.text) {");
     assert!(
         text.contains("line-height: var(--line-height)"),
         "body text reads --line-height: {text}"
@@ -99,7 +99,7 @@ fn the_reading_rhythm_comes_from_the_line_height_token() {
 fn a_variant_writes_no_colour_of_its_own() {
     // A variant names an intent; the colour is the token layer's. A literal here would be a second
     // truth about the palette that `tests/tokens.rs` cannot see inside a nested block.
-    let text = block(WIDGET, ":where(.text) {");
+    let text = block(COMPONENT, ":where(.text) {");
     for line in text.lines() {
         let line = line.trim();
         if let Some(rest) = line.strip_prefix("color:") {
@@ -114,7 +114,7 @@ fn a_variant_writes_no_colour_of_its_own() {
 #[test]
 fn the_type_scale_is_named_once() {
     // The `text-*` utilities and the headings read the same variables, so the two cannot drift.
-    let tokens = block(CORE, "@layer semantic {");
+    let tokens = block(TRAIT, "@layer semantic {");
     for (name, value) in [
         ("--size-sm", "0.6rem"),
         ("--size-md", "0.8rem"),
@@ -135,7 +135,7 @@ fn the_type_scale_is_named_once() {
         ("text-xxl", "--size-xxl"),
     ] {
         // The utilities are top-level classes; only the variants are nested beside `.text`.
-        let rule = block(CORE, &format!(".{class} {{"));
+        let rule = block(TRAIT, &format!(".{class} {{"));
         assert!(
             rule.contains(&format!("font-size: var({token})")),
             ".{class} reads {token}: {rule}"

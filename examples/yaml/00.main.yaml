@@ -3,7 +3,7 @@
 # The screen has a fixed two columns, no menu, no tabs, no routing:
 #   left column  a persistent 3D force-directed graph (the Addon module, ADR 0061), for structure, relations and state;
 #   right column  a single message stream (tiles + the chat data slot), for reading, input and actions.
-# When width runs short, shrink the left graph first (see .stage-graph / .stage-stream in core.css).
+# When width runs short, shrink the left graph first (see .stage-graph / .stage-stream in trait.css).
 #
 # Difference from the older layout: "chat" used to be one page among pages, with a channel select on the
 # left, and a channel list is addressed by category — a judgement made once and never revised. The graph is
@@ -153,7 +153,7 @@
               tag: message
     # ---- right rail: the drop target for drags (ADR 0034) -------------------
     # Drag a unit from a bubble over here and it becomes a pin. The drop target hugs the right edge of the window, a thin strip normally,
-    # expanding while a drag is in flight; `--rail` makes it grow leftwards, otherwise it grows off-screen (core.css).
+    # expanding while a drag is in flight; `--rail` makes it grow leftwards, otherwise it grows off-screen (trait.css).
     # `accept: {tag: snippet}` is the pairing: it takes only cargo tagged snippet.
     - type: frame
       id: rail

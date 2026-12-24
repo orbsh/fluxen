@@ -448,7 +448,7 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     };
 
     // Data area: the whole container is a mirror of the slot. `is-fade-in-and-out` is a one-shot
-    // animation in core.css — the element is rebuilt with the slot value, the animation replays itself, and no JS adds or removes classes.
+    // animation in trait.css — the element is rebuilt with the slot value, the animation replays itself, and no JS adds or removes classes.
     let inner_ctx = ctx.clone();
     (move || -> AnyView {
         // ADR 0031 §1: `local`/`both` read the `vals` table (a tree, deserialized); `remote`/`both`-fallback read the `data` table's node.

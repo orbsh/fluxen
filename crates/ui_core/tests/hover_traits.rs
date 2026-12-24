@@ -1,11 +1,11 @@
-//! The link hover traits live in `core.css` and compose by class: the wash is a radial gradient
+//! The link hover traits live in `trait.css` and compose by class: the wash is a radial gradient
 //! computed from `currentColor`, the lines are four edge bits grown through `background-size`.
 
-const CORE: &str = include_str!("../../../assets/core.css");
-const WIDGET: &str = include_str!("../../../assets/widget.css");
+const TRAIT: &str = include_str!("../../../assets/trait.css");
+const COMPONENT: &str = include_str!("../../../assets/component.css");
 
 fn in_sheets(needle: &str) -> bool {
-    CORE.contains(needle) || WIDGET.contains(needle)
+    TRAIT.contains(needle) || COMPONENT.contains(needle)
 }
 
 #[test]
@@ -29,7 +29,7 @@ fn hover_traits_exist_as_independent_effects() {
         "&.edge-bottom {",
         "&.edge-left {",
     ] {
-        assert!(in_sheets(needle), "core.css and widget.css lost `{needle}`");
+        assert!(in_sheets(needle), "trait.css and component.css lost `{needle}`");
     }
 }
 

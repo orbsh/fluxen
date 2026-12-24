@@ -1,10 +1,10 @@
 # Why not Tailwind
 
-Tailwind is a good tool for a front-end team that writes pages by hand. This note is not an argument against it in general; it records why the renderer ships its own stylesheet, and what that stylesheet is for. `core.css` is not a smaller Tailwind: it answers a different question — how a server-driven UI gets a complete, static, host-configurable style layer with no build step.
+Tailwind is a good tool for a front-end team that writes pages by hand. This note is not an argument against it in general; it records why the renderer ships its own stylesheet, and what that stylesheet is for. `trait.css` is not a smaller Tailwind: it answers a different question — how a server-driven UI gets a complete, static, host-configurable style layer with no build step.
 
 ## 1. Composition is the principle
 
-`core.css` has no `.card`. A card is `.box` with `.is-card` — the surface and its border — and its layout, spacing and emphasis are further classes on their own axes: `.flex`, `.grid` for structure; `gap-*` and `pad-*` for space; `.is-shadow` for elevation; `.tone-*` and `.accent` for colour; `.is-*` for state. Each class is one property and one value; none of them carries a look the others have to defeat.
+`trait.css` has no `.card`. A card is `.box` with `.is-card` — the surface and its border — and its layout, spacing and emphasis are further classes on their own axes: `.flex`, `.grid` for structure; `gap-*` and `pad-*` for space; `.is-shadow` for elevation; `.tone-*` and `.accent` for colour; `.is-*` for state. Each class is one property and one value; none of them carries a look the others have to defeat.
 
 Composition is the contract, not a convenience. A host that wants squarer cards replaces `--round` and the composition still holds; a page that wants no shadow omits `.is-shadow` and nothing else moves; a utility never has to beat a component bundle, because there is no bundle — it adds a trait and the layer order does the rest.
 
@@ -16,7 +16,7 @@ That is also why the utility names are suffix-shaped rather than semantic: `gap-
 
 Tailwind's vocabulary is produced by a preprocessor: the build scans template strings and emits the classes it finds. A renderer whose layout arrives over the wire has no template to scan: a combination the build never saw is a class that does not exist, and the page renders as if the rule had never been written.
 
-`core.css` (the shared traits) and `widget.css` (component-only rules, ADR 0093) are two static files. The browser loads them; no Node, no PostCSS, no pipeline sits between the protocol and the pixels. Nothing is generated per deployment, so nothing can be missing from them.
+`trait.css` (the shared traits) and `component.css` (component-only rules, ADR 0093) are two static files. The browser loads them; no Node, no PostCSS, no pipeline sits between the protocol and the pixels. Nothing is generated per deployment, so nothing can be missing from them.
 
 ## 3. Modern CSS is the precondition
 
@@ -42,7 +42,7 @@ That is the sharpest way to state the position. A framework that still needs a p
 
 Tailwind's freedom is the product: hundreds of scales, a colour for every step. For a whitelabel host that freedom is a liability — taking over the skin means overriding a vocabulary rather than a variable, and the result drifts from the original instead of replacing it.
 
-`core.css` exposes thirty-one semantic base options in `@layer semantic`, in four blocks: **theme** (thirteen colour roles: `primary`/`on-primary`, `secondary`/`on-secondary`, `accent`/`on-accent`, `disabled`/`on-disabled`, `warn`/`on-warn`, `error`/`on-error`, `border-color`), **typography** (`fg`/`bg` as paired `light-dark()` endpoints, `font-size`, `font-family`, `line-height`, `indent`, `pad`), **decoration** (`round`, `input-round`, `border-width`, `border-style`, `focus-width`, `shadow-opacity`, `blur`), and **motion** (`motion-duration`, `motion-easing`, `frame-fade-duration`, `frame-fade-easing`). Everything else — surface, muted text, wash, ring, shadow ink, whitespace steps, type steps and the fast/slow motion steps — is computed from that base. There is no hue-named primitive layer: a host overrides semantic roles and the rest follows; it never chooses a colour per component.
+`trait.css` exposes thirty-one semantic base options in `@layer semantic`, in four blocks: **theme** (thirteen colour roles: `primary`/`on-primary`, `secondary`/`on-secondary`, `accent`/`on-accent`, `disabled`/`on-disabled`, `warn`/`on-warn`, `error`/`on-error`, `border-color`), **typography** (`fg`/`bg` as paired `light-dark()` endpoints, `font-size`, `font-family`, `line-height`, `indent`, `pad`), **decoration** (`round`, `input-round`, `border-width`, `border-style`, `focus-width`, `shadow-opacity`, `blur`), and **motion** (`motion-duration`, `motion-easing`, `frame-fade-duration`, `frame-fade-easing`). Everything else — surface, muted text, wash, ring, shadow ink, whitespace steps, type steps and the fast/slow motion steps — is computed from that base. There is no hue-named primitive layer: a host overrides semantic roles and the rest follows; it never chooses a colour per component.
 
 Spacing follows the same split. There is no `margin`: siblings are separated by the container's `gap` (flex/grid), centring is alignment, hit targets use minimum sizes, scroll containers use `scrollbar-gutter`. `padding` is typography's own trait (driven by `--pad`): media alone has none, media beside text shares the text wrapper's whitespace; a scroll container's own inset for shadows/focus rings belongs to the scroll trait. Tables are not a component — fluxen's accrete layer deleted the table family and data layouts use grid/tiles; when an accessible table is genuinely needed, emit Markdown instead.
 
@@ -50,7 +50,7 @@ The knobs are also a runtime API, not a build-time theme. A custom property can 
 
 ### Traits, not ad-hoc styles — `style` is the wire's `unsafe`
 
-A node's `style` map bypasses layer order, tokens, the theme and the trait vocabulary, and it cannot compose: nothing downstream inherits or overrides it. Treat it as Rust's `unsafe` — allowed only for a value that is a runtime binding no class can spell (a settings swatch writing `background: var(--<token>)` for the token it is showing, with a comment), never for geometry. Normal code composes classes; a missing trait is added once to `core.css` (`.span-all` claims every track) so every node inherits it. The producer names a variant, the host maps it to classes.
+A node's `style` map bypasses layer order, tokens, the theme and the trait vocabulary, and it cannot compose: nothing downstream inherits or overrides it. Treat it as Rust's `unsafe` — allowed only for a value that is a runtime binding no class can spell (a settings swatch writing `background: var(--<token>)` for the token it is showing, with a comment), never for geometry. Normal code composes classes; a missing trait is added once to `trait.css` (`.span-all` claims every track) so every node inherits it. The producer names a variant, the host maps it to classes.
 
 This also settles flex against grid. A wall of cards is grid: `display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); align-items: start`. Tracks own the width, so columns stay equal, and when the window narrows the track count drops — the extra card flows to the next row without any per-card width. Flex wrap also wraps, but only when each child states its own `flex-basis`; that is exactly where the inline width came from (and why one card's stretched button came out 127 px high while another's was 39 px). Flex wrap is for strips whose children have intrinsic sizes (tags, toolbars).
 
@@ -64,7 +64,7 @@ Here `color-scheme: light dark` and `light-dark()` make each token a pair at the
 
 Four layers, declared before anything else because order is decided by first appearance: `semantic` < `reset` < `components` < `utilities`. A higher layer beats a lower one regardless of selector weight, so a utility needs no `!important` and no pile-up of classes to win.
 
-Components are wrapped in `:where()`, so their specificity starts at zero. A page's own stylesheet — loaded after `core.css` and writing into the same layer — overrides a component with a plain selector; it does not have to out-specify it.
+Components are wrapped in `:where()`, so their specificity starts at zero. A page's own stylesheet — loaded after `trait.css` and writing into the same layer — overrides a component with a plain selector; it does not have to out-specify it.
 
 ## 7. Components, not pixels
 
@@ -80,9 +80,9 @@ An unregistered custom property accepts anything: `--depth: hgih` inherits as a 
 
 ## When Tailwind is the right answer
 
-| Situation | Tailwind | `core.css` |
+| Situation | Tailwind | `trait.css` |
 |---|---|---|
 | static pages, a design handed over as pixels, a team that owns the markup | the right tool | out of place |
 | server-driven UI, zero build, whitelabel hosts | heavy, and it needs a preprocessor | what it was built for |
 
-In one sentence: Tailwind is a brush for drawing a page; `core.css` is a typesetting engine for rendering a protocol.
+In one sentence: Tailwind is a brush for drawing a page; `trait.css` is a typesetting engine for rendering a protocol.

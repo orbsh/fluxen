@@ -1,7 +1,7 @@
-/* widget.css — component-only rules (ADR 0093).
+/* component.css — component-only rules (ADR 0093).
    One component's structure and skin, selected on that component's own classes (base noun,
-   semantic tokens, inner helpers). Traits live in core.css and stay framework-free; a selector
-   here must not be reusable outside its component. Loaded after core.css and before overlay.css. */
+   semantic tokens, inner helpers). Traits live in trait.css and stay framework-free; a selector
+   here must not be reusable outside its component. Loaded after trait.css and before overlay.css. */
 
 @layer components {
     :where(.text) {

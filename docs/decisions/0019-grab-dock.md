@@ -133,7 +133,7 @@ Two new root variants (both wrapping), plus one page-level drag session inside t
 - Two web-sys features enter the workspace (`DragEvent`/`DataTransfer`; without the latter
   `dataTransfer` cannot be obtained and Firefox will not start a drag either).
 - The source side has no styling (it is only a wrapper); all styling is on the drop target: four
-  `.dock*` rules in `core.css`.
+  `.dock*` rules in `trait.css`.
 - Regression sample: `examples/yaml/21.drag.yaml` (two grab rows as row roots + two docks: a
   reveal one taking `message` and sending `pin`, a reserved one taking `note` only).
   `cargo test -p accrete` covers the wire shape on both sides (defaults not written to the wire,

@@ -309,7 +309,7 @@ reflux 是"钉住产物"这条路的参考宿主：Python 生产端用 SDK 节�
 按现在的标准，它欠两处调整：
 
 - **public URL。** 发布产物在构建时声明挂载点。两个宿主都把它挂在页面根（bundle 就是 origin：
-  `/` 出它的 `index.html`，产物里的 `/ui_leptos-…js`、`/assets/core.css` 按原样解析），所以一份
+  `/` 出它的 `index.html`，产物里的 `/ui_leptos-…js`、`/assets/trait.css` 按原样解析），所以一份
   根相对的构建两边通用——宿主从不改写产物的链接，也不为挂载点另建一份构建。
 - **上行把手属于 `boot`。** `reflux.js` 用的是 `mount()` 返回的把手；它的契约若要改，改在
   `boot`，reflux 跟着 crate 走，不是反过来。

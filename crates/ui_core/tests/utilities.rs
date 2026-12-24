@@ -10,7 +10,7 @@
 //! This test exists because those six classes shipped misspelled (`evently`) and compressed (`-s-`) and nothing
 //! noticed: no page used them, so no page broke.
 
-const CORE: &str = include_str!("../../../assets/core.css");
+const TRAIT: &str = include_str!("../../../assets/trait.css");
 
 /// The property each prefix stands for. A class whose prefix is not here is not a layout utility.
 fn property_of(prefix: &str) -> Option<&'static str> {
@@ -34,7 +34,7 @@ const WORDS: [&str; 11] = [
 #[test]
 fn every_layout_utility_names_a_knob_and_a_value() {
     let mut checked = 0usize;
-    let lines: Vec<&str> = CORE.lines().collect();
+    let lines: Vec<&str> = TRAIT.lines().collect();
     for (i, line) in lines.iter().enumerate() {
         // A rule that shares its body with its children lists the class with a comma; both forms count.
         let raw = line.trim();

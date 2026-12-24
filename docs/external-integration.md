@@ -368,7 +368,7 @@ Two adjustments it owes to the current standard:
 
 - **Public URL.** A release loom declares its mount point at build time. Both hosts serve the
   loom at the page root (the bundle IS the origin: `/` answers its `index.html`, and the artifact's
-  own `/ui_leptos-….js` and `/assets/core.css` resolve as built), so one root-relative build serves
+  own `/ui_leptos-….js` and `/assets/trait.css` resolve as built), so one root-relative build serves
   both — a host never rewrites the artifact's links and never builds twice for the mount point.
 - **The uplink handle belongs to `boot`.** `reflux.js` takes the handle `mount()` returns; if its
   contract changes, it changes in `boot`, and reflux follows the crate, not the other way round.

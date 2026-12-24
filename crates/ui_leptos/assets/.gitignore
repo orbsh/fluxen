@@ -4,8 +4,8 @@
 !.gitignore
 # The sources that live in the repo's own `assets/`, linked in here: a served
 # path, not a second copy.
-!core.css
-!widget.css
+!trait.css
+!component.css
 !overlay.css
 !loading.js
 # mermaid.min.js is NOT here: the Dockerfile fetches

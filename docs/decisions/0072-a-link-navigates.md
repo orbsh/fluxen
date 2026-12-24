@@ -14,7 +14,7 @@ form-like group; a navigation entry is a link.
 
 1. **A new `link` node.** `LinkAttr` carries a required `href`; `Link` carries `id`, `attrs` and a reactive
    label — `source` is the string fallback, and `children` (ADR 0077) is the composed label when present.
-   It renders `<a class="link" href="…">`, with no border, surface or shadow, and it needs no enclosing loom. `core.css` gives `.link` only text-link behaviour: inherits colour, hover underline,
+   It renders `<a class="link" href="…">`, with no border, surface or shadow, and it needs no enclosing loom. `trait.css` gives `.link` only text-link behaviour: inherits colour, hover underline,
    focus ring — the host paints the current entry.
 2. **Navigation is the host runtime's click.** `reflux.js` intercepts plain left clicks on same-origin
    path links (no modifier keys, no `target`, no `download`): it pushes the address and sends the same

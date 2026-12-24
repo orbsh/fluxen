@@ -187,8 +187,8 @@ mod tests {
             Some("ui_leptos-abc_bg.wasm".into())
         );
         assert_eq!(
-            normalize_asset_path("/assets/core.css"),
-            Some("assets/core.css".into())
+            normalize_asset_path("/assets/trait.css"),
+            Some("assets/trait.css".into())
         );
     }
 

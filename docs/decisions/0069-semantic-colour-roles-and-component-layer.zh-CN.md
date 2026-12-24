@@ -41,7 +41,7 @@ ADR 0055 用色相给六个调色板名字命名（`accent`／`primary`／`secon
 - 设置页画十三个带语义标签的颜色控件，不再用色相标签。
 - 按钮默认走 `primary` 角色；导航栏的无边框填充按钮是 `primary` + `fill` + `is-borderless`，导航栏
   由导航栏和导航栏下方的 body 容器各自带 `pad-x-lg`；根 shell 无内边距。
-- `reflux.css` 不再需要角色边框兜底和图片 `object-fit` 兜底，两者都回到 `core.css`（`.is-border`
+- `reflux.css` 不再需要角色边框兜底和图片 `object-fit` 兜底，两者都回到 `trait.css`（`.is-border`
   直接读成分；全局 `img` 设 `object-fit: contain`）。
 - 按钮暴露组件域变量（`--button-bg`、`--button-fg`、`--button-border-*`、`--button-radius`），
   缺省读语义角色；宿主可以只重画按钮，不必新造语义令牌。

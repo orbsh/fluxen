@@ -1,6 +1,6 @@
 //! Colours live in the token layer, once (ADR 0055).
 //!
-//! Two sheets ship: `core.css` (the traits) and `widget.css` (component-only rules, ADR 0093).
+//! Two sheets ship: `trait.css` (the traits) and `component.css` (component-only rules, ADR 0093).
 //! Outside the palette and the values derived from it they may not write a colour literal — `oklch(0.7 0.12 182.49)` is a literal, while
 //! `oklch(from var(--tone) l c h / 0.25)` and `color-mix(in oklab, var(--fg) 12%, transparent)` are
 //! derivations and allowed. The colour field's bars are the stated exception: they draw the colour
@@ -18,8 +18,8 @@
 
 // The sheet lives in the repo's own `assets/`, which is where everything the renderer serves is sourced from;
 // the tests stay in the crate that emits the class names they check.
-const CORE: &str = include_str!("../../../assets/core.css");
-const WIDGET: &str = include_str!("../../../assets/widget.css");
+const TRAIT: &str = include_str!("../../../assets/trait.css");
+const COMPONENT: &str = include_str!("../../../assets/component.css");
 
 fn without_comments(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -160,7 +160,7 @@ fn layer_block(text: &str, name: &str) -> String {
 /// The two `:root` blocks inside `@layer semantic`: the base values a host may replace, then the
 /// semantic values derived from them. One layer, two sections — the boundary is still the cascade.
 fn base_and_derived() -> (String, String) {
-    let layer = layer_block(CORE, "semantic");
+    let layer = layer_block(TRAIT, "semantic");
     let mut blocks = Vec::new();
     let mut rest = layer.as_str();
     while let Some(pos) = rest.find(":root {") {
@@ -256,18 +256,18 @@ fn a_semantic_base_is_a_leaf_a_host_can_swap() {
 
 #[test]
 fn the_framework_sheet_paints_only_tokens() {
-    let found = literals_in(&without_the_bars(&outside_the_tokens(CORE)));
+    let found = literals_in(&without_the_bars(&outside_the_tokens(TRAIT)));
     assert!(
         found.is_empty(),
-        "colour literals outside `@layer semantic` in core.css: {found:?}\n\
+        "colour literals outside `@layer semantic` in trait.css: {found:?}\n\
          Put the value in the token layer (palette, or a derivation of it) and read the token here.\n\
          The colour field's `--bar` gradients are the one stated exception (they draw the colour space)."
     );
     // The component sheet reads the same token layer (ADR 0093) and follows the same rule.
-    let found = literals_in(&without_the_bars(WIDGET));
+    let found = literals_in(&without_the_bars(COMPONENT));
     assert!(
         found.is_empty(),
-        "colour literals in widget.css: {found:?}\n\
+        "colour literals in component.css: {found:?}\n\
          Put the value in the token layer and read the token here."
     );
 }

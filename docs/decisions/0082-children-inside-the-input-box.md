@@ -41,7 +41,7 @@ a leftover.
    under `data-sketch` the host becomes the box. With children the widget wraps the template and
    the editable control in a `.input-box` div that carries the node's own classes (`input`,
    `is-shadow`, `flex`, the page's `attrs.class`) — one control, one border. The editable element
-   inside is `.input-inner` with its edge dropped in `core.css` (matched anywhere inside
+   inside is `.input-inner` with its edge dropped in `trait.css` (matched anywhere inside
    `.input-box`, so nested template frames work), `:focus-within` carries the focus border a bare
    input shows on itself, and the sketch rules treat `.input-box` as the field child they flex and
    clear the border on. The control is rendered once in a hidden host span and moved into the hole

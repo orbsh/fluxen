@@ -50,7 +50,7 @@ failures:
 - Buttons default to the `primary` role; a borderless filled nav button is `primary` + `fill` +
   `is-borderless`, and the navigation bar and the body container below it each carry `pad-x-lg`; the root shell has no padding.
 - `reflux.css` no longer needs the red/green border workaround or its own image `object-fit` guard;
-  both live in `core.css` (`.is-border` uses the components; global `img` sets `object-fit: contain`).
+  both live in `trait.css` (`.is-border` uses the components; global `img` sets `object-fit: contain`).
 - A button exposes component-domain variables (`--button-bg`, `--button-fg`, `--button-border-*`,
   `--button-radius`) that default to the semantic roles; a host can repaint a button without
   inventing a new semantic token.

@@ -652,7 +652,7 @@ function openMenu(view, item, anchor) {
   colorRow.appendChild(swatch);
   panel.appendChild(colorRow);
 
-  // The bars this panel shows are the field's bars: `core.css` paints `.color-row[data-term]` from these three
+  // The bars this panel shows are the field's bars: `trait.css` paints `.color-row[data-term]` from these three
   // numbers, so the module carries the same class and writes the same variables rather than its own copy of the
   // gradients (ADR 0051 §24, ADR 0052 §3).
   const paintBars = () => {
@@ -677,7 +677,7 @@ function openMenu(view, item, anchor) {
   for (const [name, min, max, step, set] of rows) {
     const key = name.toLowerCase();
     const row = el("div", "display:flex;align-items:center;gap:6px;");
-    // The class and the term are what `core.css` keys the bar on; the renderer's own colour field draws the
+    // The class and the term are what `trait.css` keys the bar on; the renderer's own colour field draws the
     // same two attributes (widgets/color.rs).
     row.className = "color-row";
     row.dataset.term = name;
