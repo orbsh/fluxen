@@ -653,7 +653,9 @@
         flex-wrap: wrap;
         align-items: center;
         gap: 4px;
-        padding: 0.2em 0.5em;
+        /* One inset on every side: a template row (textarea + buttons) keeps its controls an
+           equal distance from the box edge, and the compact default needs no page padding. */
+        padding: 0.35em;
         font-size: 1rem;
         color: var(--fg);
         background-color: var(--bg);
