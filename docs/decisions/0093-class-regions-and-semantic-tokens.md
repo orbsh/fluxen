@@ -1,0 +1,39 @@
+# 0093 — Three class regions: own words, traits, external
+
+Status: **Proposed** (2026-12-24). Plan only — code and CSS unchanged.
+
+## Context
+
+ADR 0091 put the component marker `--<wire-name>--` first on every component root and `__` between the component's classes and consumer classes (`attrs.class`). The region before `__` stayed untyped, and it holds two vocabularies with different owners:
+
+- **traits** — `.flex` / `.grid` / `.box`, the axis and layout words `.col` / `.rev` / `.wrap` / `.gap-*`, the traits `.round` / `.bold`, states and effects `.is-*`, `.hide`. `core.css` defines them and any page HTML may write them directly; that is what makes `core.css` "CSS without a framework".
+- **component words** — `tiles`'s `cols` / `window` / `rot` / `dir-*`, `tree`'s `tree-row` / `tree-twisty`, `picker`'s `is-pill` / `interval`, `input`'s `rough-host` / `input-box` / `is-checkbox`, `text`'s `markdown` / `tail-*`, `frame`'s `drop` / `drag-source`. Only one component's DOM carries them and only that component styles them.
+
+`core.css` was both sheets at once: the trait vocabulary plus the component rules (73 selector lines name a component class today). Nowhere else existed for a component's own look, so it accumulated there. And a multi-mode component cannot be read from `--tiles--` alone: the state that decides its behaviour (one dimension or two, which way items flow, which picker sub-widget it is) has no readable place in the class list.
+
+## Decision
+
+1. **Sheets by owner.** `assets/core.css` holds traits only — a selector in it names no component word and no marker. `assets/widget.css` (new) holds component-only rules: one component's structure and skin (tiles' track wiring and header/cells, picker shells — colour field bars, datetime buttons, pill —, the input box and stepper, text's markdown typography and tail glyphs, the sketch rough host). Its selectors anchor on the component's own classes (`tiles`, semantic tokens), never required in `core.css`. `assets/overlay.css` keeps its role (skin override mirroring the sections). Every sheet list (`index.html`, `scripts/ui_dist.py`, Dockerfile, README) gains `widget.css`, linked after `core.css` and before `overlay.css`.
+2. **Three regions with two boundary tokens** on every component element:
+
+       [--<wire-name>--] <own words> _ <traits> __ <external>
+
+   Left of `_` are the component's own words (base noun, node id, semantic tokens); between `_` and `__` are trait words spelled exactly as a page may write them; after `__` external classes (ADR 0091). The marker is only on component roots. `_` and `__` are always emitted, even when their region is empty, so the shape is stable: split at the first `_` and the first `__`.
+   `_` is the separator token because a class name is a CSS ident (`._` is valid without escaping; `:` `|` `/` are not class-name characters); `--` is rejected (it is the marker's own delimiter and custom-property syntax); `__` is already the external boundary and the count keeps the two apart.
+3. **Why the boundary is needed.** Two plain words can be nearly one word — `cols` (own) against `col` (trait) — so token shape alone does not say which vocabulary a class came from; the region does. Inside a region a semantic token must not be the exact string of a trait word (no state `flex`), but near forms need no avoidance rule.
+4. **Semantic tokens are the component's state words.** A token exists when a mode has to be read off the DOM: dimension, direction in the two-dimensional mode, the picker sub-widget, `window` / `rot`. A token is either a hook with `widget.css` rules (the mode needs declarations no trait expresses — `d2`'s subgrid track wiring, `pill`'s shell and thumb) or a pure placeholder with no CSS (traits already say everything — the one-dimensional list is `flex` + its direction trait). Behaviour a trait already provides is emitted as the trait and never duplicated as a semantic token: `tiles` in one dimension emits the direction as flex traits (`col`, `rev`, `col rev`); in two dimensions the direction changes the grid's axes, which no trait says, so `dir-row` / `dir-col` / `dir-row-reverse` / `dir-col-reverse` are semantic tokens with `widget.css` rules. Order inside the own region: noun first, semantic tokens after (marker, noun, state — the reading order a debugger wants).
+5. **`class.rs` changes.** `component_class(component, own, traits, external)`, `root_class(component, own, traits)`, `inner_class(own, traits, external)`. Every call site classifies its emitted words as own or trait — one array no longer mixes them, and a mixed call does not compile. Node ids (which double as class hooks) are own words.
+6. **Initial vocabulary** (confirmed per component as each is swept): `tiles` — `d1` / `d2`, `dir-*` (`d2` only), `window`, `rot`, row/slide state `active` / `off` on inner elements; `picker` — `menu` (absent kind), `pill`, `slider`, `ladder`, `switch`, `color`, `datetime`, `multiple`, `folded`, `interval`; `text` — `markdown`, `tail-block` / `tail-gear` / `tail-runner`, `live`; `input` — `boxed`, `checkbox`, `stepper`, `multiline`; other components — the base noun plus the mode words each currently emits. `is-pill`, `is-checkbox`, `is-live` become `pill`, `checkbox`, `live`: `is-*` is the public trait-state namespace, and a one-component state lives in the own region.
+
+## Why Not
+
+- **Anchor component rules on the marker** (`.--tiles-- { … }`): turns `core.css` into an appendage of the component library instead of a framework-free trait sheet; a page without fluxen could not reuse the rules, and component look would still live in `core.css`.
+- **Wrap semantic tokens in underscores** (`_d2_`, the earlier draft): one underscore pair per token to carry what one region separator says once, and a near-word token (`_cols_` against `col`) is still read by name.
+- **Native CSS mixins** (`@mixin` / `@apply`) to avoid emitting trait classes: no such feature exists in CSS (nesting and `:is()` / `@scope` combine selectors, custom properties carry values only), and a preprocessor would add a build step to sheets that ship as plain files. Framework-free composition happens in the DOM: the renderer emits the trait class next to the own words, and `widget.css` writes only what no trait covers.
+- **Keep `cols`**: the region already separates it from `col`, but `d1` / `d2` also says the dimension is what the word names.
+
+## Consequences
+
+- Every component root class string becomes `--<wire>-- <own> _ <traits> __ <external>`; `class.rs` unit tests and ADR 0091's measured examples are rewritten to the three-region shape.
+- Component rules leave `core.css` for `widget.css`; `tests/tokens.rs` applies the same literal checks to both sheets.
+- Docs naming classes (`llms.txt` / `llms.zh-CN.md`, READMEs, `docs/why-not-tailwind`) updated: the public vocabulary is the trait region; own words belong to the component.
