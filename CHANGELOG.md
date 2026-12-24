@@ -2,6 +2,18 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.8.11 — 2026-12-24
+
+English:
+- `tiles` gains a one-dimensional card wall via `min_column`: rows flow `auto-fill` tracks, `wall` marks the root class and `--tile-min-column` carries the width; combinations with `fields`, non-row `dir` and non-wrap `wrap` are refused (ADR 0096). Wire protocol 13.
+- `gap` is a container trait: `.flex.gap` stays `1em` while `.grid.gap` is the tighter `0.5em`; the fixed `gap-*` steps still apply to both containers. No wire or schema change.
+- `docs/ideas/masonry{,.zh-CN}.md` records the batch-loaded masonry direction.
+
+中文：
+- `tiles` 通过 `min_column` 增加一维卡片墙：行内按 `auto-fill` 轨道流动，根 class 带 `wall`，`--tile-min-column` 携带宽度；与 `fields`、非 row 的 `dir`、非 wrap 的 `wrap` 组合会被拒绝（ADR 0096）。wire 协议 13。
+- `gap` 是容器 trait：`.flex.gap` 保持 `1em`，`.grid.gap` 使用更紧的 `0.5em`；固定 `gap-*` 步长在两种容器上仍然适用。无 wire/schema 变化。
+- `docs/ideas/masonry{,.zh-CN}.md` 记录按批加载瀑布流的方向。
+
 ## v0.8.10 — 2026-12-24
 
 English:
