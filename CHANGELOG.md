@@ -2,6 +2,18 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.8.13 — 2026-12-24
+
+English:
+- `tiles` overflow is now an explicit axis set (`overflow: wrap | wrap-reverse | grow | stack`; absent = `grow`): `stack` switches a horizontal `row` / `row-reverse` to a stacked column under the CSS `24rem` breakpoint; `min_column` is now a parameter of `overflow: wrap`; `header.side` (`start | end`) replaces the old `wrap-reverse` header flip; `follow` makes tail-follow explicit (`false` turns it off, only without `window`); retired `attrs.wrap` is refused at load (ADR 0099). The axis-switch value was renamed from `rotate` to `stack` before release (no alias kept).
+- Windowed `tiles` draw a built-in thin-bar indicator (`attrs.indicator: top | bottom | left | right`, default `bottom`; one active style; geometry via CSS custom properties; display-only) — ADR 0100. Wire protocol 17.
+- Input templates gain the responsive `stack` trait: `.stack` on the template root plus a child `.stack-actions` action group keeps content and actions in one row at wide field widths and stacks content above the action group below the `24rem` container breakpoint; `.input-box` is the named `input-box` size container; rules live in `component.css`, no wire change (ADR 0101). Example 30 uses it.
+
+中文：
+- `tiles` 的溢出改为明确的轴集合（`overflow: wrap | wrap-reverse | grow | stack`；缺席 = `grow`）：`stack` 在 CSS `24rem` 断点以下把横向 `row` / `row-reverse` 切换成纵列堆叠；`min_column` 改为 `overflow: wrap` 的参数；`header.side`（`start | end`）取代原来由 `wrap-reverse` 造成的表头翻转；`follow` 显式声明尾部跟随（`false` 关闭，仅无 `window` 时有效）；退役的 `attrs.wrap` 在加载时拒绝（ADR 0099）。换轴值在发版前由 `rotate` 改名为 `stack`，不留别名。
+- 带窗口的 `tiles` 绘制内置细长条指示器（`attrs.indicator: top | bottom | left | right`，默认 `bottom`；只有一种激活风格；几何通过 CSS 自定义属性调整；仅显示）——ADR 0100。wire 协议 17。
+- 输入模板新增响应式 `stack` trait：模板根写 `.stack`，子级 `.stack-actions` 操作组配合，在字段盒较宽时内容与操作保持一行，低于 `24rem` 容器断点时内容堆在操作组上方；`.input-box` 是名为 `input-box` 的尺寸容器；规则在 `component.css`，无 wire 变更（ADR 0101）。示例 30 已使用。
+
 ## v0.8.12 — 2026-12-24
 
 English:

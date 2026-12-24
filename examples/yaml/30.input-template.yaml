@@ -5,6 +5,8 @@
 #
 # The hole may carry `attrs.class`; it lands on the root of the control placed in the hole
 # (the input / textarea, or the stepper wrapper for number fields). The template can nest frames.
+# The root carries the `stack` trait and the trailing frame carries `stack-actions` (ADR 0101):
+# wide boxes keep content and actions in one row, boxes under 24rem stack content above actions.
 # Prerequisites: send 00.main.yaml first.
 - action: append
   slot: chat
@@ -23,18 +25,22 @@
         placeholder: {default: 搜索或输入…}
         children:
         - type: frame
-          attrs:
-            horizontal: true
-            class: [flex, ac, gap-sm]
+          attrs: {class: [stack, gap-sm]}
           children:
-          - type: text
-            source: {default: "🔍"}
-          - type: input
-            attrs: {class: [text-sm]}
-          - type: button
+          - type: frame
+            attrs: {horizontal: true, class: [flex, ac, gap-sm]}
             children:
             - type: text
-              source: {default: "发送"}
+              source: {default: "🔍"}
+            - type: input
+              attrs: {class: [text-sm]}
+          - type: frame
+            attrs: {class: [stack-actions, gap-sm]}
+            children:
+            - type: button
+              children:
+              - type: text
+                source: {default: "发送"}
     - type: text
       attrs: {class: [muted, text-sm]}
       source: {default: "没有洞时仍按旧布局把 children 画在输入框之前；多于一个洞是声明错误，不猜测。"}

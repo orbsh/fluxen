@@ -7,7 +7,7 @@
 # flow across and the list is the entry's ROW list — one column of cells per entry, the header beside it.
 # The window/step keys are untouched: a window still selects ENTRIES, whichever way they flow.
 # Geometry overflow is on its own axis (`overflow`, ADR 0099): `wrap` / `wrap-reverse` are
-# cross-axis lines, `grow` lets one line grow along the main axis, `rotate` switches a row axis to
+# cross-axis lines, `grow` lets one line grow along the main axis, `stack` switches a row axis to
 # a stack when narrow; the header side is `header.side`, not `wrap-reverse`.
 # `create` writes the layout root (slot ""); the rest of the file only feeds its slots.
 - action: create

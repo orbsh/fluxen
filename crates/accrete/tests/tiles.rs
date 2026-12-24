@@ -200,7 +200,7 @@ fn the_geometry_overflow_has_four_words() {
         ("wrap", Overflow::Wrap),
         ("wrap-reverse", Overflow::WrapReverse),
         ("grow", Overflow::Grow),
-        ("rotate", Overflow::Rotate),
+        ("stack", Overflow::Stack),
     ] {
         let t = tiles(&format!(
             r#"{{"type":"tiles","attrs":{{"overflow":"{word}"}},"source":{{"slot":"x"}}}}"#

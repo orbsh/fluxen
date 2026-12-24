@@ -95,7 +95,7 @@ h.tiles(
 - `fields[].key` 按单元格的 `selector` 匹配；某个单元格的孩子全是 `entry` 时，它变成更深一层的行（`entry_rows`，每嵌套一层深一行）。
 - `window`/`step` 建在 key 上，所以对默认 items 同样有效：固定列表也能分页或轮播。
 - `--tile-fields` 承载轨道表（`fields[].width`），表头与表体因此不会漂开。`fields[].align` / `valign` 在轨道内摆放单元格内容（单元格盒始终填满轨道）；`attrs.rules` 画 `outer-horizontal` / `outer-vertical` / `inner-horizontal` / `inner-vertical` 的任意子集（ADR 0094）——entry 轴规则画在行盒上，字段轴规则落在轨道间隙正中，缺省 = 不画线。
-- `attrs.overflow`（ADR 0099）是几何溢出轴：`grow`（缺席默认；不换行，区域沿主轴变大，由父容器滚动/裁剪 trait 决定怎么露出）、`wrap` / `wrap-reverse`（交叉轴行，反向镜像）、`rotate`（只用于一维 `dir: row*`：低于 `24rem` CSS 断点时直接子项各占一行）。二维网格只接受缺席/`grow`；`wrap`/`wrap-reverse`/`rotate` 在加载时被拒。
+- `attrs.overflow`（ADR 0099）是几何溢出轴：`grow`（缺席默认；不换行，区域沿主轴变大，由父容器滚动/裁剪 trait 决定怎么露出）、`wrap` / `wrap-reverse`（交叉轴行，反向镜像）、`stack`（只用于一维 `dir: row*`：低于 `24rem` CSS 断点时直接子项各占一行）。二维网格只接受缺席/`grow`；`wrap`/`wrap-reverse`/`stack` 在加载时被拒。
 - `attrs.min_column`（ADR 0096，ADR 0099 修订）是 `overflow: wrap` 的 CSS 长度参数，用于一维卡片墙（`d1`）：等宽列铺满一行（`repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`），不完整的最后一行空位留在末尾。它只在 `overflow: wrap` 且 `dir` 缺席/`row` 时有效；`fields`、非 `row` 的 `dir`、其他或缺席的 `overflow` 在加载时拒绝。没有 `min_column` 的 flex `d1` 仍用于按内容定宽和按行独立分布。
 - `header.side: start | end`（ADR 0099；仅二维）把表头放在字段轴的起始/末端一侧；`wrap-reverse` 不再移动表头。`header` 与 `rules` 都要求非空 `fields`（否则加载时拒绝）。
 - `attrs.follow`（ADR 0099；缺席 = `true`，显式 `false` 关闭）是无窗口滚动列表的显式尾部跟随自动策略；与 `window` 同现在加载时拒绝。

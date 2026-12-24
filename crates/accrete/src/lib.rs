@@ -994,7 +994,7 @@ pub enum Dir {
 ///
 /// `wrap` is adjacent cross-axis expansion; `wrap-reverse` mirrors the lines; `grow` keeps one
 /// line and lets the area grow along the main axis (clipping/scrolling is the host's or a CSS
-/// trait's job); `rotate` switches the axis when the tile is narrower than the CSS breakpoint
+/// trait's job); `stack` switches the axis when the tile is narrower than the CSS breakpoint
 /// (row/row-reverse items become a stack). Absent defaults to `grow` for both shapes; only a 1D
 /// list accepts anything else, and a 2D grid accepts only `grow`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -1006,8 +1006,7 @@ pub enum Overflow {
     Wrap,
     WrapReverse,
     Grow,
-    /// `grow` and `rotate` are written as one word on the wire; the enum keeps them separate.
-    Rotate,
+    Stack,
 }
 
 /// One container for a slot's items, cut into blocks (ADR 0031 §4): `rack` and `pages` were this
@@ -1052,7 +1051,7 @@ pub struct TilesAttr {
     /// items arrive in.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dir: Option<Dir>,
-    /// Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `rotate`. Absent defaults
+    /// Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `stack`. Absent defaults
     /// to `grow`. See [`Overflow`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub overflow: Option<Overflow>,

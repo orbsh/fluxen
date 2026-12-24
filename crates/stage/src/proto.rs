@@ -183,7 +183,7 @@ fn header_without_fields(v: &serde_yaml::Value) -> Option<String> {
 /// Tiles axes (ADR 0098, ADR 0099) must agree with each other before draw:
 /// - `attrs.wrap` is retired; geometry is `attrs.overflow` and header side is `attrs.header.side`.
 /// - a 2D grid (`fields`) accepts only `overflow: grow` (absent defaults to grow);
-/// - `overflow: rotate` needs a horizontal main axis (`dir: row` or `row-reverse`);
+/// - `overflow: stack` needs a horizontal main axis (`dir: row` or `row-reverse`);
 /// - `min_column` is a parameter of the cross-axis `wrap` and stays a 1D wall.
 ///
 /// Refused at load with the offending key named, like the other contradiction checks.
@@ -198,7 +198,7 @@ fn tiles_conflict(v: &serde_yaml::Value) -> Option<String> {
                 {
                     return Some(
                         "node `tiles` has retired `attrs.wrap` — geometry overflow is \
-                         `attrs.overflow: wrap | wrap-reverse | grow | rotate`, and the header \
+                         `attrs.overflow: wrap | wrap-reverse | grow | stack`, and the header \
                          side is `attrs.header.side: start | end`"
                             .into(),
                     );
@@ -213,10 +213,10 @@ fn tiles_conflict(v: &serde_yaml::Value) -> Option<String> {
                     .filter(|o| !o.is_empty());
                 let dir = attrs.and_then(|a| a.get("dir")).and_then(|d| d.as_str());
                 if let Some(ov) = overflow {
-                    if !matches!(ov, "wrap" | "wrap-reverse" | "grow" | "rotate") {
+                    if !matches!(ov, "wrap" | "wrap-reverse" | "grow" | "stack") {
                         return Some(format!(
                             "node `tiles` has unknown `attrs.overflow: {ov}` — expected \
-                             `wrap | wrap-reverse | grow | rotate`"
+                             `wrap | wrap-reverse | grow | stack`"
                         ));
                     }
                     if fielded && ov != "grow" {
@@ -227,12 +227,12 @@ fn tiles_conflict(v: &serde_yaml::Value) -> Option<String> {
                         ));
                     }
                     if !fielded
-                        && ov == "rotate"
+                        && ov == "stack"
                         && !matches!(dir, Some("row") | Some("row-reverse"))
                     {
                         return Some(
-                            "node `tiles` has `attrs.overflow: rotate` without `attrs.dir: row` \
-                             or `row-reverse` — rotate switches a horizontal main axis to a stack"
+                            "node `tiles` has `attrs.overflow: stack` without `attrs.dir: row` \
+                             or `row-reverse` — stack switches a horizontal main axis to a column"
                                 .into(),
                         );
                     }
@@ -812,12 +812,12 @@ mod tests {
             y("type: tiles\nattrs: {fields: [{key: a}], overflow: grow}\nsource: {slot: rows}\n");
         assert!(tiles_conflict(&grid_grow).is_none());
 
-        let rotate_col = y("type: tiles\nattrs: {overflow: rotate, dir: col}\nsource: {slot: x}\n");
-        let msg = tiles_conflict(&rotate_col).expect("rotate needs a row axis");
-        assert!(msg.contains("rotate"), "{msg}");
+        let stack_col = y("type: tiles\nattrs: {overflow: stack, dir: col}\nsource: {slot: x}\n");
+        let msg = tiles_conflict(&stack_col).expect("stack needs a row axis");
+        assert!(msg.contains("stack"), "{msg}");
 
-        let rotate_row = y("type: tiles\nattrs: {overflow: rotate, dir: row}\nsource: {slot: x}\n");
-        assert!(tiles_conflict(&rotate_row).is_none());
+        let stack_row = y("type: tiles\nattrs: {overflow: stack, dir: row}\nsource: {slot: x}\n");
+        assert!(tiles_conflict(&stack_row).is_none());
 
         let rules_1d = y("type: tiles\nattrs: {rules: [inner-horizontal]}\nsource: {slot: x}\n");
         let msg = tiles_conflict(&rules_1d).expect("rules need fields");

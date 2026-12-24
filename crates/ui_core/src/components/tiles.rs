@@ -389,7 +389,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         .and_then(|a| a.fields.clone())
         .filter(|f| !f.is_empty());
     let header = accrete.attrs.as_ref().and_then(|a| a.header.clone());
-    // Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `rotate`. Absent defaults to
+    // Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `stack`. Absent defaults to
     // `grow` for both shapes.
     let min_column = accrete
         .attrs
@@ -413,8 +413,8 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         );
         overflow = Overflow::Grow;
     }
-    if !grid_mode && overflow == Overflow::Rotate && !matches!(dir, Dir::Row | Dir::RowReverse) {
-        tracing::warn!("tiles: attrs.overflow: rotate needs dir: row or row-reverse; using wrap");
+    if !grid_mode && overflow == Overflow::Stack && !matches!(dir, Dir::Row | Dir::RowReverse) {
+        tracing::warn!("tiles: attrs.overflow: stack needs dir: row or row-reverse; using wrap");
         overflow = Overflow::Wrap;
     }
     let wall_mode = !grid_mode && min_column.is_some() && overflow == Overflow::Wrap;
@@ -442,8 +442,8 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     if wall_mode {
         own.push("wall".into());
     }
-    if !grid_mode && overflow == Overflow::Rotate {
-        own.push("rotate".into());
+    if !grid_mode && overflow == Overflow::Stack {
+        own.push("stack".into());
     }
     let header_side_end = grid_mode
         && header
@@ -487,11 +487,11 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         traits.push("flex".into());
         traits.extend(direction_traits(dir).iter().map(|s| (*s).to_string()));
     }
-    if !grid_mode && !wall_mode && overflow != Overflow::Grow && overflow != Overflow::Rotate {
+    if !grid_mode && !wall_mode && overflow != Overflow::Grow && overflow != Overflow::Stack {
         match overflow {
             Overflow::Wrap => traits.push("wrap".into()),
             Overflow::WrapReverse => traits.push("wrap-reverse".into()),
-            Overflow::Grow | Overflow::Rotate => {}
+            Overflow::Grow | Overflow::Stack => {}
         }
     }
     common_traits(&accrete, &mut traits);

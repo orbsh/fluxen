@@ -1,7 +1,9 @@
 # 0099 — Tiles wire axes: overflow, header side, follow
 
 Status: **Accepted** (2026-12-24). Implements ADR 0098's model in concrete fields. Amended by
-ADR 0100 (built-in window indicator; protocol 16).
+ADR 0100 (built-in window indicator). Protocol 17: this ADR first landed as protocol 15 with the
+axis-switch value named `rotate`; the value was renamed to `stack` before release (protocol 16 was
+the indicator round, 17 is the rename), with no `rotate` alias kept.
 
 ## Context
 
@@ -15,18 +17,20 @@ what they mean.
 
 1. **Replace `wrap` with `overflow`.** `TilesAttr.overflow` is a closed enum:
 
-       wrap | wrap-reverse | grow | rotate
+       wrap | wrap-reverse | grow | stack
 
    - `wrap` — cross-axis expansion (new lines); `wrap-reverse` mirrors the lines.
    - `grow` — main-axis expansion: no wrap; the layout keeps one line and grows along the main
      axis; a host/parent scroll or clip trait decides how the larger extent is seen.
-   - `rotate` — axis-switch expansion. Currently for a 1D list whose `dir` is `row` or
+   - `stack` — axis-switch expansion. Currently for a 1D list whose `dir` is `row` or
      `row-reverse`: when the tile's inline size is below the CSS breakpoint (default `24rem`,
      written in `component.css`), its direct items take a full line, stacking along the other
-     axis. A `dir` of `col*` with `rotate` is refused at load.
+     axis. A `dir` of `col*` with `stack` is refused at load. (Renamed from `rotate` before
+     release: `rotate` borrowed CSS transform vocabulary and misdescribed the layout; `stack`
+     names the actual result.)
    - Absent default is `grow` for both shapes: a list grows along its main axis unless it says
      otherwise. A 1D list uses `wrap` explicitly when lines should be added on the cross axis. A
-     2D grid accepts only `overflow: grow` (or absent); `wrap`, `wrap-reverse` and `rotate` are
+     2D grid accepts only `overflow: grow` (or absent); `wrap`, `wrap-reverse` and `stack` are
      refused at load because entries already span their grid tracks. The old `attrs.wrap` key is
      retired and refused at load, with the replacement named in the error.
 
@@ -78,8 +82,8 @@ what they mean.
    | field / condition | allowed | refused at load |
    | --- | --- | --- |
    | `fields` + data shape | 2D grid (`entry` rows, field tracks) | `fields: []` counts as absent |
-   | `overflow` on d1 | `wrap`, `wrap-reverse`, `grow`, `rotate` (absent = `grow`) | `rotate` unless `dir` is `row` / `row-reverse` |
-   | `overflow` on d2 | absent or `grow` | `wrap`, `wrap-reverse`, `rotate` |
+   | `overflow` on d1 | `wrap`, `wrap-reverse`, `grow`, `stack` (absent = `grow`) | `stack` unless `dir` is `row` / `row-reverse` |
+   | `overflow` on d2 | absent or `grow` | `wrap`, `wrap-reverse`, `stack` |
    | `min_column` | d1 + `overflow: wrap` + `dir` absent/`row` | `fields`, non-`row` `dir`, other/absent `overflow`, empty string |
    | `header` / `rules` | d2 with non-empty `fields` | d1 (no fields), header without fields, rules without fields |
    | `header.side` | `start` / `end` with a header | anything else (decode), side without header |
@@ -111,7 +115,7 @@ what they mean.
   (and in 2D use `header.side: end` when the header was moved).
 - Protocol 15 changes the `TilesAttr` schema and accrete wire shape; built examples and downstream
   schema/SDK copies move with it.
-- The rotate CSS breakpoint is fixed at `24rem` in this round; a page can override the rule in its
+- The stack CSS breakpoint is fixed at `24rem` in this round; a page can override the rule in its
   own stylesheet. The classification remains the reference if the threshold later becomes a
   parameter.
 - Tail-follow can now be disabled on a `tiles` without a window by `follow: false`; existing

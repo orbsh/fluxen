@@ -4,7 +4,7 @@ Status: **Accepted** (2026-12-24). Classification recorded; the `tiles` refactor
 
 ## Context
 
-Overflow has been discussed as one bucket ("wrap", "window", "rotate", "carousel"), which mixes
+Overflow has been discussed as one bucket ("wrap", "window", "stack", "carousel"), which mixes
 different questions: how a layout grows, how a viewport exposes a larger layout, how many items are
 on stage, who advances them, what happens automatically, and what state is shown. The `tiles` model
 carries some of these under `dir` / `wrap` / `window` / `step` / `min_column`, but their meanings
@@ -15,7 +15,7 @@ question.
 `frame` remains the simple general layout container: `flex` / `grid` traits, plus simple scroll
 traits such as `.scrolly`. It does not normally carry large data, and overflow is not its regular
 concern. `tiles` is the default for large data and complex layouts, including two-dimensional
-layouts; overflow handling is one of its core scenarios. Rotate is allowed to be a `frame` trait in
+layouts; overflow handling is one of its core scenarios. Stack is allowed to be a `frame` trait in
 principle, but the layering cost matters (see decision 2).
 
 ## Decision
@@ -29,7 +29,7 @@ Classify independently along these axes; do not collapse them into one enum or o
      `wrap-reverse` is the mirror of those lines.
    - **Main-axis expansion (grow):** keep one line and let the area grow along the main axis.
      It may be clipped or exposed through a scroll viewport.
-   - **Axis-switch expansion (rotate):** when the available horizontal room is insufficient, switch
+   - **Axis-switch expansion (stack):** when the available horizontal room is insufficient, switch
      the main and cross roles (row becomes column, or the reverse).
    - Other escapes exist in general UI (shrink/scale, collapse into an overflow menu), but they are
      not part of fluxen's current model.
@@ -67,12 +67,12 @@ it is the general simple container and does not acquire large-data or overflow m
 existing `open` / anchor / viewport paths already add wrappers for visibility and top-layer
 behaviour; those wrappers are not a layout-query layer.
 
-A true container-query rotate cannot style the container itself: it needs a measured container
+A true container-query stack cannot style the container itself: it needs a measured container
 ancestor and a layout element underneath. A plain single-layer frame has nowhere to put both
 without adding a wrapper to every frame. Therefore:
 
-- do not add a universal wrapper to plain frames just to make rotate a generic trait;
-- rotate may be used where an existing outer layout box can be the container (for example an input
+- do not add a universal wrapper to plain frames just to make stack a generic trait;
+- stack may be used where an existing outer layout box can be the container (for example an input
   field's box around its template), or where a frame is deliberately composed inside another
   container;
 - without such a wrapper, a single-layer frame can offer wrap/basis or grid auto-fit behaviour, but
@@ -112,7 +112,7 @@ Refactor direction (concrete wire fields and their names are deliberately left t
 - Keep **advance** separate from capacity and state its unit and movement; do not encode page size
   as advance.
 - Give **geometry overflow** its own axis, separate from `dir` and from `wrap`. It must at least
-  name cross-axis wrap, main-axis grow, and axis-switch rotate, with clipping/scroll viewport as a
+  name cross-axis wrap, main-axis grow, and axis-switch stack, with clipping/scroll viewport as a
   paired policy rather than a growth direction. `wrap` should stop doubling as a `d2` header-side
   switch; that side mirror belongs with presentation/placement or another explicit field.
 - Fold `min_column` into the cross-axis arrangement vocabulary (or another named overflow option)
@@ -126,13 +126,13 @@ Refactor direction (concrete wire fields and their names are deliberately left t
 
 ### Rejected alternatives
 
-- **Add a `rotate` value to the current `wrap` or `TilesAttr` immediately.** It mixes geometry with
+- **Add a `stack` value to the current `wrap` or `TilesAttr` immediately.** It mixes geometry with
   header placement and advance, and forces a wire decision before the axes are separated.
 - **Make `rot` the overflow mode for single-item carousel.** `rot` is presentation of `window = 1`;
   capacity and advance are the actual model facts.
 - **Put generic frame rotation into `tiles`.** The input template is a layout tree, not a keyed
   list; tiles is for large-data/complex layouts, not every responsive row.
-- **Add a wrapper to every plain frame to enable container-query rotate.** Frame stays a simple
+- **Add a wrapper to every plain frame to enable container-query stack.** Frame stays a simple
   single-layer container; a wrapper is only justified when an existing outer layout box is already
   present.
 - **Classify by implementation technique.** CSS flex-wrap, container queries and JS are ways to

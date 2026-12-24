@@ -16,7 +16,7 @@
 
 4. **外部控制仍是已有的入口槽；不新增对外状态输出。** `step: {slot}` 继续按 `scope: both` 读（本地赋值优先），接受 key 字符串或 `{dest, id, data: "key"}` 信封，所以页面确实想从外部 picker/按钮驱动窗口时可以继续用。`tiles` 不新增状态输出字段（`key`/`index`/`total`）：目前没有消费方，而决定负载、写入时机和与同一个 `step` 槽的回写保护要跟真实用例一起定。外部发布以后仍可作为可选的 local/remote 写入实现，不改变这个指示器。
 
-5. **协议与下游。** `TilesAttr` 增加可选 `indicator`；`content::PROTOCOL_VERSION` 15 → 16；DevTools 解码 wasm、schema 与 SDK 拷贝同轮重建。现有 `15.tabs.yaml` 的窗口 pager 现在默认显示底部细长条（注释同步）。
+5. **协议与下游。** `TilesAttr` 增加可选 `indicator`；`content::PROTOCOL_VERSION` 15 → 16，随后因 `rotate` → `stack` 改名（ADR 0099）从 16 → 17；DevTools 解码 wasm、schema 与 SDK 拷贝同轮重建。发布版本携带协议 17。现有 `15.tabs.yaml` 的窗口 pager 现在默认显示底部细长条（注释同步）。
 
 ### 否决的方案
 

@@ -700,6 +700,64 @@
         }
     }
 
+    /* Input-template stack trait (ADR 0101): the input field's box is the size container; a
+       template root marked `.stack` lays its content and its `.stack-actions` group in one row
+       while the box is at least the breakpoint, and stacks them (content above, actions below)
+       below it. The trait owns both contracts: the action group is one direct child marked
+       `.stack-actions` (kept in a non-wrapping row), and the breakpoint is a container query on
+       the field box (`24rem`, the same number as `tiles` stack). A plain single-layer frame has
+       no outer box to query, so this trait is scoped to the `.input-box` container rather than
+       pretending a bare frame can query itself. */
+    :where(.input-box):has(> .stack) {
+        container-type: inline-size;
+        container-name: input-box;
+    }
+
+    :where(.input-box) > .stack {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: flex-end;
+        min-width: 0;
+    }
+
+    :where(.input-box) > .stack > :not(.stack-actions) {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    :where(.input-box) > .stack > .stack-actions {
+        display: flex;
+        flex: 0 0 auto;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: flex-end;
+        justify-content: flex-end;
+        min-width: 0;
+
+        & > * {
+            flex: 0 0 auto;
+        }
+    }
+
+    @container input-box (max-width: 24rem) {
+        :where(.input-box) > .stack {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        :where(.input-box) > .stack > .input-inner {
+            flex: 0 0 auto;
+            width: 100%;
+            min-width: 0;
+        }
+
+        :where(.input-box) > .stack > .stack-actions {
+            align-self: flex-end;
+        }
+    }
+
     /* A labelled switch (ADR 0050 §three): the two words flank the control, off first — the order
        the `labels` array itself carries. The word that is not current is dimmed by an inline style
        (it tracks the value), so nothing here decides which one is lit. */
@@ -844,12 +902,12 @@
         );
     }
 
-    /* Axis-switch expansion (ADR 0098, ADR 0099): a 1D row/row-reverse whose inline room is below
+    /* Axis-switch expansion / stack (ADR 0098, ADR 0099): a 1D row/row-reverse whose inline room is below
        the breakpoint stacks its direct items one per line. The container cannot query itself with
        `@container`, so the root is the size container and the children respond; `flex-wrap` is the
        mechanism that lets the full-basis children land on separate lines. Pages may override the
        breakpoint in their own stylesheet. */
-    .tiles.d1.rotate {
+    .tiles.d1.stack {
         container-type: inline-size;
         flex-wrap: wrap;
         min-width: 0;
@@ -857,7 +915,7 @@
     }
 
     @container (max-width: 24rem) {
-        .tiles.d1.rotate > * {
+        .tiles.d1.stack > * {
             flex-basis: 100%;
             min-width: 0;
         }

@@ -323,7 +323,7 @@
 
 ## 待办 — 模板响应式 trait 与按 URL 加载预定义模板 — 2026-12-24
 
-- [ ] 输入框模板的横向/纵向自适应做成 fluxen 的 trait：横向空间够时字段与操作按钮同一行，不够时模板内容在上、按钮组在下。规则放进 fluxen（trait，很多模板都能用），不要每个应用各写一份。操作节点成组与 inline-size 断点契约由 trait 承担。分类见 ADR 0098；普通单层 frame 没有额外 wrapper 时做不了真正的容器查询换轴，所以优先用已有的外层布局盒（如输入框的字段盒），否则保持 wrap 行为。
+- [x] 输入框模板的横向/纵向自适应做成 fluxen 的 trait：横向空间够时字段与操作按钮同一行，不够时模板内容在上、按钮组在下。规则放进 fluxen（trait，很多模板都能用），不要每个应用各写一份。操作节点成组与 inline-size 断点契约由 trait 承担。分类见 ADR 0098；普通单层 frame 没有额外 wrapper 时做不了真正的容器查询换轴，所以优先用已有的外层布局盒（如输入框的字段盒），否则保持 wrap 行为。**落地为 ADR 0101：** 输入模板根写 `stack`，操作组写 `stack-actions`；`.input-box:has(> .stack)` 是名为 `input-box` 的 inline-size 容器；`@container input-box (max-width: 24rem)` 让内容堆在操作组上方；规则在 `component.css`，无线上变更。示例 30 和 reSKILL 的 composer 已使用；Chromium 探针在 520px/220px 验证了横排/纵排与操作组右对齐。
 - [ ] 按 URL 加载预定义模板：页面可以从 URL 加载模板定义，并在首帧前注册。`mount` 接收 `templates` 选项（一个 URL 或列表），在消费页面帧之前注册进 `Ctx`；CSS 仍留在样式表。
 
 ## 溢出轴与 tiles 模型 — 2026-12-24
@@ -337,13 +337,13 @@
 
 计划：ADR 0099（中英双语）。**已实现。**
 
-- [x] `crates/accrete`：`Wrap`/`TilesAttr.wrap` 改为 `Overflow {wrap, wrap-reverse, grow, rotate}` 与 `TilesAttr.overflow`（缺席 = `grow`）；新增 `Header.side: start|end`（`HeaderSide`）与 `TilesAttr.follow: Option<bool>`；注释同步。
-- [x] `crates/ui_core/src/components/tiles.rs`：d1/d2 默认值与 overflow 归一；class 词 `rotate`、`head-end`、`wall`；显式 `follow`（默认 true，仅无 `window` 时生效）；`grow`/`rotate` 不发 wrap trait；d2 默认不再发旧 `wrap` trait。
-- [x] `assets/component.css`：d2 表头侧规则从 `wrap-reverse` 改到 `head-end`；`.tiles.d1.rotate` 加 `container-type: inline-size` + `@container (max-width: 24rem)` 全宽换行堆叠。
-- [x] `crates/stage/src/proto.rs`：`tiles_conflict` 分派表：退役 `attrs.wrap`；d2 只许 `grow`；`rotate` 需 row/row-reverse；`min_column` 需 `overflow: wrap` + d1 + row/缺席 `dir`；`rules` 需 fields；`follow` 与 `window` 同现拒绝；原有 header/window/step 检查保留。单测覆盖该表。
+- [x] `crates/accrete`：`Wrap`/`TilesAttr.wrap` 改为 `Overflow {wrap, wrap-reverse, grow, stack}` 与 `TilesAttr.overflow`（缺席 = `grow`）；新增 `Header.side: start|end`（`HeaderSide`）与 `TilesAttr.follow: Option<bool>`；注释同步。
+- [x] `crates/ui_core/src/components/tiles.rs`：d1/d2 默认值与 overflow 归一；class 词 `stack`、`head-end`、`wall`；显式 `follow`（默认 true，仅无 `window` 时生效）；`grow`/`stack` 不发 wrap trait；d2 默认不再发旧 `wrap` trait。
+- [x] `assets/component.css`：d2 表头侧规则从 `wrap-reverse` 改到 `head-end`；`.tiles.d1.stack` 加 `container-type: inline-size` + `@container (max-width: 24rem)` 全宽换行堆叠。
+- [x] `crates/stage/src/proto.rs`：`tiles_conflict` 分派表：退役 `attrs.wrap`；d2 只许 `grow`；`stack` 需 row/row-reverse；`min_column` 需 `overflow: wrap` + d1 + row/缺席 `dir`；`rules` 需 fields；`follow` 与 `window` 同现拒绝；原有 header/window/step 检查保留。单测覆盖该表。
 - [x] `crates/content` 协议 14 → 15；重建 `extensions/devtools/acc_decoder.wasm`，`decoder.test.mjs` 通过。
 - [x] 示例与文档迁移：`22.directions.yaml`（`overflow: grow` / `overflow: wrap-reverse`）、`32.tiles-wall.yaml`（`overflow: wrap` + `min_column`）、`docs/data-areas{,.zh-CN}.md`、`llms.txt` / `llms.zh-CN.md`、`docs/interaction-patterns{,.zh-CN}.md`、ADR 0098 状态 accepted + ADR 0099 中英。
-- [x] `cargo test --workspace` 全绿（所有 test result 块通过，无失败）。浏览器探针：600px 宽 rotate tiles 三项同一行（y 相同），200px 堆叠（y 不同）；`header.side: end` 表头 `order: 1` 位于各行下方；300px 聊天 tiles 类名不含 `wrap`（`tiles d1 _ flex col __`）。
+- [x] `cargo test --workspace` 全绿（所有 test result 块通过，无失败）。浏览器探针：600px 宽 stack tiles 三项同一行（y 相同），200px 堆叠（y 不同）；`header.side: end` 表头 `order: 1` 位于各行下方；300px 聊天 tiles 类名不含 `wrap`（`tiles d1 _ flex col __`）。
 
 ## tiles 窗口指示器 — 2026-12-24
 

@@ -56,7 +56,7 @@ but the hit-testing and round-trip complexity are not worth the narrow use case.
    an optional local/remote write from a scroll/window listener, without changing this indicator.
 
 5. **Protocol and downstream.** `TilesAttr` gains optional `indicator`; `content::PROTOCOL_VERSION`
-   goes 15 → 16; DevTools decoder wasm, schema and SDK copies rebuild in the same round. The
+   goes 15 → 16, then 16 → 17 for the `rotate` → `stack` rename (ADR 0099); DevTools decoder wasm, schema and SDK copies rebuild in the same round. The published release carries protocol 17. The
    existing `15.tabs.yaml` windowed pager now shows the bottom bars by default (comment updated).
 
 ### Rejected alternatives

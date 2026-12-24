@@ -1,6 +1,6 @@
 # 0099 — tiles 线上轴：overflow、header side、follow
 
-状态：**Accepted**（2026-12-24）。把 ADR 0098 的模型落成具体字段。由 ADR 0100 修订（内置窗口指示器；协议 16）。
+状态：**Accepted**（2026-12-24）。把 ADR 0098 的模型落成具体字段。由 ADR 0100 修订（内置窗口指示器）。协议 17：本 ADR 最初以协议 15 落地，换轴值叫 `rotate`；发版前改名为 `stack`（协议 16 是指示器那一轮，17 是改名），不留 `rotate` 别名。
 
 ## 背景
 
@@ -10,12 +10,12 @@ ADR 0098 把溢出拆成正交轴，具体线上名字留给后续 ADR。旧的 
 
 1. **用 `overflow` 取代 `wrap`。** `TilesAttr.overflow` 是闭枚举：
 
-       wrap | wrap-reverse | grow | rotate
+       wrap | wrap-reverse | grow | stack
 
    - `wrap`——交叉轴扩展（增加行）；`wrap-reverse` 反转这些行。
    - `grow`——主轴扩展：不换行，布局保持一条线并沿主轴继续变大；更大的范围怎么露出来由宿主/父容器的滚动或裁剪 trait 决定。
-   - `rotate`——换轴扩展。当前用于 `dir` 为 `row` 或 `row-reverse` 的一维列表：tile 的 inline 尺寸低于 CSS 断点时（本轮默认 `24rem`，写在 `component.css`），直接子项各占一整行，沿另一根轴堆叠。`dir` 为 `col*` 的 `rotate` 在加载时被拒。
-   - 缺席时默认值是 `grow`（两种形状都是）：列表不特别声明时沿主轴增长。一维列表需要增加交叉轴行时显式写 `wrap`。二维网格只接受 `overflow: grow`（或缺席）；`wrap`、`wrap-reverse`、`rotate` 在加载时被拒，因为 entry 已经横跨整条轨道。旧的 `attrs.wrap` 键退役，加载时拒绝并在错误里写出替代拼法。
+   - `stack`——换轴扩展。当前用于 `dir` 为 `row` 或 `row-reverse` 的一维列表：tile 的 inline 尺寸低于 CSS 断点时（本轮默认 `24rem`，写在 `component.css`），直接子项各占一整行，沿另一根轴堆叠。`dir` 为 `col*` 的 `stack` 在加载时被拒。
+   - 缺席时默认值是 `grow`（两种形状都是）：列表不特别声明时沿主轴增长。一维列表需要增加交叉轴行时显式写 `wrap`。二维网格只接受 `overflow: grow`（或缺席）；`wrap`、`wrap-reverse`、`stack` 在加载时被拒，因为 entry 已经横跨整条轨道。旧的 `attrs.wrap` 键退役，加载时拒绝并在错误里写出替代拼法。
 
 2. **`min_column` 是交叉轴 wrap 的参数，不是溢出模式。** 它仍是 `TilesAttr.min_column`（一个 CSS 长度），但只对一维列表有效，且要求 `overflow` 为 `wrap`、`dir` 缺席或为 `row`。它把这个 wrap 变成等宽列卡片墙（`repeat(auto-fill, minmax(min(value, 100%), 1fr))`）；渲染器发自己的词 `wall` 和共享 trait `grid`，不再发 `flex`/`wrap`。与 `fields`、非 `row` 的 `dir`、或除 `wrap` 外的 `overflow` 同现会被拒。
 
@@ -37,8 +37,8 @@ ADR 0098 把溢出拆成正交轴，具体线上名字留给后续 ADR。旧的 
    | 字段 / 条件 | 允许 | 加载时拒绝 |
    | --- | --- | --- |
    | `fields` + 数据形状 | 二维网格（`entry` 行、字段轨道） | `fields: []` 视为缺席 |
-   | d1 的 `overflow` | `wrap`、`wrap-reverse`、`grow`、`rotate`（缺席 = `grow`） | `rotate` 但 `dir` 不是 `row` / `row-reverse` |
-   | d2 的 `overflow` | 缺席或 `grow` | `wrap`、`wrap-reverse`、`rotate` |
+   | d1 的 `overflow` | `wrap`、`wrap-reverse`、`grow`、`stack`（缺席 = `grow`） | `stack` 但 `dir` 不是 `row` / `row-reverse` |
+   | d2 的 `overflow` | 缺席或 `grow` | `wrap`、`wrap-reverse`、`stack` |
    | `min_column` | d1 + `overflow: wrap` + `dir` 缺席/`row` | `fields`、非 `row` 的 `dir`、其他或缺席的 `overflow`、空串 |
    | `header` / `rules` | d2 且有非空 `fields` | d1（无字段）、有 header 无 fields、有 rules 无 fields |
    | `header.side` | `start` / `end` 且有 header | 其他值（解码拒绝）、无 header 却写 side |
@@ -61,5 +61,5 @@ ADR 0098 把溢出拆成正交轴，具体线上名字留给后续 ADR。旧的 
 
 - `attrs.wrap` 不再解码；项目迁移 `wrap: wrap` → `overflow: wrap`（一维可省），`wrap: nowrap` → `overflow: grow`，`wrap: wrap-reverse` → `overflow: wrap-reverse`（二维被移到另一侧时用 `header.side: end`）。
 - 协议 15 改变 `TilesAttr` schema 与 accrete 线上形状；内置示例和下游 schema/SDK 拷贝一起迁移。
-- rotate 的 CSS 断点本轮固定为 `24rem`；页面可以在自己的样式表覆盖规则。若以后把阈值变成参数，仍以分类模型为准。
+- stack 的 CSS 断点本轮固定为 `24rem`；页面可以在自己的样式表覆盖规则。若以后把阈值变成参数，仍以分类模型为准。
 - 没有 window 的 `tiles` 现在可以通过 `follow: false` 关闭尾部跟随；现有帧默认继续跟随。

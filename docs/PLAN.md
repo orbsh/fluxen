@@ -323,27 +323,27 @@ Plan: ADR 0097 (en + zh). **accepted and implemented.**
 
 ## Open — responsive template trait and URL-loaded templates — 2026-12-24
 
-- [ ] Responsive input-template layout as a fluxen trait: when horizontal space is enough, keep the field and its actions in one row; when it is not, put the template content above and the action group below. Put this in fluxen as a trait (general for many templates), not in each application's stylesheet. Grouping action nodes and the inline-size breakpoint contract belong to the trait. Classification in ADR 0098; a plain single-layer frame cannot do a true container-query axis switch without an extra wrapper, so use an existing outer layout box (such as the input field's box) or keep the behaviour wrap-based.
+- [x] Responsive input-template layout as a fluxen trait: when horizontal space is enough, keep the field and its actions in one row; when it is not, put the template content above and the action group below. Put this in fluxen as a trait (general for many templates), not in each application's stylesheet. Grouping action nodes and the inline-size breakpoint contract belong to the trait. Classification in ADR 0098; a plain single-layer frame cannot do a true container-query axis switch without an extra wrapper, so use an existing outer layout box (such as the input field's box) or keep the behaviour wrap-based. **Landed as ADR 0101:** `stack` on the input template root + `stack-actions` on the nested action group; `.input-box:has(> .stack)` is the named `input-box` inline-size container; `@container input-box (max-width: 24rem)` stacks content above the action group; rules in `component.css`, no wire change. Example 30 and reSKILL's composer use it; Chromium probe at 520px/220px showed row/column and right-aligned actions.
 - [ ] URL-loaded predefined templates: let a page load template definitions from a URL and register them before the first frame. `mount` accepts a `templates` option (one URL or a list) and registers them into `Ctx` before consuming page frames; CSS stays in the stylesheets.
 
 ## Overflow axes and tiles model — 2026-12-24
 
 Plan: ADR 0098 (en + zh). **accepted — classification recorded; tiles wire refactor follows ADR 0099.**
 
-- [x] Recorded the overflow classification (geometry expansion: cross-axis wrap / main-axis grow / axis-switch rotate; viewport/sliding; capacity window; advance; automatic handling; state display) and the frame/tiles boundary.
+- [x] Recorded the overflow classification (geometry expansion: cross-axis wrap / main-axis grow / axis-switch stack; viewport/sliding; capacity window; advance; automatic handling; state display) and the frame/tiles boundary.
 - [x] Recorded the current `tiles` model and the refactor direction; concrete wire fields, names, migration and protocol bump are left to a follow-up ADR.
 
 ## Tiles wire axes: overflow / header side / follow — 2026-12-24
 
 Plan: ADR 0099 (en + zh). **implemented.**
 
-- [x] `crates/accrete`: replaced `Wrap`/`TilesAttr.wrap` with `Overflow {wrap, wrap-reverse, grow, rotate}` and `TilesAttr.overflow` (absent = `grow`); added `Header.side: start|end` (`HeaderSide`) and `TilesAttr.follow: Option<bool>`; docs updated.
-- [x] `crates/ui_core/src/components/tiles.rs`: d1/d2 defaults and overflow normalization; class tokens `rotate`, `head-end`, `wall`; explicit `follow` (default true; only without `window`); no wrap trait for `grow`/`rotate`; d2 default drops the old `wrap` trait.
-- [x] `assets/component.css`: d2 header-side rules moved from `wrap-reverse` to `head-end`; `.tiles.d1.rotate` adds `container-type: inline-size` + `@container (max-width: 24rem)` full-basis stacking.
-- [x] `crates/stage/src/proto.rs`: `tiles_conflict` dispatch table: retired `attrs.wrap`; d2 only `grow`; `rotate` needs row/row-reverse; `min_column` needs `overflow: wrap` + d1 + row/absent `dir`; `rules` requires fields; `follow` with `window` refused; existing header/window/step checks kept. Unit tests cover the table.
+- [x] `crates/accrete`: replaced `Wrap`/`TilesAttr.wrap` with `Overflow {wrap, wrap-reverse, grow, stack}` and `TilesAttr.overflow` (absent = `grow`); added `Header.side: start|end` (`HeaderSide`) and `TilesAttr.follow: Option<bool>`; docs updated.
+- [x] `crates/ui_core/src/components/tiles.rs`: d1/d2 defaults and overflow normalization; class tokens `stack`, `head-end`, `wall`; explicit `follow` (default true; only without `window`); no wrap trait for `grow`/`stack`; d2 default drops the old `wrap` trait.
+- [x] `assets/component.css`: d2 header-side rules moved from `wrap-reverse` to `head-end`; `.tiles.d1.stack` adds `container-type: inline-size` + `@container (max-width: 24rem)` full-basis stacking.
+- [x] `crates/stage/src/proto.rs`: `tiles_conflict` dispatch table: retired `attrs.wrap`; d2 only `grow`; `stack` needs row/row-reverse; `min_column` needs `overflow: wrap` + d1 + row/absent `dir`; `rules` requires fields; `follow` with `window` refused; existing header/window/step checks kept. Unit tests cover the table.
 - [x] `crates/content` protocol 14 → 15; `extensions/devtools/acc_decoder.wasm` rebuilt and `decoder.test.mjs` passed.
 - [x] Examples and docs migrated: `22.directions.yaml` (`overflow: grow` / `overflow: wrap-reverse`), `32.tiles-wall.yaml` (`overflow: wrap` + `min_column`), `docs/data-areas{,.zh-CN}.md`, `llms.txt` / `llms.zh-CN.md`, `docs/interaction-patterns{,.zh-CN}.md`, ADR 0098 status accepted + 0099 both languages.
-- [x] `cargo test --workspace` green (all test result blocks ok; no failures). Browser probe on stage: 600px rotate tiles put 3 items on one row (same y), 200px stacked them (different y); `header.side: end` header `order: 1` below the rows; 300px chat tiles class has no `wrap` (`tiles d1 _ flex col __`).
+- [x] `cargo test --workspace` green (all test result blocks ok; no failures). Browser probe on stage: 600px stack tiles put 3 items on one row (same y), 200px stacked them (different y); `header.side: end` header `order: 1` below the rows; 300px chat tiles class has no `wrap` (`tiles d1 _ flex col __`).
 
 ## Tiles window indicator — 2026-12-24
 
