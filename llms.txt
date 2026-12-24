@@ -267,7 +267,7 @@ utilities).
   `scrolly`, `scrollx`, `nogrow`, `shrink`, `span-all`, `hide`, `absolute`
 - Alignment: `ac-*` / `ai-*` / `as-*` / `jc-*` / `ji-*` / `js-*` with
   `start|end|center|between|around|evenly|stretch|baseline` (e.g. `ac-stretch`, `jc-between`, `as-end`)
-- Spacing: `gap`, `gap-sm|md|lg|xl|xxl`, `pad-x-sm|md|lg`, `pad-y-sm|md|lg`
+- Spacing: `gap-sm|md|lg|xl|xxl` on flex or grid containers (`gap` is the legacy flex-only 1em default); `pad-x-sm|md|lg`, `pad-y-sm|md|lg`
 - Type: `text`, `text-sm|md|lg|xl|xxl`, `bold`, `muted`, `heading-1|2|3`, `danger`
 - Tone (colour role): `accent`, `primary`, `secondary`, `warn`, `error`, `is-disabled`, `tone-clear`,
   `inverse`; pair with `text` / `is-border` / `fill` / `is-shadow` / `is-highlight`

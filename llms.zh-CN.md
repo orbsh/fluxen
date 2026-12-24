@@ -240,7 +240,7 @@ class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin�
 
 - 结构：`flex`、`grid`、`col`、`row`、`rev`、`wrap`、`wrap-reverse`、`inline`、`box`、`maximize`、`scrolly`、`scrollx`、`nogrow`、`shrink`、`span-all`、`hide`、`absolute`
 - 对齐：`ac-*` / `ai-*` / `as-*` / `jc-*` / `ji-*` / `js-*` 加 `start|end|center|between|around|evenly|stretch|baseline`（例如 `ac-stretch`、`jc-between`、`as-end`）
-- 间距：`gap`、`gap-sm|md|lg|xl|xxl`、`pad-x-sm|md|lg`、`pad-y-sm|md|lg`
+- 间距：flex/grid 容器用 `gap-sm|md|lg|xl|xxl`（`gap` 是旧的 flex 专用 1em 默认值）；`pad-x-sm|md|lg`、`pad-y-sm|md|lg`
 - 文字：`text`、`text-sm|md|lg|xl|xxl`、`bold`、`muted`、`heading-1|2|3`、`danger`
 - 色调（颜色角色）：`accent`、`primary`、`secondary`、`warn`、`error`、`is-disabled`、`tone-clear`、`inverse`；搭配 `text` / `is-border` / `fill` / `is-shadow` / `is-highlight`
 - 表面与效果：`is-card`、`is-border`（+ `round`）、`is-borderless`、`is-shadow`、`is-glass`、`is-highlight`、`is-pointer`、`is-ease`、`is-hover-wash`、`is-hover-line`、`is-hover-fade`、`is-hover-lift`、`is-press`、`is-pulse`、`is-shimmer`、`is-filter-gray`、`is-fade-in-and-out`
