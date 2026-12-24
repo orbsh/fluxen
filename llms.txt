@@ -255,7 +255,10 @@ label nodes. A path href is followed by the host runtime as a page turn.
 present for the image to draw).
 
 **`text`** — `source` gives the text (non-string values stringify); it renders GitHub-flavoured
-markdown by default (`attrs.format: plain` is required for plain text). `attrs.tail: block` (also
+markdown by default (`attrs.format: plain` is required for plain text). Markdown is streamed
+incrementally through `brookmd-core`: prefix growth feeds only the appended chunk, top-level blocks
+are keyed `.text-block` elements, committed blocks keep their DOM/HTML, and only the active tail
+block updates (ADR 0103); a non-prefix replacement resets the parser. `attrs.tail: block` (also
 `gear` / `runner`) draws a streaming indicator after the last character while the text grows; each
 new delta restarts the normal blink cycle, and 1 s of quiet fades it out.
 

@@ -32,5 +32,6 @@ pub mod color;
 pub use color::color_;
 pub mod datetime;
 pub use datetime::datetime_;
+pub mod markdown;
 pub mod text;
 pub use text::text_;

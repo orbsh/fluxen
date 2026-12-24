@@ -1,16 +1,116 @@
 use crate::Ctx;
 use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::use_source;
+use crate::widgets::markdown::{MarkdownDelta, MarkdownDoc};
 use accrete::{Text, TextAttr};
 use leptos::html::*;
 use leptos::prelude::*;
-use markdown::{Options, to_html_with_options};
+use leptos::tachys::reactive_graph::OwnedView;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Idle time after the last text growth before the streaming tail fades out.
 const TAIL_IDLE_MS: u64 = 1000;
+
+/// One text node's markdown stream, rendered as keyed top-level blocks. Committed blocks keep
+/// their DOM nodes and HTML; only the active tail block changes as tokens arrive (ADR 0103).
+struct MarkdownView {
+    runtime: Rc<RefCell<MarkdownDoc>>,
+    keys: RwSignal<Vec<u64>>,
+    signals: Arc<Mutex<HashMap<u64, RwSignal<Arc<str>>>>>,
+    owner: Owner,
+}
+
+impl MarkdownView {
+    fn new() -> Self {
+        let owner = match Owner::current() {
+            Some(owner) => owner,
+            None => Owner::new(),
+        };
+        let keys = RwSignal::new(Vec::new());
+        let runtime = Rc::new(RefCell::new(MarkdownDoc::new()));
+        let signals = Arc::new(Mutex::new(HashMap::new()));
+        Self {
+            runtime,
+            keys,
+            signals,
+            owner,
+        }
+    }
+
+    fn apply(&self, delta: MarkdownDelta) {
+        let live: HashSet<u64> = delta.keys.iter().copied().collect();
+        let mut signals = self
+            .signals
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        signals.retain(|id, _| live.contains(id));
+        for (id, html) in delta.updates {
+            if let Some(signal) = signals.get(&id).copied() {
+                signal.set(html);
+            } else {
+                let owner = self.owner.clone();
+                let signal = owner.with(|| RwSignal::new(html));
+                signals.insert(id, signal);
+            }
+        }
+        drop(signals);
+        let unchanged = self.keys.with_untracked(|current| *current == delta.keys);
+        if !unchanged {
+            self.keys.set(delta.keys);
+        }
+    }
+
+    fn sync(&self, text: &str) {
+        let delta = self.runtime.borrow_mut().sync(text);
+        self.apply(delta);
+    }
+
+    fn body(&self) -> AnyView {
+        let keys = self.keys;
+        let signals = Arc::clone(&self.signals);
+        let owner = self.owner.clone();
+        (move || -> AnyView {
+            let ks = keys.get();
+            let signals = Arc::clone(&signals);
+            let owner = owner.clone();
+            leptos::tachys::view::keyed::keyed(
+                ks,
+                |id: &u64| *id,
+                move |_index: usize, id: u64| {
+                    let item_owner = owner.with(Owner::new);
+                    let signal = signals
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .get(&id)
+                        .copied();
+                    let view = item_owner.with(|| {
+                        (move || -> AnyView {
+                            let html = signal
+                                .map(|signal| signal.get())
+                                .unwrap_or_else(|| Arc::from(""));
+                            div()
+                                .class("text-block")
+                                .inner_html(html.to_string())
+                                .into_any()
+                        })
+                        .into_any()
+                    });
+                    (
+                        move |_index: usize| {},
+                        OwnedView::new_with_owner(view, item_owner),
+                    )
+                },
+            )
+            .into_any()
+        })
+        .into_any()
+    }
+}
 
 /// Text: takes `source` (slot value or literal); renders GitHub-flavoured markdown by default,
 /// and plain text only when `attrs.format` is `plain`. `TextAttr.tail` adds a streaming indicator
@@ -120,21 +220,30 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
     }
 
     let own_base = own_base.join(" ");
-    (move || -> AnyView {
-        let text_content = value.get();
+    let class = move || {
         // The streaming state is the component's own word and lives left of `_` (ADR 0093).
         let mut own = own_base.clone();
         if live.get() {
-            own.push_str(if beat.get() { " live beat-b" } else { " live beat-a" });
+            own.push_str(if beat.get() {
+                " live beat-b"
+            } else {
+                " live beat-a"
+            });
         }
-        let class = component_class("text", &own, &traits_str, &external);
-        if markdown
-            && let Ok(md_html) = to_html_with_options(&text_content, &Options::gfm())
-        {
-            div().class(class).inner_html(md_html).into_any()
-        } else {
-            div().class(class).child(text_content).into_any()
-        }
-    })
-    .into_any()
+        component_class("text", &own, &traits_str, &external)
+    };
+
+    if markdown {
+        let blocks = MarkdownView::new();
+        blocks.sync(&value.get_untracked());
+        let reactive_blocks = Rc::new(blocks);
+        let effect_blocks = Rc::clone(&reactive_blocks);
+        Effect::new(move |_| {
+            effect_blocks.sync(&value.get());
+        });
+        let body = reactive_blocks.body();
+        div().class(class).child(body).into_any()
+    } else {
+        div().class(class).child(move || value.get()).into_any()
+    }
 }
