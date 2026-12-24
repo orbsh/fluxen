@@ -15,7 +15,9 @@ pub fn source(accrete: &impl AccreteOps) -> Option<&Source> {
 
 /// `source.default` — the literal, or the value to use while the slot is empty.
 pub fn use_default(accrete: &impl AccreteOps) -> Option<Value> {
-    source(accrete).and_then(|b| b.default.clone())
+    source(accrete)
+        .and_then(|b| b.default.as_ref())
+        .map(accrete::json::to_value)
 }
 
 /// The slot name of the primary read channel; None = a literal.
@@ -69,7 +71,7 @@ pub(crate) fn extract(v: Value, path: Option<&String>) -> Option<Value> {
 pub fn value_of(ctx: &Ctx, bind: Option<&Source>, tracked: bool) -> Option<Value> {
     let b = bind?;
     let Some(slot) = &b.slot else {
-        return b.default.clone();
+        return b.default.as_ref().map(accrete::json::to_value);
     };
     let read_data = |src: &str| -> Option<std::sync::Arc<Accrete>> {
         if tracked {
@@ -105,7 +107,8 @@ pub fn value_of(ctx: &Ctx, bind: Option<&Source>, tracked: bool) -> Option<Value
                 // the far side sends one node whose payload is the option object, and a page reads `/sketch`.
                 Err(e) => node
                     .get_source()
-                    .and_then(|s| s.default.clone())
+                    .and_then(|s| s.default.as_ref())
+                    .map(accrete::json::to_value)
                     .and_then(|d| extract(d, Some(&p.to_string())))
                     .or_else(|| {
                         // Both the wire shape and the payload missed: the path is wrong for this node.
@@ -118,11 +121,12 @@ pub fn value_of(ctx: &Ctx, bind: Option<&Source>, tracked: bool) -> Option<Value
             // Same-slot pass-through: the row's own value, else our default.
             None => node
                 .get_source()
-                .and_then(|s| s.default.clone())
-                .or_else(|| b.default.clone()),
+                .and_then(|s| s.default.as_ref())
+                .map(accrete::json::to_value)
+                .or_else(|| b.default.as_ref().map(accrete::json::to_value)),
         };
     }
-    b.default.clone()
+    b.default.as_ref().map(accrete::json::to_value)
 }
 
 pub fn use_source(ctx: &Ctx, accrete: &impl AccreteOps) -> Option<Value> {

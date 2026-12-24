@@ -1042,7 +1042,7 @@ fn option_rows(ctx: &Ctx, accrete: &Picker) -> Arc<Vec<Arc<Accrete>>> {
                         Arc::new(Accrete::text(accrete::Text {
                             id: Some(word.clone()),
                             source: Some(accrete::Source {
-                                default: Some(Value::String(word.clone())),
+                                default: Some(accrete::Value::Str(word.clone())),
                                 ..Default::default()
                             }),
                             ..Default::default()

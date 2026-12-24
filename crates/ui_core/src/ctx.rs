@@ -280,7 +280,7 @@ impl Ctx {
         let outflow = content::Outflow {
             dest: name.to_owned(),
             id,
-            data: content,
+            data: accrete::json::from_value(&content),
         };
         match self.codec.encode(&outflow) {
             Ok(bytes) => self.transport.inner.emit(bytes).await,
@@ -342,7 +342,7 @@ impl Ctx {
                     let wrapped = to_value(&content::Outflow {
                         dest: dest.clone(),
                         id: id.clone(),
-                        data: payload.clone(),
+                        data: accrete::json::from_value(&payload),
                     })
                     .unwrap_or(Value::Null);
                     self.slot_for_value(&dest).set(Some(wrapped));
@@ -547,7 +547,11 @@ impl Ctx {
         let remote = self
             .slot_for_data(slot)
             .get()
-            .and_then(|node| node.get_source().and_then(|s| s.default.clone()));
+            .and_then(|node| {
+                node.get_source()
+                    .and_then(|s| s.default.as_ref())
+                    .map(accrete::json::to_value)
+            });
         let local = self.slot_for_value(slot).get();
         merge_members(remote.as_ref(), local.as_ref())
     }
@@ -702,11 +706,12 @@ fn dispatch_op(c: &Content<Accrete>, ctx: &Ctx, depth: usize) {
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .register(&x.name, &params, &x.data);
             } else {
+                let body = accrete::json::to_value(&x.data);
                 let result = ctx
                     .tmpl
                     .write()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .register(&x.name, &params, &x.data);
+                    .register(&x.name, &params, &body);
                 if let Err(e) = result {
                     tracing::warn!("{e}");
                 }
@@ -1079,9 +1084,10 @@ fn resume(typing: Option<Typing>) {
 
 /// Route a patch's op onto the target Accrete node (Value-domain addressing).
 fn apply_patch(target: &mut Accrete, p: &content::PatchOp) -> Result<(), String> {
+    let value = accrete::json::to_value(&p.value);
     match p.op {
-        PatchKind::Replace => target.replace_at(&p.path, p.value.clone()),
-        PatchKind::Append => target.append_at(&p.path, p.value.clone()),
+        PatchKind::Replace => target.replace_at(&p.path, value),
+        PatchKind::Append => target.append_at(&p.path, value),
     }
 }
 
@@ -1693,7 +1699,7 @@ mod slots_seam_tests {
                     id: None,
                     path: "/children/0/source/default".to_string(),
                     op: PatchKind::Replace,
-                    value: Value::from("b"),
+                    value: accrete::Value::Str("b".into()),
                 })],
                 &ctx,
             );
@@ -2037,7 +2043,7 @@ mod slots_seam_tests {
                     id: None,
                     path: "/source/default".to_string(),
                     op: PatchKind::Replace,
-                    value: serde_json::json!("yo"),
+                    value: accrete::json::from_value(&serde_json::json!("yo")),
                 })],
                 &ctx,
             );
@@ -2146,7 +2152,7 @@ mod slots_seam_tests {
                     id: None,
                     path: "/source/slot".into(),
                     op: PatchKind::Replace,
-                    value: serde_json::json!("m13b_p"),
+                    value: accrete::json::from_value(&serde_json::json!("m13b_p")),
                 })],
                 &ctx,
             );
@@ -2209,7 +2215,7 @@ mod slots_seam_tests {
                     id: None,
                     path: "/children".into(),
                     op: PatchKind::Append,
-                    value: serde_json::json!({"type": "stamp", "name": "m12_stamp", "data": {}}),
+                    value: accrete::json::from_value(&serde_json::json!({"type": "stamp", "name": "m12_stamp", "data": {}})),
                 })],
                 &ctx,
             );
@@ -2321,7 +2327,9 @@ mod slots_seam_tests {
             for (slot, want) in [("p0", "￥1.00"), ("p1", "￥2.00")] {
                 let node = ctx.slot_for_data(slot).get_untracked().unwrap();
                 assert_eq!(
-                    node.get_source().and_then(|s| s.default.clone()),
+                    node.get_source()
+                        .and_then(|s| s.default.as_ref())
+                        .map(accrete::json::to_value),
                     Some(json!(want)),
                     "the batch's {slot} landed"
                 );
@@ -2372,7 +2380,11 @@ mod slots_seam_tests {
             assert_eq!(
                 ctx.slot_for_data("s")
                     .get_untracked()
-                    .and_then(|node| node.get_source().and_then(|s| s.default.clone())),
+                    .and_then(|node| {
+                        node.get_source()
+                            .and_then(|s| s.default.as_ref())
+                            .map(accrete::json::to_value)
+                    }),
                 Some(json!("ok")),
                 "a whole-object hole expands and the malformed instance is dropped without taking the frame with it"
             );
@@ -2470,7 +2482,7 @@ mod uplink_bytes_tests {
             let out: Outflow = ActiveCodec::Json.decode(&frames[0]).expect("decode");
             assert_eq!(out.dest, "chan", "the uplink word is dest, not name");
             assert_eq!(out.id.as_deref(), Some("row"));
-            assert_eq!(out.data, serde_json::json!({ "t": 1 }));
+            assert_eq!(accrete::json::to_value(&out.data), serde_json::json!({ "t": 1 }));
         });
     }
 }

@@ -195,7 +195,7 @@ mod tests {
                 tail: None,
             }),
             source: Some(accrete::Source {
-                default: Some(serde_json::Value::String(s.into())),
+                default: Some(accrete::Value::Str(s.into())),
                 ..Default::default()
             }),
         })

@@ -12,9 +12,8 @@ use crate::{
 };
 use acc::{
     Decode, Encode, Error, Field, FieldDesc, Reader, Schema, Spec, TypeDesc, TypedRecords,
-    VariantDesc, Writer,
+    VariantDesc, Writer, Value,
 };
-use serde_json::{Map, Value};
 
 const KIND_CREATE: u8 = 0;
 const KIND_TMPL: u8 = 1;
@@ -130,8 +129,10 @@ impl Decode for StampOp {
 /// fallback.
 fn stamp_records(stamp: &StampOp) -> Result<TypedRecords, Error> {
     let schema = stamp_schema(stamp)?;
-    let rows = stamp.data.iter().cloned().map(Value::Object).collect();
-    Ok(TypedRecords { schema, rows })
+    Ok(TypedRecords {
+        schema,
+        rows: stamp.data.clone(),
+    })
 }
 
 fn stamp_schema(stamp: &StampOp) -> Result<Spec, Error> {
@@ -151,31 +152,50 @@ fn stamp_schema(stamp: &StampOp) -> Result<Spec, Error> {
     let Some(first) = stamp.data.first() else {
         return Ok(zero_field_schema());
     };
-    if first.is_empty() {
+    let Some(first_map) = first.as_map() else {
+        return Err(Error::Value(format!(
+            "stamp {:?}: data[0] is not a parameter map",
+            stamp.name
+        )));
+    };
+    if first_map.is_empty() {
         for (i, row) in stamp.data.iter().enumerate() {
-            if !row.is_empty() {
+            let empty = row.as_map().is_some_and(<[_]>::is_empty);
+            if !empty && row.as_map().is_some() {
                 return Err(Error::Value(format!(
                     "stamp {:?}: data[{i}] does not name the same fields as data[0] ([]) — a batch is one parameter struct",
+                    stamp.name
+                )));
+            }
+            if row.as_map().is_none() {
+                return Err(Error::Value(format!(
+                    "stamp {:?}: data[{i}] is not a parameter map",
                     stamp.name
                 )));
             }
         }
         return Ok(zero_field_schema());
     }
-    let keys: Vec<String> = first.keys().cloned().collect();
+    let keys: Vec<String> = first_map.iter().map(|(k, _)| k.clone()).collect();
     for (i, row) in stamp.data.iter().enumerate() {
-        if row.len() != keys.len() || keys.iter().any(|k| !row.contains_key(k)) {
+        let Some(map) = row.as_map() else {
+            return Err(Error::Value(format!(
+                "stamp {:?}: data[{i}] is not a parameter map",
+                stamp.name
+            )));
+        };
+        if map.len() != keys.len() || keys.iter().any(|k| !map.iter().any(|(mk, _)| mk == k)) {
             return Err(Error::Value(format!(
                 "stamp {:?}: data[{i}] does not name the same fields as data[0] ({keys:?}) — a batch is one parameter struct",
                 stamp.name
             )));
         }
     }
-    let fields = keys
+    let fields = first_map
         .iter()
-        .map(|key| Field {
+        .map(|(key, value)| Field {
             name: key.clone(),
-            ty: infer_type(&first[key]),
+            ty: infer_type(value),
             optional: false,
         })
         .collect();
@@ -186,11 +206,12 @@ fn infer_type(value: &Value) -> Spec {
     match value {
         Value::Null => Spec::Variant,
         Value::Bool(_) => Spec::Bool,
-        Value::Number(n) if n.is_i64() => Spec::I64,
-        Value::Number(n) if n.is_u64() => Spec::U64,
-        Value::Number(_) => Spec::F64,
-        Value::String(_) => Spec::Str,
-        Value::Array(_) | Value::Object(_) => Spec::Variant,
+        Value::Int(_) => Spec::I64,
+        Value::Uint(_) => Spec::U64,
+        Value::Float(_) => Spec::F64,
+        Value::Str(_) => Spec::Str,
+        Value::Bytes(_) => Spec::Bytes,
+        Value::List(_) | Value::Map(_) => Spec::Variant,
     }
 }
 
@@ -210,11 +231,11 @@ fn zero_field_schema() -> Spec {
 
 /// The typed struct array back to parameter maps, keyed in the schema's field order. The decode
 /// side trusts the schema's own field order; a value that is not an object is malformed.
-fn stamp_rows(name: &str, records: TypedRecords) -> Result<Vec<Map<String, Value>>, Error> {
+fn stamp_rows(name: &str, records: TypedRecords) -> Result<Vec<Value>, Error> {
     let mut out = Vec::with_capacity(records.rows.len());
     for (i, row) in records.rows.into_iter().enumerate() {
         match row {
-            Value::Object(map) => out.push(map),
+            Value::Map(_) => out.push(row),
             _ => {
                 return Err(Error::Value(format!(
                     "stamp {name:?}: data[{i}] is not a parameter map"

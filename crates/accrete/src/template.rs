@@ -220,13 +220,20 @@ impl Accrete {
     fn expand_into(&mut self, env: &Templates, warns: &mut Vec<String>) {
         if let Accrete::stamp(r) = self {
             match env.get(&r.name) {
-                Some(t) => match t.instance(&r.data) {
-                    Ok(x) => *self = x,
-                    Err(e) => {
-                        warns.push(format!("stamp {:?}: {e}", r.name));
+                Some(t) => {
+                    let data = crate::json::to_value(&r.data);
+                    let Some(params) = data.as_object() else {
+                        warns.push(format!("stamp {:?}: data is not a parameter map", r.name));
                         return;
+                    };
+                    match t.instance(params) {
+                        Ok(x) => *self = x,
+                        Err(e) => {
+                            warns.push(format!("stamp {:?}: {e}", r.name));
+                            return;
+                        }
                     }
-                },
+                }
                 None => {
                     warns.push(format!("stamp {:?} not registered", r.name));
                     return;

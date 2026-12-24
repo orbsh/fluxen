@@ -50,7 +50,7 @@ struct PatchOp {
     id: Option<String>,             // 列表行的锚点
     path: String,                   // JSON Pointer (RFC 6901)，相对锚点
     op: PatchKind,                  // Replace | Append
-    value: serde_json::Value,
+    value: acc::Value,
 }
 ```
 

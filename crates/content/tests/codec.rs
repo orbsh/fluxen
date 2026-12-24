@@ -123,7 +123,7 @@ fn action_wire_names_are_lowercase() {
                 id: None,
                 path: "/a/b".into(),
                 op: PatchKind::Replace,
-                value: json!(1),
+                value: content::Value::Int(1),
             }),
             "patch",
         ),
@@ -183,7 +183,7 @@ fn an_envelope_is_not_a_frame() {
     let bytes = serde_json::to_vec(&envelope).unwrap();
     assert!(
         codec(CodecType::Json)
-            .decode::<Frame<Value>>(&bytes)
+            .decode::<Frame<content::Value>>(&bytes)
             .is_err()
     );
 }

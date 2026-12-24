@@ -7,12 +7,12 @@ mod wire;
 
 /// Fluxen's own action-wire protocol version (ADR 0084). It moves when the fluxen action schema
 /// changes; `acc::VERSION` belongs to acc and does not move for fluxen changes.
-pub const PROTOCOL_VERSION: u8 = 13;
+pub const PROTOCOL_VERSION: u8 = 14;
 
 pub use wire::wire_vocab;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+pub use acc::Value;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct Outflow {
@@ -272,7 +272,7 @@ pub struct PatchOp {
 pub struct StampOp {
     pub name: String,
     #[serde(deserialize_with = "one_or_many", serialize_with = "many_as_one")]
-    pub data: Vec<Map<String, Value>>,
+    pub data: Vec<Value>,
     #[serde(default, skip_serializing, deserialize_with = "deserialize_schema")]
     pub schema: Option<acc::Spec>,
 }
@@ -303,7 +303,7 @@ pub struct InfluxTmpl {
     /// every one of these is used.
     #[serde(default)]
     pub params: Vec<String>,
-    pub data: serde_json::Value,
+    pub data: Value,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

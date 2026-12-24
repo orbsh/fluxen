@@ -51,7 +51,7 @@ struct PatchOp {
     id: Option<String>,             // anchor to a list row
     path: String,                   // JSON Pointer (RFC 6901), relative to the anchor
     op: PatchKind,                  // Replace | Append
-    value: serde_json::Value,
+    value: acc::Value,
 }
 ```
 

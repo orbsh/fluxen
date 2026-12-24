@@ -43,7 +43,10 @@ fn payload_is_a_data_envelope() {
         "value": { "series": [1, 2, 3] }
     }))
     .unwrap();
-    assert_eq!(node.payload_value(), Some(&json!({ "series": [1, 2, 3] })));
+    assert_eq!(
+        node.payload_value().map(accrete::json::to_value),
+        Some(json!({ "series": [1, 2, 3] }))
+    );
     assert_eq!(serde_json::to_value(&node).unwrap()["type"], "payload");
 }
 
@@ -57,8 +60,8 @@ fn payload_accepts_pointer_patches() {
     node.append_at("/value/data", json!({ "day": "09-02" }))
         .expect("append into payload value");
     assert_eq!(
-        node.payload_value(),
-        Some(&json!({ "data": [{ "day": "09-01" }, { "day": "09-02" }] }))
+        node.payload_value().map(accrete::json::to_value),
+        Some(json!({ "data": [{ "day": "09-01" }, { "day": "09-02" }] }))
     );
 }
 

@@ -84,11 +84,8 @@ pub unsafe extern "C" fn decode_value(ptr: u32, len: u32) -> u32 {
     }
     // SAFETY: same ABI as `decode`.
     let bytes = unsafe { std::slice::from_raw_parts(ptr as *const u8, len as usize) };
-    match acc::decode_value_bytes(bytes) {
-        Ok(v) => match serde_json::to_string(&v) {
-            Ok(json) => ok_reply(json),
-            Err(e) => err_reply(format!("value json: {e}")),
-        },
+    match acc::decode_value_json(bytes) {
+        Ok(json) => ok_reply(json),
         Err(e) => err_reply(format!("value: {e}")),
     }
 }

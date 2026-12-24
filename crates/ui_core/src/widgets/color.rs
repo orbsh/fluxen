@@ -267,7 +267,8 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
         None => accrete
             .source
             .as_ref()
-            .and_then(|s| s.default.clone())
+            .and_then(|s| s.default.as_ref())
+            .map(accrete::json::to_value)
             .unwrap_or(Value::Null),
     };
     let start = initial.as_str().and_then(terms_of);

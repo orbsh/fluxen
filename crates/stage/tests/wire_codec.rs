@@ -70,7 +70,7 @@ fn acc_is_smaller_than_json_on_the_main_example() {
 
 #[test]
 fn the_vocab_dump_walks_every_nested_type_from_the_roots() {
-    let accrete_vocab = accrete::wire_vocab();
+    let accrete_vocab = accrete::json::to_value(&accrete::wire_vocab());
     let names: Vec<&str> = accrete_vocab
         .as_array()
         .unwrap()
@@ -99,7 +99,7 @@ fn the_vocab_dump_walks_every_nested_type_from_the_roots() {
     ] {
         assert!(names.contains(&want), "vocab misses {want}: {names:?}");
     }
-    let content_vocab = content::wire_vocab();
+    let content_vocab = accrete::json::to_value(&content::wire_vocab());
     let cnames: Vec<&str> = content_vocab
         .as_array()
         .unwrap()
@@ -245,7 +245,7 @@ fn a_stamp_action_carries_its_parameters_one_or_many_and_roundtrips() {
         .encode(&[content::Content::<accrete::Accrete>::Stamp(
             content::StampOp {
                 name: "price".into(),
-                data: vec![serde_json::Map::new()],
+                data: vec![accrete::json::from_value(&serde_json::json!({}))],
                 schema: None,
             },
         )])
@@ -258,14 +258,8 @@ fn a_stamp_action_carries_its_parameters_one_or_many_and_roundtrips() {
             content::StampOp {
                 name: "p".into(),
                 data: vec![
-                    serde_json::json!({"slot": "a", "amount": "1"})
-                        .as_object()
-                        .unwrap()
-                        .clone(),
-                    serde_json::json!({"slot": "b", "amount": "2"})
-                        .as_object()
-                        .unwrap()
-                        .clone(),
+                    accrete::json::from_value(&serde_json::json!({"slot": "a", "amount": "1"})),
+                    accrete::json::from_value(&serde_json::json!({"slot": "b", "amount": "2"})),
                 ],
                 schema: None,
             },
@@ -284,14 +278,8 @@ fn a_stamp_action_carries_its_parameters_one_or_many_and_roundtrips() {
         content::StampOp {
             name: "price".into(),
             data: vec![
-                serde_json::json!({"slot": "a", "price": "1"})
-                    .as_object()
-                    .unwrap()
-                    .clone(),
-                serde_json::json!({"slot": "b"})
-                    .as_object()
-                    .unwrap()
-                    .clone(),
+                accrete::json::from_value(&serde_json::json!({"slot": "a", "price": "1"})),
+                accrete::json::from_value(&serde_json::json!({"slot": "b"})),
             ],
             schema: None,
         },

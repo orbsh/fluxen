@@ -162,7 +162,7 @@ fn switch_box(
 
 fn default_option_jskind(v: &Option<InputKind>) -> Value {
     v.as_ref()
-        .map(|x| x.default_value())
+        .map(|x| accrete::json::to_value(&x.default_value()))
         .unwrap_or_else(|| Value::String(String::new()))
 }
 
@@ -494,7 +494,8 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
         }
         None => accrete
             .get_source()
-            .and_then(|b| b.default.clone())
+            .and_then(|b| b.default.as_ref())
+            .map(accrete::json::to_value)
             .unwrap_or_else(|| default_option_jskind(&kind)),
     };
     let slot = RwSignal::new(initial);

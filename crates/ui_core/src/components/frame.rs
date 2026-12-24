@@ -339,6 +339,8 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
         use_grid = true;
         traits.push("grid".into());
         style = g
+            .as_map()
+            .unwrap_or(&[])
             .iter()
             .map(|(k, v)| format!("{}: {};", k, v.as_str().unwrap_or("")))
             .collect::<Vec<String>>()

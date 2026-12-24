@@ -31,7 +31,8 @@ fn the_example_definition_registers_and_instantiates() {
             panic!("01.segment.tmpl.yaml is one `tmpl` item")
         };
         let params: Vec<&str> = t.params.iter().map(String::as_str).collect();
-        env.register(&t.name, &params, &t.data)
+        let body = accrete::json::to_value(&t.data);
+        env.register(&t.name, &params, &body)
             .expect("the example definition is valid");
     }
     assert_eq!(env.len(), 1);

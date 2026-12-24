@@ -968,7 +968,8 @@ mod tests {
         assert_eq!(
             child_by_key(&dup, "n")
                 .and_then(|f| f.get_source())
-                .and_then(|b| b.default.clone()),
+                .and_then(|b| b.default.as_ref())
+                .map(accrete::json::to_value),
             Some(json!("first"))
         );
 

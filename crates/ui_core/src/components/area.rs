@@ -46,6 +46,8 @@ fn frame_classes(attrs: &FrameAttr, id: &str) -> (String, String, String) {
         grid = true;
         traits.push("grid".to_string());
         style = g
+            .as_map()
+            .unwrap_or(&[])
             .iter()
             .map(|(k, v)| format!("{}: {};", k, v.as_str().unwrap_or("")))
             .collect::<Vec<String>>()
@@ -87,7 +89,12 @@ fn bind_slot(bind: &Source) -> (Option<String>, Option<String>, Option<Value>, O
             bind.path.clone(),
         ),
         Some(slot) => (None, Some(slot.clone()), None, bind.path.clone()),
-        None => (None, None, bind.default.clone(), None),
+        None => (
+            None,
+            None,
+            bind.default.as_ref().map(accrete::json::to_value),
+            None,
+        ),
     }
 }
 
@@ -113,7 +120,8 @@ fn read_payload(
             Some(node) => {
                 let out = node
                     .get_source()
-                    .and_then(|v| v.default.clone())
+                    .and_then(|v| v.default.as_ref())
+                    .map(accrete::json::to_value)
                     .unwrap_or_else(|| serde_json::to_value(&node).unwrap_or(Value::Null));
                 extract(out.clone(), path.as_ref()).unwrap_or(out)
             }

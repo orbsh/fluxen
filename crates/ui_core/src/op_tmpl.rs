@@ -10,7 +10,7 @@
 use accrete::Accrete;
 use accrete::template;
 use content::Content;
-use serde_json::{Map, Value};
+use serde_json::Value;
 use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
@@ -35,13 +35,13 @@ impl OpTemplates {
     /// Registration stores the body as given: no hole/param pairing check and no parse probe
     /// (ADR 0083). The producer owns the body; a definition that does not parse, a missing hole
     /// or a wrong value fails when a stamp instance expands. `params` is kept for introspection.
-    pub fn register(&mut self, name: &str, params: &[&str], body: &Value) {
+    pub fn register(&mut self, name: &str, params: &[&str], body: &accrete::Value) {
         let declared: Vec<String> = params.iter().map(|p| (*p).to_string()).collect();
         self.defs.insert(
             name.to_string(),
             OpTemplate {
                 params: declared,
-                body: body.clone(),
+                body: accrete::json::to_value(body),
             },
         );
     }
@@ -53,14 +53,19 @@ impl OpTemplates {
     pub fn instance(
         &self,
         name: &str,
-        data: &Map<String, Value>,
+        data: &accrete::Value,
     ) -> Result<Content<Accrete>, String> {
         let def = self
             .defs
             .get(name)
             .ok_or_else(|| format!("op template {name:?} not registered"))?;
+        let data = accrete::json::to_value(data);
+        let Some(params) = data.as_object() else {
+            return Err(format!("op template {name:?}: data is not a parameter map"));
+        };
         let mut body = def.body.clone();
-        template::substitute(&mut body, data).map_err(|e| format!("op template {name:?}: {e}"))?;
+        template::substitute(&mut body, params)
+            .map_err(|e| format!("op template {name:?}: {e}"))?;
         serde_json::from_value::<Content<Accrete>>(body)
             .map_err(|e| format!("op template {name:?}: instance is not an action: {e}"))
     }

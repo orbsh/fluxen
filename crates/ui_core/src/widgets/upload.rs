@@ -324,7 +324,8 @@ pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
         Some(sig) => sig.get_untracked(),
         None => accrete
             .get_source()
-            .and_then(|b| b.default.clone())
+            .and_then(|b| b.default.as_ref())
+            .map(accrete::json::to_value)
             .unwrap_or_else(|| empty.clone()),
     };
     let slot = RwSignal::new(initial);

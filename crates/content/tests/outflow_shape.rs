@@ -11,12 +11,16 @@
 use content::Outflow;
 use serde_json::json;
 
+fn val(j: serde_json::Value) -> content::Value {
+    serde_json::from_value(j).unwrap()
+}
+
 #[test]
 fn id_is_omitted_when_absent() {
     let o = Outflow {
         dest: "channel::select".into(),
         id: None,
-        data: json!("2"),
+        data: val(json!("2")),
     };
     assert_eq!(
         serde_json::to_value(&o).unwrap(),
@@ -29,7 +33,7 @@ fn id_passes_through_when_present() {
     let o = Outflow {
         dest: "page".into(),
         id: Some("tab1".into()),
-        data: json!(7),
+        data: val(json!(7)),
     };
     assert_eq!(
         serde_json::to_value(&o).unwrap(),

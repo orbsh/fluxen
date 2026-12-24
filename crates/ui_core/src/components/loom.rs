@@ -22,7 +22,8 @@ fn field_default(node: &Accrete) -> Value {
         };
         return node
             .get_source()
-            .and_then(|b| b.default.clone())
+            .and_then(|b| b.default.as_ref())
+            .map(accrete::json::to_value)
             .unwrap_or(empty);
     }
     // A date-time picker's value is RFC 3339 text (a point) or a two-string array (a range); the
@@ -30,7 +31,10 @@ fn field_default(node: &Accrete) -> Value {
     if let Accrete::picker(p) = node
         && let Some(PickerKind::Stated(PickerStated::DateTime { range, .. })) = p.kind.as_ref()
     {
-        let default = node.get_source().and_then(|b| b.default.clone());
+        let default = node
+            .get_source()
+            .and_then(|b| b.default.as_ref())
+            .map(accrete::json::to_value);
         if *range {
             return match default {
                 Some(Value::Array(items))
@@ -60,7 +64,10 @@ fn field_default(node: &Accrete) -> Value {
         ),
         _ => (false, false),
     };
-    let default = node.get_source().and_then(|b| b.default.clone());
+    let default = node
+        .get_source()
+        .and_then(|b| b.default.as_ref())
+        .map(accrete::json::to_value);
     // serde_json has an infallible constructor for every JSON scalar, so the
     // default never needs a `to_value(..).unwrap()` round trip.
     if is_number {

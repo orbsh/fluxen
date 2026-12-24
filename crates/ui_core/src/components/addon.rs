@@ -1,7 +1,7 @@
 use crate::Ctx;
 use crate::class::component_class;
 use crate::hooks::extract;
-use accrete::{AccreteOps, Addon, AddonAttrs, Sink};
+use accrete::{AccreteOps, Addon, Sink};
 use leptos::html::*;
 use leptos::prelude::*;
 use send_wrapper::SendWrapper;
@@ -20,10 +20,13 @@ use wasm_bindgen::prelude::*;
 /// attributes are the dynamic `attrs` bag applied verbatim. The render loop and input events belong
 /// to the module itself; the host only provides the container, payload-change notification and size.
 pub fn addon_(accrete: Addon, ctx: &Ctx, id: String) -> AnyView {
-    let attrs = accrete.attrs.clone();
+    let attrs = accrete
+        .attrs
+        .as_ref()
+        .map(|a| accrete::json::to_value(&a.0));
     let style = attrs
         .as_ref()
-        .and_then(|a| a.0.get("style"))
+        .and_then(|a| a.get("style"))
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
@@ -43,7 +46,7 @@ pub fn addon_(accrete: Addon, ctx: &Ctx, id: String) -> AnyView {
         path,
         inline,
         updates,
-        accrete.options.clone(),
+        accrete.options.as_ref().map(accrete::json::to_value),
         sink,
         ctx,
     )
@@ -61,7 +64,11 @@ fn bind_value(
     match a.get_source() {
         Some(b) => match &b.slot {
             Some(slot) => (Some((b.scope, slot.clone())), b.path.clone(), None),
-            None => (None, None, b.default.clone()),
+            None => (
+                None,
+                None,
+                b.default.as_ref().map(accrete::json::to_value),
+            ),
         },
         None => (None, None, None),
     }
@@ -94,7 +101,7 @@ fn mount_module(
     url: &str,
     tag: &str,
     style: &str,
-    attrs: Option<AddonAttrs>,
+    attrs: Option<Value>,
     source: Option<(accrete::Scope, String)>,
     path: Option<String>,
     inline_default: Option<Value>,
@@ -128,8 +135,12 @@ fn mount_module(
                     match ctx.slot_for_data(src).get_untracked().map(|a| (*a).clone()) {
                         Some(node) => node
                             .payload_value()
-                            .cloned()
-                            .or_else(|| node.get_source().and_then(|b| b.default.clone()))
+                            .map(accrete::json::to_value)
+                            .or_else(|| {
+                                node.get_source()
+                                    .and_then(|b| b.default.as_ref())
+                                    .map(accrete::json::to_value)
+                            })
                             .unwrap_or_else(|| {
                                 serde_json::to_value(&node).unwrap_or(empty.clone())
                             }),
@@ -213,8 +224,10 @@ fn mount_module(
     nr.on_load(move |el| {
         // Dynamic DOM attributes are applied verbatim; `id` belongs to the host and `style` is
         // owned by the placement effect below.
-        if let Some(attrs) = &attrs_el {
-            for (key, value) in &attrs.0 {
+        if let Some(attrs) = &attrs_el
+            && let Some(map) = attrs.as_object()
+        {
+            for (key, value) in map {
                 if key == "id" || key == "style" || value.is_null() {
                     continue;
                 }
@@ -432,9 +445,11 @@ fn mount_module(
                                 for row in rows.iter().skip(cursor) {
                                     let delta = row
                                         .payload_value()
-                                        .cloned()
+                                        .map(accrete::json::to_value)
                                         .or_else(|| {
-                                            row.get_source().and_then(|b| b.default.clone())
+                                            row.get_source()
+                                                .and_then(|b| b.default.as_ref())
+                                                .map(accrete::json::to_value)
                                         })
                                         .unwrap_or(Value::Null);
                                     let d = to_js(&delta);

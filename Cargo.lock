@@ -4,17 +4,18 @@ version = 4
 
 [[package]]
 name = "acc"
-version = "0.10.9"
-source = "git+https://github.com/orbsh/acc?branch=main#5600179efb500eb43bc287193a4919a7bf4418e7"
+version = "0.10.10"
+source = "git+https://github.com/orbsh/acc?branch=main#0014322cbb27ea2da6a093c46521c1807593510d"
 dependencies = [
- "serde_json",
+ "ryu",
+ "serde",
  "thiserror 2.0.20",
 ]
 
 [[package]]
 name = "acc_derive"
-version = "0.10.9"
-source = "git+https://github.com/orbsh/acc?branch=main#5600179efb500eb43bc287193a4919a7bf4418e7"
+version = "0.10.10"
+source = "git+https://github.com/orbsh/acc?branch=main#0014322cbb27ea2da6a093c46521c1807593510d"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2316,7 +2317,6 @@ version = "1.0.151"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14"
 dependencies = [
- "indexmap",
  "itoa",
  "memchr",
  "serde",

@@ -27,7 +27,11 @@ fn row() -> Accrete {
 }
 
 fn default_of(b: &Accrete) -> Value {
-    b.get_source().and_then(|x| x.default.clone()).unwrap()
+    accrete::json::to_value(
+        b.get_source()
+            .and_then(|x| x.default.as_ref())
+            .unwrap(),
+    )
 }
 
 #[test]

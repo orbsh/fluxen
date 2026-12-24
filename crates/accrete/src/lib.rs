@@ -13,7 +13,8 @@ use accrete_macro::AccreteOps;
 use accrete_macro::{ClassifyAccrete, ClassifyAttrs, ClassifyVariant};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+pub use acc::Value;
+use serde_json::Value as JsonValue;
 use std::collections::HashMap;
 use std::fmt::Debug;
 
@@ -100,12 +101,10 @@ impl InputKind {
     /// What an empty field packs. A number is **null**: "not written" is not zero, and turning one
     /// into the other is how a page sets a value nobody typed.
     pub fn default_value(&self) -> Value {
-        // JSON scalars have infallible constructors: no serializer round trip,
-        // so nothing can fail for a value this module itself chose.
         match self {
             Self::number => Value::Null,
             Self::bool => Value::Bool(false),
-            _ => Value::String(String::new()),
+            _ => Value::Str(String::new()),
         }
     }
 }
@@ -392,6 +391,7 @@ pub struct Source {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))]
     pub default: Option<Value>,
 }
 
@@ -498,7 +498,9 @@ pub enum Direction {
 #[serde(transparent)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[derive(AccWire)]
-pub struct AddonAttrs(pub Map<String, Value>);
+pub struct AddonAttrs(
+    #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))] pub Value,
+);
 
 #[cfg(feature = "classify")]
 impl classify::Classify for AddonAttrs {
@@ -542,6 +544,7 @@ pub struct Addon {
     /// does not know, handed to the module's `mount(el, data, host, options)` as it is, interpreting
     /// not one key. Absent/Null = `{}`.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))]
     pub options: Option<Value>,
     /// Accrete's declaration of the download direction. The slot carries a `payload` node; the
     /// host unwraps `payload.value` (or uses an inline `default`) and gives the module that value.
@@ -571,6 +574,7 @@ pub struct Addon {
 #[derive(AccWire)]
 pub struct Payload {
     #[serde(default)]
+    #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))]
     pub value: Value,
 }
 
@@ -1543,7 +1547,8 @@ pub struct FrameAttr {
     pub horizontal: Option<bool>,
     #[allow(non_camel_case_types)]
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub grid: Option<Map<String, Value>>,
+    #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))]
+    pub grid: Option<Value>,
     /// Inline style, written as it is. This is the surface `group` had: a frame can
     /// say everything a `group` could.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1637,7 +1642,8 @@ pub struct Frame {
 #[derive(AccWire)]
 pub struct Stamp {
     name: String,
-    data: Map<String, Value>,
+    #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))]
+    data: Value,
 }
 
 #[allow(non_camel_case_types)]
@@ -1710,16 +1716,16 @@ impl Accrete {
     /// Read-only JSON Pointer walk over the WIRE shape (ADR 0008, the
     /// `Source.path` extraction). Same segment vocabulary as the patch
     /// path — one syntax for both directions.
-    pub fn get_at(&self, path: &str) -> Result<Value, String> {
+    pub fn get_at(&self, path: &str) -> Result<JsonValue, String> {
         let segs = Self::pointer_segments(path)?;
         let mut cur = serde_json::to_value(self).map_err(|e| e.to_string())?;
         for seg in segs {
             cur = match cur {
-                Value::Object(map) => map
+                JsonValue::Object(map) => map
                     .get(seg.as_str())
                     .cloned()
                     .ok_or_else(|| format!("pointer miss: {path:?} (no key {seg:?})"))?,
-                Value::Array(arr) => {
+                JsonValue::Array(arr) => {
                     let idx = Self::parse_index(&seg, path)?;
                     arr.into_iter()
                         .nth(idx)
@@ -1785,7 +1791,7 @@ impl Accrete {
     fn with_pointer(
         &mut self,
         path: &str,
-        f: impl FnOnce(Value) -> Option<Value>,
+        f: impl FnOnce(JsonValue) -> Option<JsonValue>,
     ) -> Result<(), String> {
         let segs = Self::pointer_segments(path)?;
         let mut root = serde_json::to_value(&*self).map_err(|e| e.to_string())?;
@@ -1794,10 +1800,10 @@ impl Accrete {
         let mut cur = &mut root;
         for seg in &segs[..segs.len().saturating_sub(1)] {
             cur = match cur {
-                Value::Object(map) => map
+                JsonValue::Object(map) => map
                     .get_mut(seg.as_str())
                     .ok_or_else(|| format!("pointer miss: {path:?} (no key {seg:?})"))?,
-                Value::Array(arr) => {
+                JsonValue::Array(arr) => {
                     let idx = Self::parse_index(seg, path)?;
                     arr.get_mut(idx)
                         .ok_or_else(|| format!("pointer miss: {path:?} (no index {idx})"))?
@@ -1812,19 +1818,19 @@ impl Accrete {
             return Err(format!("pointer has no segment to write: {path:?}"));
         };
         match cur {
-            Value::Object(map) => {
+            JsonValue::Object(map) => {
                 let old = map
                     .remove(seg.as_str())
                     .ok_or_else(|| format!("pointer miss: {path:?} (no key {seg:?})"))?;
                 let new = f(old).ok_or_else(|| format!("unsupported append at {path:?}"))?;
                 map.insert(seg.clone(), new);
             }
-            Value::Array(arr) => {
+            JsonValue::Array(arr) => {
                 let idx = Self::parse_index(seg, path)?;
                 let old = arr
                     .get_mut(idx)
                     .ok_or_else(|| format!("pointer miss: {path:?} (no index {idx})"))?;
-                let take = std::mem::replace(old, Value::Null);
+                let take = std::mem::replace(old, JsonValue::Null);
                 let new = f(take).ok_or_else(|| format!("unsupported append at {path:?}"))?;
                 *old = new;
             }
@@ -1838,29 +1844,29 @@ impl Accrete {
     }
 
     /// Replace the value at a JSON Pointer path (ADR 0005 `op: replace`).
-    pub fn replace_at(&mut self, path: &str, value: Value) -> Result<(), String> {
+    pub fn replace_at(&mut self, path: &str, value: JsonValue) -> Result<(), String> {
         self.with_pointer(path, |_| Some(value))
     }
 
     /// Extend the value at a JSON Pointer path (ADR 0005 `op: append`):
     /// string concatenation or array push. Other shapes are an error —
     /// the streaming-accumulator job of the retired positional merge.
-    pub fn append_at(&mut self, path: &str, value: Value) -> Result<(), String> {
+    pub fn append_at(&mut self, path: &str, value: JsonValue) -> Result<(), String> {
         self.with_pointer(path, |mut old| match old {
-            Value::String(ref mut s) => match value {
-                Value::String(t) => {
+            JsonValue::String(ref mut s) => match value {
+                JsonValue::String(t) => {
                     s.push_str(&t);
-                    Some(Value::String(std::mem::take(s)))
+                    Some(JsonValue::String(std::mem::take(s)))
                 }
                 // A non-string token into a string target is a producer error: refuse it
                 // (None -> "unsupported append") rather than replace the accumulated stream.
                 _ => None,
             },
-            Value::Array(mut a) => {
+            JsonValue::Array(mut a) => {
                 a.push(value);
-                Some(Value::Array(a))
+                Some(JsonValue::Array(a))
             }
-            Value::Null => Some(value),
+            JsonValue::Null => Some(value),
             _ => None,
         })
     }
@@ -1872,4 +1878,48 @@ impl Accrete {
 /// prints this beside `content::wire_vocab()`.
 pub fn wire_vocab() -> Value {
     acc::vocab_json(&[<Accrete as acc::Schema>::desc])
+}
+
+/// The seam between fluxen's JSON plane (serde_json) and acc's value plane (`acc::Value`):
+/// both directions apply acc's JSON boundary conventions (`acc:` bytes, large integers as
+/// decimal text literals), which is what the wire always did on those fields.
+pub mod json {
+    use super::Value;
+
+    /// `acc::Value` → `serde_json::Value` through acc's boundary conventions (the same rendering
+    /// JSON text uses: bytes become `acc:<base64>` strings, wide integers decimal text).
+    pub fn to_value(value: &Value) -> serde_json::Value {
+        // Serialize for `acc::Value` implements the boundary conventions; the only failure
+        // shapes (non-finite floats, duplicate map keys) cannot come off the wire.
+        serde_json::to_value(value).unwrap_or(serde_json::Value::Null)
+    }
+
+    /// `serde_json::Value` → `acc::Value` through the same conventions, borrowed (no clone of
+    /// the object/array structure; only string payloads are copied).
+    pub fn from_value(value: &serde_json::Value) -> Value {
+        match value {
+            serde_json::Value::Null => Value::Null,
+            serde_json::Value::Bool(b) => Value::Bool(*b),
+            serde_json::Value::Number(n) => {
+                if let Some(i) = n.as_i64() {
+                    Value::Int(i)
+                } else if let Some(u) = n.as_u64() {
+                    Value::Uint(u)
+                } else {
+                    Value::Float(n.as_f64().unwrap_or(0.0))
+                }
+            }
+            // Strings carry the boundary conventions (`acc:` bytes, big decimal literals);
+            // `acc::Value`'s Deserialize applies the same rule the text parser does.
+            serde_json::Value::String(_) => {
+                serde_json::from_value::<Value>(value.clone()).unwrap_or(Value::Null)
+            }
+            serde_json::Value::Array(items) => Value::List(items.iter().map(from_value).collect()),
+            serde_json::Value::Object(map) => Value::Map(
+                map.iter()
+                    .map(|(k, v)| (k.clone(), from_value(v)))
+                    .collect(),
+            ),
+        }
+    }
 }

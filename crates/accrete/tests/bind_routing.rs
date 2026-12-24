@@ -80,12 +80,18 @@ fn no_slot_means_the_default_is_the_value() {
     // A constant is not a third channel: with no address, `default` *is* the value.
     let b = source(json!({"default": "untitled"}));
     assert_eq!(b.slot, None);
-    assert_eq!(b.default, Some(json!("untitled")));
+    assert_eq!(
+        b.default.as_ref().map(accrete::json::to_value),
+        Some(json!("untitled"))
+    );
 
     // With an address it is the fallback while the slot is still empty.
     let b = source(json!({"slot": "draft", "default": "untitled"}));
     assert_eq!(b.slot.as_deref(), Some("draft"));
-    assert_eq!(b.default, Some(json!("untitled")));
+    assert_eq!(
+        b.default.as_ref().map(accrete::json::to_value),
+        Some(json!("untitled"))
+    );
 }
 
 #[test]
@@ -216,5 +222,13 @@ fn a_value_can_be_local_now_and_mirrored_up() {
     let Accrete::picker(s) = &b.children.as_ref().unwrap()[0] else {
         panic!("expected picker")
     };
-    assert_eq!(s.source.as_ref().unwrap().default, Some(json!("talk")));
+    assert_eq!(
+        s.source
+            .as_ref()
+            .unwrap()
+            .default
+            .as_ref()
+            .map(accrete::json::to_value),
+        Some(json!("talk"))
+    );
 }
