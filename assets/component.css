@@ -832,6 +832,25 @@
         );
     }
 
+    /* Axis-switch expansion (ADR 0098, ADR 0099): a 1D row/row-reverse whose inline room is below
+       the breakpoint stacks its direct items one per line. The container cannot query itself with
+       `@container`, so the root is the size container and the children respond; `flex-wrap` is the
+       mechanism that lets the full-basis children land on separate lines. Pages may override the
+       breakpoint in their own stylesheet. */
+    .tiles.d1.rotate {
+        container-type: inline-size;
+        flex-wrap: wrap;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    @container (max-width: 24rem) {
+        .tiles.d1.rotate > * {
+            flex-basis: 100%;
+            min-width: 0;
+        }
+    }
+
     /* `tree` (ADR 0063): a node editor over a list slot. Rows stack; the indent is inline (one
        level = `attrs.indent`), and the box's third state is the browser's `indeterminate`
        property, so nothing here draws it. */
@@ -1042,13 +1061,13 @@
 
         /* Where the fields land. The header is one line of cells at the start of the item flow:
            above the entries when they flow down (`dir-col*`), to their left when they flow across
-           (`dir-row*`). `wrap-reverse` puts it at the end — underneath, or to the right. In a flex
+           (`dir-row*`). `head-end` (ADR 0099) puts it at the end — underneath, or to the right. In a flex
            container both are the same switch, so this is one rule. */
-        &.wrap-reverse > .tiles-head {
+        &.head-end > .tiles-head {
             order: 1;
         }
 
-        /* A reversed direction reverses the ENTRIES; the header's side is `wrap-reverse`'s
+        /* A reversed direction reverses the ENTRIES; the header's side is `head-end`'s
            business. Laying the header out last and letting the reversed container put it back at
            the start keeps the two switches from moving each other. */
         &.dir-row-reverse > .tiles-head,
@@ -1056,11 +1075,11 @@
             order: 1;
         }
 
-        /* When `wrap-reverse` — or a reversed direction, which lays the header out last too —
+        /* When `head-end` — or a reversed direction, which lays the header out last too —
            moves the header to the far side, the group layer must stay on the outer edge and the
            leaf layer next to the entries, the same orientation the rows have in the default
            table. Ordering the grid items flips the layers without touching the DOM. */
-        &:is(.wrap-reverse, .dir-col-reverse, .dir-row-reverse) > .tiles-head > .tiles-hlayer:first-child {
+        &:is(.head-end, .dir-col-reverse, .dir-row-reverse) > .tiles-head > .tiles-hlayer:first-child {
             order: 1;
         }
 
@@ -1180,12 +1199,12 @@
                     border-bottom: var(--tile-rule-strong);
                 }
 
-                &:is(.wrap-reverse, .dir-col-reverse) > .tiles-head > .tiles-hlayer {
+                &:is(.head-end, .dir-col-reverse) > .tiles-head > .tiles-hlayer {
                     border-bottom: none;
                     border-top: var(--tile-rule);
                 }
 
-                &:is(.wrap-reverse, .dir-col-reverse) > .tiles-head > .tiles-hlayer.leaf {
+                &:is(.head-end, .dir-col-reverse) > .tiles-head > .tiles-hlayer.leaf {
                     border-top: var(--tile-rule-strong);
                 }
             }
@@ -1238,12 +1257,12 @@
                     border-right: var(--tile-rule-strong);
                 }
 
-                &:is(.wrap-reverse, .dir-row-reverse) > .tiles-head > .tiles-hlayer {
+                &:is(.head-end, .dir-row-reverse) > .tiles-head > .tiles-hlayer {
                     border-right: none;
                     border-left: var(--tile-rule);
                 }
 
-                &:is(.wrap-reverse, .dir-row-reverse) > .tiles-head > .tiles-hlayer.leaf {
+                &:is(.head-end, .dir-row-reverse) > .tiles-head > .tiles-hlayer.leaf {
                     border-left: var(--tile-rule-strong);
                 }
             }

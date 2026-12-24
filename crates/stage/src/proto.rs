@@ -53,7 +53,7 @@ pub fn parse_yaml_to_frame(
         if let Some(msg) = stepper_without_window(&v) {
             return Err(crate::error::ParseError { msg });
         }
-        if let Some(msg) = min_column_conflict(&v) {
+        if let Some(msg) = tiles_conflict(&v) {
             return Err(crate::error::ParseError { msg });
         }
         if let Some(msg) = retired_stage(&v) {
@@ -180,18 +180,89 @@ fn header_without_fields(v: &serde_yaml::Value) -> Option<String> {
     }
 }
 
-/// `min_column` (ADR 0096) is a one-dimensional card wall: equal columns that fill the row. A
-/// two-dimensional grid (`fields`) is a different data shape, and the wall flows row-major with
-/// `wrap` rows of its own, so `fields`, a non-`row` direction and a non-`wrap` wrap contradict it
-/// rather than modify it. Refused at load, with the offending key named.
-fn min_column_conflict(v: &serde_yaml::Value) -> Option<String> {
+/// Tiles axes (ADR 0098, ADR 0099) must agree with each other before draw:
+/// - `attrs.wrap` is retired; geometry is `attrs.overflow` and header side is `attrs.header.side`.
+/// - a 2D grid (`fields`) accepts only `overflow: grow` (absent defaults to grow);
+/// - `overflow: rotate` needs a horizontal main axis (`dir: row` or `row-reverse`);
+/// - `min_column` is a parameter of the cross-axis `wrap` and stays a 1D wall.
+///
+/// Refused at load with the offending key named, like the other contradiction checks.
+fn tiles_conflict(v: &serde_yaml::Value) -> Option<String> {
     match v {
         serde_yaml::Value::Mapping(m) => {
             if m.get("type").and_then(|t| t.as_str()) == Some("tiles") {
                 let attrs = m.get("attrs");
+                if attrs
+                    .and_then(|a| a.get("wrap"))
+                    .is_some_and(|w| !w.is_null())
+                {
+                    return Some(
+                        "node `tiles` has retired `attrs.wrap` — geometry overflow is \
+                         `attrs.overflow: wrap | wrap-reverse | grow | rotate`, and the header \
+                         side is `attrs.header.side: start | end`"
+                            .into(),
+                    );
+                }
+                let fielded = attrs
+                    .and_then(|a| a.get("fields"))
+                    .and_then(|f| f.as_sequence())
+                    .is_some_and(|f| !f.is_empty());
+                let overflow = attrs
+                    .and_then(|a| a.get("overflow"))
+                    .and_then(|o| o.as_str())
+                    .filter(|o| !o.is_empty());
+                let dir = attrs.and_then(|a| a.get("dir")).and_then(|d| d.as_str());
+                if let Some(ov) = overflow {
+                    if !matches!(ov, "wrap" | "wrap-reverse" | "grow" | "rotate") {
+                        return Some(format!(
+                            "node `tiles` has unknown `attrs.overflow: {ov}` — expected \
+                             `wrap | wrap-reverse | grow | rotate`"
+                        ));
+                    }
+                    if fielded && ov != "grow" {
+                        return Some(format!(
+                            "node `tiles` has `attrs.overflow: {ov}` with `attrs.fields` — a \
+                             2D grid accepts only `overflow: grow` (or absent); drop \
+                             `overflow` or use `overflow: grow`"
+                        ));
+                    }
+                    if !fielded
+                        && ov == "rotate"
+                        && !matches!(dir, Some("row") | Some("row-reverse"))
+                    {
+                        return Some(
+                            "node `tiles` has `attrs.overflow: rotate` without `attrs.dir: row` \
+                             or `row-reverse` — rotate switches a horizontal main axis to a stack"
+                                .into(),
+                        );
+                    }
+                }
                 let min = attrs
                     .and_then(|a| a.get("min_column"))
                     .filter(|v| !v.is_null());
+                let rules = attrs
+                    .and_then(|a| a.get("rules"))
+                    .filter(|r| !r.is_null());
+                if rules.is_some() && !fielded {
+                    return Some(
+                        "node `tiles` has `attrs.rules` without `attrs.fields` — rules are a \
+                         2D grid feature; add `attrs.fields` or drop `rules`"
+                            .into(),
+                    );
+                }
+                let windowed = attrs
+                    .and_then(|a| a.get("window"))
+                    .is_some_and(|w| !w.is_null());
+                let followed = attrs
+                    .and_then(|a| a.get("follow"))
+                    .is_some_and(|f| !f.is_null());
+                if followed && windowed {
+                    return Some(
+                        "node `tiles` has `attrs.follow` with `attrs.window` — tail-follow belongs \
+                         to an all-items scrolling list; drop `follow` or `window`"
+                            .into(),
+                    );
+                }
                 if let Some(min) = min {
                     if min.as_str().is_some_and(|s| s.trim().is_empty()) {
                         return Some(
@@ -200,10 +271,6 @@ fn min_column_conflict(v: &serde_yaml::Value) -> Option<String> {
                                 .into(),
                         );
                     }
-                    let fielded = attrs
-                        .and_then(|a| a.get("fields"))
-                        .and_then(|f| f.as_sequence())
-                        .is_some_and(|f| !f.is_empty());
                     if fielded {
                         return Some(
                             "node `tiles` has both `attrs.min_column` and `attrs.fields` — \
@@ -222,21 +289,29 @@ fn min_column_conflict(v: &serde_yaml::Value) -> Option<String> {
                              card wall flows row-major; omit `dir` or say `dir: row`"
                         ));
                     }
-                    if let Some(wrap) = attrs
-                        .and_then(|a| a.get("wrap"))
-                        .and_then(|w| w.as_str())
-                        .filter(|w| *w != "wrap")
-                    {
-                        return Some(format!(
-                            "node `tiles` has `attrs.min_column` with `attrs.wrap: {wrap}` — the \
-                             card wall fills its own rows; omit `wrap` or say `wrap: wrap`"
-                        ));
+                    match overflow {
+                        Some("wrap") => {}
+                        Some(ov) => {
+                            return Some(format!(
+                                "node `tiles` has `attrs.min_column` with `attrs.overflow: {ov}` \
+                                 — `min_column` is a parameter of `overflow: wrap`; omit \
+                                 `overflow` or say `overflow: wrap`"
+                            ));
+                        }
+                        None => {
+                            return Some(
+                                "node `tiles` has `attrs.min_column` without `attrs.overflow` — \
+                                 `min_column` is a parameter of the cross-axis wrap; add \
+                                 `attrs.overflow: wrap`"
+                                    .into(),
+                            );
+                        }
                     }
                 }
             }
-            m.iter().find_map(|(_, val)| min_column_conflict(val))
+            m.iter().find_map(|(_, val)| tiles_conflict(val))
         }
-        serde_yaml::Value::Sequence(s) => s.iter().find_map(min_column_conflict),
+        serde_yaml::Value::Sequence(s) => s.iter().find_map(tiles_conflict),
         _ => None,
     }
 }
@@ -545,8 +620,8 @@ fn push_key(name: String, seen: &mut Vec<String>, dups: &mut Vec<String>) {
 mod tests {
     use super::{
         container_source_default, dead_end_drop, flatten_conflict, header_without_fields,
-        illegal_channel, min_column_conflict, pill_conflict, retired_header_rows, retired_stage,
-        retired_template_body, stepper_without_window,
+        illegal_channel, pill_conflict, retired_header_rows, retired_stage, retired_template_body,
+        stepper_without_window, tiles_conflict,
     };
 
     fn y(src: &str) -> serde_yaml::Value {
@@ -676,34 +751,63 @@ mod tests {
     }
 
     #[test]
-    fn min_column_refuses_the_shapes_that_contradict_its_wall() {
-        let ok = y("type: tiles\nattrs: {min_column: 22rem}\nsource: {slot: cards}\n");
-        assert!(min_column_conflict(&ok).is_none());
+    fn tiles_axes_refuse_contradictions_and_the_retired_wrap_key() {
+        let ok = y("type: tiles\nattrs: {min_column: 22rem, overflow: wrap}\nsource: {slot: cards}\n");
+        assert!(tiles_conflict(&ok).is_none(), "{:?}", tiles_conflict(&ok));
 
-        let row = y("type: tiles\nattrs: {min_column: 22rem, dir: row, wrap: wrap}\n");
-        assert!(min_column_conflict(&row).is_none());
+        let missing_overflow = y("type: tiles\nattrs: {min_column: 22rem}\nsource: {slot: cards}\n");
+        let msg = tiles_conflict(&missing_overflow).expect("min_column needs overflow: wrap");
+        assert!(msg.contains("overflow: wrap"), "{msg}");
+
+        let row = y("type: tiles\nattrs: {min_column: 22rem, dir: row, overflow: wrap}\n");
+        assert!(tiles_conflict(&row).is_none(), "{:?}", tiles_conflict(&row));
 
         let empty = y("type: tiles\nattrs: {min_column: '  '}\n");
-        let msg = min_column_conflict(&empty).expect("an empty length");
+        let msg = tiles_conflict(&empty).expect("an empty length");
         assert!(msg.contains("min_column"), "{msg}");
 
         let fields = y("type: tiles\nattrs: {min_column: 22rem, fields: [{key: a}]}\n");
-        let msg = min_column_conflict(&fields).expect("fields conflicts with the wall");
+        let msg = tiles_conflict(&fields).expect("fields conflicts with the wall");
         assert!(msg.contains("fields"), "{msg}");
 
         let col = y("type: tiles\nattrs: {min_column: 22rem, dir: col}\n");
-        let msg = min_column_conflict(&col).expect("dir: col conflicts");
+        let msg = tiles_conflict(&col).expect("dir: col conflicts");
         assert!(msg.contains("dir"), "{msg}");
 
-        let nowrap = y("type: tiles\nattrs: {min_column: 22rem, wrap: nowrap}\n");
-        let msg = min_column_conflict(&nowrap).expect("nowrap conflicts");
-        assert!(msg.contains("wrap"), "{msg}");
+        let grow = y("type: tiles\nattrs: {min_column: 22rem, overflow: grow}\n");
+        let msg = tiles_conflict(&grow).expect("grow conflicts with min_column");
+        assert!(msg.contains("overflow"), "{msg}");
+
+        let retired = y("type: tiles\nattrs: {wrap: wrap}\nsource: {slot: cards}\n");
+        let msg = tiles_conflict(&retired).expect("wrap is retired");
+        assert!(msg.contains("overflow") && msg.contains("wrap"), "{msg}");
+
+        let grid_wrap =
+            y("type: tiles\nattrs: {fields: [{key: a}], overflow: wrap}\nsource: {slot: rows}\n");
+        let msg = tiles_conflict(&grid_wrap).expect("a grid only accepts grow");
+        assert!(msg.contains("grow"), "{msg}");
+
+        let grid_grow =
+            y("type: tiles\nattrs: {fields: [{key: a}], overflow: grow}\nsource: {slot: rows}\n");
+        assert!(tiles_conflict(&grid_grow).is_none());
+
+        let rotate_col = y("type: tiles\nattrs: {overflow: rotate, dir: col}\nsource: {slot: x}\n");
+        let msg = tiles_conflict(&rotate_col).expect("rotate needs a row axis");
+        assert!(msg.contains("rotate"), "{msg}");
+
+        let rotate_row = y("type: tiles\nattrs: {overflow: rotate, dir: row}\nsource: {slot: x}\n");
+        assert!(tiles_conflict(&rotate_row).is_none());
+
+        let rules_1d = y("type: tiles\nattrs: {rules: [inner-horizontal]}\nsource: {slot: x}\n");
+        let msg = tiles_conflict(&rules_1d).expect("rules need fields");
+        assert!(msg.contains("fields"), "{msg}");
+
+        let follow_window = y("type: tiles\nattrs: {window: {size: 1}, follow: false}\nsource: {slot: x}\n");
+        let msg = tiles_conflict(&follow_window).expect("follow with window");
+        assert!(msg.contains("follow") && msg.contains("window"), "{msg}");
 
         let nested = y("- type: tiles\n  attrs: {min_column: 22rem, dir: col}\n");
-        assert!(
-            min_column_conflict(&nested).is_some(),
-            "children are checked too"
-        );
+        assert!(tiles_conflict(&nested).is_some(), "children are checked too");
     }
 
     #[test]

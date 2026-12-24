@@ -135,13 +135,15 @@ attrs:
   class: [box, gap, ac-stretch, scrolly]   # class 负责布局（flex/grid、滚动）；见第 5 节
   selector: my-list                  # 可选的 selector 钩子
   dir: col               # 项的轴向：row | row-reverse | col（默认） | col-reverse
-  wrap: wrap             # wrap（默认） | wrap-reverse | nowrap
+  overflow: grow         # 缺席 = grow | wrap | wrap-reverse | rotate（仅一维 row*）
+  min_column: 14rem      # overflow: wrap 的参数（ADR 0099）：等宽 auto-fill 列，仅一维
+  follow: true           # 无窗口滚动列表的自动尾部跟随（缺席 = true）
   window: {size: 1}      # 可选：同时上台的连续 N 项（缺省 = 全部铺开）
   step: {timer: 4000}    # 推进窗口：{timer: ms} 或 {slot: "page"}；只能与 window 同用
   fields:                # 存在 = 二维网格；每个 item 必须是 `entry`
     - {key: area, title: 地区, width: 6rem, align: start, valign: center, selectors: [area-cell]}
     - {key: sale, title: 销量, width: 4rem}
-  header: {selector: hd, layers: 1}   # 可选的表头钩子；layers 为 1 或 2
+  header: {selector: hd, layers: 1, side: start}  # 可选的表头钩子；side 为 start|end（ADR 0099）
   rules: [inner-horizontal]  # 仅二维：outer-horizontal | outer-vertical | inner-horizontal | inner-vertical 的任意子集；缺省 = 不画
 source: {slot: rows}     # 列表槽；每行一个 item（节点，存在 fields 时是 entry）
 children: [...]          # 默认项，在 source 槽从未被写过时显示
@@ -153,14 +155,14 @@ items:                   # 行模板（ADR 0020/0090）：每个 attrs.selector 
       - {type: tiles}    # 洞：行挂在这里（没有洞则行追加在模板自己的 children 之后）
 ```
 
-- **一维列表（无 `fields`）**：每个 item 就是一个节点，原样画成一个块。`dir` + `wrap` 安排这些块（纵向列表、横向条带、卡片墙）；`children` 是默认项，`items` 是行模板（`attrs.selector` 选中模板，未带 selector 的模板兜底其余行）。模板是带可选洞的节点树（嵌套 `{type: tiles}` 是洞，洞的 `attrs.class` 叠到行根）；没有洞就是隐式尾洞——模板自己的 children 保留，行追加在后面。模板根必须是容器；多于一个洞或叶子根会告警并直接画行。`tree.items` 用同样规则，洞是 `{type: tree}`。`attrs.min_column`（ADR 0096）把一维列表变成等宽卡片墙（`repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`，不完整的最后一行空位留在末尾）；它与 `fields`、非 `row` 的 `dir`、非 `wrap` 的 `wrap` 同现会被拒；按内容定宽仍用 flex `d1`。
+- **一维列表（无 `fields`）**：每个 item 就是一个节点，原样画成一个块。`dir` 安排块，`overflow`（ADR 0099）决定几何：缺席/`grow` 保持一条线、区域沿主轴变大；`wrap` / `wrap-reverse` 增加交叉轴行；`rotate`（仅 `dir: row` / `row-reverse`，低于 `24rem` CSS 断点）把直接子项堆叠。`children` 是默认项，`items` 是行模板（`attrs.selector` 选中模板，未带 selector 的模板兜底其余行）。模板是带可选洞的节点树（嵌套 `{type: tiles}` 是洞，洞的 `attrs.class` 叠到行根）；没有洞就是隐式尾洞——模板自己的 children 保留，行追加在后面。模板根必须是容器；多于一个洞或叶子根会告警并直接画行。`tree.items` 用同样规则，洞是 `{type: tree}`。`attrs.min_column`（ADR 0096，ADR 0099 修订）是 `overflow: wrap` 的参数：等宽卡片墙的 CSS 长度（`repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`，不完整的最后一行空位留在末尾）；只在 `overflow: wrap` 且 `dir` 缺席/`row` 时有效，与 `fields` 或其他组合同现会被拒。没有 `min_column` 的 flex `d1` 仍用于按内容定宽。
 - **二维网格（有 `fields`）**：每个 item 是一个 `entry`；每个 `fields[].key` 把 `entry` 中 `attrs.selector` 等于该 key 的子节点投影成一个单元格（按名字投影，不按位置）。`fields` 的顺序定义字段轴。每个字段有 `title`（表头文字，缺省用 key 的叶子段）、`width`（任意 CSS track 尺寸，例如 `12rem`、`minmax(0, 2fr)`；默认 `minmax(0, 1fr)`）、`align: start（默认）| center | end`（水平）、`valign: start | center（默认）| end`（垂直）和 `selectors`（该字段单元格上的额外 CSS class token）。单元格盒始终填满轨道；两种对齐都在盒子内部摆放内容，表头叶子单元格跟随字段的对齐。
-- **轴向**：`dir` 是 **item** 的流向。`dir: col`（默认）时 item 从上到下排，每个 entry 的字段横向排开，像表格的一行；`dir: row` 时 item 从左到右排，字段在每个 item 里纵向排开，所以表头变成侧边的一列。`row-reverse` / `col-reverse` 反转 item 到达顺序；`wrap-reverse` 同时翻转字段/表头所在的一侧。
+- **轴向**：`dir` 是 **item** 的流向。`dir: col`（默认）时 item 从上到下排，每个 entry 的字段横向排开，像表格的一行；`dir: row` 时 item 从左到右排，字段在每个 item 里纵向排开，所以表头变成侧边的一列。`row-reverse` / `col-reverse` 反转 item 到达顺序。几何溢出是独立的 `overflow` 轴（ADR 0099）；表头侧是 `header.side: start（默认）| end`（仅二维；`wrap-reverse` 不再移动表头）。
 - **规则线（ADR 0094）**：`attrs.rules` 写 `outer-horizontal`（顶/底边）、`outer-vertical`（左/右边）、`inner-horizontal`（相邻行之间）、`inner-vertical`（相邻字段之间）的任意子集——方向按屏幕所见，所以 `dir: row*` 下横线分隔字段行、竖线分隔 entry 列。缺省或 `[]` 不画线。所有规则共用一个颜色（`--tile-rule-color: var(--fg)`）；表头界线和外框用普通表体线宽的两倍（`--tile-rule-strong`），表头界线属于 entry 轴的内侧规则（col* 为 `inner-horizontal`，row* 为 `inner-vertical`）。跨字段的 group 表头单元格没有内部边界，字段规则线不穿过它。
-- **表头**：`header: {selector, layers}` 启用生成的表头单元格，它们带 `selector`（不是特殊标签，没有 `<thead>`/`<th>`）。`layers: 1` 是一行；`layers: 2` 在叶子层上再铺一层分组，按 key 里的 `/` 拆分（`price/retail` 位于分组 `price` 下）。没有 `header` 就不画表头单元格。
+- **表头**：`header: {selector, layers, side}` 启用生成的表头单元格，它们带 `selector`（不是特殊标签，没有 `<thead>`/`<th>`）；`side: start`（默认）或 `end` 放在字段轴两侧（ADR 0099）。`header` 和 `rules` 都要求非空 `fields`。`layers: 1` 是一行；`layers: 2` 在叶子层上再铺一层分组，按 key 里的 `/` 拆分（`price/retail` 位于分组 `price` 下）。没有 `header` 就不画表头单元格。
 - **用层级代替合并单元格**：模型里没有 `colspan`/`rowspan`。如果一个 entry 子节点的直接子节点本身也是 entry，网格会把它们画成该行下面的子行——数据本身已经说明了归属关系；嵌套 `entry` = 缩进的子行。
 - **身份**：行通过 `data.id` 寻址（空字符串 = 位置键 `#n`，在插入时读取一次）；`append`/`remove`/`move` 按 `id` 寻址行。需要在删除/重排后保持身份的数据行要自带 `id`。
-- **Window/step**：没有 `window` 时铺开所有 item；`window: {size: N}` 最多把 N 个连续 item 放在台上，`step: {timer: ms}`（渲染器时钟）或 `{slot: "page"}`（外部槽）决定是哪些 item。这个上台选择是本地视图状态，从不是上行或删除；`step` 不带 `window` 是帧错误。
+- **Window/step**：没有 `window` 时铺开所有 item；`window: {size: N}` 最多把 N 个连续 item 放在台上，`step: {timer: ms}`（渲染器时钟）或 `{slot: "page"}`（外部槽）决定是哪些 item。这个上台选择是本地视图状态，从不是上行或删除；`step` 不带 `window` 是帧错误。`attrs.follow`（缺席 = true，显式 false 关闭）是无窗口滚动列表的自动尾部跟随策略；`follow` 与 `window` 同现在加载时拒绝。
 - 只装世界（world）行的容器应该不声明 `children`（或只用 `set [...]` 填一次）。
 
 **`tree`** —— 列表槽上的节点编辑器；行的 `id` 是它的路径（`a/b`），嵌套由路径前缀表达，结构性手势通过 `sink` 发出 `{op: "move" | "delete" | "check", ...}`。Attrs：`class`、`selector`、`indent`、`guides`、`draggable`、`deletable`、`check`（指向行的 JSON Pointer）、`collapsed`（初始关闭的路径）。`source` / `children` / `items` 形状与 `tiles` 相同。
@@ -248,7 +250,7 @@ class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin�
 - 表面与效果：`is-card`、`is-border`（+ `round`）、`is-borderless`、`is-shadow`、`is-glass`、`is-highlight`、`is-pointer`、`is-ease`、`is-hover-wash`、`is-hover-line`、`is-hover-fade`、`is-hover-lift`、`is-press`、`is-pulse`、`is-shimmer`、`is-filter-gray`、`is-fade-in-and-out`
 - `is-fade-in-and-out` 是容器直接子节点的一次性变化提示（槽绑定 frame 自动加）：闪动颜色按 `--bg` 亮度算中性灰（浅底→浅灰，深底→稍亮的深灰），不带强调色色偏。
 - `.is-*` 是状态/效果，从不是结构。`.round` 是 `.is-border`（或 `.is-card`）旁边的修饰词。
-- **组件类三段区域（ADR 0091、ADR 0093）：** 每个组件根的 class 串是 `--<wire 名>-- <组件词> _ <trait> __ <外部类>`。标记（`--frame--`、`--tiles--`、`--tree--`、`--entry--`、`--loom--`、`--text--`、`--button--`、`--link--`、`--image--`、`--input--`、`--upload--`、`--picker--`、`--svg--`、`--path--`、`--addon--`；picker 各 kind 仍是 `--picker--`）命名组件。`_` 左边是组件自己的词：基础名词、节点 id 和语义状态 token（`tiles d1|d2`、一维 `min_column` 墙的 `wall`、`d2` 时的 `dir-*`、`window`、`rot`；`picker menu|pill|slider|interval|switch|color|datetime`、`folded`、`multiple`；`text markdown tail-block|tail-gear|tail-runner live beat-a|beat-b`；`frame open|popup|layer|panel`；`input boxed|checkbox|multiline`、`rough-host`、`stepper`、`input-box`；`loom` 基础名 `case`；`upload`、`entry`、`svg`、`path`、`addon`、`image`）。`_` 与 `__` 之间是页面自己也能写的公共 trait 词（`flex`、`grid`、`col`、`rev`、`wrap`、`gap-*`、`round`、`is-*`）——`trait.css` 那层脱离框架的词表。`__` 之后是消费方类（`attrs.class`、addon attrs 里的 class、行/input 洞类）。`_` 与 `__` 在区域为空时也总是发出；接受外部类的内部元素用 `组件词 _ trait __ 外部类`，没有标记。样式归属：`trait.css` 只放 trait（选择器不出现组件词），`component.css` 放组件专属规则（在 `trait.css` 之后、`overlay.css` 之前加载）；语义 token 要么钩住一条 `component.css` 规则，要么在 trait 已经说全时做纯占位（`tiles` 的 `d1` 就是 `flex` 加方向 trait `col`/`rev`，`wall` 排布例外：它是 `grid` 加 `wall`）。
+- **组件类三段区域（ADR 0091、ADR 0093）：** 每个组件根的 class 串是 `--<wire 名>-- <组件词> _ <trait> __ <外部类>`。标记（`--frame--`、`--tiles--`、`--tree--`、`--entry--`、`--loom--`、`--text--`、`--button--`、`--link--`、`--image--`、`--input--`、`--upload--`、`--picker--`、`--svg--`、`--path--`、`--addon--`；picker 各 kind 仍是 `--picker--`）命名组件。`_` 左边是组件自己的词：基础名词、节点 id 和语义状态 token（`tiles d1|d2`、一维 `min_column` 墙的 `wall`、`rotate`（一维换轴溢出）、`head-end`（d2 表头侧 end）、`d2` 时的 `dir-*`、`window`、`rot`；`picker menu|pill|slider|interval|switch|color|datetime`、`folded`、`multiple`；`text markdown tail-block|tail-gear|tail-runner live beat-a|beat-b`；`frame open|popup|layer|panel`；`input boxed|checkbox|multiline`、`rough-host`、`stepper`、`input-box`；`loom` 基础名 `case`；`upload`、`entry`、`svg`、`path`、`addon`、`image`）。`_` 与 `__` 之间是页面自己也能写的公共 trait 词（`flex`、`grid`、`col`、`rev`、`wrap`、`gap-*`、`round`、`is-*`）——`trait.css` 那层脱离框架的词表。`__` 之后是消费方类（`attrs.class`、addon attrs 里的 class、行/input 洞类）。`_` 与 `__` 在区域为空时也总是发出；接受外部类的内部元素用 `组件词 _ trait __ 外部类`，没有标记。样式归属：`trait.css` 只放 trait（选择器不出现组件词），`component.css` 放组件专属规则（在 `trait.css` 之后、`overlay.css` 之前加载）；语义 token 要么钩住一条 `component.css` 规则，要么在 trait 已经说全时做纯占位（`tiles` 的 `d1` 就是 `flex` 加方向 trait `col`/`rev`，`wall` 排布例外：它是 `grid` 加 `wall`）。
 
 ## 6. 模式
 

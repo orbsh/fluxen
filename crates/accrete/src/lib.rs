@@ -44,7 +44,7 @@ pub trait AccreteOps {
 }
 
 /// `wrap()` names the enum a variant payload becomes (the `AccreteOps` derive emits one impl per
-/// variant). `WrapOps`, not `Wrap`: `Wrap` is `tiles`' line axis (ADR 0035) and a trait and an enum
+/// variant). `WrapOps`, not `Wrap`: `Wrap` was `tiles`' old line axis and is a trait and an enum
 /// cannot share the type namespace.
 #[cfg(feature = "ops")]
 pub trait WrapOps {
@@ -990,19 +990,24 @@ pub enum Dir {
     ColReverse,
 }
 
-/// What the items do when they no longer fit on one line (ADR 0035). `wrap` is absent: a wall of
-/// cards is the common shape, and `nowrap` is a strip that must stay one strip.
+/// Geometry overflow: what the items do when they no longer fit (ADR 0098, ADR 0099).
+///
+/// `wrap` is adjacent cross-axis expansion; `wrap-reverse` mirrors the lines; `grow` keeps one
+/// line and lets the area grow along the main axis (clipping/scrolling is the host's or a CSS
+/// trait's job); `rotate` switches the axis when the tile is narrower than the CSS breakpoint
+/// (row/row-reverse items become a stack). Absent defaults to `grow` for both shapes; only a 1D
+/// list accepts anything else, and a 2D grid accepts only `grow`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 #[derive(AccWire)]
-pub enum Wrap {
+pub enum Overflow {
     #[default]
     Wrap,
     WrapReverse,
-    /// `nowrap` is a word, not two: the CSS spelling, and one serde cannot derive from `NoWrap`.
-    #[serde(rename = "nowrap")]
-    NoWrap,
+    Grow,
+    /// `grow` and `rotate` are written as one word on the wire; the enum keeps them separate.
+    Rotate,
 }
 
 /// One container for a slot's items, cut into blocks (ADR 0031 §4): `rack` and `pages` were this
@@ -1047,12 +1052,10 @@ pub struct TilesAttr {
     /// items arrive in.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dir: Option<Dir>,
-    /// What happens when the items no longer fit on one line (ADR 0035). Default `wrap`, because
-    /// a card wall is the shape that has no other spelling. `wrap-reverse` also puts the FIELDS on
-    /// the other side of the item axis: the header row below the entries, or the header column on
-    /// the right — the fields axis is the line axis, so reversing the lines reverses where they land.
+    /// Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `rotate`. Absent defaults
+    /// to `grow`. See [`Overflow`].
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub wrap: Option<Wrap>,
+    pub overflow: Option<Overflow>,
     /// Absent = every item is laid out and nothing steers; present = that many consecutive items
     /// are on stage at once, starting at the cursor (ADR 0031 §4).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1074,14 +1077,17 @@ pub struct TilesAttr {
     /// (the two-dimensional mode); on a one-dimensional list it draws nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rules: Option<Vec<Rule>>,
-    /// Minimum column width for the one-dimensional wall arrangement (ADR 0096), a CSS length.
-    /// Present on a `tiles` without `fields` lays the items in equal-width columns that fill the
-    /// row: `repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`. It stays a one-dimensional
-    /// list (`d1`); `fields` is a different data shape and wins by being refused with this field
-    /// at load. The wall flows row-major, so `dir` may be absent or `row`, and `wrap` may be
-    /// absent or `wrap`.
+    /// A `d1`-only parameter of the cross-axis `wrap` (ADR 0096, revised by ADR 0099): equal
+    /// columns that fill the row (`repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`). It stays a
+    /// one-dimensional list (`d1`); `fields` is a different data shape and wins by being refused
+    /// with this field at load. Valid only with `overflow: wrap` and `dir` absent/`row`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub min_column: Option<String>,
+    /// Automatic tail-follow policy (ADR 0098, ADR 0099). Absent means `true`; explicit `false`
+    /// turns it off. It applies only when there is no `window` and the element is a scrolling
+    /// viewport; it is not tied to overflow geometry.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub follow: Option<bool>,
 }
 
 /// One straight rule a two-dimensional `tiles` draws (ADR 0094). The four words name the four
@@ -1209,6 +1215,18 @@ pub enum Align {
     End,
 }
 
+/// Which side of the field axis the header sits on (ADR 0099): `start` is the default (above for
+/// `dir: col*`, left for `dir: row*`). This replaces `wrap-reverse`'s old header-side side effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+#[derive(AccWire)]
+pub enum HeaderSide {
+    #[default]
+    Start,
+    End,
+}
+
 /// The header of a grid (ADR 0031 §4, ADR 0035): the cells carry `selector` — one hook for the whole
 /// header, since no header cell is a special element. `layers: 2` puts a group layer over a leaf
 /// layer, both read off the fields' keys; there is no second shape to say the same thing.
@@ -1227,6 +1245,9 @@ pub struct Header {
     )]
     #[cfg_attr(feature = "schema", schemars(range(min = 1, max = 2)))]
     pub layers: u8,
+    /// Where the header sits on the field axis (ADR 0099): absent = start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub side: Option<HeaderSide>,
 }
 
 /// Absent `layers` is one layer, not zero: `default` alone would hand back `0` and the node would

@@ -1,7 +1,8 @@
-# A one-dimensional card wall (ADR 0096): `attrs.min_column` is a CSS length; items wrap into
-# equal-width columns that fill the row (`repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`).
-# It stays a 1D `tiles` (`d1`), so items are ordinary nodes; `fields`, `dir: col*` and `nowrap`
-# are refused with it. `gap-xl` is the shared gap trait (1rem), exactly the card wall's gutter.
+# A one-dimensional card wall (ADR 0096, revised by ADR 0099): `attrs.min_column` is a CSS length
+# parameter of the cross-axis `wrap`; items wrap into equal-width columns that fill the row
+# (`repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`). It stays a 1D `tiles` (`d1`), so items are
+# ordinary nodes; `fields`, `dir: col*` and any `overflow` other than absent/`wrap` are refused with
+# it. `gap-xl` is the shared gap trait (1rem), exactly the card wall's gutter.
 - action: create
   slot: ""
   data:
@@ -13,6 +14,7 @@
       id: card-wall
       attrs:
         class: [gap-xl]
+        overflow: wrap
         min_column: 14rem
       children:
       - type: frame

@@ -1,6 +1,6 @@
 # 0098 — Overflow is a set of orthogonal axes, not one mode
 
-Status: **Proposed** (2026-12-24). Classification recorded; the `tiles` refactor is not implemented.
+Status: **Accepted** (2026-12-24). Classification recorded; the `tiles` refactor is implemented by ADR 0099.
 
 ## Context
 

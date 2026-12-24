@@ -20,7 +20,10 @@ use crate::ctx::render_accrete;
 use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::{self, use_source_id};
 use accrete::classify::Classify;
-use accrete::{Accrete, AccreteOps, Align, Dir, Field, Header, Rule, Scope, Source, Step, Tiles, Wrap};
+use accrete::{
+    Accrete, AccreteOps, Align, Dir, Field, Header, HeaderSide, Overflow, Rule, Scope, Source, Step,
+    Tiles,
+};
 use leptos::html::*;
 use leptos::leptos_dom::helpers::set_interval_with_handle;
 use leptos::prelude::*;
@@ -374,8 +377,8 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         .and_then(|a| a.fields.clone())
         .filter(|f| !f.is_empty());
     let header = accrete.attrs.as_ref().and_then(|a| a.header.clone());
-    // The one-dimensional wall (ADR 0096): `min_column` is a CSS length on the 1D list. `fields`
-    // is the 2D data shape and wins; the load-time check refuses the combination.
+    // Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `rotate`. Absent defaults to
+    // `grow` for both shapes.
     let min_column = accrete
         .attrs
         .as_ref()
@@ -383,31 +386,33 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         .map(str::trim)
         .filter(|s| !s.is_empty());
     // The axis (ADR 0035): absent is `col` — a list of items is what an unlabelled `tiles` means,
-    // so every frame that never named a direction keeps the shape it had. Absent `wrap` is `wrap`,
-    // because a wall of cards has no other spelling.
+    // so every frame that never named a direction keeps the shape it had.
     let dir = accrete
         .attrs
         .as_ref()
         .and_then(|a| a.dir)
         .unwrap_or_default();
-    let wrap = accrete
-        .attrs
-        .as_ref()
-        .and_then(|a| a.wrap)
-        .unwrap_or_default();
-
-    // ADR 0093: own words left of `_` (noun, dimension `d1`/`d2`, window/rot, the grid mode's
-    // direction tokens), shared traits right of it (`flex` in one dimension, `grid` and the field
-    // tracks in two, `col`/`rev` for the flex direction, `wrap`/`wrap-reverse`).
     let grid_mode = fields.is_some();
-    let wall_mode = !grid_mode && min_column.is_some();
+    let overflow_requested = accrete.attrs.as_ref().and_then(|a| a.overflow);
+    let mut overflow = overflow_requested.unwrap_or(Overflow::Grow);
+    if grid_mode && overflow != Overflow::Grow {
+        tracing::warn!(
+            "tiles: attrs.overflow {overflow:?} is ignored on a 2D grid (fields present); using grow"
+        );
+        overflow = Overflow::Grow;
+    }
+    if !grid_mode && overflow == Overflow::Rotate && !matches!(dir, Dir::Row | Dir::RowReverse) {
+        tracing::warn!("tiles: attrs.overflow: rotate needs dir: row or row-reverse; using wrap");
+        overflow = Overflow::Wrap;
+    }
+    let wall_mode = !grid_mode && min_column.is_some() && overflow == Overflow::Wrap;
+    if !grid_mode && min_column.is_some() && overflow != Overflow::Wrap {
+        tracing::warn!("tiles: attrs.min_column is a parameter of overflow: wrap; ignoring it");
+    }
     if wall_mode {
         if let Some(attrs) = accrete.attrs.as_ref() {
             if matches!(attrs.dir, Some(d) if d != Dir::Row) {
                 tracing::warn!("tiles: attrs.min_column flows items row-major; ignoring attrs.dir");
-            }
-            if matches!(attrs.wrap, Some(w) if w != Wrap::Wrap) {
-                tracing::warn!("tiles: attrs.min_column fills its own rows; ignoring attrs.wrap");
             }
         }
     } else if grid_mode
@@ -424,6 +429,17 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     ];
     if wall_mode {
         own.push("wall".into());
+    }
+    if !grid_mode && overflow == Overflow::Rotate {
+        own.push("rotate".into());
+    }
+    let header_side_end = grid_mode
+        && header
+            .as_ref()
+            .and_then(|h| h.side)
+            .is_some_and(|side| side == HeaderSide::End);
+    if header_side_end {
+        own.push("head-end".into());
     }
     if window.is_some() {
         // One class says the container is a stage, one custom property says how wide it is: a
@@ -459,11 +475,11 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         traits.push("flex".into());
         traits.extend(direction_traits(dir).iter().map(|s| (*s).to_string()));
     }
-    if !wall_mode {
-        match wrap {
-            Wrap::Wrap => traits.push("wrap".into()),
-            Wrap::WrapReverse => traits.push("wrap-reverse".into()),
-            Wrap::NoWrap => {}
+    if !grid_mode && !wall_mode && overflow != Overflow::Grow && overflow != Overflow::Rotate {
+        match overflow {
+            Overflow::Wrap => traits.push("wrap".into()),
+            Overflow::WrapReverse => traits.push("wrap-reverse".into()),
+            Overflow::Grow | Overflow::Rotate => {}
         }
     }
     common_traits(&accrete, &mut traits);
@@ -677,8 +693,14 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     }
 
     // Many items in one area follow the tail. Which area has a tail is the frame's business (its
-    // CSS decides whether it scrolls); following is what "no window" means when it does.
-    let follows = window.is_none();
+    // CSS decides whether it scrolls); following is what "no window" means when it does. ADR 0099:
+    // the automatic policy is explicit via `attrs.follow` (absent = true), not tied to geometry.
+    let follows = window.is_none()
+        && accrete
+            .attrs
+            .as_ref()
+            .and_then(|a| a.follow)
+            .unwrap_or(true);
 
     (move || -> AnyView {
         // Subscribing to the item channel: a static table subscribes to nothing and renders once.
@@ -862,7 +884,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
 
         // The header sits at the start of the item flow and outside the keyed list: it is one line
         // for the whole grid, not one per item, so it must not be rebuilt when an item arrives.
-        // `wrap-reverse` moves it to the other end (ADR 0035) — the line axis IS the fields axis.
+        // `header.side: end` moves it to the other end (ADR 0099) — the line axis IS the fields axis.
         let head = header
             .as_ref()
             .zip(fields.as_ref())
@@ -1046,7 +1068,7 @@ mod tests {
     /// ADR 0035 / ADR 0093: the direction is the way the ITEMS flow. In the grid mode (`fields`
     /// present) it is the component's own token (`dir-*`, component.css rules — the direction decides
     /// which axis the field tracks sit on); in the list mode it is the shared flex traits
-    /// (`col` / `rev`). `wrap` / `wrap-reverse` are the line axis in both modes.
+    /// (`col` / `rev`); geometry overflow is the separate `Overflow` axis (ADR 0099).
     #[test]
     fn the_four_directions_become_classes() {
         assert_eq!(direction_token(Dir::Row), "dir-row");

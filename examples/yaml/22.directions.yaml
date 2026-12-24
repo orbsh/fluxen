@@ -6,6 +6,9 @@
 # entry's COLUMN list — a row of cells, the header above it, the table. With `dir: row*` the items
 # flow across and the list is the entry's ROW list — one column of cells per entry, the header beside it.
 # The window/step keys are untouched: a window still selects ENTRIES, whichever way they flow.
+# Geometry overflow is on its own axis (`overflow`, ADR 0099): `wrap` / `wrap-reverse` are
+# cross-axis lines, `grow` lets one line grow along the main axis, `rotate` switches a row axis to
+# a stack when narrow; the header side is `header.side`, not `wrap-reverse`.
 # `create` writes the layout root (slot ""); the rest of the file only feeds its slots.
 - action: create
   slot: ""
@@ -36,7 +39,7 @@
       attrs:
         class: [--dir-list]
         dir: col-reverse
-        wrap: nowrap
+        overflow: grow
       source: {slot: dir-list}
 
     # ---- 3. row: items flow across, fields down each entry, header column on the left. Two layers
@@ -55,8 +58,9 @@
         header: {selector: --dir-wall-head, layers: 2}
       source: {slot: dir-wall}
 
-    # ---- 4. row-reverse: the strip read right to left. `wrap-reverse` has no fields to move here, so
-    # it is a silent no-op (ADR 0035): the line axis is only visible when lines actually wrap ----
+    # ---- 4. row-reverse: the strip read right to left. `overflow: wrap-reverse` mirrors the lines;
+    # with no fields and no wrapping lines it has nothing to mirror — the line axis is only visible
+    # when lines actually wrap ----
     - type: text
       attrs: {class: [bold]}
       source: {default: 'dir: row-reverse — a horizontal strip, last item first'}
@@ -64,7 +68,7 @@
       attrs:
         class: [--dir-strip]
         dir: row-reverse
-        wrap: wrap-reverse
+        overflow: wrap-reverse
       source: {slot: dir-strip}
 
 # ---- 1. two entries for the table; the selector names the field each child projects ----

@@ -12,7 +12,7 @@
     clippy::panic_in_result_fn
 )]
 
-use accrete::{Accrete, AccreteOps, Step, Window};
+use accrete::{Accrete, AccreteOps, HeaderSide, Overflow, Step, Window};
 
 fn tiles(src: &str) -> accrete::Tiles {
     let node: Accrete = serde_json::from_str(src).expect("decode");
@@ -193,24 +193,82 @@ fn an_absent_direction_is_col_and_stays_off_the_wire() {
     );
 }
 
-/// The line axis: `wrap` is absent because a wall of cards is the shape that has no other
-/// spelling; `nowrap` is one word, as CSS writes it.
+/// ADR 0099: geometry is `overflow` with four words; the retired `wrap` key is not a synonym.
 #[test]
-fn the_line_axis_has_three_words() {
-    for (word, wrap) in [
-        ("wrap", accrete::Wrap::Wrap),
-        ("wrap-reverse", accrete::Wrap::WrapReverse),
-        ("nowrap", accrete::Wrap::NoWrap),
+fn the_geometry_overflow_has_four_words() {
+    for (word, overflow) in [
+        ("wrap", Overflow::Wrap),
+        ("wrap-reverse", Overflow::WrapReverse),
+        ("grow", Overflow::Grow),
+        ("rotate", Overflow::Rotate),
     ] {
         let t = tiles(&format!(
-            r#"{{"type":"tiles","attrs":{{"wrap":"{word}"}},"source":{{"slot":"x"}}}}"#
+            r#"{{"type":"tiles","attrs":{{"overflow":"{word}"}},"source":{{"slot":"x"}}}}"#
         ));
-        assert_eq!(t.attrs.expect("attrs").wrap, Some(wrap), "wrap: {word}");
+        assert_eq!(
+            t.attrs.expect("attrs").overflow,
+            Some(overflow),
+            "overflow: {word}"
+        );
     }
-    // `no-wrap` is not a spelling of anything: the word is CSS's.
     assert!(
-        serde_json::from_str::<Accrete>(r#"{"type":"tiles","attrs":{"wrap":"no-wrap"}}"#).is_err(),
-        "`no-wrap` must not decode"
+        serde_json::from_str::<Accrete>(r#"{"type":"tiles","attrs":{"overflow":"nowrap"}}"#).is_err(),
+        "`nowrap` is not an overflow word"
+    );
+    let retired: Accrete = serde_json::from_str(
+        r#"{"type":"tiles","attrs":{"wrap":"wrap"},"source":{"slot":"x"}}"#,
+    )
+    .expect("unknown attribute keys are dropped, not refused");
+    match retired {
+        Accrete::tiles(t) => assert!(
+            t.attrs.unwrap_or_default().overflow.is_none(),
+            "old wrap is not a synonym for overflow"
+        ),
+        other => panic!("not tiles: {other:?}"),
+    }
+}
+
+/// ADR 0099: header side is a header field, not wrap-reverse.
+#[test]
+fn header_side_round_trips_and_stays_off_the_wire_when_absent() {
+    let end = tiles(
+        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"selector":"h","side":"end"}},"source":{"slot":"x"}}"#,
+    );
+    assert_eq!(
+        end.attrs.expect("attrs").header.expect("header").side,
+        Some(HeaderSide::End)
+    );
+    let start = tiles(
+        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"selector":"h","side":"start"}},"source":{"slot":"x"}}"#,
+    );
+    assert_eq!(
+        start.attrs.expect("attrs").header.expect("header").side,
+        Some(HeaderSide::Start)
+    );
+    let bare: Accrete = serde_json::from_str(
+        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"selector":"h"}},"source":{"slot":"x"}}"#,
+    )
+    .expect("decode");
+    assert!(
+        !serde_json::to_string(&bare)
+            .expect("encode")
+            .contains("side"),
+        "absent header side stays off the wire"
+    );
+}
+
+/// ADR 0099: follow is an explicit automatic policy; absent stays off the wire and means true.
+#[test]
+fn follow_round_trips_and_stays_off_the_wire_when_absent() {
+    let off = tiles(
+        r#"{"type":"tiles","attrs":{"follow":false},"source":{"slot":"chat"}}"#,
+    );
+    assert_eq!(off.attrs.expect("attrs").follow, Some(false));
+    let bare: Accrete =
+        serde_json::from_str(r#"{"type":"tiles","source":{"slot":"chat"}}"#).expect("decode");
+    assert!(
+        !serde_json::to_string(&bare).expect("encode").contains("follow"),
+        "absent follow stays off the wire"
     );
 }
 

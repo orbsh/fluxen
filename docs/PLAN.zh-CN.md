@@ -328,8 +328,20 @@
 
 ## 溢出轴与 tiles 模型 — 2026-12-24
 
-计划：ADR 0098（中英双语）。**proposed —— 分类已记，tiles 重构未实现。**
+计划：ADR 0098（中英双语）。**accepted —— 分类已记，tiles 线上重构由 ADR 0099 实现。**
 
 - [x] 记录溢出分类标准（几何溢出：交叉轴换行 / 主轴扩展 / 换轴旋转；视口/滑动；容量窗口；推进；自动处理；状态显示）以及 frame/tiles 边界。
 - [x] 记录当前 `tiles` 模型与重构方向；具体线上字段、命名、迁移与协议升级留给后续 ADR。
+
+## tiles 线上轴：overflow / header side / follow — 2026-12-24
+
+计划：ADR 0099（中英双语）。**已实现。**
+
+- [x] `crates/accrete`：`Wrap`/`TilesAttr.wrap` 改为 `Overflow {wrap, wrap-reverse, grow, rotate}` 与 `TilesAttr.overflow`（缺席 = `grow`）；新增 `Header.side: start|end`（`HeaderSide`）与 `TilesAttr.follow: Option<bool>`；注释同步。
+- [x] `crates/ui_core/src/components/tiles.rs`：d1/d2 默认值与 overflow 归一；class 词 `rotate`、`head-end`、`wall`；显式 `follow`（默认 true，仅无 `window` 时生效）；`grow`/`rotate` 不发 wrap trait；d2 默认不再发旧 `wrap` trait。
+- [x] `assets/component.css`：d2 表头侧规则从 `wrap-reverse` 改到 `head-end`；`.tiles.d1.rotate` 加 `container-type: inline-size` + `@container (max-width: 24rem)` 全宽换行堆叠。
+- [x] `crates/stage/src/proto.rs`：`tiles_conflict` 分派表：退役 `attrs.wrap`；d2 只许 `grow`；`rotate` 需 row/row-reverse；`min_column` 需 `overflow: wrap` + d1 + row/缺席 `dir`；`rules` 需 fields；`follow` 与 `window` 同现拒绝；原有 header/window/step 检查保留。单测覆盖该表。
+- [x] `crates/content` 协议 14 → 15；重建 `extensions/devtools/acc_decoder.wasm`，`decoder.test.mjs` 通过。
+- [x] 示例与文档迁移：`22.directions.yaml`（`overflow: grow` / `overflow: wrap-reverse`）、`32.tiles-wall.yaml`（`overflow: wrap` + `min_column`）、`docs/data-areas{,.zh-CN}.md`、`llms.txt` / `llms.zh-CN.md`、`docs/interaction-patterns{,.zh-CN}.md`、ADR 0098 状态 accepted + ADR 0099 中英。
+- [x] `cargo test --workspace` 全绿（所有 test result 块通过，无失败）。浏览器探针：600px 宽 rotate tiles 三项同一行（y 相同），200px 堆叠（y 不同）；`header.side: end` 表头 `order: 1` 位于各行下方；300px 聊天 tiles 类名不含 `wrap`（`tiles d1 _ flex col __`）。
 
