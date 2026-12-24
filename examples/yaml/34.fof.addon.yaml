@@ -1,0 +1,37 @@
+# FoF as an Addon module (ADR 0011). The chart grammar, rendering, hit testing and reader state
+# live in FoF's wasm carrier; this module is the thin fluxen adaptor translating page tokens to
+# FoF style tokens. Payload: `{spec, data?, state?}`. The spec declares its interaction surface:
+# hover readout, multi select and a range brush on the linear y axis; presentation offers mark
+# and stack switches.
+
+- action: append
+  slot: chat
+  data:
+    type: addon
+    url: /assets/fof/index.js
+    attrs:
+      class: addon-fof
+    sink: {dest: fof/select}
+    data:
+      default:
+        spec:
+          coordinate: cartesian
+          data:
+            rows:
+            - {id: r1, fields: {month: Jan, sales: 10, region: east}}
+            - {id: r2, fields: {month: Jan, sales: 14, region: west}}
+            - {id: r3, fields: {month: Feb, sales: 12, region: east}}
+            - {id: r4, fields: {month: Feb, sales: 16, region: west}}
+          series: {field: region}
+          presentation:
+            marks: [line, point]
+            stack: [y, off]
+          interaction:
+            hover: true
+            select: multi
+            brush: y
+          mark: bar
+          encoding:
+            x: {field: month, scale: band}
+            y: {field: sales, scale: linear}
+            color: {field: region, scale: band}
