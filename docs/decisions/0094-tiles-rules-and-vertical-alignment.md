@@ -110,35 +110,36 @@ attrs:
 `t1` — `dir: col`, all four rules, header, fields `[a 6rem align:end valign:start, b 6rem
 align:center valign:center, c valign:end]`:
 
-- container 431.2×227, borders 1 px (`oklch(0.93 0 0)`) on all four sides; header leaf layer 48 px
-  with `border-bottom: 2px solid` `--fg`; second `.tiles-row` `border-top: 1px solid` (first row
-  none); header/body lines span the full 429.2 px inner width.
+- container 431.2×227, borders 2 px (`--fg`) on all four sides; header leaf layer 48 px
+  with `border-bottom: 2px solid` `--fg`; second `.tiles-row` `border-top: 1px solid` `--fg` (first
+  row none); header/body lines span the full 429.2 px inner width.
 - cells are 120 / 120 / 169.2 px wide — equal to their tracks even with `align: end` (the old
   19.13 px shrink is gone); `align-end` content right edge 295.4 = cell right edge, `align-center`
   content centre 365.4 = cell centre; `valign-start` content top 67 (cell top 59 + 8 px padding),
   `valign-center` content top 101 (cell 59..181, 38 px tall content centred at 120).
-- `::before` column rule on cell 2: 1 px × cell height, `left: -5.5px` in the 10 px column gap
-  (track 1 ends 260.4, track 2 starts 270.4, line 264.9..265.9 = gap centre); header leaf cells
-  carry the same rule.
+- `::before` column rule on cell 2: 1 px × cell height (`--fg`), `left: -5.5px` in the 10 px
+  column gap (track 1 ends 260.4, track 2 starts 270.4, line 264.9..265.9 = gap centre); header
+  leaf cells carry the same rule.
 
 `t2` — `dir: row`, all four rules, header + two entries, 3 columns of 143.1 px:
-header leaf layer `border-right: 2px solid --fg`; second entry `border-left: 1px solid`; field row
-boundary is `border-top: 1px` on the second cell of each entry and on the second leaf header cell
+header leaf layer `border-right: 2px solid --fg`; second entry `border-left: 1px solid --fg`; field
+row boundary is `border-top: 1px --fg` on the second cell of each entry and on the second leaf header cell
 (y 293, continuous across entries); cells fill 143.1×55 px boxes.
 
 `t3` — two-layer header (`price/retail`, `price/list`), `rules: [outer-vertical, inner-horizontal]`:
-container `border-left/right: 1px`; group layer `border-bottom: 1px` (y 349+47), leaf layer
-`border-bottom: 2px` (y 406+48); header 250 px wide = tracks 120+120+gap 10.
+container `border-left/right: 2px` (`--fg`); group layer `border-bottom: 1px` (y 349+47), leaf
+layer `border-bottom: 2px` (y 406+48); header 250 px wide = tracks 120+120+gap 10.
 
 `w1` — `dir: col`, `wrap: wrap-reverse`, `rules: [outer-horizontal, inner-horizontal]`, 2-layer
 header: entries first, header at y 120..225 with leaf layer on top (`border-top: 2px --fg`) and
-group layer below (`border-top: 1px`); row 2 `border-top: 1px`; container top/bottom 1 px.
+group layer below (`border-top: 1px`); row 2 `border-top: 1px`; container top/bottom 2 px
+(`--fg`).
 
 `w2` — `dir: row`, `wrap: wrap-reverse`, `rules: [outer-vertical, inner-vertical]`: entries left,
 header at x 424.7..494 with leaf layer left (`border-left: 2px --fg`) and group right
-(`border-left: 1px`); second entry `border-left: 1px`; container left/right 1 px.
+(`border-left: 1px`); second entry `border-left: 1px`; container left/right 2 px (`--fg`).
 
-Combinations: `w3` `rules: [outer-horizontal]` → only container top/bottom 1 px, no header/row/cell
+Combinations: `w3` `rules: [outer-horizontal]` → only container top/bottom 2 px (`--fg`), no header/row/cell
 rule; `w4` `rules: [inner-vertical]` (col) → only the `::before` column rule, no header line;
 `w5` `rules: [inner-vertical]` (row) → header `border-right: 2px` + second entry `border-left: 1px`;
 `t4` no rules → every border 0 and no `::before`. Reversed directions (`col-reverse`,

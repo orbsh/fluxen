@@ -24,7 +24,7 @@ attrs:
 ```
 
 1. **`TilesAttr.rules: Option<Vec<Rule>>`** —— 四个词的闭集，任意子集（16 种组合），顺序无关。物理屏幕方向：`outer-horizontal` 是顶边与底边，`outer-vertical` 是左边与右边，`inner-horizontal` 是相邻行之间的界线，`inner-vertical` 是相邻字段之间的界线。缺省或 `[]` 一条线都不画；没有隐式线。`dir: row*` 下表格转置，词的屏幕含义不变：横线分隔字段行，竖线分隔 entry 列。
-2. **规则线画在结构盒上，不画在内容盒上。** entry 轴的界线（`dir: col*` 里的横线、`dir: row*` 里的竖线）是行/entry 盒（`.tiles-row`、`.tiles-head`/`.tiles-hlayer`）上的边框，盒子跨过整个交叉轴——跨过字段间隙也连续。字段轴的界线是容器间隙正中的 1 px 伪元素（`::before`）——单元格盒止于轨道边界。外框是容器上的边框。线宽与颜色：表体规则 `0.05em solid var(--border-color)`，表头界线 `0.1em solid var(--fg)`（group/leaf 层间线仍用细线）。
+2. **规则线画在结构盒上，不画在内容盒上。** entry 轴的界线（`dir: col*` 里的横线、`dir: row*` 里的竖线）是行/entry 盒（`.tiles-row`、`.tiles-head`/`.tiles-hlayer`）上的边框，盒子跨过整个交叉轴——跨过字段间隙也连续。字段轴的界线是容器间隙正中的 1 px 伪元素（`::before`）——单元格盒止于轨道边界。外框是容器上的边框。所有规则共用 `--tile-rule-color: var(--fg)`：表体规则用 `--tile-rule-width`（`0.05em`），外框与表头叶子层界线用 `--tile-rule-strong`（`calc(var(--tile-rule-width) * 2)`）；group/leaf 层间线仍用普通宽度。
 3. **表头的强线是 entry 轴的内侧规则**——`dir: col*` 是 `inner-horizontal`，`dir: row*` 是 `inner-vertical`。它画在叶子层朝向 entry 的那一侧。`wrap-reverse`（以及把表头排到末尾的反向 dir）把表头移到另一侧时，层的 grid 顺序翻转，强线移到层的另一条边；group 层始终在最外侧。没有内侧规则就没有表头线。
 4. **每层表头各自一个盒**（`.tiles-head` 内的 `.tiles-hlayer`）：两层表头之间的线只有在跨过列间隙的盒上才连续。`head_view` 在 `layers: 2` 时发一个 `.tiles-hlayer.group` 和一个 `.tiles-hlayer.leaf`。竖线不穿过跨字段的 group 单元格：DOM 里 span 没有内部边界；该界线出现在叶子层和表体里。
 5. **对齐发生在铺满轨道的单元格内部。** `.tiles-cell` 始终填满字段轨道，没有 `justify-self` 缩盒。`Field.align`（水平，已有；缺省 `start`）与新增的 `Field.valign: start | center | end`（垂直；缺省 `center`，与原先的行居中一致）变成单元格上的组件词 token（`align-end`、`valign-center`），CSS 在单元格内部摆放内容（纵向 flex + `text-align`）。表头叶子单元格带走并跟随字段的 token；跨字段 group 单元格保持起点对齐。
@@ -50,16 +50,16 @@ attrs:
 
 `t1` —— `dir: col`，四条规则全开，带表头，字段 `[a 6rem align:end valign:start, b 6rem align:center valign:center, c valign:end]`：
 
-- 容器 431.2×227，四边 1 px 边框（`oklch(0.93 0 0)`）；表头叶子层 48 px，`border-bottom: 2px solid` `--fg`；第二 `.tiles-row` `border-top: 1px solid`（第一行无）；表头/表体线跨满 429.2 px 内宽。
+- 容器 431.2×227，四边 2 px 边框（`--fg`）；表头叶子层 48 px，`border-bottom: 2px solid` `--fg`；第二 `.tiles-row` `border-top: 1px solid` `--fg`（第一行无）；表头/表体线跨满 429.2 px 内宽。
 - 单元格宽 120 / 120 / 169.2 px —— 与轨道相等，即使 `align: end`（旧的 19.13 px 缩盒已消失）；`align-end` 内容右缘 295.4 = 单元格右缘，`align-center` 内容中心 365.4 = 单元格中心；`valign-start` 内容顶 67（单元格顶 59 + 8 px padding），`valign-center` 内容顶 101（单元格 59..181，高 38 的内容中心在 120）。
-- 单元格 2 的 `::before` 竖线：1 px × 单元格高，`left: -5.5px` 落在 10 px 列间隙中（轨道 1 止于 260.4，轨道 2 始于 270.4，线在 264.9..265.9 = 间隙中心）；表头叶子单元格有同样的线。
+- 单元格 2 的 `::before` 竖线：1 px × 单元格高（`--fg`），`left: -5.5px` 落在 10 px 列间隙中（轨道 1 止于 260.4，轨道 2 始于 270.4，线在 264.9..265.9 = 间隙中心）；表头叶子单元格有同样的线。
 
-`t2` —— `dir: row`，四条规则全开，表头 + 两个 entry，3 列各 143.1 px：表头叶子层 `border-right: 2px solid --fg`；第二个 entry `border-left: 1px solid`；字段行界线是每个 entry 第二个单元格与第二个叶子表头单元格上的 `border-top: 1px`（y 293，跨 entry 连续）；单元格填满 143.1×55 px 盒。
+`t2` —— `dir: row`，四条规则全开，表头 + 两个 entry，3 列各 143.1 px：表头叶子层 `border-right: 2px solid --fg`；第二个 entry `border-left: 1px solid --fg`；字段行界线是每个 entry 第二个单元格与第二个叶子表头单元格上的 `border-top: 1px --fg`（y 293，跨 entry 连续）；单元格填满 143.1×55 px 盒。
 
-`t3` —— 两层表头（`price/retail`、`price/list`），`rules: [outer-vertical, inner-horizontal]`：容器 `border-left/right: 1px`；group 层 `border-bottom: 1px`（y 349+47），叶子层 `border-bottom: 2px`（y 406+48）；表头宽 250 px = 轨道 120+120+间隙 10。
+`t3` —— 两层表头（`price/retail`、`price/list`），`rules: [outer-vertical, inner-horizontal]`：容器 `border-left/right: 2px`（`--fg`）；group 层 `border-bottom: 1px`（y 349+47），叶子层 `border-bottom: 2px`（y 406+48）；表头宽 250 px = 轨道 120+120+间隙 10。
 
-`w1` —— `dir: col`、`wrap: wrap-reverse`、`rules: [outer-horizontal, inner-horizontal]`、两层表头：entry 在前，表头在 y 120..225，叶子层在上（`border-top: 2px --fg`）、group 层在下（`border-top: 1px`）；第二行 `border-top: 1px`；容器顶/底 1 px。
+`w1` —— `dir: col`、`wrap: wrap-reverse`、`rules: [outer-horizontal, inner-horizontal]`、两层表头：entry 在前，表头在 y 120..225，叶子层在上（`border-top: 2px --fg`）、group 层在下（`border-top: 1px`）；第二行 `border-top: 1px`；容器顶/底 2 px（`--fg`）。
 
-`w2` —— `dir: row`、`wrap: wrap-reverse`、`rules: [outer-vertical, inner-vertical]`：entry 在左，表头在 x 424.7..494，叶子层在左（`border-left: 2px --fg`）、group 在右（`border-left: 1px`）；第二 entry `border-left: 1px`；容器左/右 1 px。
+`w2` —— `dir: row`、`wrap: wrap-reverse`、`rules: [outer-vertical, inner-vertical]`：entry 在左，表头在 x 424.7..494，叶子层在左（`border-left: 2px --fg`）、group 在右（`border-left: 1px`）；第二 entry `border-left: 1px`；容器左/右 2 px（`--fg`）。
 
-组合：`w3` `rules: [outer-horizontal]` → 只有容器顶/底 1 px，没有表头/行/单元格线；`w4` `rules: [inner-vertical]`（col）→ 只有 `::before` 竖线，没有表头线；`w5` `rules: [inner-vertical]`（row）→ 表头 `border-right: 2px` + 第二 entry `border-left: 1px`；`t4` 无线 → 所有边框为 0 且无 `::before`。反向 dir（`col-reverse`、`row-reverse`）把表头放到下/右，强线落在朝表体的一边（`border-top: 2px` / `border-left: 2px`）。控制台零错误；`FAILED: none`。
+组合：`w3` `rules: [outer-horizontal]` → 只有容器顶/底 2 px（`--fg`），没有表头/行/单元格线；`w4` `rules: [inner-vertical]`（col）→ 只有 `::before` 竖线，没有表头线；`w5` `rules: [inner-vertical]`（row）→ 表头 `border-right: 2px` + 第二 entry `border-left: 1px`；`t4` 无线 → 所有边框为 0 且无 `::before`。反向 dir（`col-reverse`、`row-reverse`）把表头放到下/右，强线落在朝表体的一边（`border-top: 2px` / `border-left: 2px`）。控制台零错误；`FAILED: none`。

@@ -938,8 +938,13 @@
            this gap (ADR 0094), so the line and the gap share one number. */
         --tile-gap: 0.5em;
         --tile-rule-width: 0.05em;
-        --tile-rule: var(--tile-rule-width) solid var(--border-color);
-        --tile-head-rule: 0.1em solid var(--fg);
+        --tile-rule-strong-width: calc(var(--tile-rule-width) * 2);
+        /* One colour for every table rule (ADR 0094): the foreground is the readable stroke; the
+           theme's `border-color` is too light at this width. Outer edges and the header's leaf
+           boundary use `--tile-rule-strong`, twice the normal stroke. */
+        --tile-rule-color: var(--fg);
+        --tile-rule: var(--tile-rule-width) solid var(--tile-rule-color);
+        --tile-rule-strong: var(--tile-rule-strong-width) solid var(--tile-rule-color);
 
         /* The container is the grid the header and every entry read. Its gap on the TRACK axis is
            the field spacing an entry used to declare for itself; the flow axis keeps whatever gap
@@ -1126,13 +1131,13 @@
            words keep their screen meaning: horizontal lines separate field rows, vertical lines
            separate entry columns. */
         &.rules-outer-horizontal {
-            border-top: var(--tile-rule);
-            border-bottom: var(--tile-rule);
+            border-top: var(--tile-rule-strong);
+            border-bottom: var(--tile-rule-strong);
         }
 
         &.rules-outer-vertical {
-            border-left: var(--tile-rule);
-            border-right: var(--tile-rule);
+            border-left: var(--tile-rule-strong);
+            border-right: var(--tile-rule-strong);
         }
 
         &:not(.dir-row):not(.dir-row-reverse) {
@@ -1157,7 +1162,7 @@
                 }
 
                 & > .tiles-head > .tiles-hlayer.leaf {
-                    border-bottom: var(--tile-head-rule);
+                    border-bottom: var(--tile-rule-strong);
                 }
 
                 &:is(.wrap-reverse, .dir-col-reverse) > .tiles-head > .tiles-hlayer {
@@ -1166,7 +1171,7 @@
                 }
 
                 &:is(.wrap-reverse, .dir-col-reverse) > .tiles-head > .tiles-hlayer.leaf {
-                    border-top: var(--tile-head-rule);
+                    border-top: var(--tile-rule-strong);
                 }
             }
 
@@ -1179,7 +1184,7 @@
                     bottom: 0;
                     width: var(--tile-rule-width);
                     left: calc(var(--tile-gap) / -2 - var(--tile-rule-width) / 2);
-                    background: var(--border-color);
+                    background: var(--tile-rule-color);
                     pointer-events: none;
                 }
             }
@@ -1215,7 +1220,7 @@
                 }
 
                 & > .tiles-head > .tiles-hlayer.leaf {
-                    border-right: var(--tile-head-rule);
+                    border-right: var(--tile-rule-strong);
                 }
 
                 &:is(.wrap-reverse, .dir-row-reverse) > .tiles-head > .tiles-hlayer {
@@ -1224,7 +1229,7 @@
                 }
 
                 &:is(.wrap-reverse, .dir-row-reverse) > .tiles-head > .tiles-hlayer.leaf {
-                    border-left: var(--tile-head-rule);
+                    border-left: var(--tile-rule-strong);
                 }
             }
         }
