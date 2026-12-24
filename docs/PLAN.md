@@ -296,3 +296,15 @@ Plan: ADR 0095 (en + zh). **done 2026-12-24.**
 - [x] Swept every tracked reference (docs/ADRs/PLAN/README/llms/overlay comments/source comments/test literals, 60 files) to the new names; test constants `CORE`/`WIDGET` → `TRAIT`/`COMPONENT`.
 - [x] Docs: ADR 0095 en/zh (names, rejected `base.css` / `components.css`), PLAN both languages.
 - [x] Verified: `cargo test --workspace` green (55 test result blocks, 0 failed); `trunk build --release` emits `assets/trait.css` + `assets/component.css` in dist; devtools unaffected (no wire change). Downstream reflux and company-skills updated in the same round.
+
+
+## One-dimensional card wall in `tiles` (`min_column`) — 2026-12-24
+
+Plan: ADR 0096 (en + zh). **done 2026-12-24.**
+
+- [x] `crates/accrete/src/lib.rs`: `TilesAttr.min_column: Option<String>` appended after `rules`; `crates/content/src/lib.rs` `PROTOCOL_VERSION` 12 → 13; `extensions/devtools/acc_decoder.wasm` rebuilt (`extensions/devtools/build.sh` + `node extensions/devtools/test/decoder.test.mjs` OK).
+- [x] `crates/ui_core/src/components/tiles.rs`: wall mode when `fields` is absent and `min_column` is non-empty: own token `wall`, standalone trait `grid` (no flex/dir/wrap), inline `--tile-min-column`; direct frames with `fields` win with a warning, bad `dir`/`wrap` are ignored with a warning.
+- [x] `assets/component.css`: `.tiles.d1.wall:not(.rot)` gets `repeat(auto-fill, minmax(min(var(--tile-min-column, 100%), 100%), 1fr))`; `.rot` (window size 1) keeps its one-cell stack.
+- [x] `crates/stage/src/proto.rs`: `min_column_conflict` refuses an empty `min_column`, non-empty `fields`, `dir != row`, `wrap != wrap`; unit tests cover valid and conflicting shapes plus nested children.
+- [x] `examples/yaml/32.tiles-wall.yaml`; `crates/accrete/tests/tiles.rs` round-trip and absent-off-the-wire test; docs ADR 0096 en/zh, `llms.txt`/`llms.zh-CN.md`, `docs/data-areas{,.zh-CN}.md`.
+- [x] Verified: `cargo test --workspace` green; Chromium probe (stage :3133, trunk release dist) shows `--tiles-- tiles d1 wall _ grid __ gap-xl`, inline `--tile-min-column: 14rem;`, 1100px frame → 3 equal 346.66px columns (A–C row 1, D/E row 2, last cell empty), 180px frame → 160px single track with no horizontal overflow, `window: {size: 1}` keeps `rot` stack.

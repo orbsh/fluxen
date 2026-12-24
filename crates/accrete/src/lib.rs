@@ -1017,6 +1017,14 @@ pub struct TilesAttr {
     /// (the two-dimensional mode); on a one-dimensional list it draws nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rules: Option<Vec<Rule>>,
+    /// Minimum column width for the one-dimensional wall arrangement (ADR 0096), a CSS length.
+    /// Present on a `tiles` without `fields` lays the items in equal-width columns that fill the
+    /// row: `repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`. It stays a one-dimensional
+    /// list (`d1`); `fields` is a different data shape and wins by being refused with this field
+    /// at load. The wall flows row-major, so `dir` may be absent or `row`, and `wrap` may be
+    /// absent or `wrap`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_column: Option<String>,
 }
 
 /// One straight rule a two-dimensional `tiles` draws (ADR 0094). The four words name the four

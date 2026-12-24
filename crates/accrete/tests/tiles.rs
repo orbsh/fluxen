@@ -308,3 +308,21 @@ fn the_four_rule_words_combine_freely() {
         "an undefined rule word must not decode"
     );
 }
+
+/// ADR 0096: the wall's `min_column` is one optional CSS length on the one-dimensional list; it
+/// stays off the wire when absent and round-trips as written.
+#[test]
+fn min_column_round_trips_and_stays_off_the_wire_when_absent() {
+    let wire = r#"{"type":"tiles","attrs":{"min_column":"22rem"},"source":{"slot":"cards"}}"#;
+    let t = tiles(wire);
+    assert_eq!(t.attrs.expect("attrs").min_column.as_deref(), Some("22rem"));
+
+    let bare: Accrete =
+        serde_json::from_str(r#"{"type":"tiles","source":{"slot":"cards"}}"#).expect("decode");
+    assert!(
+        !serde_json::to_string(&bare)
+            .expect("encode")
+            .contains("min_column"),
+        "absent min_column stays off the wire"
+    );
+}

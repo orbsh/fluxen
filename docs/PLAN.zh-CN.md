@@ -296,3 +296,15 @@
 - [x] 全仓已跟踪引用（文档/ADR/PLAN/README/llms/overlay 注释/源码注释/测试字面量，60 个文件）扫到新名；测试常量 `CORE`/`WIDGET` → `TRAIT`/`COMPONENT`。
 - [x] 文档：ADR 0095 中英双语（命名理由、否决 `base.css` / `components.css`）、PLAN 双语。
 - [x] 验证：`cargo test --workspace` 全绿（55 个 test result 块，0 失败）；`trunk build --release` 在 dist 里发出 `assets/trait.css` + `assets/component.css`；devtools 不受影响（无 wire 变化）。下游 reflux 与 company-skills 同轮更新。
+
+
+## 一维 tiles 卡片墙（`min_column`）— 2026-12-24
+
+计划：ADR 0096（中英双语）。**done 2026-12-24。**
+
+- [x] `crates/accrete/src/lib.rs`：`TilesAttr.min_column: Option<String>` 追加在 `rules` 之后；`crates/content/src/lib.rs` `PROTOCOL_VERSION` 12 → 13；重建 `extensions/devtools/acc_decoder.wasm`（`extensions/devtools/build.sh` 与 `node extensions/devtools/test/decoder.test.mjs` 通过）。
+- [x] `crates/ui_core/src/components/tiles.rs`：`fields` 缺席且 `min_column` 非空时进入墙模式——自己的词 `wall`，独立 trait `grid`（不发 flex/dir/wrap），内联 `--tile-min-column`；绕过 stage 的直接帧里 `fields` 胜出并记警告，坏的 `dir`/`wrap` 忽略并记警告。
+- [x] `assets/component.css`：`.tiles.d1.wall:not(.rot)` 使用 `repeat(auto-fill, minmax(min(var(--tile-min-column, 100%), 100%), 1fr))`；`.rot`（window 大小为 1）保持单格堆叠。
+- [x] `crates/stage/src/proto.rs`：`min_column_conflict` 拒绝空的 `min_column`、非空 `fields`、`dir != row`、`wrap != wrap`；单测覆盖合法与冲突形状以及嵌套子节点。
+- [x] `examples/yaml/32.tiles-wall.yaml`；`crates/accrete/tests/tiles.rs` 的往返与缺省不上线测试；文档 ADR 0096 中英、`llms.txt`/`llms.zh-CN.md`、`docs/data-areas{,.zh-CN}.md`。
+- [x] 验证：`cargo test --workspace` 全绿；Chromium 探针（stage :3133，trunk release dist）得到 `--tiles-- tiles d1 wall _ grid __ gap-xl`、内联 `--tile-min-column: 14rem;`，1100px 框 → 三列各 346.66px（A–C 第一行、D/E 第二行、末格留空），180px 框 → 单轨 160px 无横向溢出，`window: {size: 1}` 保持 `rot` 堆叠。

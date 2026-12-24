@@ -53,6 +53,9 @@ pub fn parse_yaml_to_frame(
         if let Some(msg) = stepper_without_window(&v) {
             return Err(crate::error::ParseError { msg });
         }
+        if let Some(msg) = min_column_conflict(&v) {
+            return Err(crate::error::ParseError { msg });
+        }
         if let Some(msg) = retired_stage(&v) {
             return Err(crate::error::ParseError { msg });
         }
@@ -173,6 +176,67 @@ fn header_without_fields(v: &serde_yaml::Value) -> Option<String> {
             m.iter().find_map(|(_, val)| header_without_fields(val))
         }
         serde_yaml::Value::Sequence(s) => s.iter().find_map(header_without_fields),
+        _ => None,
+    }
+}
+
+/// `min_column` (ADR 0096) is a one-dimensional card wall: equal columns that fill the row. A
+/// two-dimensional grid (`fields`) is a different data shape, and the wall flows row-major with
+/// `wrap` rows of its own, so `fields`, a non-`row` direction and a non-`wrap` wrap contradict it
+/// rather than modify it. Refused at load, with the offending key named.
+fn min_column_conflict(v: &serde_yaml::Value) -> Option<String> {
+    match v {
+        serde_yaml::Value::Mapping(m) => {
+            if m.get("type").and_then(|t| t.as_str()) == Some("tiles") {
+                let attrs = m.get("attrs");
+                let min = attrs
+                    .and_then(|a| a.get("min_column"))
+                    .filter(|v| !v.is_null());
+                if let Some(min) = min {
+                    if min.as_str().is_some_and(|s| s.trim().is_empty()) {
+                        return Some(
+                            "node `tiles` has an empty `attrs.min_column` — it is a CSS length \
+                             such as `22rem` (`minmax(min(<value>, 100%), 1fr)`)"
+                                .into(),
+                        );
+                    }
+                    let fielded = attrs
+                        .and_then(|a| a.get("fields"))
+                        .and_then(|f| f.as_sequence())
+                        .is_some_and(|f| !f.is_empty());
+                    if fielded {
+                        return Some(
+                            "node `tiles` has both `attrs.min_column` and `attrs.fields` — \
+                             `min_column` is a one-dimensional card wall; drop `fields` (the 2D \
+                             grid) or drop `min_column`"
+                                .into(),
+                        );
+                    }
+                    if let Some(dir) = attrs
+                        .and_then(|a| a.get("dir"))
+                        .and_then(|d| d.as_str())
+                        .filter(|d| *d != "row")
+                    {
+                        return Some(format!(
+                            "node `tiles` has `attrs.min_column` with `attrs.dir: {dir}` — the \
+                             card wall flows row-major; omit `dir` or say `dir: row`"
+                        ));
+                    }
+                    if let Some(wrap) = attrs
+                        .and_then(|a| a.get("wrap"))
+                        .and_then(|w| w.as_str())
+                        .filter(|w| *w != "wrap")
+                    {
+                        return Some(format!(
+                            "node `tiles` has `attrs.min_column` with `attrs.wrap: {wrap}` — the \
+                             card wall fills its own rows; omit `wrap` or say `wrap: wrap`"
+                        ));
+                    }
+                }
+            }
+            m.iter().find_map(|(_, val)| min_column_conflict(val))
+        }
+        serde_yaml::Value::Sequence(s) => s.iter().find_map(min_column_conflict),
         _ => None,
     }
 }
@@ -481,8 +545,8 @@ fn push_key(name: String, seen: &mut Vec<String>, dups: &mut Vec<String>) {
 mod tests {
     use super::{
         container_source_default, dead_end_drop, flatten_conflict, header_without_fields,
-        illegal_channel, pill_conflict, retired_header_rows, retired_stage, retired_template_body,
-        stepper_without_window,
+        illegal_channel, min_column_conflict, pill_conflict, retired_header_rows, retired_stage,
+        retired_template_body, stepper_without_window,
     };
 
     fn y(src: &str) -> serde_yaml::Value {
@@ -609,6 +673,37 @@ mod tests {
         // The checks are per node: a sibling's window does not license this node's stepper.
         let mixed = y("children:\n- type: tiles\n  attrs: {step: {timer: 100}}\n");
         assert!(stepper_without_window(&mixed).is_some(), "子节点也要查");
+    }
+
+    #[test]
+    fn min_column_refuses_the_shapes_that_contradict_its_wall() {
+        let ok = y("type: tiles\nattrs: {min_column: 22rem}\nsource: {slot: cards}\n");
+        assert!(min_column_conflict(&ok).is_none());
+
+        let row = y("type: tiles\nattrs: {min_column: 22rem, dir: row, wrap: wrap}\n");
+        assert!(min_column_conflict(&row).is_none());
+
+        let empty = y("type: tiles\nattrs: {min_column: '  '}\n");
+        let msg = min_column_conflict(&empty).expect("an empty length");
+        assert!(msg.contains("min_column"), "{msg}");
+
+        let fields = y("type: tiles\nattrs: {min_column: 22rem, fields: [{key: a}]}\n");
+        let msg = min_column_conflict(&fields).expect("fields conflicts with the wall");
+        assert!(msg.contains("fields"), "{msg}");
+
+        let col = y("type: tiles\nattrs: {min_column: 22rem, dir: col}\n");
+        let msg = min_column_conflict(&col).expect("dir: col conflicts");
+        assert!(msg.contains("dir"), "{msg}");
+
+        let nowrap = y("type: tiles\nattrs: {min_column: 22rem, wrap: nowrap}\n");
+        let msg = min_column_conflict(&nowrap).expect("nowrap conflicts");
+        assert!(msg.contains("wrap"), "{msg}");
+
+        let nested = y("- type: tiles\n  attrs: {min_column: 22rem, dir: col}\n");
+        assert!(
+            min_column_conflict(&nested).is_some(),
+            "children are checked too"
+        );
     }
 
     #[test]

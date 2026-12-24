@@ -817,6 +817,19 @@
            the field tracks. */
     }
 
+    /* A one-dimensional card wall (ADR 0096): `min_column` gives the list the equal columns of
+       `repeat(auto-fill, minmax(...))` without a raw grid template. `auto-fill` keeps every track
+       the same width, so the last row leaves its missing cells empty; flex (`d1` without `wall`)
+       stays the mode for content-sized cards and per-line distribution. `min(..., 100%)` keeps a
+       column from overflowing a container narrower than the declared minimum. `.rot` (window
+       size 1) keeps its one-cell stack. */
+    .tiles.d1.wall:not(.rot) {
+        grid-template-columns: repeat(
+            auto-fill,
+            minmax(min(var(--tile-min-column, 100%), 100%), 1fr)
+        );
+    }
+
     /* `tree` (ADR 0063): a node editor over a list slot. Rows stack; the indent is inline (one
        level = `attrs.indent`), and the box's third state is the browser's `indeterminate`
        property, so nothing here draws it. */

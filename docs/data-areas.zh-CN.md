@@ -95,6 +95,7 @@ h.tiles(
 - `fields[].key` 按单元格的 `selector` 匹配；某个单元格的孩子全是 `entry` 时，它变成更深一层的行（`entry_rows`，每嵌套一层深一行）。
 - `window`/`step` 建在 key 上，所以对默认 items 同样有效：固定列表也能分页或轮播。
 - `--tile-fields` 承载轨道表（`fields[].width`），表头与表体因此不会漂开。`fields[].align` / `valign` 在轨道内摆放单元格内容（单元格盒始终填满轨道）；`attrs.rules` 画 `outer-horizontal` / `outer-vertical` / `inner-horizontal` / `inner-vertical` 的任意子集（ADR 0094）——entry 轴规则画在行盒上，字段轴规则落在轨道间隙正中，缺省 = 不画线。
+- `attrs.min_column`（ADR 0096）是一维卡片墙（`d1`）的 CSS 长度：等宽列铺满一行（`repeat(auto-fill, minmax(min(<value>, 100%), 1fr))`），不完整的最后一行空位留在末尾。它与 `fields`、非 `row` 的 `dir`、非 `wrap` 的 `wrap` 同现会被拒；按内容定宽和按行独立分布的卡片墙仍用 flex `d1`。
 - 模板必须是容器：它的 `children` 会被行整段替换。叶子类型当模板会画出空壳且不警告（ADR 0020 §7）。
 
 之后再加 source 不会改变节点的形状：模板留在 `items`，默认 items 在绑定后的首次渲染被铸进去——此后 `append` 延长这张列表，整表 `set` 换掉它。必须是世界那些行的表格，用一次 `set` 写，或者干脆不写 `children`（那就不铸任何行）。需要带 selector 格子的行是活行；静态表格写素格子即可。

@@ -374,6 +374,14 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         .and_then(|a| a.fields.clone())
         .filter(|f| !f.is_empty());
     let header = accrete.attrs.as_ref().and_then(|a| a.header.clone());
+    // The one-dimensional wall (ADR 0096): `min_column` is a CSS length on the 1D list. `fields`
+    // is the 2D data shape and wins; the load-time check refuses the combination.
+    let min_column = accrete
+        .attrs
+        .as_ref()
+        .and_then(|a| a.min_column.as_deref())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
     // The axis (ADR 0035): absent is `col` — a list of items is what an unlabelled `tiles` means,
     // so every frame that never named a direction keeps the shape it had. Absent `wrap` is `wrap`,
     // because a wall of cards has no other spelling.
@@ -392,10 +400,31 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     // direction tokens), shared traits right of it (`flex` in one dimension, `grid` and the field
     // tracks in two, `col`/`rev` for the flex direction, `wrap`/`wrap-reverse`).
     let grid_mode = fields.is_some();
+    let wall_mode = !grid_mode && min_column.is_some();
+    if wall_mode {
+        if let Some(attrs) = accrete.attrs.as_ref() {
+            if matches!(attrs.dir, Some(d) if d != Dir::Row) {
+                tracing::warn!("tiles: attrs.min_column flows items row-major; ignoring attrs.dir");
+            }
+            if matches!(attrs.wrap, Some(w) if w != Wrap::Wrap) {
+                tracing::warn!("tiles: attrs.min_column fills its own rows; ignoring attrs.wrap");
+            }
+        }
+    } else if grid_mode
+        && accrete
+            .attrs
+            .as_ref()
+            .is_some_and(|a| a.min_column.is_some())
+    {
+        tracing::warn!("tiles: attrs.min_column is ignored when attrs.fields is present");
+    }
     let mut own: Vec<String> = vec![
         "tiles".into(),
         if grid_mode { "d2".into() } else { "d1".into() },
     ];
+    if wall_mode {
+        own.push("wall".into());
+    }
     if window.is_some() {
         // One class says the container is a stage, one custom property says how wide it is: a
         // size-N hook rather than a class per answer, because N is a number and CSS cannot count
@@ -424,16 +453,18 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         }
     }
     let mut traits: Vec<String> = Vec::new();
-    if grid_mode {
+    if grid_mode || wall_mode {
         traits.push("grid".into());
     } else {
         traits.push("flex".into());
         traits.extend(direction_traits(dir).iter().map(|s| (*s).to_string()));
     }
-    match wrap {
-        Wrap::Wrap => traits.push("wrap".into()),
-        Wrap::WrapReverse => traits.push("wrap-reverse".into()),
-        Wrap::NoWrap => {}
+    if !wall_mode {
+        match wrap {
+            Wrap::Wrap => traits.push("wrap".into()),
+            Wrap::WrapReverse => traits.push("wrap-reverse".into()),
+            Wrap::NoWrap => {}
+        }
     }
     common_traits(&accrete, &mut traits);
     let css = component_class(
@@ -456,6 +487,11 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             .map(|c| c.width.clone().unwrap_or_else(|| "minmax(0, 1fr)".into()))
             .collect();
         decls.push(format!("--tile-fields: {};", tracks.join(" ")));
+    }
+    if wall_mode {
+        if let Some(min) = min_column {
+            decls.push(format!("--tile-min-column: {min};"));
+        }
     }
     let style = if decls.is_empty() {
         None
