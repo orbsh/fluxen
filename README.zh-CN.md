@@ -206,11 +206,11 @@ python3 scripts/ui_dist.py --no-build # 装配已有的 crates/ui_leptos/dist
 打 `v*` tag 时 CI 跑同一个脚本（`.github/workflows/ui-release.yml`），发布：
 
 - `manifest.json` —— `entry.js`／`entry.wasm`、`page`（入口文档），以及每个文件的 sha256 与大小
-- 它点名的六件（`ui_leptos-<hash>.js`、`…_bg.wasm`、`assets/core.css`、`assets/overlay.css`、
-  `index.html`、`fluxen-host.js`）
-- `SHA256SUMS`，以及 `fluxen-ui-<tag>.tar.gz`（同样六件 + manifest）
+- 它点名的七件（`ui_leptos-<hash>.js`、`…_bg.wasm`、`assets/core.css`、`assets/widget.css`、
+  `assets/overlay.css`、`index.html`、`fluxen-host.js`）
+- `SHA256SUMS`，以及 `fluxen-ui-<tag>.tar.gz`（同样七件 + manifest）
 
-按 tag 取用（例如 `https://github.com/orbsh/fluxen/releases/download/v0.3.3/manifest.json`），把六件
+按 tag 取用（例如 `https://github.com/orbsh/fluxen/releases/download/v0.3.3/manifest.json`），把七件
 拷进静态根，`/` 就是入口文档：它把 fluxen 挂到 `<div id="fluxen">` 上，用缺省（`codec: acc`）。自 fluxen
 v0.7.13 起渲染器不带 socket，所以入口文档在模块加载前自己给 `window.fluxenTransport` 装了一条最小
 WebSocket transport（带重连）；要自己配置的宿主用 `fluxen-host.js` 的 `mountFluxen(el, {codec, path})`

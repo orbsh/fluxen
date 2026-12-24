@@ -9,6 +9,11 @@
 )]
 
 const CORE: &str = include_str!("../../../assets/core.css");
+const WIDGET: &str = include_str!("../../../assets/widget.css");
+
+fn in_sheets(needle: &str) -> bool {
+    CORE.contains(needle) || WIDGET.contains(needle)
+}
 
 #[test]
 fn motion_tokens_and_traits_exist() {
@@ -45,7 +50,7 @@ fn motion_tokens_and_traits_exist() {
         "@keyframes fx-shimmer {",
         "@keyframes fx-pulse {",
     ] {
-        assert!(CORE.contains(needle), "core.css lost `{needle}`");
+        assert!(in_sheets(needle), "core.css and widget.css lost `{needle}`");
     }
 }
 

@@ -221,7 +221,7 @@ fn mount_module(
                 if key == "class" {
                     // The component marker and separator stay first; the free-form attrs bag's
                     // class joins the external side (ADR 0091).
-                    el.set_attribute("class", &component_class("addon", "", &[attr_text(value)]))
+                    el.set_attribute("class", &component_class("addon", "addon", "", &[attr_text(value)]))
                         .ok();
                     continue;
                 }
@@ -505,7 +505,7 @@ fn mount_module(
 
     let view = custom(tag.to_string())
         .id(id)
-        .class(component_class("addon", "", &[]))
+        .class(component_class("addon", "addon", "", &[]))
         .style(style_now);
     view.node_ref(nr).into_any()
 }

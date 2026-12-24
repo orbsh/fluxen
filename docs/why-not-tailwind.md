@@ -4,7 +4,7 @@ Tailwind is a good tool for a front-end team that writes pages by hand. This not
 
 ## 1. Composition is the principle
 
-`core.css` has no `.card`. A card is `.box` with `.is-card` — the surface and its border — and its layout, spacing and emphasis are further classes on their own axes: `.flex`, `.grid`, `.tiles` for structure; `gap-*` and `pad-*` for space; `.is-shadow` for elevation; `.tone-*` and `.accent` for colour; `.is-*` for state. Each class is one property and one value; none of them carries a look the others have to defeat.
+`core.css` has no `.card`. A card is `.box` with `.is-card` — the surface and its border — and its layout, spacing and emphasis are further classes on their own axes: `.flex`, `.grid` for structure; `gap-*` and `pad-*` for space; `.is-shadow` for elevation; `.tone-*` and `.accent` for colour; `.is-*` for state. Each class is one property and one value; none of them carries a look the others have to defeat.
 
 Composition is the contract, not a convenience. A host that wants squarer cards replaces `--round` and the composition still holds; a page that wants no shadow omits `.is-shadow` and nothing else moves; a utility never has to beat a component bundle, because there is no bundle — it adds a trait and the layer order does the rest.
 
@@ -16,7 +16,7 @@ That is also why the utility names are suffix-shaped rather than semantic: `gap-
 
 Tailwind's vocabulary is produced by a preprocessor: the build scans template strings and emits the classes it finds. A renderer whose layout arrives over the wire has no template to scan: a combination the build never saw is a class that does not exist, and the page renders as if the rule had never been written.
 
-`core.css` is one static file. The browser loads it; no Node, no PostCSS, no pipeline sits between the protocol and the pixels. Nothing is generated per deployment, so nothing can be missing from it.
+`core.css` (the shared traits) and `widget.css` (component-only rules, ADR 0093) are two static files. The browser loads them; no Node, no PostCSS, no pipeline sits between the protocol and the pixels. Nothing is generated per deployment, so nothing can be missing from them.
 
 ## 3. Modern CSS is the precondition
 

@@ -1,5 +1,5 @@
 use crate::Ctx;
-use crate::class::{common_internal, component_class, external_classes};
+use crate::class::{common_traits, component_class, external_classes};
 use crate::ctx::render_accrete;
 use crate::hooks::{
     bind_list, field_changed, locked, use_source_untracked, value_of,
@@ -70,10 +70,17 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let sideways = matches!(attrs.dir, Some(Dir::Row) | Some(Dir::RowReverse));
     let multiple = attrs.multiple.unwrap_or(false);
 
-    let mut internal: Vec<String> = vec!["picker".into(), "flex".into()];
-    common_internal(&accrete, &mut internal);
+    let mut own: Vec<String> = vec!["picker".into(), "menu".into()];
+    if folded {
+        own.push("folded".into());
+    }
+    if multiple {
+        own.push("multiple".into());
+    }
+    let mut traits: Vec<String> = vec!["flex".into()];
+    common_traits(&accrete, &mut traits);
     let external = external_classes(&accrete);
-    let css = component_class("picker", &internal.join(" "), &external);
+    let css = component_class("picker", &own.join(" "), &traits.join(" "), &external);
 
     let tag = accrete.tag.clone().filter(|t| !t.is_empty());
     let field = tag
@@ -115,9 +122,12 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         let ctx_p = ctx.clone();
         let accrete_p = accrete.clone();
         let tag_p = tag.clone();
-        let mut pill_internal = internal.clone();
-        pill_internal.push("is-pill".into());
-        let css_pill = component_class("picker", &pill_internal.join(" "), &external);
+        let mut pill_own: Vec<String> = vec!["picker".into(), "pill".into()];
+        if multiple {
+            pill_own.push("multiple".into());
+        }
+        let css_pill =
+            component_class("picker", &pill_own.join(" "), &traits.join(" "), &external);
         return div()
             .class(css_pill)
             .style("flex-direction: row; align-items: center;")
@@ -410,7 +420,8 @@ fn slider_(accrete: Picker, ctx: &Ctx, min: f64, max: f64, step: Option<f64>) ->
     let layer = rough::drawn_border(&ctx, accrete.id.as_deref());
     let class = component_class(
         "picker",
-        "picker is-slider flex",
+        "picker slider",
+        "flex",
         &external_classes(&accrete),
     );
     div()
@@ -905,7 +916,7 @@ fn interval_(
         ),
         None => "display: inline-flex; position: relative; align-items: center;".to_string(),
     };
-    let class = component_class("picker", "picker interval", &external_classes(&accrete));
+    let class = component_class("picker", "picker interval", "", &external_classes(&accrete));
     div()
         .class(class)
         .style(tint_style)
@@ -976,7 +987,7 @@ fn switch_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let disabled_ctx = ctx.clone();
     let el = input()
         .r#type("checkbox")
-        .class("is-switch")
+        .class("switch-input")
         .prop("checked", move || slot.get())
         .attr("disabled", move || {
             locked(disabled_ctx.loom.as_ref()).then_some("")
@@ -1011,7 +1022,7 @@ fn switch_(accrete: Picker, ctx: &Ctx) -> AnyView {
         }
     };
 
-    let host_class = component_class("picker", "rough-host is-checkbox", &external);
+    let host_class = component_class("picker", "picker switch rough-host", "", &external);
     rough::field_host(&ctx, seed_of(&accrete), host_class, body)
 }
 

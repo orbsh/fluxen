@@ -29,7 +29,7 @@
 use crate::Ctx;
 use crate::ctx::{render_accrete, render_children};
 use crate::gesture::{self, DragSignal, PressDrag, PressSlot};
-use crate::class::{common_internal, component_class, external_classes};
+use crate::class::{common_traits, component_class, external_classes};
 use crate::rough;
 use accrete::{Accept, Accrete, AccreteOps, Frame, Scope, Sink};
 use leptos::attr::any_attribute::AnyAttribute;
@@ -327,16 +327,17 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     {
         return crate::components::area::frame_area(accrete, &ctx, id);
     }
-    let mut internal: Vec<String> = vec!["frame".into()];
+    let mut own: Vec<String> = vec!["frame".into()];
     if let Some(id) = &accrete.id {
-        internal.push(id.clone());
+        own.push(id.clone());
     }
 
     let mut style = String::new();
     let mut use_grid = false;
+    let mut traits: Vec<String> = Vec::new();
     if let Some(g) = &attrs.grid {
         use_grid = true;
-        internal.push("grid".into());
+        traits.push("grid".into());
         style = g
             .iter()
             .map(|(k, v)| format!("{}: {};", k, v.as_str().unwrap_or("")))
@@ -344,7 +345,7 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
             .join("\n");
     }
     if !use_grid {
-        internal.push("flex".into());
+        traits.push("flex".into());
     }
     // The inline style of `group`: written into style as it stands, coexisting with the grid track declaration (the latter written first).
     if let Some(s) = &attrs.style {
@@ -354,32 +355,34 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     }
     let is_target = attrs.accept.is_some() && accrete.sink.is_some();
     if is_target {
-        internal.push("drop".into());
+        traits.push("drop".into());
     }
     if attrs.draggable.is_some() {
-        internal.push("drag-source".into());
+        traits.push("drag-source".into());
     }
-    common_internal(&accrete, &mut internal);
-    let internal_base = internal.join(" ");
+    common_traits(&accrete, &mut traits);
+    let own_base = own.join(" ");
+    let traits_base = traits.join(" ");
     let external = external_classes(&accrete);
-    let mut fade_internal = internal_base.clone();
-    fade_internal.push_str(" is-fade-in-and-out");
-    let fade_base = component_class("frame", &fade_internal, &external);
+    let mut fade_traits = traits_base.clone();
+    fade_traits.push_str(" is-fade-in-and-out");
+    let fade_base = component_class("frame", &own_base, &fade_traits, &external);
 
     let over = RwSignal::new(false);
     // Only a drop target subscribes to the session: the class closure of a non-target does not even evaluate `ctx.drag.get()`, so it does not subscribe
     // (short-circuit evaluation: when `watch` is false that signal is in nobody's dependencies).
     let class = {
-        let (ctx, internal_base, external) = (ctx.clone(), internal_base.clone(), external.clone());
+        let (ctx, own_base, traits_base, external) =
+            (ctx.clone(), own_base.clone(), traits_base.clone(), external.clone());
         move || {
-            let mut cls = internal_base.clone();
+            let mut cls = traits_base.clone();
             if is_target && ctx.drag.get().is_some() {
                 cls.push_str(" drop-armed");
             }
             if over.get() {
                 cls.push_str(" drop-over");
             }
-            component_class("frame", &cls, &external)
+            component_class("frame", &own_base, &cls, &external)
         }
     };
 

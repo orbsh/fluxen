@@ -1,6 +1,6 @@
 use crate::Ctx;
 use crate::ctx::render_children;
-use crate::class::{common_internal, component_class, external_classes};
+use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::{Field, LoomState, empty_like, loom_key, node_id, refresh};
 use crate::rough;
 use accrete::{Accrete, AccreteOps, Loom, PickerKind, PickerStated};
@@ -261,12 +261,13 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
     // An `id` is a class token for CSS and a DOM id for addressing (tiles and panel do both);
     // a reserved id (`reflux:*`) is read back with `getElementById`.
     let dom_id = node_id.clone();
-    let mut internal: Vec<String> = vec!["case".into(), "flex".into()];
+    let mut own: Vec<String> = vec!["case".into()];
     if let Some(id) = &accrete.id {
-        internal.push(id.clone());
+        own.push(id.clone());
     }
-    common_internal(&accrete, &mut internal);
-    let css = component_class("loom", &internal.join(" "), &external_classes(&accrete));
+    let mut traits: Vec<String> = vec!["flex".into()];
+    common_traits(&accrete, &mut traits);
+    let css = component_class("loom", &own.join(" "), &traits.join(" "), &external_classes(&accrete));
 
     let attrs = accrete.attrs.clone().unwrap_or_default();
     let flatten = attrs.flatten;

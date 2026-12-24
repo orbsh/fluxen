@@ -2,7 +2,7 @@
 
 Status: **Accepted** (2026-11-19).
 
-`tiles` had no direction. `row` versus `col` was a CSS class — `.cols` means *fields present*, not
+`tiles` had no direction. `row` versus `col` was a CSS class — `.d2` means *fields present*, not
 "a column" — and the only axis switch anywhere was `FrameAttr.horizontal`, which is about how a
 frame's children flow. A table, a wall of cards, a reversed list and a transposed (paged) table are
 the same node seen along a different axis, so the axis belongs in the model.

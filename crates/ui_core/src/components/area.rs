@@ -37,13 +37,14 @@ fn dir_key(direction: Option<&Direction>) -> &'static str {
 /// Classes and inline style a frame root carries in the area paths: the same class/grid/style
 /// vocabulary as the plain frame, without the drag/drop attrs (overlays and headed shells keep
 /// the plain frame's drag inside their own body instead).
-fn frame_classes(attrs: &FrameAttr, id: &str) -> (String, String) {
-    let mut css = vec!["frame".to_string(), id.to_string()];
+fn frame_classes(attrs: &FrameAttr, id: &str) -> (String, String, String) {
+    let own = vec!["frame".to_string(), id.to_string()];
+    let mut traits: Vec<String> = Vec::new();
     let mut style = String::new();
     let mut grid = false;
     if let Some(g) = &attrs.grid {
         grid = true;
-        css.push("grid".to_string());
+        traits.push("grid".to_string());
         style = g
             .iter()
             .map(|(k, v)| format!("{}: {};", k, v.as_str().unwrap_or("")))
@@ -51,17 +52,17 @@ fn frame_classes(attrs: &FrameAttr, id: &str) -> (String, String) {
             .join("\n");
     }
     if !grid {
-        css.push("flex".to_string());
+        traits.push("flex".to_string());
     }
     if attrs.horizontal != Some(true) {
-        css.push("col".to_string());
+        traits.push("col".to_string());
     }
     if let Some(s) = &attrs.style {
         for (k, v) in s {
             style.push_str(&format!("{k}: {v};\n"));
         }
     }
-    (css.join(" "), style)
+    (own.join(" "), traits.join(" "), style)
 }
 
 fn frame_attrs(accrete: &Frame) -> FrameAttr {
@@ -159,8 +160,13 @@ pub fn frame_area(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
 /// Inline: plain headed frame when open is absent/fixed; a disclosure when open is a local toggle
 /// or a bound slot. The body stays mounted; closing only hides it.
 fn inline_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyView {
-    let (internal, style) = frame_classes(&attrs, &id);
-    let base = component_class("frame", &internal, &attrs.class.clone().unwrap_or_default());
+    let (own, traits, style) = frame_classes(&attrs, &id);
+    let base = component_class(
+        "frame",
+        &own,
+        &traits,
+        &attrs.class.clone().unwrap_or_default(),
+    );
     let body = render_body(ctx, &accrete);
     let head = accrete.head.clone();
     let sketch = rough::border_layer(ctx, attrs.class.as_ref(), accrete.id.as_deref());
@@ -256,10 +262,10 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
         tracing::warn!("frame {id}: anchor requires head");
         return ().into_any();
     };
-    let (base0, style0) = frame_classes(&attrs, &id);
+    let (base0, traits0, style0) = frame_classes(&attrs, &id);
     let external = attrs.class.clone().unwrap_or_default();
-    let internal0 = format!("popup {base0}");
-    let base = component_class("frame", &internal0, &external);
+    let own0 = format!("{base0} popup");
+    let base = component_class("frame", &own0, &traits0, &external);
     let anchor = next_anchor_name("frame");
     let mut style = style0;
     let direction_style = attrs.direction_style();
@@ -411,14 +417,15 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
         .id(id)
         .attr("data-dir", direction)
         .class({
-            let internal0 = internal0.clone();
+            let own0 = own0.clone();
+            let traits0 = traits0.clone();
             let external = external.clone();
             let base = base.clone();
             move || {
                 if is_open() {
-                    let mut internal = internal0.clone();
-                    internal.push_str(" open");
-                    component_class("frame", &internal, &external)
+                    let mut own = own0.clone();
+                    own.push_str(" open");
+                    component_class("frame", &own, &traits0, &external)
                 } else {
                     base.clone()
                 }
@@ -441,7 +448,8 @@ fn modal_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr, src: Sour
     let dismiss = attrs.dismiss.unwrap_or(false);
     let css = component_class(
         "frame",
-        "layer flex",
+        "frame layer",
+        "flex",
         &attrs.class.clone().unwrap_or_default(),
     );
     let state = bind_slot(&src);
@@ -597,7 +605,8 @@ fn drawer_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr, initial:
     });
     let class = component_class(
         "frame",
-        "panel flex col",
+        "frame panel",
+        "flex col",
         &attrs.class.clone().unwrap_or_default(),
     );
     div()

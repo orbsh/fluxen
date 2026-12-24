@@ -1,6 +1,6 @@
 use super::label_view;
 use crate::Ctx;
-use crate::class::{common_internal, component_class, external_classes};
+use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::{busy, locked, nearest, submit, use_source};
 use crate::rough;
 use accrete::{Button, SubmitMode};
@@ -27,9 +27,9 @@ pub fn button_(accrete: Button, ctx: &Ctx) -> AnyView {
 
     // The class list is the page's (ADR 0038 §4 recorded `button` ignoring `attrs.class` as the reason a
     // button could not be skinned; this is that one-line fix), with the pressing look as its default.
-    let mut internal: Vec<String> = vec!["button".into(), "is-shadow".into(), "primary".into()];
-    common_internal(&accrete, &mut internal);
-    let css = component_class("button", &internal.join(" "), &external_classes(&accrete));
+    let mut traits: Vec<String> = vec!["is-shadow".into(), "primary".into()];
+    common_traits(&accrete, &mut traits);
+    let css = component_class("button", "button", &traits.join(" "), &external_classes(&accrete));
     let id = accrete.id.clone();
     let children = accrete.children.clone();
 

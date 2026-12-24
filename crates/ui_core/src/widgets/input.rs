@@ -1,5 +1,5 @@
 use crate::Ctx;
-use crate::class::{common_internal, external_classes, inner_class, root_class};
+use crate::class::{common_traits, external_classes, inner_class, root_class};
 use crate::ctx::render_children;
 use crate::hooks::{enter_pressed, field_changed, locked, value_of};
 use crate::rough;
@@ -386,21 +386,13 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     // turned every checkbox into a full-width bar with the tick in the middle. Every other kind of field
     // does want that growth, so the class is added per kind rather than for all of them.
     let is_bool = accrete.kind.as_ref().is_some_and(|k| k.is_bool());
-    let mut internal: Vec<String> = vec!["input".into(), "is-shadow".into()];
+    let mut traits: Vec<String> = vec!["is-shadow".into()];
     if !is_bool {
-        internal.push("flex".into());
+        traits.push("flex".into());
     }
-    common_internal(&accrete, &mut internal);
-    let internal_str = internal.join(" ");
+    common_traits(&accrete, &mut traits);
+    let internal_str = traits.join(" ");
     let external = external_classes(&accrete);
-    let host_class = root_class(
-        "input",
-        if is_bool {
-            "rough-host is-checkbox"
-        } else {
-            "rough-host"
-        },
-    );
 
     // ADR 0082 (revised): `children` is the field's internal layout template. A nested `input`
     // node marks the hole for the real editable control; without a hole the old behavior stays
@@ -428,19 +420,33 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     };
     let hole_classes = template.as_ref().and_then(|(_, _, c)| c.clone());
     let boxed = children.is_some() && !is_bool;
+    // The host root carries the field's state words left of `_` (checkbox / boxed / multiline);
+    // its traits are empty — the painted field styling lives on the inner control.
+    let mut host_own: Vec<String> = vec!["input".into(), "rough-host".into()];
+    if is_bool {
+        host_own.push("checkbox".into());
+    }
+    if boxed {
+        host_own.push("boxed".into());
+    }
+    if accrete.multiline {
+        host_own.push("multiline".into());
+    }
+    let host_class = root_class("input", &host_own.join(" "), "");
     // Hole classes belong to the root of the control placed in the hole: the editable element
     // for text/textarea/switch, the stepper wrapper for numbers (which carries its inner input).
-    // Neither the control nor the box is a component root; they carry internal classes, `__`, and
-    // the consumer classes that land on them (hole classes / the outer input's attrs.class).
+    // Neither the control nor the box is a component root; they carry `own _ traits __ external`
+    // without a marker (ADR 0093), and the consumer classes that land on them (hole classes / the
+    // outer input's attrs.class).
     let el_css = if is_number {
         if boxed {
             "input-inner".to_owned()
         } else {
-            inner_class(&internal_str, &external)
+            inner_class("input", &internal_str, &external)
         }
     } else if boxed {
         if template.is_some() {
-            inner_class("input-inner", hole_classes.as_deref().unwrap_or(&[]))
+            inner_class("input-inner", "", hole_classes.as_deref().unwrap_or(&[]))
         } else {
             "input-inner".to_owned()
         }
@@ -449,18 +455,18 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
         if let Some(extra) = &hole_classes {
             ext.extend(extra.iter().cloned());
         }
-        inner_class(&internal_str, &ext)
+        inner_class("input", &internal_str, &ext)
     };
     let box_css = if boxed {
-        inner_class(&format!("{internal_str} input-box"), &external)
+        inner_class("input input-box", &internal_str, &external)
     } else {
         String::new()
     };
-    let stepper_css = if template.is_some() {
-        inner_class("stepper flex", hole_classes.as_deref().unwrap_or(&[]))
-    } else {
-        "stepper flex".to_owned()
-    };
+    let stepper_css = inner_class(
+        "stepper",
+        "flex",
+        hole_classes.as_deref().unwrap_or(&[]),
+    );
 
     // A tagged field belongs to its loom: its value lives in the loom's
     // signal and the loom's sink is the only exit. No tag = no member, and the

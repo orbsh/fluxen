@@ -1,6 +1,6 @@
 # 0091 — 组件标记与外部类分隔符
 
-Status: **Accepted**（2026-12-24，已实现）。验证：`cargo test --workspace` 全绿；Chromium 探针：
+Status: **Accepted**（2026-12-24，已实现）；**经 ADR 0093 修订**——`__` 之前那一区由 `_` 分为组件词与公共 trait（`--<wire>-- 组件词 _ trait __ 外部类`），此处实测的 class 串是 0091 当时的状态。验证：`cargo test --workspace` 全绿；Chromium 探针：
 frame `class="--frame-- frame f1 flex col __ fclass"`，picker
 `class="--picker-- picker flex col __ pclass"`，text
 `class="--text-- text t1 markdown col __ tclass"`，input 根 span `class="--input-- rough-host"`，

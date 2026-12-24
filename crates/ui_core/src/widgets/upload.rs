@@ -4,7 +4,7 @@
 //! of them with `multiple`; the bytes never appear on the uplink wire.
 
 use super::label_view;
-use crate::class::{common_internal, component_class, external_classes};
+use crate::class::{common_traits, component_class, external_classes};
 use crate::Ctx;
 use crate::ctx::{UploadCall, UploadCancel};
 use crate::hooks::{
@@ -307,9 +307,9 @@ fn start_batch(ui: &Ui, files: Vec<web_sys::File>) {
 /// browser hint, `multiple` picks one record vs a list (ADR 0074). The bytes go through
 /// `ctx.hooks.upload`; nothing here knows an endpoint or a protocol.
 pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
-    let mut internal: Vec<String> = vec!["upload".into(), "flex".into(), "col".into()];
-    common_internal(&accrete, &mut internal);
-    let css = component_class("upload", &internal.join(" "), &external_classes(&accrete));
+    let mut traits: Vec<String> = vec!["flex".into(), "col".into()];
+    common_traits(&accrete, &mut traits);
+    let css = component_class("upload", "upload", &traits.join(" "), &external_classes(&accrete));
 
     let tag = accrete.tag.clone().filter(|t| !t.is_empty());
     let field = tag

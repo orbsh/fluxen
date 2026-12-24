@@ -255,12 +255,12 @@ A `v*` tag runs the same script in CI (`.github/workflows/ui-release.yml`) and p
 
 - `manifest.json` — `entry.js` / `entry.wasm`, `page` (the entry document), plus sha256 and size for
   every file
-- the six files it names (`ui_leptos-<hash>.js`, `…_bg.wasm`, `assets/core.css`,
-  `assets/overlay.css`, `index.html`, `fluxen-host.js`)
-- `SHA256SUMS`, and `fluxen-ui-<tag>.tar.gz` (the same six plus the manifest)
+- the seven files it names (`ui_leptos-<hash>.js`, `…_bg.wasm`, `assets/core.css`,
+  `assets/widget.css`, `assets/overlay.css`, `index.html`, `fluxen-host.js`)
+- `SHA256SUMS`, and `fluxen-ui-<tag>.tar.gz` (the same seven plus the manifest)
 
 Fetch by tag — e.g. `https://github.com/orbsh/fluxen/releases/download/v0.3.3/manifest.json` — copy
-the six files into your static root and `/` is the entry document: it mounts fluxen into
+the seven files into your static root and `/` is the entry document: it mounts fluxen into
 `<div id="fluxen">` on its defaults (`codec: acc`). Since fluxen v0.7.13 the renderer ships no socket, so
 the entry document installs a minimal WebSocket transport on `window.fluxenTransport` itself before the
 module loads (reconnect included); a host that configures its own mount replaces the page with

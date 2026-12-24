@@ -1,13 +1,15 @@
 # 0093 — Three class regions: own words, traits, external
 
-Status: **Proposed** (2026-12-24). Plan only — code and CSS unchanged.
+Status: **Accepted** (2026-12-24, implemented). Verified: `cargo test --workspace` green; unit tests
+`class::tests::marker_own_state_separator_traits_external`, `tiles::tests::the_four_directions_become_classes`,
+`a_tiles_with_no_dir_is_a_vertical_list`; `tokens.rs` checks both sheets; Chromium probe strings under §Measured.
 
 ## Context
 
 ADR 0091 put the component marker `--<wire-name>--` first on every component root and `__` between the component's classes and consumer classes (`attrs.class`). The region before `__` stayed untyped, and it holds two vocabularies with different owners:
 
 - **traits** — `.flex` / `.grid` / `.box`, the axis and layout words `.col` / `.rev` / `.wrap` / `.gap-*`, the traits `.round` / `.bold`, states and effects `.is-*`, `.hide`. `core.css` defines them and any page HTML may write them directly; that is what makes `core.css` "CSS without a framework".
-- **component words** — `tiles`'s `cols` / `window` / `rot` / `dir-*`, `tree`'s `tree-row` / `tree-twisty`, `picker`'s `is-pill` / `interval`, `input`'s `rough-host` / `input-box` / `is-checkbox`, `text`'s `markdown` / `tail-*`, `frame`'s `drop` / `drag-source`. Only one component's DOM carries them and only that component styles them.
+- **component words** — `tiles`'s `cols` / `window` / `rot` / `dir-*`, `tree`'s `tree-row` / `tree-twisty`, `picker`'s `is-pill` / `interval`, `input`'s `rough-host` / `input-box` / `is-checkbox`, `text`'s `markdown` / `tail-*`, `frame`'s `open` / `popup` / `layer`. Only one component's DOM carries them and only that component styles them.
 
 `core.css` was both sheets at once: the trait vocabulary plus the component rules (73 selector lines name a component class today). Nowhere else existed for a component's own look, so it accumulated there. And a multi-mode component cannot be read from `--tiles--` alone: the state that decides its behaviour (one dimension or two, which way items flow, which picker sub-widget it is) has no readable place in the class list.
 
@@ -23,7 +25,7 @@ ADR 0091 put the component marker `--<wire-name>--` first on every component roo
 3. **Why the boundary is needed.** Two plain words can be nearly one word — `cols` (own) against `col` (trait) — so token shape alone does not say which vocabulary a class came from; the region does. Inside a region a semantic token must not be the exact string of a trait word (no state `flex`), but near forms need no avoidance rule.
 4. **Semantic tokens are the component's state words.** A token exists when a mode has to be read off the DOM: dimension, direction in the two-dimensional mode, the picker sub-widget, `window` / `rot`. A token is either a hook with `widget.css` rules (the mode needs declarations no trait expresses — `d2`'s subgrid track wiring, `pill`'s shell and thumb) or a pure placeholder with no CSS (traits already say everything — the one-dimensional list is `flex` + its direction trait). Behaviour a trait already provides is emitted as the trait and never duplicated as a semantic token: `tiles` in one dimension emits the direction as flex traits (`col`, `rev`, `col rev`); in two dimensions the direction changes the grid's axes, which no trait says, so `dir-row` / `dir-col` / `dir-row-reverse` / `dir-col-reverse` are semantic tokens with `widget.css` rules. Order inside the own region: noun first, semantic tokens after (marker, noun, state — the reading order a debugger wants).
 5. **`class.rs` changes.** `component_class(component, own, traits, external)`, `root_class(component, own, traits)`, `inner_class(own, traits, external)`. Every call site classifies its emitted words as own or trait — one array no longer mixes them, and a mixed call does not compile. Node ids (which double as class hooks) are own words.
-6. **Initial vocabulary** (confirmed per component as each is swept): `tiles` — `d1` / `d2`, `dir-*` (`d2` only), `window`, `rot`, row/slide state `active` / `off` on inner elements; `picker` — `menu` (absent kind), `pill`, `slider`, `ladder`, `switch`, `color`, `datetime`, `multiple`, `folded`, `interval`; `text` — `markdown`, `tail-block` / `tail-gear` / `tail-runner`, `live`; `input` — `boxed`, `checkbox`, `stepper`, `multiline`; other components — the base noun plus the mode words each currently emits. `is-pill`, `is-checkbox`, `is-live` become `pill`, `checkbox`, `live`: `is-*` is the public trait-state namespace, and a one-component state lives in the own region.
+6. **Vocabulary as shipped**: `tiles` — `d1` / `d2`, `dir-*` (`d2` only), `window`, `rot`, row/slide state `active` / `off` on inner elements; `picker` — `menu` (absent kind), `pill`, `slider`, `interval`, `switch`, `color`, `datetime`, `folded`, `multiple`; `text` — `markdown`, `tail-block` / `tail-gear` / `tail-runner`, `live`, `beat-a` / `beat-b`; `input` — `boxed`, `checkbox`, `multiline`, `rough-host`, `input-box`, `stepper`; `frame` — `open`, `popup`, `layer`, `panel`; `loom` keeps `case` as its base noun; `upload`, `entry`, `svg`, `path`, `addon`, `image` carry the base noun. `is-pill`, `is-checkbox`, `is-slider`, `is-live` become `pill`, `checkbox`, `slider`, `live`: `is-*` is the public trait-state namespace, and a one-component state lives in the own region. `drop` / `drop-armed` / `drop-over` / `drag-source` and `is-fade-in-and-out` stay in the trait region (generic interaction states, `core.css` rules).
 
 ## Why Not
 
@@ -37,3 +39,22 @@ ADR 0091 put the component marker `--<wire-name>--` first on every component roo
 - Every component root class string becomes `--<wire>-- <own> _ <traits> __ <external>`; `class.rs` unit tests and ADR 0091's measured examples are rewritten to the three-region shape.
 - Component rules leave `core.css` for `widget.css`; `tests/tokens.rs` applies the same literal checks to both sheets.
 - Docs naming classes (`llms.txt` / `llms.zh-CN.md`, READMEs, `docs/why-not-tailwind`) updated: the public vocabulary is the trait region; own words belong to the component.
+
+## Measured (Chromium probe, stage :3102, trunk release dist)
+
+    --frame-- frame root _ flex col __ box gap-md
+    --text-- text t1 markdown tail-block _ col __
+    --tiles-- tiles d1 _ flex col wrap __ gap
+    --tiles-- tiles d2 dir-col _ grid wrap __
+    --picker-- picker menu _ flex col __
+    --picker-- picker pill _ flex col __
+    --picker-- picker slider _ flex __
+    --picker-- picker interval _ __
+    --picker-- picker switch rough-host _ __
+    --picker-- picker datetime _ flex col __
+    --input-- input rough-host checkbox _ / multiline / boxed / bare rough-host
+
+`getComputedStyle` on the `d2` tiles: `display: grid`, `grid-template-columns: 120px` (the 6rem
+track from `fields[].width`); its rows `display: grid`, `grid-template-columns: subgrid`; the `d1`
+tiles `display: flex`, `flex-direction: column`. The component rules moved to `widget.css` are
+therefore live (grid wiring and all), not orphaned in core.css.

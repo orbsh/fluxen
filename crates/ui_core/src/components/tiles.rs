@@ -17,7 +17,7 @@
 use crate::Ctx;
 use crate::row_template::{RowHost, RowLayout, apply_row_template};
 use crate::ctx::render_accrete;
-use crate::class::{common_internal, component_class, external_classes};
+use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::{self, use_source_id};
 use accrete::classify::Classify;
 use accrete::{Accrete, AccreteOps, Align, Dir, Field, Header, Scope, Source, Step, Tiles, Wrap};
@@ -219,25 +219,28 @@ fn entry_rows(
     rows
 }
 
-/// The direction as classes (ADR 0035). `dir-*` names the way the ITEMS flow — `dir-col` is the
-/// default vertical list, `dir-row` a strip or card wall — and the `.tiles` block reads the same
-/// class for `flex-direction`, so the class IS the axis instead of one of two opinions about it.
-/// (`col` / `rev` from `.f` would be the second opinion, and `common_internal` already leaves
-/// `tiles` alone so `dir` can be the only answer.) `wrap` / `wrap-reverse` are the line axis;
-/// `nowrap` is flex's own default, so it adds nothing.
-fn axis_classes(dir: Dir, wrap: Wrap) -> Vec<&'static str> {
-    let mut css = vec![match dir {
+/// The direction as the grid mode's own token (ADR 0035, ADR 0093): with `fields` present the
+/// items flow inside a grid and the direction decides which axis the field tracks sit on, which
+/// no flex trait can say, so the token is the component's own word with `widget.css` rules.
+fn direction_token(dir: Dir) -> &'static str {
+    match dir {
         Dir::Row => "dir-row",
         Dir::RowReverse => "dir-row-reverse",
         Dir::Col => "dir-col",
         Dir::ColReverse => "dir-col-reverse",
-    }];
-    match wrap {
-        Wrap::Wrap => css.push("wrap"),
-        Wrap::WrapReverse => css.push("wrap-reverse"),
-        Wrap::NoWrap => {}
     }
-    css
+}
+
+/// The direction as flex traits (ADR 0093): without `fields` the items flow in a flex container,
+/// so the direction is the shared trait vocabulary (`col`, `rev`, `col rev`) — no own token, the
+/// trait itself already says the axis.
+fn direction_traits(dir: Dir) -> &'static [&'static str] {
+    match dir {
+        Dir::Row => &[],
+        Dir::RowReverse => &["rev"],
+        Dir::Col => &["col"],
+        Dir::ColReverse => &["col", "rev"],
+    }
 }
 
 /// The header: one layer of cells when `layers` is 1, a group layer over a leaf layer when it is 2.
@@ -347,29 +350,46 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         .and_then(|a| a.wrap)
         .unwrap_or_default();
 
-    let mut internal: Vec<String> = vec!["tiles".into(), "flex".into()];
-    let css = &mut internal;
+    // ADR 0093: own words left of `_` (noun, dimension `d1`/`d2`, window/rot, the grid mode's
+    // direction tokens), shared traits right of it (`flex` in one dimension, `grid` and the field
+    // tracks in two, `col`/`rev` for the flex direction, `wrap`/`wrap-reverse`).
+    let grid_mode = fields.is_some();
+    let mut own: Vec<String> = vec![
+        "tiles".into(),
+        if grid_mode { "d2".into() } else { "d1".into() },
+    ];
     if window.is_some() {
         // One class says the container is a stage, one custom property says how wide it is: a
         // size-N hook rather than a class per answer, because N is a number and CSS cannot count
-        // items. `size: 1` keeps the stack (`.rot`) for the non-grid case — one item in the area,
+        // items. `size: 1` keeps the stack (`rot`) for the non-grid case — one item in the area,
         // the others behind it — which is what "one at a time" always looked like.
-        css.push("window".into());
-        if window == Some(1) && fields.is_none() {
-            css.push("rot".into());
+        own.push("window".into());
+        if window == Some(1) && !grid_mode {
+            own.push("rot".into());
         }
     }
-    if fields.is_some() {
-        css.push("cols".into());
+    if grid_mode {
+        own.push(direction_token(dir).into());
     }
-    // The four directions and the line axis, as classes (ADR 0035). `.tiles` used to lean on the
-    // generic `col` that `common_internal` adds; that would be a second opinion about the axis, so
-    // tile names its own — `dir-col` *is* the vertical list here, and the stylesheet turns it into
-    // `flex-direction` — and the helper leaves `Tiles` alone.
-    let axis = axis_classes(dir, wrap);
-    css.extend(axis.iter().map(|s| (*s).to_string()));
-    common_internal(&accrete, &mut internal);
-    let css = component_class("tiles", &internal.join(" "), &external_classes(&accrete));
+    let mut traits: Vec<String> = Vec::new();
+    if grid_mode {
+        traits.push("grid".into());
+    } else {
+        traits.push("flex".into());
+        traits.extend(direction_traits(dir).iter().map(|s| (*s).to_string()));
+    }
+    match wrap {
+        Wrap::Wrap => traits.push("wrap".into()),
+        Wrap::WrapReverse => traits.push("wrap-reverse".into()),
+        Wrap::NoWrap => {}
+    }
+    common_traits(&accrete, &mut traits);
+    let css = component_class(
+        "tiles",
+        &own.join(" "),
+        &traits.join(" "),
+        &external_classes(&accrete),
+    );
 
     // Every entry of a grid is its own track list, all read from one custom property: the header and
     // the body cannot drift apart, and a frame still overrides any of it with CSS. The property is
@@ -934,25 +954,20 @@ mod tests {
         assert_eq!(tile_keys(&rows, &mut born), vec!["a", "b"]);
     }
 
-    /// ADR 0035: the direction is the way the ITEMS flow — `dir-col` the default vertical list,
-    /// `dir-row` a strip — and `dir-*` carries it by itself, because the stylesheet reads that one
-    /// class for `flex-direction`. `wrap` / `wrap-reverse` are the line axis.
+    /// ADR 0035 / ADR 0093: the direction is the way the ITEMS flow. In the grid mode (`fields`
+    /// present) it is the component's own token (`dir-*`, widget.css rules — the direction decides
+    /// which axis the field tracks sit on); in the list mode it is the shared flex traits
+    /// (`col` / `rev`). `wrap` / `wrap-reverse` are the line axis in both modes.
     #[test]
     fn the_four_directions_become_classes() {
-        assert_eq!(axis_classes(Dir::Row, Wrap::Wrap), vec!["dir-row", "wrap"]);
-        assert_eq!(
-            axis_classes(Dir::RowReverse, Wrap::NoWrap),
-            vec!["dir-row-reverse"],
-            "a strip read backwards is still a strip"
-        );
-        assert_eq!(
-            axis_classes(Dir::Col, Wrap::WrapReverse),
-            vec!["dir-col", "wrap-reverse"]
-        );
-        assert_eq!(
-            axis_classes(Dir::ColReverse, Wrap::Wrap),
-            vec!["dir-col-reverse", "wrap"]
-        );
+        assert_eq!(direction_token(Dir::Row), "dir-row");
+        assert_eq!(direction_token(Dir::RowReverse), "dir-row-reverse");
+        assert_eq!(direction_token(Dir::Col), "dir-col");
+        assert_eq!(direction_token(Dir::ColReverse), "dir-col-reverse");
+        assert!(direction_traits(Dir::Row).is_empty());
+        assert_eq!(direction_traits(Dir::RowReverse), &["rev"]);
+        assert_eq!(direction_traits(Dir::Col), &["col"]);
+        assert_eq!(direction_traits(Dir::ColReverse), &["col", "rev"]);
     }
 
     /// The default is `col`, not flex's `row`: a `tiles` is a list of items, so a `tiles` that names
@@ -961,11 +976,8 @@ mod tests {
     #[test]
     fn a_tiles_with_no_dir_is_a_vertical_list() {
         assert_eq!(Dir::default(), Dir::Col);
-        assert_eq!(
-            axis_classes(Dir::default(), Wrap::default()),
-            vec!["dir-col", "wrap"],
-            "absent `dir` must render as the vertical list, not as a row"
-        );
+        assert_eq!(direction_traits(Dir::default()), &["col"]);
+        assert_eq!(direction_token(Dir::default()), "dir-col");
     }
 
     /// The rule the whole file follows: an item without a key borrows the position it had when it

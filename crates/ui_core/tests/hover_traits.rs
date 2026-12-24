@@ -2,6 +2,11 @@
 //! computed from `currentColor`, the lines are four edge bits grown through `background-size`.
 
 const CORE: &str = include_str!("../../../assets/core.css");
+const WIDGET: &str = include_str!("../../../assets/widget.css");
+
+fn in_sheets(needle: &str) -> bool {
+    CORE.contains(needle) || WIDGET.contains(needle)
+}
 
 #[test]
 fn hover_traits_exist_as_independent_effects() {
@@ -24,18 +29,18 @@ fn hover_traits_exist_as_independent_effects() {
         "&.edge-bottom {",
         "&.edge-left {",
     ] {
-        assert!(CORE.contains(needle), "core.css lost `{needle}`");
+        assert!(in_sheets(needle), "core.css and widget.css lost `{needle}`");
     }
 }
 
 #[test]
 fn a_hover_trait_replaces_the_link_underline() {
     assert!(
-        CORE.contains("&:is(.is-hover-wash, .is-hover-line):hover"),
+        in_sheets("&:is(.is-hover-wash, .is-hover-line):hover"),
         "the link needs the underline opt-out for both hover traits"
     );
     assert!(
-        CORE.contains("text-decoration: none;"),
+        in_sheets("text-decoration: none;"),
         "the underline opt-out must turn text-decoration off"
     );
 }

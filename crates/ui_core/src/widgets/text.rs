@@ -1,5 +1,5 @@
 use crate::Ctx;
-use crate::class::{common_internal, component_class, external_classes};
+use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::use_source;
 use accrete::{Text, TextAttr};
 use leptos::html::*;
@@ -36,20 +36,22 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
             _ => "tail-block",
         });
 
-    let mut internal: Vec<String> = vec!["text".into()];
+    let mut own_base: Vec<String> = vec!["text".into()];
     if let Some(id) = &accrete.id {
-        internal.push(id.clone());
+        own_base.push(id.clone());
     }
-    // `markdown` and `tail` are the component's own classes; they stay before the separator so
-    // consumer classes remain the last tokens.
+    // `markdown` and the tail kind are the component's own words (ADR 0093): state left of `_`,
+    // the shared traits right of it, consumer classes after `__`.
     if markdown {
-        internal.push("markdown".into());
+        own_base.push("markdown".into());
     }
     if let Some(tail_class) = tail {
-        internal.push(tail_class.into());
+        own_base.push(tail_class.into());
     }
-    common_internal(&accrete, &mut internal);
-    let base_css = component_class("text", &internal.join(" "), &external_classes(&accrete));
+    let mut traits: Vec<String> = Vec::new();
+    common_traits(&accrete, &mut traits);
+    let traits_str = traits.join(" ");
+    let external = external_classes(&accrete);
 
     let value = Memo::new(move |_| match use_source(&ctx, &accrete) {
         Some(j) => match j.as_str() {
@@ -89,12 +91,15 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
         });
     }
 
+    let own_base = own_base.join(" ");
     (move || -> AnyView {
         let text_content = value.get();
-        let mut class = base_css.clone();
+        // The streaming state is the component's own word and lives left of `_` (ADR 0093).
+        let mut own = own_base.clone();
         if live.get() {
-            class.push_str(if beat.get() { " is-live beat-b" } else { " is-live beat-a" });
+            own.push_str(if beat.get() { " live beat-b" } else { " live beat-a" });
         }
+        let class = component_class("text", &own, &traits_str, &external);
         if markdown
             && let Ok(md_html) = to_html_with_options(&text_content, &Options::gfm())
         {

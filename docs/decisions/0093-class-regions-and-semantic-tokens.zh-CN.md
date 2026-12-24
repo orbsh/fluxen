@@ -1,13 +1,15 @@
 # 0093 — class 属性的三段区域：组件词、trait、外部类
 
-Status: **草案**（2026-12-24）。只列计划——代码与 CSS 尚未改动。
+Status: **Accepted**（2026-12-24，已实现）。验证：`cargo test --workspace` 全绿；单元测试
+`class::tests::marker_own_state_separator_traits_external`、`tiles::tests::the_four_directions_become_classes`、
+`a_tiles_with_no_dir_is_a_vertical_list`；`tokens.rs` 检查两张表；Chromium 探针字符串见 §实测。
 
 ## 背景
 
 ADR 0091 把组件标记 `--<wire 名>--` 放在每个组件根的最前，并用 `__` 隔开组件类与消费方类（`attrs.class`）。`__` 之前那一区没有分层，里面同时住着两套归属不同的词：
 
 - **trait**——`.flex` / `.grid` / `.box`、轴向与布局词 `.col` / `.rev` / `.wrap` / `.gap-*`、修饰 trait `.round` / `.bold`、状态与效果 `.is-*`、`.hide`。`core.css` 定义它们，任何页面 HTML 都可以直接写；这是 `core.css`「CSS without a framework」的由来。
-- **组件词**——`tiles` 的 `cols` / `window` / `rot` / `dir-*`、`tree` 的 `tree-row` / `tree-twisty`、`picker` 的 `is-pill` / `interval`、`input` 的 `rough-host` / `input-box` / `is-checkbox`、`text` 的 `markdown` / `tail-*`、`frame` 的 `drop` / `drag-source`。只有某一个组件的 DOM 带它们，也只有这个组件的样式表会给它们画样式。
+- **组件词**——`tiles` 的 `cols` / `window` / `rot` / `dir-*`、`tree` 的 `tree-row` / `tree-twisty`、`picker` 的 `is-pill` / `interval`、`input` 的 `rough-host` / `input-box` / `is-checkbox`、`text` 的 `markdown` / `tail-*`、`frame` 的 `open` / `popup` / `layer`。只有某一个组件的 DOM 带它们，也只有这个组件的样式表会给它们画样式。
 
 `core.css` 同时是两张表：trait 词表加上组件规则（今天有 73 行选择器提到组件类）。组件的专属样式没有别处可放，就堆在这里。而一个多模式组件光看 `--tiles--` 读不出来：决定行为的状态（一维还是二维、items 往哪个方向流、是哪个 picker 子组件）在 class 列表里没有可读的位置。
 
@@ -23,7 +25,7 @@ ADR 0091 把组件标记 `--<wire 名>--` 放在每个组件根的最前，并�
 3. **为什么需要这条边界。** 两个普通词可以长得很像——`cols`（组件词）对着 `col`（trait）——所以单看 token 形状说不出来自哪套词表，区域能说。区域之内，语义 token 不得与某个 trait 词完全同形（不许有状态叫 `flex`），但近形词不需要回避规则。
 4. **语义 token 是组件的状态词。** 一个模式必须能从 DOM 上读出来时才有 token：维度、二维时的方向、picker 的子组件、`window` / `rot`。token 要么是有 `widget.css` 规则的钩子（模式需要 trait 表达不了的声明——`d2` 的 subgrid 轨道接线、`pill` 的外壳与滑块），要么是无任何 CSS 的纯占位（trait 已经说全了——一维列表就是 `flex` 加方向 trait）。trait 已经给出的行为就发 trait，绝不再发一个语义 token 复述：`tiles` 一维时方向由 flex trait 表达（`col`、`rev`、`col rev`）；二维时方向改变的是 grid 的轴，没有 trait 说得了这个，于是 `dir-row` / `dir-col` / `dir-row-reverse` / `dir-col-reverse` 是有 `widget.css` 规则的语义 token。组件词区内的顺序：名词在前，语义 token 在后（marker、名词、状态——调试时从左往右读）。
 5. **`class.rs` 的改动。** `component_class(component, own, traits, external)`、`root_class(component, own, traits)`、`inner_class(own, traits, external)`。每个调用点把自己发出的词分成组件词和 trait——一个数组不再混着传，混了编译不过。节点 id（兼作 CSS 钩子）算组件词。
-6. **初始词表**（逐组件清理时逐个确认）：`tiles`——`d1` / `d2`、`dir-*`（仅 `d2`）、`window`、`rot`，行/幻灯片上的状态 `active` / `off` 放在内部元素上；`picker`——`menu`（无 kind）、`pill`、`slider`、`ladder`、`switch`、`color`、`datetime`、`multiple`、`folded`、`interval`；`text`——`markdown`、`tail-block` / `tail-gear` / `tail-runner`、`live`；`input`——`boxed`、`checkbox`、`stepper`、`multiline`；其余组件——基础名词加上各自现在发出的模式词。`is-pill`、`is-checkbox`、`is-live` 改为 `pill`、`checkbox`、`live`：`is-*` 是公共 trait 状态的命名空间，单组件状态归组件词区。
+6. **落地后的词表**：`tiles`——`d1` / `d2`、`dir-*`（仅 `d2`）、`window`、`rot`，行/幻灯片上的状态 `active` / `off` 放在内部元素上；`picker`——`menu`（无 kind）、`pill`、`slider`、`interval`、`switch`、`color`、`datetime`、`folded`、`multiple`；`text`——`markdown`、`tail-block` / `tail-gear` / `tail-runner`、`live`、`beat-a` / `beat-b`；`input`——`boxed`、`checkbox`、`multiline`、`rough-host`、`input-box`、`stepper`；`frame`——`open`、`popup`、`layer`、`panel`；`loom` 的基础名保留 `case`；`upload`、`entry`、`svg`、`path`、`addon`、`image` 都带基础名词。`is-pill`、`is-checkbox`、`is-slider`、`is-live` 改为 `pill`、`checkbox`、`slider`、`live`：`is-*` 是公共 trait 状态的命名空间，单组件状态归组件词区。`drop` / `drop-armed` / `drop-over` / `drag-source` 与 `is-fade-in-and-out` 留在 trait 区（通用交互状态，规则在 `core.css`）。
 
 ## 为什么不
 
@@ -37,3 +39,22 @@ ADR 0091 把组件标记 `--<wire 名>--` 放在每个组件根的最前，并�
 - 每个组件根的 class 串变成 `--<wire 名>-- <组件词> _ <trait> __ <外部类>`；`class.rs` 单元测试与 ADR 0091 的实测例子改写成三段形态。
 - 组件规则离开 `core.css` 进入 `widget.css`；`tests/tokens.rs` 对两张表做同样的字面量检查。
 - 写到类名的文档（`llms.txt` / `llms.zh-CN.md`、README、`docs/why-not-tailwind`）同步：公共词表是 trait 区，组件词属于组件。
+
+## 实测（Chromium 探针，stage :3102，trunk release dist）
+
+    --frame-- frame root _ flex col __ box gap-md
+    --text-- text t1 markdown tail-block _ col __
+    --tiles-- tiles d1 _ flex col wrap __ gap
+    --tiles-- tiles d2 dir-col _ grid wrap __
+    --picker-- picker menu _ flex col __
+    --picker-- picker pill _ flex col __
+    --picker-- picker slider _ flex __
+    --picker-- picker interval _ __
+    --picker-- picker switch rough-host _ __
+    --picker-- picker datetime _ flex col __
+    --input-- input rough-host checkbox _ / multiline / boxed / 裸 rough-host
+
+对 `d2` 的 `tiles` 取 `getComputedStyle`：`display: grid`、`grid-template-columns: 120px`（来自
+`fields[].width` 的 6rem 轨道）；其行 `display: grid`、`grid-template-columns: subgrid`；`d1` 的
+`tiles` 为 `display: flex`、`flex-direction: column`。移入 `widget.css` 的组件规则确实生效（含 grid
+接线），没有留在 core.css 里成为死规则。

@@ -7,7 +7,7 @@
 
 What ships, and what deliberately does not:
 
-- **the six files** — the JS glue, its wasm, `assets/core.css`, `assets/overlay.css`, the
+- **the seven files** — the JS glue, its wasm, `assets/core.css`, `assets/widget.css`, `assets/overlay.css`, the
   ENTRY DOCUMENT trunk emits beside them (`index.html`), and `fluxen-host.js` (the JS host
   library, ADR 0074: stable-name ESM importing the hashed pair with the default upload
   adapters). The hashed names are trunk's and stay the
@@ -56,7 +56,7 @@ import tarfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST = ROOT / "crates" / "ui_leptos" / "dist"
 OUT = ROOT / "dist-release"
-CSS = ("assets/core.css", "assets/overlay.css")
+CSS = ("assets/core.css", "assets/widget.css", "assets/overlay.css")
 # The name the entry document ships under: trunk's own, and a host's `/` is it.
 PAGE = "index.html"
 # The JS host library (ADR 0074): its source carries placeholders that this script fills with the

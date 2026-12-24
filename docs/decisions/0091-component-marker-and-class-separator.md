@@ -1,6 +1,6 @@
 # 0091 — Component marker and the external-class separator
 
-Status: **Accepted** (2026-12-24, implemented). Verified: `cargo test --workspace` green; Chromium probe:
+Status: **Accepted** (2026-12-24, implemented); **revised by ADR 0093** — the region before `__` is split by `_` into the component's own words and the shared traits (`--<wire>-- own _ traits __ external`), so the class strings measured here show the 0091 state. Verified: `cargo test --workspace` green; Chromium probe:
 frame `class="--frame-- frame f1 flex col __ fclass"`, picker
 `class="--picker-- picker flex col __ pclass"`, text
 `class="--text-- text t1 markdown col __ tclass"`, input root span `class="--input-- rough-host"`,

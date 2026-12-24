@@ -12,7 +12,7 @@ pub fn image_(accrete: Image, _ctx: &Ctx) -> AnyView {
         .as_ref()
         .and_then(|a| a.class.clone())
         .unwrap_or_default();
-    let class = component_class("image", "", &external);
+    let class = component_class("image", "image", "", &external);
     if let Some(src) = use_default(&accrete)
         && let Some(src) = src.as_str()
         && let Some(x) = accrete.attrs

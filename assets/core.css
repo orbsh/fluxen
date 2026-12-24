@@ -238,6 +238,7 @@
 }
 
 @layer reset {
+
     html {
         color-scheme: light dark; /* turn on the browser's light-dark support */
         height: 100%;
@@ -294,9 +295,11 @@
             font-size: 1.2em;
         }
     }
+
 }
 
 @layer components {
+
     /* ---- Structure: one noun per dimension ---------------------------
        There are only two containers: `.flex` and `.grid`. The direction is named by a subclass (`col` / `rev` / `inline` /
        `wrap`), never by a single letter again — a name like `.f` tells nobody whether it means flex or float.
@@ -577,221 +580,11 @@
             border-radius: var(--round);
         }
     }
+
 }
 
 @layer components {
-    :where(.text) {
-        line-height: var(--line-height);
-        color: var(--fg);
-        word-break: break-all;
 
-        &.bold {
-            font-weight: bold;
-        }
-
-        /* ---- Semantic type variants ----------------------------------
-           The names a venue's token table maps onto (`variant=` on the wire): a producer says
-           `heading-1` or `muted` and the sheet decides which tool draws it, so no class string
-           is ever written in a page. A heading changes the page's layout, so it is a modifier
-           beside `.text` (like `.bold`), never an `is-` state; `muted` and `danger` name the
-           intent and lean on the tone roles underneath. One class per variant: a table maps ONE
-           name to ONE class, so a variant never has to be composed by its producer.
-           `crates/ui_core/tests/type_variants.rs` holds the names to what they draw. */
-        &.heading-1 {
-            font-size: var(--size-xl);
-            font-weight: 600;
-            line-height: calc(var(--line-height) - 0.3);
-        }
-
-        &.heading-2 {
-            font-size: var(--size-lg);
-            font-weight: 600;
-            line-height: calc(var(--line-height) - 0.25);
-        }
-
-        &.heading-3 {
-            font-size: var(--font-size);
-            font-weight: 600;
-            line-height: calc(var(--line-height) - 0.2);
-        }
-
-        &.muted {
-            color: var(--muted-fg);
-        }
-
-        &.danger {
-            color: var(--error);
-        }
-    }
-
-    /* Streaming tail (TextAttr.tail): the glyph is the ::after of the text (plain) or of its last
-       markdown block, so it follows the final character without a second DOM node. The glyph's
-       animation runs continuously and `is-live` only fades the wrapper glyph in/out — a delta inside
-       the 1 s idle window therefore keeps the same blink phase instead of restarting it. */
-    .text:is(.tail-block, .tail-gear, .tail-runner):not(.markdown)::after,
-    .text.markdown:is(.tail-block, .tail-gear, .tail-runner) > :last-child::after {
-        content: "";
-        display: inline-block;
-        width: 0.55em;
-        height: 1.05em;
-        margin-inline-start: 0.14em;
-        vertical-align: -0.14em;
-        background-color: currentColor;
-        pointer-events: none;
-        opacity: 0;
-        transition: opacity 180ms ease;
-    }
-
-    .text.is-live:is(.tail-block, .tail-gear, .tail-runner):not(.markdown)::after,
-    .text.is-live.markdown:is(.tail-block, .tail-gear, .tail-runner) > :last-child::after {
-        opacity: 1;
-    }
-
-    .text.tail-block:is(.beat-a, .beat-b):not(.markdown)::after,
-    .text.markdown.tail-block:is(.beat-a, .beat-b) > :last-child::after {
-        animation-duration: 1s;
-        animation-timing-function: steps(1, end);
-        animation-iteration-count: infinite;
-        animation-name: tail-blink-a;
-    }
-
-    .text.tail-block.beat-b:not(.markdown)::after,
-    .text.markdown.tail-block.beat-b > :last-child::after {
-        animation-name: tail-blink-b;
-    }
-
-    @keyframes tail-blink-a {
-        0%,
-        49.99% {
-            background-color: currentColor;
-        }
-
-        50%,
-        100% {
-            background-color: transparent;
-        }
-    }
-
-    @keyframes tail-blink-b {
-        0%,
-        49.99% {
-            background-color: currentColor;
-        }
-
-        50%,
-        100% {
-            background-color: transparent;
-        }
-    }
-
-    .text.tail-gear:not(.markdown)::after,
-    .text.markdown.tail-gear > :last-child::after {
-        width: 1em;
-        height: 1em;
-        vertical-align: -0.18em;
-        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='5.5'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
-    }
-
-    .text.tail-gear:is(.beat-a, .beat-b):not(.markdown)::after,
-    .text.markdown.tail-gear:is(.beat-a, .beat-b) > :last-child::after {
-        animation-duration: 1.4s;
-        animation-timing-function: linear;
-        animation-iteration-count: infinite;
-        animation-name: tail-spin-a;
-    }
-
-    .text.tail-gear.beat-b:not(.markdown)::after,
-    .text.markdown.tail-gear.beat-b > :last-child::after {
-        animation-name: tail-spin-b;
-    }
-
-    @keyframes tail-spin-a {
-        to {
-            transform: rotate(1turn);
-        }
-    }
-
-    @keyframes tail-spin-b {
-        to {
-            transform: rotate(1turn);
-        }
-    }
-
-    .text.tail-runner:not(.markdown)::after,
-    .text.markdown.tail-runner > :last-child::after {
-        width: 1.1em;
-        height: 1.1em;
-        vertical-align: -0.2em;
-        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='16' viewBox='0 0 64 16'%3E%3Cg fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round'%3E%3Ccircle cx='8' cy='3' r='1.5' fill='black' stroke='none'/%3E%3Cpath d='M8 5v5M8 6 5 8M8 6l3 1M8 10l-2 4M8 10l2 3'/%3E%3Cg transform='translate(16)'%3E%3Ccircle cx='8' cy='3' r='1.5' fill='black' stroke='none'/%3E%3Cpath d='M9 5 8 10M9 6l-3 1M9 6l2 2M8 10l-3 3M8 10l4 2'/%3E%3C/g%3E%3Cg transform='translate(32)'%3E%3Ccircle cx='8' cy='3' r='1.5' fill='black' stroke='none'/%3E%3Cpath d='M8 5l1 5M9 6l-3 1M9 6l3 1M9 10l-2 4M9 10l2 3'/%3E%3C/g%3E%3Cg transform='translate(48)'%3E%3Ccircle cx='8' cy='3' r='1.5' fill='black' stroke='none'/%3E%3Cpath d='M7 5l1 5M8 6l3 1M8 6l-2 2M8 10l3 3M8 10l-3 2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 0 0 / 400% 100% no-repeat;
-    }
-
-    .text.tail-runner:is(.beat-a, .beat-b):not(.markdown)::after,
-    .text.markdown.tail-runner:is(.beat-a, .beat-b) > :last-child::after {
-        animation-duration: 0.64s;
-        animation-timing-function: linear;
-        animation-iteration-count: infinite;
-        animation-name: tail-run-a;
-    }
-
-    .text.tail-runner.beat-b:not(.markdown)::after,
-    .text.markdown.tail-runner.beat-b > :last-child::after {
-        animation-name: tail-run-b;
-    }
-
-    @keyframes tail-run-a {
-        0%,
-        24.99% {
-            mask-position: 0% 0;
-        }
-
-        25%,
-        49.99% {
-            mask-position: 33.333% 0;
-        }
-
-        50%,
-        74.99% {
-            mask-position: 66.667% 0;
-        }
-
-        75%,
-        100% {
-            mask-position: 100% 0;
-        }
-    }
-
-    @keyframes tail-run-b {
-        0%,
-        24.99% {
-            mask-position: 0% 0;
-        }
-
-        25%,
-        49.99% {
-            mask-position: 33.333% 0;
-        }
-
-        50%,
-        74.99% {
-            mask-position: 66.667% 0;
-        }
-
-        75%,
-        100% {
-            mask-position: 100% 0;
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .text.tail-block:is(.beat-a, .beat-b):not(.markdown)::after,
-        .text.markdown.tail-block:is(.beat-a, .beat-b) > :last-child::after,
-        .text.tail-gear:is(.beat-a, .beat-b):not(.markdown)::after,
-        .text.markdown.tail-gear:is(.beat-a, .beat-b) > :last-child::after,
-        .text.tail-runner:is(.beat-a, .beat-b):not(.markdown)::after,
-        .text.markdown.tail-runner:is(.beat-a, .beat-b) > :last-child::after {
-            animation: none;
-        }
-    }
 
     :where(.__box) > *,
     :where(.box) {
@@ -815,402 +608,6 @@
     :where(.circle) {
         aspect-ratio: 1 / 1;
         border-radius: 50%;
-    }
-
-    :where(.picker) {
-        & > * > * {
-            cursor: pointer;
-            transition: all 0.3s ease-in-out 0s;
-
-            &:hover {
-                background-color: var(--wash);
-            }
-        }
-
-        & .selected {
-            background: var(--wash);
-        }
-
-        /* A slider and a switch are the same node under another kind (ADR 0050 §three), and neither is
-           a column of rows: the handle is the value and the readout is its spelling. The `> * > *` hover
-           above is written for menu rows, so both opt out of it — a range input has no hover state of its
-           own to give, and a checkbox that washed its box on hover would look half-ticked. */
-        &:is(.is-slider, .is-switch) > * {
-            cursor: default;
-
-            &:hover {
-                background-color: transparent;
-            }
-        }
-    }
-
-    /* A picker's notches — `kind: number` with a `unit`: one sign per step, the number inside it. The
-       sign IS the unit, so the number needs no legend; the card is the same fusion the colour field
-       uses, and its edge is a ring because a border would inset the head and make it twitch on open. */
-    :where(.interval) {
-        /* One colour for the whole control: the chip's value and the run it lights are the same fact
-           at two ends, so the page declares one tint (or takes the accent) and nothing disagrees. */
-        --tint: var(--primary);
-
-        /* The chip lives in the line, not in the card — its colour is the same rule, one level up. */
-        .picker-chip {
-            color: var(--muted-fg);
-
-            &.has {
-                color: var(--tint);
-            }
-        }
-
-        .notch {
-            position: relative;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 1.7em;
-            height: 1.7em;
-            /* The colour is the state, set by whatever contains the mark (the chip, a rung, the
-               card's head) — the mark itself only inherits, so one rule cannot fight another. */
-            color: inherit;
-
-            .unit {
-                position: absolute;
-                inset: 0;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-
-                svg,
-                img {
-                    width: 100%;
-                    height: 100%;
-                }
-            }
-
-            /* The number is the INVERSE of the sign it sits in: the sign is the unit and it is drawn
-               in ink, so the number reads as a hole cut in it. Tabular figures, because a number that
-               changes under the pointer makes a proportional digit twitch sideways. */
-            b {
-                position: relative;
-                font-size: 0.55em;
-                line-height: 1;
-                color: var(--surface);
-                font-variant-numeric: tabular-nums;
-            }
-
-            /* The minus is drawn beside the sign, never inside it: there is no room in the sign, and
-               at the top of a bar there is no space above either — the row is cut off there rather
-               than pushed down. */
-            .sign {
-                position: absolute;
-                top: -0.15em;
-                left: -0.1em;
-                font-size: 0.6em;
-                font-style: normal;
-                line-height: 1;
-            }
-        }
-
-        .picker-card {
-            position: fixed;
-            z-index: 40;
-            display: flex;
-            padding: 0;
-            background: var(--surface);
-            border-radius: var(--round);
-            box-shadow:
-                0 0 0 1px var(--line),
-                0 8px 20px var(--shadow-ink);
-
-            &.row {
-                flex-direction: row;
-            }
-
-            &.col {
-                flex-direction: column;
-            }
-
-            .picker-ladder {
-                display: flex;
-            }
-
-            &.row > .picker-ladder {
-                flex-direction: row;
-            }
-
-            &.col > .picker-ladder {
-                flex-direction: column;
-            }
-
-            /* No padding and no gap: the rungs touch, so the run of lit ones reads as one bar of
-               ink rather than five separate marks. */
-            .notch.pick {
-                cursor: pointer;
-                padding: 0;
-                /* The candidates carry no number: "how much" is said by how many of them are lit, and
-                   the lit run is the one from the chip out to the pointer (or out to the value). */
-                color: var(--muted-fg);
-
-                &.lit {
-                    color: var(--tint);
-                }
-            }
-
-            .notch.head {
-                cursor: pointer;
-                color: var(--muted-fg);
-
-                &.has {
-                    color: var(--tint);
-                }
-            }
-        }
-    }
-
-    :where(.picker.is-slider) {
-        align-items: center;
-        gap: 8px;
-
-        & > input[type="range"] {
-            flex: 1 1 auto;
-            min-width: 0;
-        }
-
-        /* Tabular figures: the readout is a number that changes under the thumb, and proportional
-           digits make it twitch sideways while it does. */
-        & > .value {
-            font-variant-numeric: tabular-nums;
-            min-width: 3ch;
-            text-align: right;
-        }
-    }
-
-    /* The date-time picker (ADR 0085): a calendar panel in the top layer, one panel for a point
-       and two side-by-side panels for a range. The header carries four inline SVG chevrons
-       (double year, single month), the weekday row and a six-week grid; a precision finer than a
-       day adds the time level, whose wheels are single-choice scrollable columns. */
-    :where(.picker.datetime) {
-        & > * > * {
-            transition: none;
-        }
-    }
-
-    .dt-trigger {
-        padding: 2px 4px;
-        border-radius: var(--round);
-
-        &:hover {
-            background: var(--wash);
-        }
-    }
-
-    .dt-range-text {
-        white-space: nowrap;
-    }
-
-    .dt-panel {
-        padding: 10px;
-        background: var(--surface);
-        border-radius: var(--round);
-        box-shadow:
-            0 0 0 1px var(--line),
-            0 8px 20px var(--shadow-ink);
-    }
-
-    .dt-sides {
-        display: flex;
-        align-items: flex-start;
-        gap: 12px;
-    }
-
-    .dt-sep {
-        width: 1px;
-        align-self: stretch;
-        background: var(--line);
-    }
-
-    .dt-side {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        width: 224px;
-    }
-
-    .dt-side-label {
-        font-size: 0.8em;
-        color: var(--muted-fg);
-    }
-
-    .dt-head {
-        display: grid;
-        grid-template-columns: 20px 20px minmax(0, 1fr) 20px 20px;
-        align-items: center;
-        gap: 0;
-        min-width: 0;
-    }
-
-    .dt-nav {
-        border: 0;
-        background: transparent;
-        color: var(--fg);
-        cursor: pointer;
-        padding: 2px 0;
-        border-radius: var(--round);
-        font: inherit;
-        line-height: 1.2;
-        min-width: 0;
-
-        &:hover {
-            background: var(--wash);
-        }
-    }
-
-    .dt-icon {
-        display: inline-block;
-        width: auto;
-        height: 14px;
-        vertical-align: middle;
-        overflow: visible;
-        fill: none;
-        stroke: currentColor;
-        stroke-width: 1.7;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-    }
-
-    .dt-icon.next-month,
-    .dt-icon.next-year {
-        transform: scaleX(-1);
-    }
-
-    .dt-title {
-        text-align: center;
-        font-weight: 600;
-        font-size: 0.85em;
-        white-space: nowrap;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .dt-now {
-        text-align: center;
-        font-size: 0.8em;
-        color: var(--muted-fg);
-    }
-
-    .dt-weekdays,
-    .dt-grid {
-        display: grid;
-        grid-template-columns: repeat(7, 1fr);
-        gap: 2px;
-    }
-
-    .dt-weekday {
-        text-align: center;
-        font-size: 0.75em;
-        color: var(--muted-fg);
-        padding: 2px 0;
-    }
-
-    .dt-day {
-        border: 0;
-        background: transparent;
-        color: var(--fg);
-        font: inherit;
-        cursor: pointer;
-        padding: 0;
-        min-width: 28px;
-        height: 28px;
-        border-radius: var(--round);
-        font-variant-numeric: tabular-nums;
-
-        &:hover:not(:disabled) {
-            background: var(--wash);
-        }
-
-        &:disabled {
-            color: var(--muted-fg);
-            opacity: 0.55;
-            cursor: default;
-            background: transparent;
-        }
-
-        &.outside {
-            color: var(--muted-fg);
-            opacity: 0.55;
-        }
-
-        &.today {
-            box-shadow: inset 0 0 0 1px var(--primary);
-        }
-
-        &.in-range {
-            background: var(--wash);
-        }
-
-        &.selected {
-            background: var(--primary);
-            color: var(--surface);
-        }
-    }
-
-    .dt-time-host:empty {
-        display: none;
-    }
-
-    .dt-time {
-        display: flex;
-        gap: 4px;
-        align-items: flex-start;
-        border-top: 1px solid var(--line);
-        padding-top: 6px;
-    }
-
-    .dt-col {
-        flex: 1 1 0;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-    }
-
-    .dt-wheel-label {
-        text-align: center;
-        font-size: 0.75em;
-        color: var(--muted-fg);
-    }
-
-    .dt-wheel {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        max-height: 150px;
-        overflow-y: auto;
-        scroll-snap-type: y proximity;
-        border: 1px solid var(--line);
-        border-radius: var(--round);
-        padding: 2px;
-    }
-
-    .dt-wheel-item {
-        border: 0;
-        background: transparent;
-        color: var(--fg);
-        font: inherit;
-        font-variant-numeric: tabular-nums;
-        cursor: pointer;
-        padding: 2px 4px;
-        border-radius: var(--round);
-        scroll-snap-align: center;
-
-        &:hover {
-            background: var(--wash);
-        }
-
-        &.selected {
-            background: var(--primary);
-            color: var(--surface);
-        }
     }
 
     /* The colour field's sliders (ADR 0052). What each bar paints lives HERE, once: a row carries
@@ -1285,531 +682,6 @@
         outline-offset: 2px;
     }
 
-    /* A number field's two buttons (ADR 0050): the browser's own spinner is a few pixels tall and
-       only found by hovering the exact corner, so "one more" gets a surface a finger can hit. The
-       order follows the number line — minus, then plus — and no field mirrors it: an `input` is a
-       WRITE, and a write runs one way, left to right. Direction is not a variable of a write (it
-       belongs to `picker`, which enumerates), so there is nothing here to configure. */
-    :where(.stepper) {
-        align-items: stretch;
-        gap: 2px;
-
-        & > .step {
-            flex: 0 0 auto;
-            min-width: 2ch;
-            cursor: pointer;
-            font-variant-numeric: tabular-nums;
-
-            &:disabled {
-                cursor: default;
-                opacity: 0.5;
-            }
-
-            &:not(:disabled):hover {
-                background-color: var(--wash);
-            }
-        }
-
-        & > input {
-            flex: 1 1 auto;
-            min-width: 0;
-        }
-    }
-
-    /* A field's box when the node carries `children` (ADR 0082): inline content (tags, chips, a
-       prefix glyph) stands before the editable element inside one box. The box takes the paint the
-       text-input element rule gives a plain field, the editable element inside drops its own edge,
-       and `:focus-within` carries the focus border a bare input shows on itself. */
-    :where(.input-box) {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 4px;
-        padding: 0.2em 0.5em;
-        font-size: 1rem;
-        color: var(--fg);
-        background-color: var(--bg);
-        border: var(--border-width) var(--border-style) var(--border-color);
-        border-radius: var(--input-round);
-        font-family: Helvetica, Arial, sans-serif;
-
-        &:focus-within {
-            border: var(--border-width) solid var(--disabled);
-        }
-
-        & :where(.input-inner) {
-            flex: 1 1 6ch;
-            min-width: 6ch;
-            margin: 0;
-            padding: 0;
-            border: 0;
-            border-radius: 0;
-            outline: none;
-            background-color: transparent;
-            color: inherit;
-            font: inherit;
-        }
-
-        & textarea.input-inner {
-            field-sizing: content;
-            resize: none;
-        }
-
-        /* A multiline field sharing its box with buttons: the caret's line box and the buttons
-           share one centre and one height. `field-sizing: content` grows the padding with the
-           lines, so the last line stays on the buttons' centre while the buttons keep their own
-           height at the bottom edge. */
-        &:has(textarea.input-inner) {
-            & textarea.input-inner {
-                padding-block: calc(0.2em + var(--border-width));
-            }
-
-            & .button {
-                line-height: var(--line-height);
-            }
-        }
-    }
-
-    /* A labelled switch (ADR 0050 §three): the two words flank the control, off first — the order
-       the `labels` array itself carries. The word that is not current is dimmed by an inline style
-       (it tracks the value), so nothing here decides which one is lit. */
-    :where(.switch) {
-        align-items: center;
-        gap: 8px;
-
-        & > .word {
-            font-size: 0.92em;
-            white-space: nowrap;
-            user-select: none;
-        }
-    }
-
-    /* A menu's pill shape (ADR 0075): one horizontal capsule, every choice a segment, and a thumb
-       that slides to the current one. The wrapper opts out of the menu rows' hover wash (the rule
-       above is written for `> * > *`); the segments carry their own colour transitions. */
-    :where(.picker.is-pill) {
-        width: fit-content;
-        max-width: 100%;
-        /* A host class overrides these two to tune the slide; the defaults are the semantic motion
-           tokens (ADR 0076), so a theme's timing changes the capsule too. */
-        --pill-duration: var(--motion-duration);
-        --pill-easing: var(--motion-easing);
-
-        .picker-pill {
-            position: relative;
-            display: grid;
-            grid-auto-flow: column;
-            grid-auto-columns: minmax(0, 1fr);
-            align-items: stretch;
-            padding: 3px;
-            border-radius: 999px;
-            background: var(--wash);
-            border: 1px solid var(--line);
-
-            &.pill-empty {
-                display: none;
-            }
-        }
-
-        .picker-pill-thumb {
-            position: absolute;
-            top: 3px;
-            bottom: 3px;
-            left: 3px;
-            width: calc((100% - 6px) / var(--pill-count, 1));
-            border-radius: 999px;
-            background: var(--primary);
-            transform: translateX(calc(var(--pill-at, 0) * 100%));
-            transition:
-                transform var(--pill-duration) var(--pill-easing),
-                width var(--pill-duration) var(--pill-easing),
-                opacity var(--pill-duration) var(--pill-easing);
-            pointer-events: none;
-        }
-
-        .picker-pill-seg {
-            position: relative;
-            z-index: 1;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border: 0;
-            background: transparent;
-            color: var(--fg);
-            font: inherit;
-            font-size: 0.92em;
-            padding: 4px 14px;
-            border-radius: 999px;
-            cursor: pointer;
-            white-space: nowrap;
-            transition:
-                color var(--pill-duration) var(--pill-easing),
-                background-color var(--pill-duration) var(--pill-easing);
-
-            &.selected {
-                color: var(--on-primary);
-            }
-
-            &:hover {
-                background-color: transparent;
-            }
-
-            &:hover:not(.selected) {
-                color: var(--primary);
-            }
-
-            &:disabled {
-                cursor: not-allowed;
-                opacity: 0.55;
-            }
-        }
-
-        .picker-pill-label {
-            pointer-events: none;
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        :where(.picker.is-pill) .picker-pill-thumb,
-        :where(.picker.is-pill) .picker-pill-seg {
-            transition-duration: 0.01ms;
-        }
-    }
-
-    /* `tiles` (ADR 0031 §4): one container for a slot's items. `dir` says which way the ITEMS flow,
-       in flex's sense (ADR 0035): `dir-col` is the default vertical list, `dir-row` a strip or card
-       wall. The class named for the axis IS the axis — it becomes `flex-direction` here, and the
-       generic `col` / `rev` pair `.flex` reads is deliberately not emitted, because two statements
-       of one axis can disagree. Otherwise what is written here is only how "one at a time" is drawn. */
-    .tiles {
-        /* The default follows the semantic slow motion step; a frame may still set the property. */
-        --leave-ms: var(--motion-slow);
-
-        &.dir-row {
-            flex-direction: row;
-        }
-
-        &.dir-row-reverse {
-            flex-direction: row-reverse;
-        }
-
-        &.dir-col {
-            flex-direction: column;
-        }
-
-        &.dir-col-reverse {
-            flex-direction: column-reverse;
-        }
-    }
-
-    /* `tree` (ADR 0063): a node editor over a list slot. Rows stack; the indent is inline (one
-       level = `attrs.indent`), and the box's third state is the browser's `indeterminate`
-       property, so nothing here draws it. */
-    .tree {
-        gap: 2px;
-    }
-
-    .tree-rows {
-        display: flex;
-        flex-direction: column;
-    }
-
-    /* One row of an IDE file tree: the indent is an empty spacer whose width is
-       `depth × --tree-indent`, so the guide lines land on the levels; padding (not a gap) keeps
-       those lines unbroken from one row to the next. */
-    .tree-row {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding-block: 3px;
-        border-radius: var(--round, 8px);
-
-        &:hover {
-            background: var(--wash);
-        }
-
-        &:focus-visible {
-            box-shadow: 0 0 0 2px var(--ring);
-        }
-    }
-
-    .tree-indent {
-        flex: 0 0 auto;
-        align-self: stretch;
-
-        &.tree-guides {
-            background-image: repeating-linear-gradient(
-                to right,
-                var(--border-color) 0 1px,
-                transparent 1px var(--tree-indent, var(--indent, 1rem))
-            );
-        }
-    }
-
-    .tree-twisty {
-        width: 1.25em;
-        flex: 0 0 auto;
-        border: 0;
-        padding: 0;
-        background: none;
-        color: inherit;
-        cursor: pointer;
-    }
-
-    .tree-twisty-empty {
-        visibility: hidden;
-    }
-
-    .tree-check {
-        flex: 0 0 auto;
-        margin: 0;
-    }
-
-    .tree-label {
-        flex: 1 1 auto;
-        min-width: 0;
-    }
-
-    .tree-delete {
-        flex: 0 0 auto;
-        border: 0;
-        padding: 0 4px;
-        background: none;
-        color: var(--muted-fg);
-        cursor: pointer;
-        opacity: 0.6;
-
-        &:hover {
-            opacity: 1;
-        }
-    }
-
-    .tree-empty {
-        color: var(--muted-fg);
-        font-size: 0.9em;
-    }
-
-
-    /* A grid: `fields` present means every item is an entry and every field projects one value
-       into a cell (ADR 0031 §4). The CONTAINER is the grid; an entry is a grid item that borrows
-       the container's tracks with `grid-template-columns: subgrid` (`dir: col*` — the fields sit
-       on the column axis) or `grid-template-rows: subgrid` (`dir: row*` — the fields sit on the
-       row axis). One track list, declared once: `auto` and `max-content` widths then line up
-       across every entry too, where a per-entry grid only agreed because `minmax(0, 1fr)` divided
-       the same width N ways. A field's `width` is a container-level fact from here on, not a
-       number every entry is told again.
-
-       Entries stay real elements — bordered, hovered, indented. That is why `display: contents`
-       was refused, and subgrid lends the tracks without dissolving the box.
-
-       The fields sit ACROSS the item flow (ADR 0035), so `dir` decides which axis is subgridded:
-       `dir: col*` — the default — flows the items down and reads the fields as each entry's
-       COLUMN tracks: a row of cells, the header above it, the table. `dir: row*` flows the items
-       across and reads them as the entry's ROW tracks: one column of cells per entry, the header
-       beside it. One track list, one block: the axis is a value, not two copies of a grid. */
-    .tiles.cols {
-        /* `--tile-fields` is the track list the frame wrote, one per field; the fields sit ACROSS
-           the item flow (ADR 0035), so `dir: col*` reads it as the container's COLUMN tracks (the
-           table: header above, one row of cells per entry) and `dir: row*` as its ROW tracks (the
-           wall: header beside, one column of cells per entry). One list, read on whichever axis
-           the direction names — no alias per branch.
-
-           It is a track LIST, not a typed value, so it is deliberately NOT registered with
-           `@property`: one type cannot hold `minmax(0, 1fr) 5rem auto`, and a registration would
-           make every real list invalid at computed-value time — the grid would silently collapse to
-           a single track instead of failing loudly. */
-        --tile-fields: minmax(0, 1fr);
-
-        /* The container is the grid the header and every entry read. Its gap on the TRACK axis is
-           the field spacing an entry used to declare for itself; the flow axis keeps whatever gap
-           the page asked for (`gap-*`), because there it is the space BETWEEN entries. */
-        display: grid;
-        grid-template-columns: var(--tile-fields);
-        grid-auto-flow: row;
-        column-gap: 0.5em;
-
-        /* One rule for the header and for every entry: span the field tracks and re-use them.
-           `align-items` and `min-width` stay the entry's own — a long value wraps inside the track
-           the container sized, it does not widen it. */
-        & > .tiles-head,
-        & > .tiles-row {
-            display: grid;
-            grid-template-columns: subgrid;
-            grid-column: 1 / -1;
-            align-items: center;
-            min-width: 0;
-        }
-
-        /* A two-layer header stacks its layers as ROWS of its own (the row axis is not subgridded
-           here), so the head's row gap is what separates the group line from the leaf line. */
-        & > .tiles-head {
-            row-gap: 0.5em;
-        }
-
-        /* `dir: row*`: the fields are the container's ROW tracks and an entry is one of the
-           columns, so the same two lines swap axes. */
-        &.dir-row,
-        &.dir-row-reverse {
-            grid-template-columns: none;
-            grid-template-rows: var(--tile-fields);
-
-            /* Entries are the columns now: one implicit column each, sharing the width the way
-               `flex: 1 1 0` made them, and the rows inside one are the container's field tracks. */
-            grid-auto-flow: column;
-            grid-auto-columns: minmax(0, 1fr);
-            column-gap: 0;
-            row-gap: 0.5em;
-
-            & > .tiles-head,
-            & > .tiles-row {
-                grid-auto-flow: column;
-                grid-template-columns: none;
-                grid-template-rows: subgrid;
-                grid-column: auto;
-                grid-row: 1 / -1;
-                row-gap: 0;
-            }
-
-            /* ...and the head's two layers are COLUMNS of its own, so its column gap is what
-               separates them. */
-            & > .tiles-head {
-                column-gap: 0.5em;
-            }
-        }
-
-        /* Where the fields land. The header is one line of cells at the start of the item flow:
-           above the entries when they flow down (`dir-col*`), to their left when they flow across
-           (`dir-row*`). `wrap-reverse` puts it at the end — underneath, or to the right. In a flex
-           container both are the same switch, so this is one rule. */
-        &.wrap-reverse > .tiles-head {
-            order: 1;
-        }
-
-        /* A reversed direction reverses the ENTRIES; the header's side is `wrap-reverse`'s
-           business. Laying the header out last and letting the reversed container put it back at
-           the start keeps the two switches from moving each other. */
-        &.dir-row-reverse > .tiles-head,
-        &.dir-col-reverse > .tiles-head {
-            order: 1;
-        }
-
-        & > .tiles-head > .tiles-hcell {
-            padding: 0.4em 0;
-            text-align: left;
-            border-bottom: 0.1em solid var(--fg);
-        }
-
-        /* The group layer of a two-layer header: the cell covers the fields under it (the renderer
-           counts them off the keys), and the line it draws is lighter than the header's own. */
-        & > .tiles-head > .tiles-hcell.group {
-            border-bottom: 0.05em solid var(--border-color);
-            font-weight: 600;
-        }
-
-        /* `dir: row*` — the items flow across, so the header is a column beside them and its rule
-           faces them: on the right, not underneath. */
-        &.dir-row > .tiles-head > .tiles-hcell,
-        &.dir-row-reverse > .tiles-head > .tiles-hcell {
-            border-bottom: none;
-            border-right: 0.1em solid var(--fg);
-        }
-
-        &.dir-row > .tiles-head > .tiles-hcell.group,
-        &.dir-row-reverse > .tiles-head > .tiles-hcell.group {
-            border-right: 0.05em solid var(--border-color);
-        }
-
-        & > .tiles-row > .tiles-cell {
-            /* A long value wraps inside its track instead of widening it: the columns are the
-               frame's, not the longest string's. */
-            min-width: 0;
-            padding: 0.4em 0;
-            border-bottom: 0.05em solid var(--border-color);
-        }
-
-        /* A child entry is one step down per level: the indent is the whole of "grouped", and the
-           depth arrives as a custom property from the renderer's recursion.
-           A cell is not a container — it is one column of a grid whose tracks are the table's —
-           so the indent is this column's padding-left rather than a nested spacer. The tree
-           carries a spacer instead because its rows have no column structure. */
-        & > .tiles-row.tiles-child > .tiles-cell:first-child {
-            padding-left: calc(var(--depth, 1) * var(--indent, 1rem));
-            border-bottom-style: dotted;
-        }
-    }
-
-    /* A window of N (ADR 0031 §4): the renderer draws every item and marks the ones outside the
-       window `off`, because every row stays mounted (switching pages must not lose the page's
-       state). Which items are in it is the renderer's business; hiding the rest is this one rule.
-       The width travels as `--tile-window` for a page that wants the count for its own math. */
-    .tiles.window {
-        --tile-window: 1;
-    }
-
-    .tiles.window:not(.rot) > .tiles-row.off,
-    .tiles.window:not(.rot) > .slide.off {
-        display: none;
-    }
-
-    /* One at a time: every item stacks in one cell and only the current one is opaque. Both
-       directions ride the opacity transition, so fading out needs no one to hold the node a while
-       — and no clock outside the renderer. The stack clips: one item occupies the area, the others
-       must not spill out of it. */
-    .tiles.rot {
-        display: grid;
-        grid-template-rows: minmax(0, 1fr);
-        grid-template-columns: minmax(0, 1fr);
-        overflow: hidden;
-
-        & > .slide {
-            grid-area: 1 / 1;
-            opacity: 0;
-            transition: opacity var(--leave-ms) ease;
-            pointer-events: none;
-
-            &.active {
-                opacity: 1;
-                pointer-events: auto;
-            }
-        }
-    }
-
-    /* Arrival (entering). A newly inserted item fades in and rises a little — no frame field, no JS, no
-       class to remember: `@starting-style` is the browser's own "the style this element had before
-       it existed", so the transition runs exactly once, when the node is inserted.
-
-       The frame does NOT describe this. `tiles` says which items exist and in what order, never how
-       they appear: arrival is this stylesheet's opinion about the vocabulary, not a property of it
-       (the same split as `--depth`: what a level looks like is CSS). A node that survives a
-       re-render keeps its style and does not re-run the starting style — only a new node starts
-       from it, which is exactly "the item that just arrived". */
-    .tiles > * {
-        opacity: 1;
-        translate: 0 0;
-        transition:
-            opacity var(--motion-duration) var(--motion-easing),
-            translate var(--motion-duration) var(--motion-easing);
-    }
-
-    @starting-style {
-        .tiles > * {
-            opacity: 0;
-            translate: 0 0.35em;
-        }
-    }
-
-    /* Motion is an opinion; `prefers-reduced-motion: reduce` is the reader's. Both the arrival
-       above and the fade `--leave-ms` drives stop here, and only the time between the two states
-       goes — the same elements still end up opaque or clear. (The `.rot` rule states its own
-       transition, hence naming it again; a more specific selector would not be enough, the
-       transition has to be taken away from the element that declares it.) */
-    @media (prefers-reduced-motion: reduce) {
-        .tiles > *,
-        .tiles.rot > .slide {
-            transition: none;
-        }
-    }
-
     /* The notice area: floats above everything, takes no room in the layout, does nothing while
        empty. Where it stands is this file's business; how long a line stays and when it is replaced
        are `tiles`' `window: {size: 1}` + `step: {timer}`. */
@@ -1825,49 +697,6 @@
 
         & > * > * {
             pointer-events: auto;
-        }
-    }
-
-    /* Popup (ADR 0026, panel `place: anchor`): the float body is a top-layer popover, so no
-       ancestor's stacking context or clipping container can put it under other content. Its
-       offset is CSS anchor positioning against the root (whose box is the trigger): each panel
-       names its anchor and `data-dir` picks the side. The open/closed switch is the inline
-       `display` the renderer writes (popover open state and inline display move together). */
-    .popup {
-        position: relative;
-
-        & > .trigger {
-            cursor: pointer;
-        }
-
-        & > .body {
-            position: fixed;
-            inset: auto;
-            position-area: bottom span-right;
-            align-items: flex-start;
-            min-width: anchor-size(width);
-            max-height: 100%;
-            overflow: auto;
-            overscroll-behavior: contain;
-            background-color: var(--surface);
-            border-radius: var(--round);
-            box-shadow: 0 4px 12px var(--shadow-ink);
-        }
-
-        & > .body > * {
-            max-width: 100%;
-        }
-
-        &[data-dir="u"] > .body {
-            position-area: top span-right;
-        }
-
-        &[data-dir="r"] > .body {
-            position-area: right span-bottom;
-        }
-
-        &[data-dir="l"] > .body {
-            position-area: left span-bottom;
         }
     }
 
@@ -1891,9 +720,11 @@
         outline: 2px solid var(--primary);
         background-color: var(--wash);
     }
+
 }
 
 @layer utilities {
+
     /* ---- Visibility: the one hiding utility ---- */
     .hide {
         display: none;
@@ -1990,10 +821,6 @@
         padding: 0;
     }
 
-    .reset.text {
-        font-size: 1rem;
-    }
-
     .reset.gap {
         gap: 0;
     }
@@ -2022,10 +849,6 @@
     .warn,
     .error,
     .tone-clear {
-        &.text {
-            color: var(--tone);
-        }
-
         &.is-border {
             --border-color: var(--tone);
         }
@@ -2177,49 +1000,6 @@
         }
     }
 
-    /* Buttons throw their shadow the other way: the lifted pair at rest, the tight pair under the pointer —
-       the inverse of the rule above, which is what a press looks like. It has to live in THIS layer: as a
-       components-layer rule it lost to `.is-shadow` for the only reason layers have, not specificity, so it
-       never applied once. Same layer, higher specificity (`.button.is-shadow` over `.is-shadow`), so it does. */
-    .button.is-shadow {
-        box-shadow:
-            0 4px 6px -1px var(--shadow-ink),
-            0 2px 4px -2px var(--shadow-ink);
-
-        &:hover {
-            box-shadow:
-                0 1px 3px 0 var(--shadow-ink),
-                0 1px 2px -1px var(--shadow-ink);
-        }
-    }
-
-    /* A link: text that navigates. It owns no surface (no fill, border or shadow) and reads on
-       whatever it sits on; the host marks the current entry with aria-current. */
-    .link {
-        color: inherit;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35em;
-        padding: 0.2em 0.5em;
-        border-radius: var(--input-round);
-        cursor: pointer;
-
-        &:hover {
-            text-decoration: underline;
-        }
-
-        /* The two hover effects replace the default underline rather than stacking on top of it. */
-        &:is(.is-hover-wash, .is-hover-line):hover {
-            text-decoration: none;
-        }
-
-        &:focus-visible {
-            outline: var(--focus-width) solid var(--border-color);
-            outline-offset: var(--focus-width);
-        }
-    }
-
     /* Hover effects are traits of their own, not a generic animation class. The wash changes the
        surface colour by revealing the new colour from the pointer's entry point through
        `--hover-x` / `--hover-y` (the renderer's delegated pointer bridge keeps them on the
@@ -2236,8 +1016,6 @@
         --hover-easing: var(--motion-easing);
     }
 
-    .link,
-    .button,
     .is-hover-wash,
     .is-hover-fade {
         --hover-color: color-mix(in oklch, var(--fg) 14%, var(--bg));
@@ -2342,9 +1120,6 @@
        of each writing its own shorthand and winning by source order. Their duration variables
        fall back to 0ms when the trait is absent, and a lift/press node picks up fade's colour
        transitions when it already carries the link/button/fade defaults. */
-    .link,
-    .button,
-    .button.is-shadow,
     .is-hover-fade,
     .is-hover-lift,
     .is-press {
@@ -2362,18 +1137,11 @@
         }
     }
 
-    .link,
-    .button,
-    .button.is-shadow,
     .is-hover-fade {
         --fade-duration: var(--motion-duration);
         --fade-easing: var(--motion-easing);
     }
 
-    .link:not(.is-hover-wash):not(.is-hover-line):hover,
-    .link:not(.is-hover-wash):not(.is-hover-line):focus-visible,
-    .button:not(.is-hover-wash):not(.is-hover-line):hover,
-    .button:not(.is-hover-wash):not(.is-hover-line):focus-visible,
     .is-hover-fade:not(.is-hover-wash):not(.is-hover-line):hover,
     .is-hover-fade:not(.is-hover-wash):not(.is-hover-line):focus-visible {
         background-color: var(--hover-color);
@@ -2546,22 +1314,11 @@
             }
         }
     }
+
 }
 
 @layer reset {
-    /* The browser's own [popover] chrome (margin/border/padding/background/overflow, fit-content
-       sizing) is for a different widget. These top-layer hosts are positioned and painted by the
-       component's own inline geometry and classes, so the neutral values go back here — in
-       `reset`, the weakest layer, so `.box` / `.primary` / utilities still win over them. */
-    :is(.layer, .panel-viewport, .popup > .body)[popover] {
-        margin: 0;
-        border: 0;
-        padding: 0;
-        width: auto;
-        height: auto;
-        overflow: visible;
-        background-color: transparent;
-    }
+
 
     blockquote,
     pre {
@@ -2835,6 +1592,7 @@
             transition: all 0.5s ease-in-out 0s;
         }
     }
+
 }
 
 /* ---- The modal layer (ADR 0014): fill the viewport, blur what is behind it ---------
@@ -2848,25 +1606,8 @@
    child's position and stacking), so as a `components` rule they would lose and be dead
    code. It is core semantics, which is why it is not left to a page's own sheet. */
 @layer utilities {
-    .layer {
-        &::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            background-color: oklch(from var(--accent) l c h / 0.35);
-            backdrop-filter: blur(calc(var(--blur) * 0.6));
-        }
 
-        & > * {
-            position: relative;
-            z-index: 1;
-            /* A full-screen layer is a centring box, not a flex row that hands its content the
-               remaining width: `.flex` carries `flex: 1 0 auto`, which made the modal frame span
-               the viewport and left the card anchored left. The child keeps its intrinsic size so
-               the layer's `justify-content: center` actually centres it on both axes. */
-            flex: 0 0 auto;
-        }
-    }
+
 }
 
 /* ---- The sketch skin (ADR 0038 §3-4) ----------------------------------------------
@@ -2883,6 +1624,7 @@
    This block has to be in `utilities`: `.is-border` is declared there, and layer order decides
    before specificity — in `components` even a more specific selector would lose. */
 @layer utilities {
+
     [data-sketch="true"] {
         --round: 0;
         --input-round: 0;
@@ -2898,48 +1640,6 @@
         border-color: transparent;
     }
 
-    /* A void element cannot hold its own drawing, so a field is sketched on the box one level out: the
-       wrapper is the box (it carries the node's classes), and the field inside it keeps only what its type
-       selector gives it. Only the child's edge goes; its padding and background stay. */
-    .rough-host {
-        display: contents;
-    }
-
-    /* In the skin the host IS the field's box, so it takes the field's place in the layout: a block-level
-       flex box, not an inline one. An inline host shrink-wraps its child, and since the drawing follows the
-       host, every field drew itself at the width of its intrinsic content and called that its size. */
-    [data-sketch="true"] .rough-host {
-        position: relative;
-        display: flex;
-    }
-
-    /* A switch is the one field that does NOT take the width it is offered: it is a box of its own size,
-       centred in whatever it sits in. `flex: 0 0 auto` stops a row from growing it, `align-self` stops a
-       column from stretching it, and the child keeps the square its component rule asks for. */
-    [data-sketch="true"] .rough-host.is-checkbox {
-        display: inline-flex;
-        width: fit-content;
-        flex: 0 0 auto;
-        align-self: center;
-    }
-
-    [data-sketch="true"] .rough-host > input,
-    [data-sketch="true"] .rough-host > .input-box,
-    [data-sketch="true"] .rough-host > textarea,
-    [data-sketch="true"] .rough-host > select {
-        flex: 1 1 auto;
-        min-width: 0;
-        width: 100%;
-        box-sizing: border-box;
-        font-size: inherit;
-    }
-
-    [data-sketch="true"] .rough-host.is-checkbox > input {
-        flex: 0 0 auto;
-        width: 1.15em;
-        height: 1.15em;
-    }
-
     /* A shadow is a line too. Normal mode casts a soft one (`shadow` in `.is-shadow`) and a blur is the one
        thing a pen cannot draw, so the skin answers in the only vocabulary it has: the box drawn a second time,
        two pixels down and right, in a lighter ink — the way wired.js does it, and the reason nothing in the
@@ -2949,13 +1649,8 @@
         opacity: 0.35;
     }
 
-    [data-sketch="true"] .button:hover > svg.rough g.shadow {
-        transform: translate(4px, 4px);
-    }
-
     /* …and the painted offset goes where the pen already draws one: a box holds one shadow, not two. */
-    [data-sketch="true"] :is(.is-border, .button, .picker).is-shadow,
-    [data-sketch="true"] .rough-host .is-shadow {
+    [data-sketch="true"] :is(.is-border).is-shadow {
         box-shadow: none;
     }
 
@@ -3033,14 +1728,6 @@
         }
     }
 
-
-    [data-sketch="true"] .rough-host[data-rough="ready"] > input,
-    [data-sketch="true"] .rough-host[data-rough="ready"] > .input-box,
-    [data-sketch="true"] .rough-host[data-rough="ready"] > textarea,
-    [data-sketch="true"] .rough-host[data-rough="ready"] > select {
-        border-color: transparent;
-    }
-
     /* The layer: absolutely positioned over the host's padding box — `inset: 0`
        anchors to the inner edge of the border, and Rust measures
        `clientWidth/Height` for the viewBox. The rectangle itself is pulled two and a
@@ -3056,9 +1743,7 @@
        came out as one long rule across the width of the page (measured). `is-card` also needs `overflow: visible`
        for the same reason as a border: a pen may spill. */
     [data-sketch="true"] .is-border,
-    [data-sketch="true"] .is-card,
-    [data-sketch="true"] .picker,
-    [data-sketch="true"] .button {
+    [data-sketch="true"] .is-card {
         position: relative;
         overflow: visible;
     }
@@ -3106,73 +1791,11 @@
         opacity: 0;
     }
 
-    [data-sketch="true"] .rough-host > input[type="checkbox"]:checked ~ svg.rough path.check {
-        opacity: 1;
-    }
-
-    /* …and the painted glyph goes, so the box holds one tick and not two. */
-    [data-sketch="true"] .rough-host > input[type="checkbox"]::before {
-        content: none;
-    }
 }
 
 @layer components {
-    .upload {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        min-width: 0;
-    }
 
-    .upload-files,
-    .upload-progresses {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        min-width: 0;
-    }
 
-    .upload-file,
-    .upload-progress {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-width: 0;
-    }
-
-    .upload-size {
-        opacity: 0.6;
-        font-size: 0.85em;
-        white-space: nowrap;
-    }
-
-    .upload-remove {
-        margin-left: auto;
-        background: none;
-        border: none;
-        color: inherit;
-        cursor: pointer;
-        padding: 0 4px;
-    }
-
-    .upload-track {
-        flex: 1;
-        height: 4px;
-        background: color-mix(in oklch, currentColor 15%, transparent);
-        border-radius: 2px;
-        overflow: hidden;
-    }
-
-    .upload-fill {
-        display: block;
-        height: 100%;
-        background: var(--primary);
-    }
-
-    .upload-error {
-        color: var(--error);
-        font-size: 0.85em;
-    }
 }
 
 /* ---- Touch capabilities (ADR 0078) ------------------------------------------------
@@ -3181,11 +1804,12 @@
    stylesheet half (the gesture recognizer lives in ui_core::gesture); no component is
    duplicated for touch. */
 @layer utilities {
+
     html {
         -webkit-tap-highlight-color: transparent;
     }
 
-    :where(button, a, .button, .link, .tree-row, .picker-chip, .picker-trigger, .color-face, .step, .picker-pill-seg, .notch) {
+    :where(button, a) {
         touch-action: manipulation;
     }
 
@@ -3199,37 +1823,6 @@
         touch-action: manipulation;
     }
 
-    @media (pointer: coarse) {
-        .button,
-        .step {
-            min-width: 2.75rem;
-            min-height: 2.75rem;
-        }
-
-        .tree-twisty,
-        .tree-delete {
-            min-width: 2.75rem;
-            min-height: 2.75rem;
-        }
-
-        .tree-row {
-            min-height: 2.75rem;
-        }
-
-        .picker-chip,
-        .picker-trigger {
-            min-height: 2.75rem;
-        }
-
-        .picker-pill-seg {
-            padding: 10px 16px;
-        }
-
-        .notch {
-            min-width: 2rem;
-            min-height: 2rem;
-        }
-    }
 }
 
 /* ---- Page classes: the geometry the examples name by class ---------------------------
@@ -3238,6 +1831,7 @@
    live in `utilities` so they beat the component defaults (`.flex`, `.popup`) without a higher
    specificity. */
 @layer utilities {
+
     .--body {
         margin: 0 4px;
     }
@@ -3335,4 +1929,5 @@
             flex-shrink: 1;
         }
     }
+
 }

@@ -1,18 +1,32 @@
-//! Component class tokens: `--<wire name>--` marks the component root, `__` marks the boundary
-//! where consumer classes start (ADR 0091).
+//! Component class tokens (ADR 0091, ADR 0093).
 //!
-//! A root class list reads `--frame-- frame flex col __ page-class`: marker first (which component
-//! this DOM element is), then the component's own classes, then the separator, then external
-//! classes. The separator is emitted on every element that accepts external classes, even when the
-//! external list is empty, so the extension point is visible in the class attribute.
+//! `--<wire name>--` marks the component root, `_` separates the component's own words (base
+//! noun, node id, semantic tokens) from the shared trait vocabulary, and `__` separates the
+//! component-generated classes from consumer classes.
+//!
+//! An element's class list reads `--frame-- frame f1 _ flex col __ page-class`: marker first
+//! (which component this DOM element is), then the component's own words (state — dimension,
+//! direction, sub-widget kind), then `_`, then the trait words a page could write itself, then
+//! `__`, then external classes. `_` and `__` are emitted even when their region is empty, so
+//! the shape is stable and a parser splits at the first `_` and the first `__`.
 
 use accrete::AccreteOps;
 use accrete::classify::Classify;
 
+/// The separator token between the component's own words and the shared trait vocabulary.
+pub const STATE_SEP: &str = "_";
+
 /// The separator token between component-generated and consumer-supplied classes.
 pub const SEP: &str = "__";
 
-fn push_classes(out: &mut String, classes: &[String]) {
+fn push_words(out: &mut String, words: &str) {
+    for word in words.split_whitespace() {
+        out.push(' ');
+        out.push_str(word);
+    }
+}
+
+fn push_external(out: &mut String, classes: &[String]) {
     for class in classes {
         if !class.is_empty() {
             out.push(' ');
@@ -21,41 +35,41 @@ fn push_classes(out: &mut String, classes: &[String]) {
     }
 }
 
-/// A component root class list with the marker first: `--name-- internal __ external`.
-pub fn component_class(component: &str, internal: &str, external: &[String]) -> String {
+/// A component root class list: `--name-- own _ traits __ external`.
+pub fn component_class(component: &str, own: &str, traits: &str, external: &[String]) -> String {
     let mut out = format!("--{component}--");
-    if !internal.is_empty() {
-        out.push(' ');
-        out.push_str(internal);
-    }
+    push_words(&mut out, own);
+    out.push(' ');
+    out.push_str(STATE_SEP);
+    push_words(&mut out, traits);
     out.push(' ');
     out.push_str(SEP);
-    push_classes(&mut out, external);
+    push_external(&mut out, external);
     out
 }
 
-/// A component root that does not accept external classes: marker first, internal classes after.
-pub fn root_class(component: &str, internal: &str) -> String {
+/// A component root that does not accept external classes: `--name-- own _ traits`.
+pub fn root_class(component: &str, own: &str, traits: &str) -> String {
     let mut out = format!("--{component}--");
-    if !internal.is_empty() {
-        out.push(' ');
-        out.push_str(internal);
-    }
+    push_words(&mut out, own);
+    out.push(' ');
+    out.push_str(STATE_SEP);
+    push_words(&mut out, traits);
     out
 }
 
 /// An element inside a component that accepts external classes (a hole's control, a field box):
-/// internal classes, the separator, external classes; no component marker.
-pub fn inner_class(internal: &str, external: &[String]) -> String {
-    let mut out = String::new();
-    if !internal.is_empty() {
-        out.push_str(internal);
-    }
+/// `own _ traits __ external`; no component marker.
+pub fn inner_class(own: &str, traits: &str, external: &[String]) -> String {
+    let mut out = own.split_whitespace().collect::<Vec<_>>().join(" ");
     if !out.is_empty() {
         out.push(' ');
     }
+    out.push_str(STATE_SEP);
+    push_words(&mut out, traits);
+    out.push(' ');
     out.push_str(SEP);
-    push_classes(&mut out, external);
+    push_external(&mut out, external);
     out
 }
 
@@ -67,10 +81,10 @@ pub fn external_classes(accrete: &impl AccreteOps) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// The shared vertical-cell class (`col`): the component's declared default orientation, unless
+/// The shared vertical-cell trait (`col`): the component's declared default orientation, unless
 /// its attrs carry `horizontal: true`. The declaration lives on the component type
 /// (`AccreteOps::default_col`), not in a renderer-side list of type names.
-pub fn common_internal<T: Classify + AccreteOps>(accrete: &T, internal: &mut Vec<String>) {
+pub fn common_traits<T: Classify + AccreteOps>(accrete: &T, traits: &mut Vec<String>) {
     let mut vertical = accrete.default_col();
     if let Some(attrs) = accrete.borrow_attrs() {
         if attrs.is_horizontal() {
@@ -78,7 +92,7 @@ pub fn common_internal<T: Classify + AccreteOps>(accrete: &T, internal: &mut Vec
         }
     }
     if vertical {
-        internal.push("col".to_string());
+        traits.push("col".to_string());
     }
 }
 
@@ -90,33 +104,44 @@ mod tests {
     #[test]
     fn col_follows_the_component_metadata_and_horizontal_override() {
         let frame: Accrete = serde_json::from_value(serde_json::json!({"type":"frame"})).unwrap();
-        let mut internal = vec![];
-        common_internal(&frame, &mut internal);
-        assert!(internal.iter().any(|c| c == "col"));
+        let mut traits = vec![];
+        common_traits(&frame, &mut traits);
+        assert!(traits.iter().any(|c| c == "col"));
 
         let row: Accrete = serde_json::from_value(serde_json::json!({
             "type": "frame", "attrs": {"horizontal": true}
         }))
         .unwrap();
-        let mut internal = vec![];
-        common_internal(&row, &mut internal);
-        assert!(!internal.iter().any(|c| c == "col"));
+        let mut traits = vec![];
+        common_traits(&row, &mut traits);
+        assert!(!traits.iter().any(|c| c == "col"));
 
         let tiles: Accrete = serde_json::from_value(serde_json::json!({"type":"tiles"})).unwrap();
-        let mut internal = vec![];
-        common_internal(&tiles, &mut internal);
-        assert!(!internal.iter().any(|c| c == "col"));
+        let mut traits = vec![];
+        common_traits(&tiles, &mut traits);
+        assert!(!traits.iter().any(|c| c == "col"));
     }
 
     #[test]
-    fn marker_internal_separator_external() {
+    fn marker_own_state_separator_traits_external() {
         assert_eq!(
-            component_class("frame", "frame flex col", &["page".into()]),
-            "--frame-- frame flex col __ page"
+            component_class("frame", "frame f1", "flex col", &["page".into()]),
+            "--frame-- frame f1 _ flex col __ page"
         );
-        assert_eq!(component_class("frame", "frame flex", &[]), "--frame-- frame flex __");
-        assert_eq!(root_class("input", "rough-host"), "--input-- rough-host");
-        assert_eq!(inner_class("input-inner", &["hole".into()]), "input-inner __ hole");
-        assert_eq!(inner_class("input-inner", &[]), "input-inner __");
+        assert_eq!(
+            component_class("tiles", "tiles d2", "grid", &[]),
+            "--tiles-- tiles d2 _ grid __"
+        );
+        // Empty regions keep both separators, so the shape is stable.
+        assert_eq!(
+            component_class("image", "image", "", &[]),
+            "--image-- image _ __"
+        );
+        assert_eq!(root_class("input", "input rough-host", ""), "--input-- input rough-host _");
+        assert_eq!(
+            inner_class("input", "is-shadow flex", &["hole".into()]),
+            "input _ is-shadow flex __ hole"
+        );
+        assert_eq!(inner_class("input-inner", "", &[]), "input-inner _ __");
     }
 }

@@ -1,7 +1,7 @@
 //! Colours live in the token layer, once (ADR 0055).
 //!
-//! One sheet ships: `core.css` (the framework). Outside the palette and the values derived from it
-//! the sheet may not write a colour literal — `oklch(0.7 0.12 182.49)` is a literal, while
+//! Two sheets ship: `core.css` (the traits) and `widget.css` (component-only rules, ADR 0093).
+//! Outside the palette and the values derived from it they may not write a colour literal — `oklch(0.7 0.12 182.49)` is a literal, while
 //! `oklch(from var(--tone) l c h / 0.25)` and `color-mix(in oklab, var(--fg) 12%, transparent)` are
 //! derivations and allowed. The colour field's bars are the stated exception: they draw the colour
 //! space itself (black to white, the wheel), which is content, not chrome.
@@ -19,6 +19,7 @@
 // The sheet lives in the repo's own `assets/`, which is where everything the renderer serves is sourced from;
 // the tests stay in the crate that emits the class names they check.
 const CORE: &str = include_str!("../../../assets/core.css");
+const WIDGET: &str = include_str!("../../../assets/widget.css");
 
 fn without_comments(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -261,6 +262,13 @@ fn the_framework_sheet_paints_only_tokens() {
         "colour literals outside `@layer semantic` in core.css: {found:?}\n\
          Put the value in the token layer (palette, or a derivation of it) and read the token here.\n\
          The colour field's `--bar` gradients are the one stated exception (they draw the colour space)."
+    );
+    // The component sheet reads the same token layer (ADR 0093) and follows the same rule.
+    let found = literals_in(&without_the_bars(WIDGET));
+    assert!(
+        found.is_empty(),
+        "colour literals in widget.css: {found:?}\n\
+         Put the value in the token layer and read the token here."
     );
 }
 

@@ -17,7 +17,7 @@
 //! on open. Any change here should be checked against that one number: zero pixels between the two heads.
 
 use crate::Ctx;
-use crate::class::{common_internal, component_class, external_classes};
+use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::{field_changed, locked, node_id, value_of};
 use crate::rough;
 use accrete::Picker;
@@ -251,9 +251,9 @@ fn row_view(
 pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let ctx = ctx.clone();
     let node_id = node_id(&accrete);
-    let mut internal: Vec<String> = vec!["color".into(), "flex".into(), "row".into()];
-    common_internal(&accrete, &mut internal);
-    let css = component_class("picker", &internal.join(" "), &external_classes(&accrete));
+    let mut traits: Vec<String> = vec!["flex".into()];
+    common_traits(&accrete, &mut traits);
+    let css = component_class("picker", "picker color", &traits.join(" "), &external_classes(&accrete));
 
     let tag = accrete.tag.clone().filter(|t| !t.is_empty());
     let field = tag
