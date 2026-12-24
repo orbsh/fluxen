@@ -36,7 +36,7 @@
           attrs:
             place: anchor
             dismiss: true
-            direction: D
+            direction: {h: left, v: bottom}
           open: {slot: compose.menu, scope: remote}
           head:
             type: input

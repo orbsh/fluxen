@@ -312,11 +312,11 @@
 
 ## frame head/body 与 picker 弹层的两轴相对位置 — 2026-12-24
 
-计划：ADR 0097（中英双语）。**proposed。** 待实现。
+计划：ADR 0097（中英双语）。**accepted，已实现。**
 
-- [ ] `crates/accrete/src/lib.rs`：用两轴 `Spot` 取代 `Direction`（`h: left|center|right`、`v: top|center|bottom`）；`FrameAttr.direction: Option<Spot>`；新增 `FrameAttr.head_pos: Option<Spot>`；新增 `PickerAttr.direction: Option<Spot>`；更新注释与 schema。
-- [ ] `crates/ui_core/src/components/area.rs` + `classify.rs`：把 `Spot` 映射到 `data-pos`/CSS position-area；`place: anchor` 的 body 支持角位，`viewport` 抽屉做贴边校验，`head_pos` 做 inline 边框摆放；`picker.rs`：折叠菜单读 `PickerAttr.direction`（默认左下；向上为 `{h: left, v: top}`），触发箭头翻转。
-- [ ] `crates/content/src/lib.rs` `PROTOCOL_VERSION` 13 → 14；重建 `extensions/devtools/acc_decoder.wasm`；迁移示例（`12.placeholder.yaml`、`24.compose.yaml`、`28.input-tags.yaml`）并新增 `examples/yaml/33.popup-menu.yaml`。
-- [ ] 文档：ADR 0097 中英、`docs/frame{,.zh-CN}.md`、`docs/forms{,.zh-CN}.md`、`llms.txt` / `llms.zh-CN.md`，以及 `docs/loom.md` 在 §11 复合输入框案例**之前**新增经典案例。
-- [ ] 测试/探针：accrete 两轴往返与缺省不上线；UI class/data-pos 测试；Chromium 探针验证 picker 向上弹、frame anchor 角位、inline `head_pos`；然后下游 reflux schema/SDK 与 reSKILL composer 状态迁移。
+- [x] `crates/accrete/src/lib.rs`：用两轴 `Spot` 取代 `Direction`（`h: left|center|right`、`v: top|center|bottom`）；`FrameAttr.direction: Option<Spot>`；新增 `FrameAttr.head_pos: Option<Spot>`；新增 `PickerAttr.direction: Option<Spot>`；更新注释与 schema。
+- [x] `crates/ui_core/src/components/area.rs` + `classify.rs`：把 `Spot` 映射到 `data-pos`/CSS position-area；`place: anchor` 的 body 支持角位，`viewport` 抽屉做贴边校验，`head_pos` 做 inline 边框摆放；`picker.rs`：折叠菜单读 `PickerAttr.direction`（默认左下；向上为 `{h: left, v: top}`），触发箭头翻转。
+- [x] `crates/content/src/lib.rs` `PROTOCOL_VERSION` 13 → 14；重建 `extensions/devtools/acc_decoder.wasm`；迁移示例（`12.placeholder.yaml`、`24.compose.yaml`、`28.input-tags.yaml`）并新增 `examples/yaml/33.popup-menu.yaml`。
+- [x] 文档：ADR 0097 中英、`docs/frame{,.zh-CN}.md`、`docs/forms{,.zh-CN}.md`、`llms.txt` / `llms.zh-CN.md`，以及 `docs/loom.md` 在 §11 复合输入框案例**之前**新增经典案例。
+- [x] 测试/探针：accrete 两轴往返与缺省不上线；UI class/data-pos 测试；Chromium 探针验证 picker 向上弹、frame anchor 角位、inline `head_pos`；然后下游 reflux schema/SDK 与 reSKILL composer 状态迁移。
 

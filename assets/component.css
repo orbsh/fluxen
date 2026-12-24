@@ -1323,7 +1323,7 @@
     /* Popup (ADR 0026, panel `place: anchor`): the float body is a top-layer popover, so no
        ancestor's stacking context or clipping container can put it under other content. Its
        offset is CSS anchor positioning against the root (whose box is the trigger): each panel
-       names its anchor and `data-dir` picks the side. The open/closed switch is the inline
+       names its anchor and `data-pos` picks the cell (ADR 0097). The open/closed switch is the inline
        `display` the renderer writes (popover open state and inline display move together). */
     .popup {
         position: relative;
@@ -1350,17 +1350,148 @@
             max-width: 100%;
         }
 
-        &[data-dir="u"] > .body {
-            position-area: top span-right;
-        }
+    }
 
-        &[data-dir="r"] > .body {
-            position-area: right span-bottom;
-        }
+    /* Relative placement is a two-axis spot (ADR 0097): the token is vertical then horizontal
+       (`tl`, `bc`, ...). The body/menu is in the top layer and `position-area` selects its cell
+       around the anchor. Horizontal left/right means start/end alignment when it is above or
+       below; vertical centre makes it a side. */
+    .popup[data-pos="tl"] > .body,
+    .picker-pop[data-pos="tl"] {
+        position-area: top span-right;
+    }
 
-        &[data-dir="l"] > .body {
-            position-area: left span-bottom;
-        }
+    .popup[data-pos="tc"] > .body,
+    .picker-pop[data-pos="tc"] {
+        position-area: top center;
+    }
+
+    .popup[data-pos="tr"] > .body,
+    .picker-pop[data-pos="tr"] {
+        position-area: top span-left;
+    }
+
+    .popup[data-pos="cl"] > .body,
+    .picker-pop[data-pos="cl"] {
+        position-area: left center;
+    }
+
+    .popup[data-pos="cc"] > .body,
+    .picker-pop[data-pos="cc"] {
+        position-area: center;
+    }
+
+    .popup[data-pos="cr"] > .body,
+    .picker-pop[data-pos="cr"] {
+        position-area: right center;
+    }
+
+    .popup[data-pos="bl"] > .body,
+    .picker-pop[data-pos="bl"] {
+        position-area: bottom span-right;
+    }
+
+    .popup[data-pos="bc"] > .body,
+    .picker-pop[data-pos="bc"] {
+        position-area: bottom center;
+    }
+
+    .popup[data-pos="br"] > .body,
+    .picker-pop[data-pos="br"] {
+        position-area: bottom span-left;
+    }
+
+    /* Folded picker's own popover (ADR 0097): the wrapper carries `data-pos`; the gap sits on the
+       side the menu opens toward, so every spot has the same breathing room as the old below menu. */
+    .picker-pop {
+        position: fixed;
+        inset: auto;
+        margin: 4px 0 0 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        overflow: visible;
+    }
+
+    .picker-pop[data-pos^="t"] {
+        margin: 0 0 4px 0;
+    }
+
+    .picker-pop[data-pos="cl"] {
+        margin: 0 0 0 4px;
+    }
+
+    .picker-pop[data-pos="cr"] {
+        margin: 0 4px 0 0;
+    }
+
+    .picker-pop[data-pos="cc"] {
+        margin: 0;
+    }
+
+    /* Inline frame head attached to the body border (ADR 0097). The head straddles the border
+       (half its box outside) at the named spot; absent `data-head-pos` keeps the old flow. */
+    .frame[data-head-pos] {
+        position: relative;
+    }
+
+    .frame[data-head-pos] > .frame-head {
+        position: absolute;
+        z-index: 1;
+    }
+
+    .frame[data-head-pos="tl"] > .frame-head {
+        top: 0;
+        left: 0;
+        transform: translateY(-50%);
+    }
+
+    .frame[data-head-pos="tc"] > .frame-head {
+        top: 0;
+        left: 50%;
+        transform: translate(-50%, -50%);
+    }
+
+    .frame[data-head-pos="tr"] > .frame-head {
+        top: 0;
+        right: 0;
+        transform: translateY(-50%);
+    }
+
+    .frame[data-head-pos="cl"] > .frame-head {
+        top: 50%;
+        left: 0;
+        transform: translate(-50%, -50%);
+    }
+
+    .frame[data-head-pos="cc"] > .frame-head {
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+    }
+
+    .frame[data-head-pos="cr"] > .frame-head {
+        top: 50%;
+        right: 0;
+        transform: translate(50%, -50%);
+    }
+
+    .frame[data-head-pos="bl"] > .frame-head {
+        bottom: 0;
+        left: 0;
+        transform: translateY(50%);
+    }
+
+    .frame[data-head-pos="bc"] > .frame-head {
+        bottom: 0;
+        left: 50%;
+        transform: translate(-50%, 50%);
+    }
+
+    .frame[data-head-pos="br"] > .frame-head {
+        bottom: 0;
+        right: 0;
+        transform: translateY(50%);
     }
     .upload {
         display: flex;
@@ -1640,7 +1771,7 @@
        sizing) is for a different widget. These top-layer hosts are positioned and painted by the
        component's own inline geometry and classes, so the neutral values go back here — in
        `reset`, the weakest layer, so `.box` / `.primary` / utilities still win over them. */
-    :is(.layer, .panel-viewport, .popup > .body)[popover] {
+    :is(.layer, .panel-viewport, .popup > .body, .picker-pop)[popover] {
         margin: 0;
         border: 0;
         padding: 0;

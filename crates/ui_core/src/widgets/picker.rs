@@ -1,14 +1,15 @@
 use crate::Ctx;
 use crate::class::{common_traits, component_class, external_classes};
 use crate::ctx::render_accrete;
-use crate::hooks::{
-    bind_list, field_changed, locked, use_source_untracked, value_of,
-};
+use crate::hooks::{bind_list, field_changed, locked, use_source_untracked, value_of};
 use crate::rough;
 use crate::row_template::{RowHost, RowLayout, apply_row_template};
 use crate::top_layer::{next_anchor_name, top_layer_hide, top_layer_show};
 use crate::widgets::color::color_;
-use accrete::{Accrete, AccreteOps, Dir, Picker, PickerKind, PickerStated, classify::Classify};
+use accrete::{
+    Accrete, AccreteOps, Dir, Picker, PickerKind, PickerStated, Spot, SpotH, SpotV,
+    classify::Classify,
+};
 use leptos::ev;
 use leptos::html::*;
 use leptos::prelude::*;
@@ -126,8 +127,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         if multiple {
             pill_own.push("multiple".into());
         }
-        let css_pill =
-            component_class("picker", &pill_own.join(" "), &traits.join(" "), &external);
+        let css_pill = component_class("picker", &pill_own.join(" "), &traits.join(" "), &external);
         return div()
             .class(css_pill)
             .style("flex-direction: row; align-items: center;")
@@ -162,6 +162,16 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             }
         };
         let anchor = next_anchor_name("picker");
+        let spot = attrs.direction.unwrap_or(Spot {
+            h: SpotH::Left,
+            v: SpotV::Bottom,
+        });
+        let menu_pos = spot.key();
+        let arrow = if matches!(spot.v, SpotV::Top) {
+            "▴"
+        } else {
+            "▾"
+        };
         let menu_ref = NodeRef::<Div>::new();
         let scrim_ref = NodeRef::<Div>::new();
         let menu = {
@@ -175,8 +185,8 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             // paint its next row over the menu. The positioning sits on the popover wrapper, while `.is-border`
             // on the inner box keeps its own relative geometry.
             let place = format!(
-                "position: fixed; inset: auto; position-anchor: {anchor}; position-area: bottom span-right; \
-                 margin: 4px 0 0 0; min-width: anchor-size(width); padding: 0; border: 0; \
+                "position: fixed; inset: auto; position-anchor: {anchor}; \
+                 min-width: anchor-size(width); padding: 0; border: 0; \
                  background: transparent; overflow: visible;"
             );
             let box_style = format!(
@@ -189,6 +199,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
                     div()
                         .class("picker-pop")
                         .attr("popover", "manual")
+                        .attr("data-pos", menu_pos)
                         .style(place.clone())
                         .node_ref(menu_ref)
                         .child(
@@ -245,7 +256,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
                     .style("align-items: center; gap: 6px; cursor: pointer;")
                     .on(ev::click, toggle)
                     .child(summary)
-                    .child(span().class("muted").child("▾")),
+                    .child(span().class("muted").child(arrow)),
             )
             .child(move || {
                 open.get().then(|| {
@@ -1216,9 +1227,11 @@ fn row_views(
                         .target()
                         .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
                         .and_then(|el| {
-                            el.closest("button, a, input, select, textarea, [contenteditable='true']")
-                                .ok()
-                                .flatten()
+                            el.closest(
+                                "button, a, input, select, textarea, [contenteditable='true']",
+                            )
+                            .ok()
+                            .flatten()
                         })
                         .is_some()
                     {

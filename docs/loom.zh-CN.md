@@ -113,7 +113,7 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
     sink: {dest: compose.suggest}
     children:
     - type: frame
-      attrs: {place: anchor, direction: D}
+      attrs: {place: anchor, direction: {h: left, v: bottom}}
       open: {slot: compose.menu, scope: remote}
       head:
         type: input
@@ -144,7 +144,22 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
 - **没有第二份状态。** 字段信号之外没有影子副本：`source` 填它，人输入它，`sink` 读它，`reset` 重写它，别的什么都不持有副本。
 - **错误和完成不是节点状态。** 拒绝、busy 提示、完成都是应用自己画的东西，不是 loom 的状态。
 
-## 11. 案例分析：输入框里带按钮的复合输入框
+## 11. 案例分析：frame + picker 的弹出菜单
+
+菜单太常用，所以折叠 `picker` 保留自己的弹层；摆放词表仍与 `frame` 共用。`PickerAttr.direction` 是两轴 spot（`{h, v}`），默认 `{h: left, v: bottom}`；`{h: left, v: top}` 向上弹出并翻转触发箭头。picker 仍拥有选项行、选中和 `dir`（选项流向）；`direction` 是弹出位置，不是第二条流向设置。
+
+body 不只是选项行时，用 `frame(place: anchor)`：head 是触发器，body 是它的 children；`FrameAttr.direction` 用同一个 spot 摆 body。`33.popup-menu.yaml` 同时演示两者：独立折叠 picker 向上弹出，以及 body 带标题和 picker 的 frame + picker。
+
+```yaml
+picker(expand: true, direction: {h: left, v: top})          # 常用菜单，picker 自己拥有弹层
+frame(place: anchor, direction: {h: left, v: bottom})       # 自定义 body：仍是 frame + picker
+  head: 触发器
+  children: [... picker ...]
+```
+
+两个弹层都是顶层元素，用 CSS anchor positioning 贴住各自的触发器；`data-pos` 是 spot token（`tl`…`br`），由 `component.css` 映射为 `position-area`。默认（不写 `direction`）保持下方、起始对齐的菜单；独立 picker 不额外套壳。
+
+## 12. 案例分析：输入框里带按钮的复合输入框
 
 `24.compose.yaml` 把所有例外放在一起：外层提交 loom、内层 change loom、展平作用域、锚定 frame、带洞的输入框布局模板，以及活在模板里的动作按钮。按渲染顺序走一遍。
 

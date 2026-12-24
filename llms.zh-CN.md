@@ -109,7 +109,8 @@ children: [...]                                                # 默认内容
 type: frame
 attrs:
   place: viewport        # inline（默认） | anchor | viewport
-  direction: D           # U/D/L/R；锚定方向或抽屉边（默认 L）
+  direction: {h: left, v: bottom}  # 两轴 Spot（h: left|center|right，v: top|center|bottom）；锚定 body 或抽屉边；默认：anchor {h: left, v: bottom}，drawer {h: left, v: center}
+  head_pos: {h: left, v: top}      # 仅 inline：把 head 贴在 body 边框该点上；缺席 = 正常流
   dismiss: true          # 点击外部 / 遮罩 / Esc 关闭浮层
   width: 24rem           # 抽屉 body 宽度
   left: 1rem             # 视口角落位置（展平 PositionAttr）
@@ -122,6 +123,7 @@ children: [...]          # body 默认内容；source 非空时替换 body，绝
 - `inline` + `{toggle: …}` 是折叠组件：折叠只显示 head 一行，展开显示 head + 全部 body；`inline` + `{slot: …}` 是流内条件区域，不需要 head。
 - `anchor` 需要 head 和有状态的 `open`：body 在顶层浮在 head 旁；槽绑定由生产者写入打开，Esc/外部/按 head 清空槽关闭。
 - `viewport` + `{toggle: …}` 是抽屉（head 为触发器，`direction` 为边）；`viewport` + `{slot: …}` 是模态（head 可选，`dismiss` 清空槽）。
+- `direction` 是两轴 `Spot`：`{h: left|center|right, v: top|center|bottom}`（九种位置：四角、四边中点、中心）。没有 `U|D|L|R` 拼写；一维消费者只读自己那根轴。`head_pos` 用同一个 spot 把 inline head 贴在 body 边框上（`{h: left, v: top}` = 左上角）；缺席时 head 留在正常流。anchor body 角位和 viewport 抽屉边都用 `direction`（ADR 0097）。
 - 关闭时 body 保持挂载，只隐藏不卸载：草稿、滚动和焦点在折叠/重开后保留。
 - `source` 和 `open` 是同一节点上的两个有名字的通道（ADR 0065）；普通 frame（无 head、无 open、place inline）声明和 DOM 与原来相同。
 
@@ -220,7 +222,7 @@ kind: {type: datetime, lang: zh|en, range?, precision?}
                                        日期时间字段（RFC 3339 文本；precision 为 date|hour|minute|second，缺省 second）
 ```
 
-Attrs：`class`、`selector`、`expand`（折叠在当前选择后面；展开/收起是渲染器本地状态，从不上线；菜单和遮罩在浏览器 top layer 打开，所以表格行盖不住它们；Esc/点外部关闭）、`dir: row | col`（默认 col；决定常驻行和折叠菜单行的排版）、`multiple`（值变成键列表而不是单个键）、`pill: true`（带滑动 thumb 的水平胶囊，单选、始终展开；与 `multiple`、`expand`、列方向 `dir` 冲突——加载时拒绝）。`options` 是 Source，指向存放选项行的列表槽（列表平面）；`kind: {type: text, candidates: [...]}` 提供帧内封闭词表，空 candidates 表示只用槽里的选项。`items` 携带行模板，洞/匹配规则同 `tiles`（嵌套 `{type: picker}` 是洞，洞的 `attrs.class` 叠到行根）：只作用于菜单行——平铺菜单和折叠菜单打开后的行，不作用于折叠读数行或 `pill` 分段——行的 `id` 仍是选中 key。洞外的外框可用 `visibility: hidden`（不是 `display: none`）预留固定空间，并在 `:hover`/`:focus-within` 显示；从模板内 `button`/`a`/`input`/`select`/`textarea` 开始的点击不选中行。按行出口留在行内容里；共享模板没有行上下文。`emit` 作用于连续控件（数字滑条/阶梯、颜色字段），默认值和 `input` 一样是 `{debounce: 250}` / `{throttle: ms}`；菜单行点击或开关切换在 loom 声明 `change` 时立即发送。数字 picker 必填 `min`/`max`；`step` 缺省或为 0 是连续拖动，正数 step 给出档位；给 `unit`（内联 SVG 标记或图片 URL）把区间画成刻度阶梯而不是滑条（整数，除非另行声明 step 默认为 1），`tint` 是控件的 CSS 颜色（`#...`、`oklch(...)`、`var(--token)`），`quick: true` 让点击头部在本地清空并恢复值。颜色 picker 把三个通道打包成一个 `"L C H"` 字符串。日期时间 picker（`kind: {type: datetime, lang, range, precision}`）打包 RFC 3339 文本——点是单条字符串，区间（`range: true`）是 `[start, end]`；`lang`（缺省 `zh` / `en`）选日历文字，`precision`（`date` / `hour` / `minute` / `second`，缺省 `second`）决定写回多细（`date` 写 `YYYY-MM-DD`，更细写完整 RFC 3339 并保留原值的偏移）。`kind` 就是"这是日期时间"的声明；字段内由严格 RFC 3339 解析器校验文本（完整日期，或带 `Z`/`±HH:MM` 的完整时间戳），解析不了一律当作没有值，绝不猜日期。点击打开 top-layer 日历：头部内联 SVG chevron 按钮（外侧一对双箭头年、内侧一对单箭头月，同一钝角描边形状，不受字体影响）、一行显示已选或今天的日期与星期、星期行与六周网格；精度高于日时点日期还会弹出可滚动单选滚轮（时/分/秒）的时间面板；区间是两块并排面板；选中即写字段并立即发送。picker 没有 `sink`；没有 tag 时它只显示 source。
+Attrs：`class`、`selector`、`expand`（折叠在当前选择后面；展开/收起是渲染器本地状态，从不上线；菜单和遮罩在浏览器 top layer 打开，所以表格行盖不住它们；Esc/点外部关闭）、`direction: {h, v}`（折叠菜单弹层的两轴 spot；默认 `{h: left, v: bottom}`；`{h: left, v: top}` 向上弹出并翻转箭头）、`dir: row | col`（默认 col；决定常驻行和折叠菜单行的排版）、`multiple`（值变成键列表而不是单个键）、`pill: true`（带滑动 thumb 的水平胶囊，单选、始终展开；与 `multiple`、`expand`、列方向 `dir` 冲突——加载时拒绝）。`options` 是 Source，指向存放选项行的列表槽（列表平面）；`kind: {type: text, candidates: [...]}` 提供帧内封闭词表，空 candidates 表示只用槽里的选项。`items` 携带行模板，洞/匹配规则同 `tiles`（嵌套 `{type: picker}` 是洞，洞的 `attrs.class` 叠到行根）：只作用于菜单行——平铺菜单和折叠菜单打开后的行，不作用于折叠读数行或 `pill` 分段——行的 `id` 仍是选中 key。洞外的外框可用 `visibility: hidden`（不是 `display: none`）预留固定空间，并在 `:hover`/`:focus-within` 显示；从模板内 `button`/`a`/`input`/`select`/`textarea` 开始的点击不选中行。按行出口留在行内容里；共享模板没有行上下文。`emit` 作用于连续控件（数字滑条/阶梯、颜色字段），默认值和 `input` 一样是 `{debounce: 250}` / `{throttle: ms}`；菜单行点击或开关切换在 loom 声明 `change` 时立即发送。数字 picker 必填 `min`/`max`；`step` 缺省或为 0 是连续拖动，正数 step 给出档位；给 `unit`（内联 SVG 标记或图片 URL）把区间画成刻度阶梯而不是滑条（整数，除非另行声明 step 默认为 1），`tint` 是控件的 CSS 颜色（`#...`、`oklch(...)`、`var(--token)`），`quick: true` 让点击头部在本地清空并恢复值。颜色 picker 把三个通道打包成一个 `"L C H"` 字符串。日期时间 picker（`kind: {type: datetime, lang, range, precision}`）打包 RFC 3339 文本——点是单条字符串，区间（`range: true`）是 `[start, end]`；`lang`（缺省 `zh` / `en`）选日历文字，`precision`（`date` / `hour` / `minute` / `second`，缺省 `second`）决定写回多细（`date` 写 `YYYY-MM-DD`，更细写完整 RFC 3339 并保留原值的偏移）。`kind` 就是"这是日期时间"的声明；字段内由严格 RFC 3339 解析器校验文本（完整日期，或带 `Z`/`±HH:MM` 的完整时间戳），解析不了一律当作没有值，绝不猜日期。点击打开 top-layer 日历：头部内联 SVG chevron 按钮（外侧一对双箭头年、内侧一对单箭头月，同一钝角描边形状，不受字体影响）、一行显示已选或今天的日期与星期、星期行与六周网格；精度高于日时点日期还会弹出可滚动单选滚轮（时/分/秒）的时间面板；区间是两块并排面板；选中即写字段并立即发送。picker 没有 `sink`；没有 tag 时它只显示 source。
 
 **`upload`** —— 一个字段（`id`、`tag`、`attrs`、`source`、`placeholder` 回退标签、`accept`、`multiple`、`children` 标签节点）；没有 `sink`。值是记录信封：单文件 `{name, size?, type?, value?}`，空为 `null`；`multiple` 时是记录数组（空为 `[]`）。`name`/`size`/`type` 来自浏览器的 `File`；`value` 是宿主上传钩子 resolve 出的 JSON（对渲染器不透明，例如 `{key}` 或 `{id, url}`）——字节永远不上线。服务端可以把同一条记录作为 `source.default` 发回来预填；渲染器只存记录，从不存一次性 URL。`accept` 是浏览器选择器提示（实际约束属于宿主/服务端），`placeholder` 是字符串标签回退，`children` 组合选择按钮的标签节点。**上传逻辑**：每次选择是一个事务，并把每个外层 loom 标为 busy——提交被拒绝、按钮渲染为禁用，直到结束；字节走每次 mount 提供的 `hooks.upload(file, {id, signal, onProgress})` 回调（resolve 值成为 `record.value`，reject 显示错误并保留旧值）；只有批次里每个文件都成功才更新字段值，逐文件显示进度，重新选择会 abort 上一批并忽略迟到的回调，移除已有记录立即生效。没有 upload 钩子时控件禁用并警告一次。`sends: 0` 和其它字段一样禁用它；`reset: clear` 得到 `null` / `[]`。
 
@@ -281,7 +283,7 @@ class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin�
   sink: {dest: suggest}
   children:
     - type: frame
-      attrs: {place: anchor, direction: D, dismiss: true}
+      attrs: {place: anchor, direction: {h: left, v: bottom}, dismiss: true}
       open: {slot: suggest.menu}
       head: {type: input, tag: q, emit: {debounce: 250}}
       children:

@@ -1,6 +1,6 @@
 # 0097 — 相对位置是一个二维点
 
-状态：**Proposed**（2026-12-24，尚未实现）。
+状态：**Accepted**（2026-12-24，同轮实现）。
 
 ## 背景
 
@@ -29,7 +29,7 @@
 
 5. **线上/schema。** 两个新改字段都是可选的；frame 与 picker 的 schema 变化使协议版本 13 → 14（ADR 0084）。DevTools 解码 wasm、schema、SDK 与上游示例同轮迁移。现有 `direction: U|D|L|R` 示例改用两轴拼写，不留别名。
 
-6. **文档经典案例。** `docs/loom.md` 在现有复合输入框案例（§11，`24.compose.yaml`）之前新增「经典案例：frame + picker 的弹出菜单」一节，并配可运行的 `examples/yaml/33.popup-menu.yaml`，演示 frame anchor + picker 以及向上弹出。`frame.md`、`forms.md`、`llms.txt` / `llms.zh-CN.md` 与 `HeadPos`/`Spot` 词表同步。
+6. **文档经典案例。** `docs/loom.md` 在复合输入框案例（`24.compose.yaml`）之前新增「经典案例：frame + picker 的弹出菜单」一节，并配可运行的 `examples/yaml/33.popup-menu.yaml`，演示 frame anchor + picker 以及向上弹出。`frame.md`、`forms.md`、`llms.txt` / `llms.zh-CN.md` 与 `HeadPos`/`Spot` 词表同步。
 
 ### 否决的方案
 

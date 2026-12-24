@@ -12,8 +12,8 @@ use accrete_macro::AccreteOps;
 #[cfg(any(feature = "ops", feature = "classify"))]
 use accrete_macro::{ClassifyAccrete, ClassifyAttrs, ClassifyVariant};
 
-use serde::{Deserialize, Serialize};
 pub use acc::Value;
+use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use std::collections::HashMap;
 use std::fmt::Debug;
@@ -391,7 +391,7 @@ pub struct Source {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
     pub default: Option<Value>,
 }
 
@@ -481,14 +481,63 @@ pub struct PositionAttr {
     pub v: Option<PosV>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// One axis of a two-axis spot: where a thing sits on the horizontal axis (ADR 0097).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+#[derive(AccWire)]
+pub enum SpotH {
+    Left,
+    Center,
+    Right,
+}
+
+/// One axis of a two-axis spot: where a thing sits on the vertical axis (ADR 0097).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+#[derive(AccWire)]
+pub enum SpotV {
+    Top,
+    Center,
+    Bottom,
+}
+
+/// A two-axis relative placement (ADR 0097): one choice on each axis. The nine combinations are the
+/// four corners, the four edge centres and the centre. The wire shape names both axes
+/// (`{h: left, v: top}`); there is no `U|D|L|R` spelling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[derive(AccWire)]
-pub enum Direction {
-    U,
-    D,
-    L,
-    R,
+pub struct Spot {
+    pub h: SpotH,
+    pub v: SpotV,
+}
+
+impl Spot {
+    pub const ANCHOR_DEFAULT: Spot = Spot {
+        h: SpotH::Left,
+        v: SpotV::Bottom,
+    };
+    pub const DRAWER_DEFAULT: Spot = Spot {
+        h: SpotH::Left,
+        v: SpotV::Center,
+    };
+
+    /// The short token the stylesheet reads: vertical character then horizontal (`tl`, `bc`, ...).
+    pub fn key(self) -> &'static str {
+        match (self.v, self.h) {
+            (SpotV::Top, SpotH::Left) => "tl",
+            (SpotV::Top, SpotH::Center) => "tc",
+            (SpotV::Top, SpotH::Right) => "tr",
+            (SpotV::Center, SpotH::Left) => "cl",
+            (SpotV::Center, SpotH::Center) => "cc",
+            (SpotV::Center, SpotH::Right) => "cr",
+            (SpotV::Bottom, SpotH::Left) => "bl",
+            (SpotV::Bottom, SpotH::Center) => "bc",
+            (SpotV::Bottom, SpotH::Right) => "br",
+        }
+    }
 }
 
 /// A dynamic attribute bag for `Addon`: the host applies each member to the placeholder DOM
@@ -499,7 +548,11 @@ pub enum Direction {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[derive(AccWire)]
 pub struct AddonAttrs(
-    #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))] pub Value,
+    #[cfg_attr(
+        feature = "schema",
+        schemars(with = "serde_json::Map<String, serde_json::Value>")
+    )]
+    pub Value,
 );
 
 #[cfg(feature = "classify")]
@@ -544,7 +597,7 @@ pub struct Addon {
     /// does not know, handed to the module's `mount(el, data, host, options)` as it is, interpreting
     /// not one key. Absent/Null = `{}`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
     pub options: Option<Value>,
     /// Accrete's declaration of the download direction. The slot carries a `payload` node; the
     /// host unwraps `payload.value` (or uses an inline `default`) and gives the module that value.
@@ -1425,6 +1478,10 @@ pub struct PickerAttr {
     /// always open: conflicts with `multiple` and `expand`, and with a column `dir` — refused at load.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pill: Option<bool>,
+    /// Where the folded menu opens relative to the trigger (ADR 0097): `{h: left, v: bottom}` is
+    /// below and start-aligned (the default); `{h: left, v: top}` opens above.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub direction: Option<Spot>,
 }
 
 /// A picker (ADR 0031 §2): the field you cannot type into — a menu of option rows, one of which is the
@@ -1547,7 +1604,7 @@ pub struct FrameAttr {
     pub horizontal: Option<bool>,
     #[allow(non_camel_case_types)]
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
     pub grid: Option<Value>,
     /// Inline style, written as it is. This is the surface `group` had: a frame can
     /// say everything a `group` could.
@@ -1564,9 +1621,11 @@ pub struct FrameAttr {
     /// Where the body sits (ADR 0089). Absent = `inline`.
     #[serde(default, skip_serializing_if = "is_default_place")]
     pub place: Place,
-    /// `viewport` only: which edge the body hugs. Absent = `L` (the drawer).
+    /// Where the body sits relative to the head (`place: anchor`) or which edge it hugs
+    /// (`place: viewport`, the drawer). Absent = `{h: left, v: bottom}` for anchor and
+    /// `{h: left, v: center}` for a drawer (ADR 0097).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub direction: Option<Direction>,
+    pub direction: Option<Spot>,
     /// A click outside the body closes an overlay. Absent = true for an anchor and a drawer, false
     /// for a bound modal (which closes by clearing its slot).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1577,6 +1636,10 @@ pub struct FrameAttr {
     /// `viewport` only: where on the page it sits (`right: 1rem, top: 1rem`, …).
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub pos: Option<PositionAttr>,
+    /// `inline` only: where the head sits on the body border (`{h: left, v: top}` = top-left
+    /// corner). Absent = the head stays in normal flow before the body (ADR 0097).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub head_pos: Option<Spot>,
 }
 
 /// The tag of a draggable box's cargo (ADR 0034). Absent = untagged: a target that
@@ -1642,7 +1705,10 @@ pub struct Frame {
 #[derive(AccWire)]
 pub struct Stamp {
     name: String,
-    #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(with = "serde_json::Map<String, serde_json::Value>")
+    )]
     data: Value,
 }
 

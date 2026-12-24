@@ -9,7 +9,7 @@ data:
     - box
     - is-border
     - primary
-    direction: U
+    direction: {h: left, v: top}
   open: {toggle: false}
   head:
     type: stamp

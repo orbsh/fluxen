@@ -11,10 +11,10 @@
   - `open: {toggle: false|true}` —— 本地开关及初始状态；点击 head 翻转。
   - `open: {slot: "name", scope?, path?}` —— 布尔读通道；`true` 显示 body，`false`、空或不存在隐藏。打开由生产者写槽，关闭由 Esc、点击外部、dismiss 或适用时的 head 按下清空槽。
 - **place** —— `attrs.place: inline | anchor | viewport`，默认 `inline`。
-  - `inline`：body 在流内位于 head 下；`open` 控制显隐。`open` 为 toggle 时就是折叠组件；为槽绑定时是流内条件区域。
-  - `anchor`：head 在流内，body 锚定在其旁的顶层浮层。需要 head 和有状态的 `open`。
+  - `inline`：body 在流内位于 head 下；`open` 控制显隐。`open` 为 toggle 时就是折叠组件；为槽绑定时是流内条件区域。有 head 时，`attrs.head_pos: {h, v}` 把 head 贴在 body 边框的该点上（`{h: left, v: top}` = 左上角）而不是留在正常流里（ADR 0097）。
+  - `anchor`：head 在流内，body 锚定在其旁的顶层浮层。需要 head 和有状态的 `open`。`attrs.direction` 是两轴 `Spot`，摆 body 相对 head 的位置；默认 `{h: left, v: bottom}`（下方、起始对齐）。
   - `viewport`：body 覆盖视口。配 `{toggle: …}` 是抽屉（head 为触发器，`direction` 选边）；配 `{slot: …}` 是模态（head 可选，存在时留在流内但不交互，`dismiss` 清空槽，`pos`/`width` 生效）。
-- frame attrs 同时携带 `direction`、`dismiss`、`width` 以及展平的 `pos`（原 panel attrs）。
+- frame attrs 同时携带 `direction`、`head_pos`、`dismiss`、`width` 以及展平的 `pos`（原 panel attrs）。`direction` 是两轴 `Spot`（`h: left|center|right`、`v: top|center|bottom`），用于锚定 body 或视口抽屉边；没有 `U|D|L|R` 拼写（ADR 0097）。
 
 没有 `panel` 节点，也没有 `shown` 通道。`source`（内容）和 `open`（状态）是同一个 frame 上两个有名字的读通道；ADR 0065 约束的是每个通道名一个地址（`input`/`upload`/`picker`/`addon` 已经有同样的双通道形态）。
 
@@ -62,7 +62,7 @@ children:
 
 ```yaml
 type: frame
-attrs: {place: anchor, direction: D, dismiss: true}
+attrs: {place: anchor, direction: {h: left, v: bottom}, dismiss: true}
 open: {slot: compose.menu, scope: remote}
 head:
   type: input

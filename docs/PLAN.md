@@ -312,11 +312,11 @@ Plan: ADR 0096 (en + zh). **done 2026-12-24.**
 
 ## Two-axis relative placement for frame head/body and picker popup — 2026-12-24
 
-Plan: ADR 0097 (en + zh). **proposed.** Pending implementation.
+Plan: ADR 0097 (en + zh). **accepted and implemented.**
 
-- [ ] `crates/accrete/src/lib.rs`: replace `Direction` with two-axis `Spot` (`h: left|center|right`, `v: top|center|bottom`); `FrameAttr.direction: Option<Spot>`; add `FrameAttr.head_pos: Option<Spot>`; add `PickerAttr.direction: Option<Spot>`; update doc comments and schema.
-- [ ] `crates/ui_core/src/components/area.rs` + `classify.rs`: map `Spot` to `data-pos`/CSS position-area; `place: anchor` body corners, `viewport` drawer edge validation, `head_pos` inline border placement; `picker.rs`: folded menu uses `PickerAttr.direction` (default bottom-left; upward `{h: left, v: top}`), trigger arrow flips.
-- [ ] `crates/content/src/lib.rs` `PROTOCOL_VERSION` 13 → 14; rebuild `extensions/devtools/acc_decoder.wasm`; migrate examples (`12.placeholder.yaml`, `24.compose.yaml`, `28.input-tags.yaml`) and add `examples/yaml/33.popup-menu.yaml`.
-- [ ] Docs: ADR 0097 en/zh, `docs/frame{,.zh-CN}.md`, `docs/forms{,.zh-CN}.md`, `llms.txt` / `llms.zh-CN.md`, and a new `docs/loom.md` case study **before** §11 compose box.
-- [ ] Tests/probe: accrete round-trip for both axes + absent-off-wire; UI class/data-pos tests; Chromium probe for upward picker menu, frame anchor corners, inline `head_pos`; then downstream reflux schema/SDK and reSKILL composer status migration.
+- [x] `crates/accrete/src/lib.rs`: replace `Direction` with two-axis `Spot` (`h: left|center|right`, `v: top|center|bottom`); `FrameAttr.direction: Option<Spot>`; add `FrameAttr.head_pos: Option<Spot>`; add `PickerAttr.direction: Option<Spot>`; update doc comments and schema.
+- [x] `crates/ui_core/src/components/area.rs` + `classify.rs`: map `Spot` to `data-pos`/CSS position-area; `place: anchor` body corners, `viewport` drawer edge validation, `head_pos` inline border placement; `picker.rs`: folded menu uses `PickerAttr.direction` (default bottom-left; upward `{h: left, v: top}`), trigger arrow flips.
+- [x] `crates/content/src/lib.rs` `PROTOCOL_VERSION` 13 → 14; rebuild `extensions/devtools/acc_decoder.wasm`; migrate examples (`12.placeholder.yaml`, `24.compose.yaml`, `28.input-tags.yaml`) and add `examples/yaml/33.popup-menu.yaml`.
+- [x] Docs: ADR 0097 en/zh, `docs/frame{,.zh-CN}.md`, `docs/forms{,.zh-CN}.md`, `llms.txt` / `llms.zh-CN.md`, and a new `docs/loom.md` case study **before** §11 compose box.
+- [x] Tests/probe: accrete round-trip for both axes + absent-off-wire; UI class/data-pos tests; Chromium probe for upward picker menu, frame anchor corners, inline `head_pos`; then downstream reflux schema/SDK and reSKILL composer status migration.
 

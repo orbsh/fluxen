@@ -12,7 +12,7 @@ use crate::ctx::render_accrete;
 use crate::hooks::extract;
 use crate::rough;
 use crate::top_layer::{next_anchor_name, top_layer_hide, top_layer_show};
-use accrete::{AccreteOps, Direction, Frame, FrameAttr, Open, Place, Source};
+use accrete::{AccreteOps, Frame, FrameAttr, Open, Place, Source, Spot, SpotH, SpotV};
 use leptos::ev::{click, keydown};
 use leptos::html::*;
 use leptos::leptos_dom::helpers::window_event_listener;
@@ -24,15 +24,6 @@ const HIDDEN: &str = "display: none;";
 
 const LAYER_STYLE: &str = "position: fixed; inset: 0; height: 100vh; z-index: 100; \
                            display: flex; align-items: center; justify-content: center;";
-
-fn dir_key(direction: Option<&Direction>) -> &'static str {
-    match direction {
-        Some(Direction::U) => "u",
-        Some(Direction::R) => "r",
-        Some(Direction::L) => "l",
-        _ => "d",
-    }
-}
 
 /// Classes and inline style a frame root carries in the area paths: the same class/grid/style
 /// vocabulary as the plain frame, without the drag/drop attrs (overlays and headed shells keep
@@ -80,7 +71,14 @@ fn head_view(accrete: &Frame, ctx: &Ctx) -> AnyView {
 
 /// `shown` → (local slot name, data slot name, inline default, path), the same `scope` rule as
 /// everywhere else (ADR 0031 §1).
-fn bind_slot(bind: &Source) -> (Option<String>, Option<String>, Option<Value>, Option<String>) {
+fn bind_slot(
+    bind: &Source,
+) -> (
+    Option<String>,
+    Option<String>,
+    Option<Value>,
+    Option<String>,
+) {
     match &bind.slot {
         Some(slot) if bind.scope.local() => (
             Some(slot.clone()),
@@ -108,14 +106,22 @@ fn read_payload(
 ) -> Value {
     if let Some(slot) = local {
         let sig = ctx.slot_for_value(slot);
-        let value = if tracked { sig.get() } else { sig.get_untracked() };
+        let value = if tracked {
+            sig.get()
+        } else {
+            sig.get_untracked()
+        };
         if let Some(v) = value {
             return extract(v.clone(), path.as_ref()).unwrap_or(v);
         }
     }
     if let Some(src) = source {
         let sig = ctx.slot_for_data(src);
-        let value = if tracked { sig.get() } else { sig.get_untracked() };
+        let value = if tracked {
+            sig.get()
+        } else {
+            sig.get_untracked()
+        };
         return match value.map(|a| (*a).clone()) {
             Some(node) => {
                 let out = node
@@ -133,7 +139,12 @@ fn read_payload(
 
 fn open_bool(
     ctx: &Ctx,
-    state: &(Option<String>, Option<String>, Option<Value>, Option<String>),
+    state: &(
+        Option<String>,
+        Option<String>,
+        Option<Value>,
+        Option<String>,
+    ),
     tracked: bool,
 ) -> bool {
     read_payload(ctx, &state.0, &state.1, &state.2, &state.3, tracked)
@@ -141,7 +152,15 @@ fn open_bool(
         .unwrap_or(false)
 }
 
-fn clear_open(ctx: &Ctx, state: &(Option<String>, Option<String>, Option<Value>, Option<String>)) {
+fn clear_open(
+    ctx: &Ctx,
+    state: &(
+        Option<String>,
+        Option<String>,
+        Option<Value>,
+        Option<String>,
+    ),
+) {
     if let Some(slot) = &state.0 {
         ctx.slot_for_value(slot).set(None);
     } else if let Some(src) = &state.1 {
@@ -178,15 +197,33 @@ fn inline_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
     let body = render_body(ctx, &accrete);
     let head = accrete.head.clone();
     let sketch = rough::border_layer(ctx, attrs.class.as_ref(), accrete.id.as_deref());
+    let plain = matches!(&accrete.open, None | Some(Open::Fixed(_)));
+    if attrs.head_pos.is_some() && !plain {
+        tracing::warn!("frame {id}: head_pos applies to inline frames without open only");
+    }
+    let head_pos = attrs.head_pos.filter(|_| plain && accrete.head.is_some());
+    let head_token = head_pos.map(Spot::key);
+    let plain_head = |accrete: &Frame, ctx: &Ctx| -> AnyView {
+        if head_pos.is_some() {
+            div()
+                .class("frame-head")
+                .child(head_view(accrete, ctx))
+                .into_any()
+        } else {
+            head_view(accrete, ctx)
+        }
+    };
 
-    // Always shown / fixed shown: head and body are ordinary children of the frame.
+    // Always shown / fixed shown: head and body are ordinary children of the frame, unless
+    // `head_pos` attaches the head to the frame border (ADR 0097).
     match &accrete.open {
         None | Some(Open::Fixed(true)) => {
             let view = div()
                 .id(id)
                 .attr("class", base)
                 .style(style)
-                .child(head_view(&accrete, ctx))
+                .attr("data-head-pos", head_token)
+                .child(plain_head(&accrete, ctx))
                 .child(body)
                 .child(sketch);
             return view.into_any();
@@ -196,7 +233,8 @@ fn inline_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
                 .id(id)
                 .attr("class", base)
                 .style(style)
-                .child(head_view(&accrete, ctx))
+                .attr("data-head-pos", head_token)
+                .child(plain_head(&accrete, ctx))
                 .child(div().style(HIDDEN).child(body))
                 .child(sketch);
             return view.into_any();
@@ -239,7 +277,11 @@ fn inline_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
                 return ().into_any();
             };
             let view = div()
-                .class(if toggle.is_some() { "frame-head is-pointer" } else { "frame-head" })
+                .class(if toggle.is_some() {
+                    "frame-head is-pointer"
+                } else {
+                    "frame-head"
+                })
                 .child(render_accrete(&ctx, h));
             match toggle {
                 Some(sig) => view.on(click, move |_| sig.update(|v| *v = !*v)).into_any(),
@@ -276,13 +318,6 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
     let base = component_class("frame", &own0, &traits0, &external);
     let anchor = next_anchor_name("frame");
     let mut style = style0;
-    let direction_style = attrs.direction_style();
-    if !direction_style.is_empty() {
-        if !style.is_empty() {
-            style.push_str("; ");
-        }
-        style.push_str(&direction_style);
-    }
     if !style.is_empty() && !style.ends_with(' ') && !style.ends_with("\n") {
         // keep declarations separable; the anchor name is appended as its own declaration
         if !style.trim_end().ends_with(';') {
@@ -291,7 +326,8 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
         style.push(' ');
     }
     style.push_str(&format!("anchor-name: {anchor};"));
-    let direction = dir_key(attrs.direction.as_ref());
+    let spot = attrs.direction.unwrap_or(Spot::ANCHOR_DEFAULT);
+    let direction = spot.key();
     let dismiss = attrs.dismiss.unwrap_or(true);
 
     let toggle = match &accrete.open {
@@ -394,7 +430,11 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
     let body_view = div()
         .class("flex body")
         .attr("popover", "manual")
-        .style(if initial { shown_style.clone() } else { hidden_style.clone() })
+        .style(if initial {
+            shown_style.clone()
+        } else {
+            hidden_style.clone()
+        })
         .node_ref(body_ref)
         .child(render_body(&ctx, &accrete));
 
@@ -407,7 +447,8 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
         Effect::new(move |_| {
             let open = is_open();
             if let Some(root_el) = root.get_untracked() {
-                let _ = root_el.set_attribute("class", if open { &open_class } else { &closed_class });
+                let _ =
+                    root_el.set_attribute("class", if open { &open_class } else { &closed_class });
             }
             if let Some(el) = body_ref.get() {
                 if open {
@@ -423,7 +464,7 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
 
     div()
         .id(id)
-        .attr("data-dir", direction)
+        .attr("data-pos", direction)
         .class({
             let own0 = own0.clone();
             let traits0 = traits0.clone();
@@ -473,7 +514,11 @@ fn modal_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr, src: Sour
         })
         .unwrap_or_else(|| LAYER_STYLE.to_string());
     let initial = open_bool(ctx, &state, false);
-    let style_now = if initial { open_style.clone() } else { HIDDEN.to_string() };
+    let style_now = if initial {
+        open_style.clone()
+    } else {
+        HIDDEN.to_string()
+    };
     let nr = NodeRef::<Div>::new();
     {
         let ctx = ctx.clone();
@@ -529,7 +574,12 @@ fn modal_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr, src: Sour
     let head = accrete.head.clone();
     let head_nodes: Vec<AnyView> = head
         .into_iter()
-        .map(|h| div().class("panel-trigger flex").child(render_accrete(ctx, &h)).into_any())
+        .map(|h| {
+            div()
+                .class("panel-trigger flex")
+                .child(render_accrete(ctx, &h))
+                .into_any()
+        })
         .collect();
     div()
         .attr("class", "panel flex col")
@@ -548,8 +598,20 @@ fn drawer_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr, initial:
     };
     let show = RwSignal::new(initial);
     let dismiss = attrs.dismiss.unwrap_or(true);
-    let edge = attrs.direction.unwrap_or(Direction::L);
-    let vertical = matches!(edge, Direction::U | Direction::D);
+    let spot = attrs.direction.unwrap_or(Spot::DRAWER_DEFAULT);
+    let (vertical, align) = match (spot.h, spot.v) {
+        (SpotH::Left, SpotV::Center) => (false, "justify-content: flex-start;"),
+        (SpotH::Right, SpotV::Center) => (false, "justify-content: flex-end;"),
+        (SpotH::Center, SpotV::Top) => (true, "align-items: flex-start;"),
+        (SpotH::Center, SpotV::Bottom) => (true, "align-items: flex-end;"),
+        _ => {
+            tracing::warn!(
+                "frame {id}: drawer direction must name one edge, got {}",
+                spot.key()
+            );
+            (false, "justify-content: flex-start;")
+        }
+    };
     let size = attrs.width.clone().unwrap_or_else(|| {
         if vertical {
             "min(60vh, 100%)".to_string()
@@ -564,12 +626,6 @@ fn drawer_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr, initial:
     });
     on_cleanup(move || esc.remove());
 
-    let align = match edge {
-        Direction::L => "justify-content: flex-start;",
-        Direction::R => "justify-content: flex-end;",
-        Direction::U => "align-items: flex-start;",
-        Direction::D => "align-items: flex-end;",
-    };
     let body_style = if vertical {
         format!("height: {size}; width: 100%;")
     } else {

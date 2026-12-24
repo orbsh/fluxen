@@ -169,7 +169,7 @@ sends on Enter or a button:
     sink: {dest: compose.suggest}
     children:
     - type: frame
-      attrs: {place: anchor, direction: D}
+      attrs: {place: anchor, direction: {h: left, v: bottom}}
       open: {slot: compose.menu, scope: remote}
       head:
         type: input
@@ -209,7 +209,22 @@ so the producer rewrites the slot. `24.compose.yaml`, `28.input-tags.yaml` and
 - **No second state.** There is no shadow copy outside the field signal: `source` fills it, the person types into it, `sink` reads it, `reset` rewrites it, and nothing else holds a copy.
 - **No errors or completion as node state.** Refusals, busy messages and completion are the application's drawing, not loom states.
 
-## 11. Case study: the compose box with buttons inside the input
+## 11. Case study: a popup menu with frame + picker
+
+A menu is common enough that the folded `picker` keeps its own popover; the placement vocabulary is still shared with `frame`. `PickerAttr.direction` is a two-axis spot (`{h, v}`), default `{h: left, v: bottom}`; `{h: left, v: top}` opens above and flips the trigger arrow. The picker still owns its rows, selection and `dir` (the option flow); `direction` is the open position, not a second flow setting.
+
+When the body is not just option rows, use `frame(place: anchor)` with a head trigger and the body as its children; `FrameAttr.direction` places that body with the same spot. `33.popup-menu.yaml` shows both: a standalone folded picker opening upward, and a frame + picker whose body carries a header and a picker.
+
+```yaml
+picker(expand: true, direction: {h: left, v: top})          # common menu, picker owns the popover
+frame(place: anchor, direction: {h: left, v: bottom})       # custom body: still frame + picker
+  head: trigger
+  children: [... picker ...]
+```
+
+Both popovers are top-layer elements positioned by CSS anchor positioning against their trigger; `data-pos` is the spot token (`tl`…`br`) and `component.css` maps it to `position-area`. The default (no `direction`) keeps the below, start-aligned menu; no wrapper is added to a standalone picker.
+
+## 12. Case study: the compose box with buttons inside the input
 
 `24.compose.yaml` adds every exception at once: an outer submit loom, an inner change loom, a flattened scope, an anchored frame, an input layout template with a hole, and action buttons that live in that template. Walk it in render order.
 

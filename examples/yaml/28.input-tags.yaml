@@ -24,7 +24,7 @@
       sink: {dest: tags.pick}
       children:
       - type: frame
-        attrs: {place: anchor, direction: D, dismiss: true}
+        attrs: {place: anchor, direction: {h: left, v: bottom}, dismiss: true}
         open: {slot: tags.menu, scope: remote}
         head:
           type: input

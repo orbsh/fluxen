@@ -86,16 +86,3 @@ impl PositionAttr {
         [h, v].join(" ")
     }
 }
-
-impl FrameAttr {
-    /// Layout direction of a floating layer (`place: anchor`): the edge `direction` names decides the main axis.
-    pub fn direction_style(&self) -> String {
-        match &self.direction {
-            Some(Direction::D) => "flex-direction: column".to_string(),
-            Some(Direction::U) => "flex-direction: column-reverse".to_string(),
-            Some(Direction::R) => "flex-direction: row".to_string(),
-            Some(Direction::L) => "flex-direction: row-reverse".to_string(),
-            None => "".to_string(),
-        }
-    }
-}

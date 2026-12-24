@@ -1,6 +1,6 @@
 # 0097 — Relative placement is a two-axis spot
 
-Status: **Proposed** (2026-12-24). Not implemented yet.
+Status: **Accepted** (2026-12-24). Implemented in the same round.
 
 ## Context
 
@@ -61,7 +61,7 @@ The relative placement is intrinsically two-dimensional, not a four-valued direc
    two-axis spelling without aliases.
 
 6. **Documentation case study.** `docs/loom.md` gains a *Case study: popup menu with frame +
-   picker* before the existing composite-input case study (§11, `24.compose.yaml`), with a runnable
+   picker* before the composite-input case study (`24.compose.yaml`), with a runnable
    `examples/yaml/33.popup-menu.yaml` showing frame anchor + picker and an upward menu. `frame.md`,
    `forms.md`, `llms.txt` / `llms.zh-CN.md` and the `HeadPos`/`Spot` vocabulary are updated.
 

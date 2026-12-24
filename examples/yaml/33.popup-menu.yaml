@@ -1,0 +1,40 @@
+# Popup menu, standalone picker and frame + picker (ADR 0097).
+#
+# A folded picker owns its menu popover: `direction` is a two-axis spot (`{h, v}`) and defaults to
+# `{h: left, v: bottom}` (below, start-aligned). `{h: left, v: top}` opens above and flips the
+# trigger arrow. A menu whose body is arbitrary content is a `frame(place: anchor)` around a head
+# trigger plus the body; the same spot places the body, and the body stays in the browser top layer.
+# Prerequisites: send 00.main.yaml first.
+- action: append
+  slot: chat
+  data:
+    type: frame
+    attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap]}
+    children:
+    - type: text
+      source: {default: "弹出菜单 — 独立 picker 的 direction 控制向上弹出；frame + picker 放任意菜单内容。"}
+    - type: frame
+      attrs:
+        place: anchor
+        direction: {h: left, v: top}
+        dismiss: true
+      open: {toggle: false}
+      head:
+        type: text
+        attrs: {class: [box, is-border, round, pad-x-sm, pad-y-sm]}
+        source: {default: "打开菜单（向上弹）"}
+      children:
+      - type: frame
+        attrs: {class: [pad-x-sm, pad-y-sm, gap-sm]}
+        children:
+        - type: picker
+          tag: popup_pick
+          kind: {type: text, candidates: [rust, wasm, acc]}
+          source: {default: rust}
+    - type: frame
+      attrs: {class: [box, gap-sm, pad-x-sm, pad-y-sm]}
+      children:
+      - type: picker
+        attrs: {expand: true, direction: {h: left, v: top}}
+        kind: {type: text, candidates: [向上, 弹出, 菜单]}
+        source: {default: 向上}
