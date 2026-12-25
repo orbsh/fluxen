@@ -2,6 +2,18 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.8.20 — 2026-12-25
+
+English:
+- Loom roots now default to `flex: 0 0 auto` (`component.css` `:where(.case)`), with a new `grow` trait (`trait.css`) to opt into taking a parent row's free space; examples that need a filling loom declare `grow`. ADR 0105 records the trade-off: the wrapper stays (CSS marker/debug handle), and a growing child cannot make a no-grow loom grow.
+- FoF Addon integration completed (M91): FoF wasm commit/tarball pin updated; the module exposes grid/focus/sequential/donut style tokens and returns wasm call results; the example mounts from a `data` slot, appends deltas through the `updates` list slot and routes interaction to `sink`; README lists the `fof` Addon.
+- No wire or schema change (protocol 18).
+
+中文：
+- loom 根节点默认 `flex: 0 0 auto`（`component.css` 的 `:where(.case)`），新增 `grow` trait（`trait.css`）用于显式占用父级横排的剩余空间；需要填充的示例声明 `grow`。ADR 0105 记录权衡：保留 wrapper（CSS 标记/调试把手），内层子元素增长不能把不增长的 loom 撑大。
+- 完成 FoF Addon 集成（M91）：更新 FoF wasm 提交与 tarball 钉；模块暴露 grid/focus/sequential/donut 样式令牌并返回 wasm 调用结果；示例从 `data` 槽挂载、通过 `updates` 列表槽追加增量并把交互路由到 `sink`；README 列出 `fof` Addon。
+- 无 wire/schema 变化（协议 18）。
+
 ## v0.8.19 — 2026-12-25
 
 English:
