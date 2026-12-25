@@ -20,7 +20,7 @@ RUN curl -fsSL \
 # Prebuilt wasm-bindgen CLI, pinned to the module's wasm-bindgen dependency
 # (assets/modules/3dbrowser/Cargo.lock): the JS glue and the wasm it is
 # generated for must come from the same version.
-ENV WASM_BINDGEN_VERSION=0.2.129
+ENV WASM_BINDGEN_VERSION=0.2.131
 RUN curl -fsSL \
       "https://github.com/rustwasm/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
       | tar -xz --strip-components=1 -C /usr/local/bin \

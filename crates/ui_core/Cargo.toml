@@ -10,7 +10,6 @@ crate-type = ["rlib"]
 accrete = { workspace = true, features = ["classify", "ops"] }
 content.workspace = true
 futures.workspace = true
-itertools.workspace = true
 js-sys.workspace = true
 leptos.workspace = true
 brookmd-core.workspace = true
@@ -33,7 +32,7 @@ web-sys.workspace = true
 getrandom = { version = "0.2", features = ["js"] }
 
 [dev-dependencies]
-wasm-bindgen-test = "0.3"
+wasm-bindgen-test = "0.3.81"
 
 [lints]
 workspace = true

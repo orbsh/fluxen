@@ -23,9 +23,9 @@ forcegraph = { path = "../../../crates/forcegraph" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde-wasm-bindgen = "0.6"
-wasm-bindgen = "=0.2.129"
-js-sys = "=0.3.106"
-web-sys = { version = "=0.3.106", features = [
+wasm-bindgen = "=0.2.131"
+js-sys = "=0.3.108"
+web-sys = { version = "=0.3.108", features = [
     "Element",
     "HtmlElement",
     "Window",

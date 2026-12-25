@@ -10,19 +10,19 @@ path = "src/main.rs"
 [dependencies]
 accrete = { workspace = true, features = ["classify", "ops", "schema"] }
 content = { workspace = true }
-schemars = "1.2.1"
+schemars = "1.2.3"
 anyhow = { workspace = true }
 futures = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "fs"] }
-tokio-tungstenite = "0.24"
-rustyline = "14"
-clap = { version = "4", features = ["derive"] }
-axum = { version = "0.8", features = ["ws"] }
-hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
-http-body-util = "0.1"
-serde_yaml = "0.9"
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "fs"] }
+tokio-tungstenite = "0.30.0"
+rustyline = "19.0.0"
+clap = { version = "4.6.10", features = ["derive"] }
+axum = { version = "0.8.9", features = ["ws"] }
+hyper-util = { version = "0.1.22", features = ["client-legacy", "http1", "tokio"] }
+http-body-util = "0.1.5"
+serde_yaml = "0.9.34"
 
 [lints]
 workspace = true

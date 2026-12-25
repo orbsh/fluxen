@@ -37,7 +37,7 @@ web-sys = { workspace = true, features = [
 [dev-dependencies]
 # Headless browser test harness (wasm-pack test --headless --chrome): the render
 # path and the live socket are browser-only, so their tests run in a browser.
-wasm-bindgen-test = "0.3"
+wasm-bindgen-test = "0.3.81"
 
 [lints]
 workspace = true

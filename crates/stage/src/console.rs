@@ -43,7 +43,7 @@ pub async fn run(port: u16) -> anyhow::Result<()> {
                     .ok()
                     .and_then(|v| serde_yaml::to_string(&v).ok())
                     // Text frames that are not JSON are shown as they are
-                    .or_else(|| Some(t.clone())),
+                    .or_else(|| Some(t.to_string())),
                 Message::Binary(b) => content::codec::ActiveCodec::Acc
                     .decode::<content::Outflow>(b)
                     .ok()
@@ -125,7 +125,7 @@ pub async fn run(port: u16) -> anyhow::Result<()> {
             println!("! unknown command (try /send <file>, /raw <text>, /quit)");
             continue;
         };
-        sink.send(Message::Text(text)).await?;
+        sink.send(Message::Text(text.into())).await?;
     }
     printer.abort();
     Ok(())

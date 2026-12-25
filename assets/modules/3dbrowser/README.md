@@ -14,7 +14,7 @@ assets/modules/3dbrowser/Cargo.toml 头注释。index.js 是统一入口：按�
 
 容器镜像构建按此表自动下载（Dockerfile：`ARG GLTF_SAMPLE_ASSETS_COMMIT` 钉住 commit，
 两个 sha256 写在那条 RUN 里做校验），并在镜像内构建模块产物（prebuilt
-wasm-bindgen 0.2.129，与 assets/modules/3dbrowser/Cargo.lock 一致）——
+wasm-bindgen 0.2.131，与 assets/modules/3dbrowser/Cargo.lock 一致）——
 `trunk build` 会把 assets/ 整个拷进 dist，所以这两样必须在它之前落盘。
 
 许可：各模型 README 见 https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/<名称>

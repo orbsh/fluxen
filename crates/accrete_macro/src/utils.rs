@@ -16,7 +16,7 @@ pub fn struct_has_field(ast: &DeriveInput, field: &str) -> bool {
 }
 
 pub fn get_ident_from_type(ty: &syn::Type) -> Option<&syn::Ident> {
-    if let syn::Type::Path(syn::TypePath { qself: None, path }) = ty
+    if let syn::Type::Path(syn::TypePath { qself: None, path, .. }) = ty
         && let Some(last_segment) = path.segments.last()
         && matches!(last_segment.arguments, syn::PathArguments::None)
     {
