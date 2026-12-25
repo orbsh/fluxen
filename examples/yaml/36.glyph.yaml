@@ -1,0 +1,32 @@
+# Generated glyphs (ADR 0104): ring, gear and block share three effects — breathe, blink, spin.
+# Geometry is parameters (size, stroke, fill, gradient, form, teeth, tooth, spores, spokes), never
+# a mask image; the renderer generates and caches the SVG path. Send the base layout first when
+# using this as a chat row, or post this file directly as a layout.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    id: glyph-demo
+    attrs:
+      class: [box, gap, pad-x-lg, pad-y-lg]
+    children:
+    - type: text
+      attrs: {format: md}
+      source: {default: "**Glyphs** — ring breathes, gear spins, block blinks; shape and effect are independent."}
+    - type: frame
+      attrs: {class: [flex, wrap, gap, ai-center]}
+      children:
+      - type: glyph
+        attrs: {shape: ring, effect: breathe, size: "2rem"}
+      - type: glyph
+        attrs: {shape: ring, form: square, stroke: 3, size: "2rem"}
+      - type: glyph
+        attrs: {shape: block, size: "2rem"}
+      - type: glyph
+        attrs: {shape: gear, tooth: square, teeth: 12, spores: 5, size: "2rem"}
+      - type: glyph
+        attrs: {shape: gear, tooth: pointed, teeth: 10, spores: 5, spokes: 4, size: "2rem"}
+      - type: glyph
+        attrs: {shape: gear, gradient: true, fill: true, tooth: pointed, teeth: 12, spores: 0, size: "2rem"}
+      - type: glyph
+        attrs: {shape: ring, gradient: true, stroke: 3, size: "2rem"}

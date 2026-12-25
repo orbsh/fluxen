@@ -114,9 +114,10 @@ impl MarkdownView {
 
 /// Text: takes `source` (slot value or literal); renders GitHub-flavoured markdown by default,
 /// and plain text only when `attrs.format` is `plain`. `TextAttr.tail` adds a streaming indicator
-/// that follows the last character while the text grows: every delta toggles `beat-a`/`beat-b`
+/// that follows the last character while the text changes: every change toggles `beat-a`/`beat-b`
 /// (two identical keyframe names) so the animation restarts its normal cycle from the first
-/// frame; 1 s of quiet fades it out.
+/// frame; 1 s of quiet stops it. The presets name the three glyphs and their effects:
+/// `block` blinks, `gear` turns, `ring` breathes.
 pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
     let ctx = ctx.clone();
     let plain = matches!(
@@ -134,9 +135,11 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
         .filter(|name| !name.is_empty())
         .map(|name| match name {
             "gear" => "tail-gear",
-            "runner" => "tail-runner",
+            "ring" => "tail-ring",
             _ => "tail-block",
         });
+    let live_only = accrete.attrs.as_ref().is_some_and(|a| a.live);
+    let tracks_stream = tail.is_some() || live_only;
 
     let mut own_base: Vec<String> = vec!["text".into()];
     if let Some(id) = &accrete.id {
@@ -166,7 +169,7 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
     let beat = RwSignal::new(false);
     let tail_timer: Arc<Mutex<Option<leptos::leptos_dom::helpers::TimeoutHandle>>> =
         Arc::new(Mutex::new(None));
-    if tail.is_some() {
+    if tracks_stream {
         let timer_cleanup = Arc::clone(&tail_timer);
         on_cleanup(move || {
             if let Ok(mut open) = timer_cleanup.lock()
@@ -179,8 +182,7 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
         Effect::new(move |_| {
             let now = value.get();
             let previous = seen.get_value();
-            let grew = now.len() > previous.len() && now.starts_with(&previous);
-            if grew {
+            if now != previous {
                 let mine = generation.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
                 live.set(true);
                 // A fresh delta restarts the cycle from its first frame (beat-a/beat-b alternate
@@ -210,8 +212,6 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
                     }
                     Err(e) => tracing::warn!("text: could not start the tail timer: {e:?}"),
                 }
-            } else if now != previous {
-                live.set(false);
             }
             seen.set_value(now);
         });

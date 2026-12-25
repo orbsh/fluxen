@@ -2,6 +2,16 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.8.18 — 2026-12-25
+
+English:
+- New `glyph` node: a generated inline SVG icon with parametric geometry. `shape: ring | gear | block`; ring/block take `form: circle | square`, `stroke`, `fill`, `gradient`; gear takes `teeth`, `tooth: square | pointed`, `spores`, `spokes`; all take `size` (default `1em`) and `effect: breathe | blink | spin` (defaults ring/breathe, gear/spin, block/blink). Geometry is computed in the renderer and cached by parameter key; gradient defs ids stay per instance; paint is `currentColor`. `36.glyph.yaml` shows the variants.
+- Unified streaming vocabulary: the text tail is `block` (blinking square), `gear` (spinning gear), `ring` (breathing ring); the stick-figure `runner` preset is removed. Tail liveness now reacts to any text change, and `TextAttr.live: true` exposes the same `live beat-a|beat-b` state without drawing a tail (for a sibling glyph). `PROTOCOL_VERSION` 17 → 18; the DevTools decoder wasm is rebuilt.
+
+中文：
+- 新增 `glyph` 节点：参数化几何的现场生成内联 SVG 图标。`shape: ring | gear | block`；ring/block 取 `form: circle | square`、`stroke`、`fill`、`gradient`；gear 取 `teeth`、`tooth: square | pointed`、`spores`、`spokes`；全部取 `size`（默认 `1em`）与 `effect: breathe | blink | spin`（默认 ring/breathe、gear/spin、block/blink）。几何在渲染器计算并按参数 key 缓存；渐变 defs id 每实例独立；画笔用 `currentColor`。`36.glyph.yaml` 展示各种组合。
+- 统一流式词表：文字尾标为 `block`（闪烁方块）、`gear`（转动齿轮）、`ring`（呼吸圆环）；移除火柴人 `runner`。尾标活跃态改为任意文本变化触发；`TextAttr.live: true` 只暴露同样的 `live beat-a|beat-b` 状态而不画尾标（供旁边的 glyph 使用）。`PROTOCOL_VERSION` 17 → 18；重建 DevTools 解码 wasm。
+
 ## v0.8.17 — 2026-12-25
 
 English:

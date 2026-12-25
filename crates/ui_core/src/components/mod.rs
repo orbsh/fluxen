@@ -20,5 +20,7 @@ pub mod render;
 pub use render::stamp_;
 pub mod svg;
 pub use svg::{path_, svg_};
+pub mod glyph;
+pub use glyph::glyph_;
 
 pub use crate::widgets::*;

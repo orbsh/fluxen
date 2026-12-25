@@ -457,13 +457,13 @@ def frame_message():
                 # the review form is static layout, not a module host: it rides a
                 # tiles so it can be appended when its turn comes (empty = nothing)
                 {"type": "tiles", "source": {"slot": REVIEW}},
-                text_node(SAY_CONTROLS, "runner"),
+                text_node(SAY_CONTROLS, "ring"),
                 {"type": "tiles", "source": {"slot": CONTROLS}},
                 text_node(SAY_CAR, "block"),
                 addon_node(SPLAT_URL, CAR_SLOT, SPLAT_CLASS),
                 text_node(SAY_SHOE, "gear"),
                 addon_node(THREED_URL, SHOE_SLOT, SHOE_CLASS),
-                text_node(SAY_PATCH, "runner"),
+                text_node(SAY_PATCH, "ring"),
                 editor_node("patch-editor", CODE_SLOT, CODE_CLASS),
                 # The graph is NOT part of the stream any more (ADR 0018): it is
                 # the left column of the shell, fed by its own slot. The row ends

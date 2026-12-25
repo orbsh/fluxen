@@ -193,6 +193,7 @@ mod tests {
                 selector: None,
                 format: Some("plain".into()),
                 tail: None,
+                live: false,
             }),
             source: Some(accrete::Source {
                 default: Some(accrete::Value::Str(s.into())),

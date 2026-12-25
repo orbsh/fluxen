@@ -357,3 +357,13 @@
 - [x] 文档/示例：ADR 0100 双语；ADR 0099 修订（indicator 行、协议 16）；`docs/data-areas{,.zh-CN}.md`、`llms.txt`/`llms.zh-CN.md`、`15.tabs.yaml` 注释。
 - [x] 浏览器探针：默认 4 条指示器在 `bottom`（20px 根字号下每条 40×3.75、gap 5、inset 10、active 3、透明度 0.5/1）；`left` 竖向条 3.75×31.25；30 条在 40px 上限下等比例缩到 5.83px；在 tiles 根上覆盖 `--tiles-indicator-{length,width,gap,color,inset,dim}` 得到 50×6/gap10/inset20/红/dim0.25；无窗口 tiles 没有 `.tiles-indicator`；定时轮播 active 从 2 移到 3；`pointer-events: none`。
 
+## 生成的 glyph 节点与统一的尾标词表 — 2026-12-25
+
+计划：ADR 0104（中英双语）、ADR 0086 修订。**已实现。**
+
+- [x] `crates/accrete/src/lib.rs`：`Glyph` / `GlyphAttr` 与闭集枚举 `GlyphShape {ring, gear, block}`、`GlyphForm {circle, square}`、`GlyphTooth {square, pointed}`、`GlyphEffect {breathe, blink, spin}`；`GlyphAttr` 字段 `class`、`selector`、`shape`、`size`、`stroke`、`fill`、`gradient`、`form`、`teeth`、`tooth`、`spores`、`spokes`、`effect`；`Accrete::glyph` 追加在最后（id 只追加）；`TextAttr.live: bool` 仅报告流式活跃态；`content::PROTOCOL_VERSION` 17 → 18。
+- [x] `crates/ui_core/src/components/glyph.rs`：现场生成内联 SVG（ring/block 用 circle/rect；gear 外轮廓支持方齿/尖齿，填充时用 evenodd 挖孢子/辐条孔，描边时分别画外轮廓、孢子圆与辐条线）；`GearKey → Arc<GearGeom>` 存在 `OnceLock<Mutex<HashMap<…>>>` 缓存；渐变 `<linearGradient>` id 每实例独立、不缓存；`size` 只走 CSS。
+- [x] `assets/component.css`：`.glyph` 盒 + `glyph-breathe`（1.6s ease-in-out opacity/scale）、`glyph-blink`（1s steps）、`glyph-spin`（1.4s linear），reduced motion 停动效；文字尾标预设改为 `block`（闪烁）、`gear`（转动）、`ring`（呼吸）；移除 `runner` 与 `tail-run-*`；尾标活跃态改为任意文本变化触发。
+- [x] 测试：`crates/accrete/tests/glyph.rs`（往返、闭集词、live 布尔）；glyph 几何缓存测试；`motion_traits.rs` 钉住 glyph 选择器/关键帧；`examples/yaml/36.glyph.yaml`；DevTools 解码 wasm 重建且 `decoder.test.mjs` 通过；`cargo test --workspace` 全绿。
+- [x] 文档：ADR 0104 双语；ADR 0086 双语（任意变化活跃、`live` 布尔、圆环）；ADR 0093 双语词表；`llms.txt` / `llms.zh-CN.md` 文本/glyph/类区域。
+- [x] Chromium 探针（reflux 渲染页）：7 个 glyph，`size: 3rem` → 60×60px，ring/gear/block 动画分别为 `glyph-breathe`/`glyph-spin`/`glyph-blink`，两个渐变 glyph 得到不同的 `fx-glyph-1`/`fx-glyph-2`，齿轮 path/circle 都存在，控制台零错误。reSKILL 探针头部：`ring/breathe` 与 `gear/spin` glyph 类，`live` 控制动画（`glyph-breathe` 1.6s / `glyph-spin` 1.4s），卡片宽度贴合文字（90.3px / 168.3px）且无箭头；停止后 `live=false`、`animationName=none`、opacity 1 且图标仍可见；`errors=[]`。
