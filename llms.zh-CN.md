@@ -237,7 +237,7 @@ Attrs：`class`、`selector`、`expand`（折叠在当前选择后面；展开/�
 
 **`text`** —— `source` 给文本（非字符串值转字符串）；默认按 GitHub 风格 markdown 渲染，纯文本需要声明 `attrs.format: plain`。markdown 通过 `brookmd-core` 增量渲染：前缀增长只把追加片段喂给解析器，顶层块是键控的 `.text-block` 元素，已提交块保留 DOM/HTML，只有活动尾块更新（ADR 0103）；非前缀替换会重置解析器。`attrs.tail: block`（另有 `gear` / `ring`）在文本变化时于末尾画流式指示器——方块闪烁、齿轮转动、圆环呼吸；每次更新按原周期从第一帧重新开始，安静 1 秒后淡出。`attrs.live: true` 只暴露同样的 `live beat-a|beat-b` 变化状态而不画尾标（供旁边的 glyph 控制动效）。
 
-**`glyph`** —— 现场生成的内联 SVG 图标；几何是参数，动效是正交的 effect。`attrs: {shape: ring|gear|block, size（CSS 长度，缺省 1em）, stroke（24 网格单位，缺省 2.4）, fill, gradient, form: circle|square, teeth（缺省 12）, tooth: square|pointed, spores（缺省 5，0 关闭）, spokes（缺省 0）, effect: breathe|blink|spin}`。`block` 是填充方块别名；缺省映射为 ring/breathe、gear/spin、block/blink。ring/block 用 `form`/`stroke`/`fill`/`gradient`；gear 用 `teeth`/`tooth`/`spores`/`spokes`。几何按参数 key 缓存；渐变 defs id 每实例独立；画笔用 `currentColor`。
+**`glyph`** —— 现场生成的内联 SVG 图标；几何是参数，动效是正交的 effect。`attrs: {shape: ring|gear|block, size（CSS 长度，缺省 1em）, stroke（24 网格单位，缺省 1.6）, fill, gradient, form: circle|square, teeth（缺省 8）, tooth: square|pointed, spores（缺省 0；Rust logo 式孢子环传 5）, spokes（缺省 0）, effect: breathe|blink|spin}`。`block` 是填充方块别名；缺省映射为 ring/breathe、gear/spin、block/blink。ring/block 用 `form`/`stroke`/`fill`/`gradient`；gear 用 `teeth`/`tooth`/`spores`/`spokes`。1.6 描边和 8 齿、宽齿谷的光齿轮廓是为 1em（11–16px）指示器调的：每条间隙保持张开，不会因为内部孢子糊成一团（内部孢子和辐条是给大尺寸的细节）。几何按参数 key 缓存；渐变 defs id 每实例独立；画笔用 `currentColor`。
 
 **`svg` / `path`** —— `svg`：`attrs: {class, selector, width, height}`、`source`、`children`（通常是 `path` 节点）。`path`：`source`（或 `source.default`）携带 SVG 的 `d` 属性。
 

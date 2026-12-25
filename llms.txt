@@ -266,11 +266,14 @@ a tail (for a sibling glyph's motion).
 
 **`glyph`** — a generated inline SVG icon; geometry is parameters and motion is an orthogonal
 effect. `attrs: {shape: ring|gear|block, size (CSS length, default 1em), stroke (24-grid units,
-default 2.4), fill, gradient, form: circle|square, teeth (default 12), tooth: square|pointed,
-spores (default 5, 0 disables), spokes (default 0), effect: breathe|blink|spin}`. `block` is the
-filled-square alias; defaults pick ring/breathe, gear/spin, block/blink. Ring/block use
-`form`/`stroke`/`fill`/`gradient`; gear uses `teeth`/`tooth`/`spores`/`spokes`. Geometry is cached
-per parameter key; gradient defs ids are per instance; paint is `currentColor`.
+default 1.6), fill, gradient, form: circle|square, teeth (default 8), tooth: square|pointed,
+spores (default 0; pass 5 for the Rust-logo spore ring), spokes (default 0), effect:
+breathe|blink|spin}`. `block` is the filled-square alias; defaults pick ring/breathe, gear/spin,
+block/blink. Ring/block use `form`/`stroke`/`fill`/`gradient`; gear uses
+`teeth`/`tooth`/`spores`/`spokes`. The 1.6 stroke and 8-tooth, wide-valley bare cog are tuned for
+a 1em (11-16px) indicator: every gap stays open without inner spores collapsing into a blob
+(inner spores/spokes are detail for larger sizes). Geometry is cached per parameter key;
+gradient defs ids are per instance; paint is `currentColor`.
 
 **`svg` / `path`** — `svg`: `attrs: {class, selector, width, height}`, `source`, `children` (usually
 `path` nodes). `path`: `source` (or `source.default`) carries the SVG `d` attribute.

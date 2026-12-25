@@ -961,7 +961,7 @@ pub struct GlyphAttr {
     /// CSS length for both sides; absent = `1em`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<String>,
-    /// Stroke thickness on the 24-unit viewBox; absent = 2.4.
+    /// Stroke thickness on the 24-unit viewBox; absent = 1.6.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stroke: Option<f64>,
     /// Paint the closed shape; absent = false for ring/gear, true for block.
@@ -973,13 +973,13 @@ pub struct GlyphAttr {
     /// Ring geometry: circle or square; absent = circle (square for block).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub form: Option<GlyphForm>,
-    /// Gear tooth count; absent = 12.
+    /// Gear tooth count; absent = 8.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub teeth: Option<u32>,
     /// Gear tooth profile; absent = square.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tooth: Option<GlyphTooth>,
-    /// Gear inner circular cut-outs; absent = 5 (0 turns them off).
+    /// Gear inner circular cut-outs; absent = 0 (bare cog for small sizes); pass 5 for the Rust-logo spore ring.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spores: Option<u32>,
     /// Gear radial spokes; absent = 0.

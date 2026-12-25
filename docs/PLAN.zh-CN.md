@@ -367,3 +367,9 @@
 - [x] 测试：`crates/accrete/tests/glyph.rs`（往返、闭集词、live 布尔）；glyph 几何缓存测试；`motion_traits.rs` 钉住 glyph 选择器/关键帧；`examples/yaml/36.glyph.yaml`；DevTools 解码 wasm 重建且 `decoder.test.mjs` 通过；`cargo test --workspace` 全绿。
 - [x] 文档：ADR 0104 双语；ADR 0086 双语（任意变化活跃、`live` 布尔、圆环）；ADR 0093 双语词表；`llms.txt` / `llms.zh-CN.md` 文本/glyph/类区域。
 - [x] Chromium 探针（reflux 渲染页）：7 个 glyph，`size: 3rem` → 60×60px，ring/gear/block 动画分别为 `glyph-breathe`/`glyph-spin`/`glyph-blink`，两个渐变 glyph 得到不同的 `fx-glyph-1`/`fx-glyph-2`，齿轮 path/circle 都存在，控制台零错误。reSKILL 探针头部：`ring/breathe` 与 `gear/spin` glyph 类，`live` 控制动画（`glyph-breathe` 1.6s / `glyph-spin` 1.4s），卡片宽度贴合文字（90.3px / 168.3px）且无箭头；停止后 `live=false`、`animationName=none`、opacity 1 且图标仍可见；`errors=[]`。
+
+## 小尺寸 glyph 调整 — 2026-12-25
+
+- [x] 重新调整 1em 指示器的默认 glyph：描边 2.4 → 1.6；齿轮缺省 8 个深而窄的齿（`ROOT_R` 6.9、`OUTER_R` 10.1；方齿根/顶 0.26/0.20 pitch，尖齿 0.26/0.07）；孢子缺省 5 → 0（Rust logo 式孢子环传 `spores: 5`；孢子环 4.1、半径 1.4）；辐条切口 0.10 → 0.08。`36.glyph.yaml` 保留显式大尺寸变体。
+- [x] 文档同步：accrete 字段注释（stroke 1.6、teeth 8、spores 0）、ADR 0104 双语、`llms.txt` / `llms.zh-CN.md`；reflux schema 描述同步（无 wire 变化）。
+- [x] 验证：`cargo test --workspace` 全绿（57 个测试块），clippy 干净，trunk release 构建；Chromium stage 探针 11/16/32/64px：默认齿轮一条 path（31 个 `L` 段 = 8 齿）、`stroke-width=1.6`、0 个孢子圆；尖齿变体和圆环正常渲染；控制台零错误。reSKILL 头部 glyph 12.875px；`tools/gate_thinking.py` 13/13。

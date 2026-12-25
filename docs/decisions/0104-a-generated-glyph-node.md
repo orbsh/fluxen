@@ -28,7 +28,12 @@ sprite cannot serve both places. The runner sprite was also visually weak and is
    path, spore circles and spoke lines are drawn separately. Ring/block use `circle`/`rect`
    primitives directly. Geometry is `currentColor`; `gradient: true` adds a per-instance
    `<linearGradient>` (`currentColor` → transparent) whose id is never cached — two glyphs on one
-   page cannot share a defs id. `size` is CSS, never part of the cache key.
+   page cannot share a defs id. `size` is CSS, never part of the cache key. Defaults are tuned for
+   a 1em indicator: the stroke is 1.6 on the 24-unit box, the gear defaults to 8 teeth with deep,
+   narrow teeth (root radius 6.9, outer radius 10.1; root half 0.26 pitch, outer half 0.20 square /
+   0.07 pointed) so the valley gaps stay open and the teeth read as a cog rather than a ring, and
+   spores default to 0 — inner spores/spokes are detail for larger sizes; pass `spores: 5` for the
+   Rust-logo ring. When requested, the five spores sit at radius 4.1 with radius 1.4.
 3. **Effects are classes, not geometry:** `.glyph.breathe` runs `glyph-breathe` (opacity + scale),
    `.glyph.blink` runs `glyph-blink` (steps), `.glyph.spin` runs `glyph-spin` (rotate), matching
    the text tail's three effects. `prefers-reduced-motion` removes the animation. A host can stop

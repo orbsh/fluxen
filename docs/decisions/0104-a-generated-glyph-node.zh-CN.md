@@ -23,7 +23,10 @@
    `Arc<GearGeom>`。填充时齿轮是一条 `fill-rule: evenodd` 的 path；描边时分别画外轮廓、孢子圆和
    辐条线。ring/block 直接用 `circle`/`rect` 图元。几何用 `currentColor`；`gradient: true` 增加
    每实例独立的 `<linearGradient>`（`currentColor` → 透明），其 id 不进缓存——同页两个 glyph
-   不会共用 defs id。`size` 只走 CSS，不进入缓存 key。
+   不会共用 defs id。`size` 只走 CSS，不进入缓存 key。默认值按 1em 指示器调：24 网格上描边 1.6；
+   齿轮缺省 8 齿、齿深且窄（根半径 6.9、外半径 10.1；根部半角 0.26 pitch，顶部 0.20 方齿 /
+   0.07 尖齿），让齿谷保持张开、齿形读起来是齿轮而不是圆环；孢子缺省为 0——内部孢子和辐条是给
+   大尺寸的细节，Rust logo 式孢子传 `spores: 5`。请求时五颗孢子位于半径 4.1、自身半径 1.4。
 3. **效果是类，不是几何：** `.glyph.breathe` 跑 `glyph-breathe`（opacity + scale），
    `.glyph.blink` 跑 `glyph-blink`（steps），`.glyph.spin` 跑 `glyph-spin`（rotate），与文字
    尾标的三种效果一致。`prefers-reduced-motion` 去掉动画。宿主可以停掉动效而不隐藏图标

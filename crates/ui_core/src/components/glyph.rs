@@ -17,9 +17,9 @@ use leptos::svg;
 use crate::Ctx;
 use crate::class::{component_class, external_classes};
 
-const DEFAULT_STROKE: f64 = 2.4;
-const OUTER_R: f64 = 9.8;
-const ROOT_R: f64 = 7.6;
+const DEFAULT_STROKE: f64 = 1.6;
+const OUTER_R: f64 = 10.1;
+const ROOT_R: f64 = 6.9;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct GearKey {
@@ -89,8 +89,10 @@ fn gear_geometry(key: &GearKey) -> Arc<GearGeom> {
         GlyphTooth::pointed
     };
     let (root_half, outer_half) = match tooth {
-        GlyphTooth::square => (pitch * 0.34, pitch * 0.29),
-        GlyphTooth::pointed => (pitch * 0.36, pitch * 0.08),
+        // Narrow teeth with wide root valleys keep the gaps open at 1em (8-12 teeth) even
+        // with the fine outline; the old 0.34/0.29 ratios closed the valley under the stroke.
+        GlyphTooth::square => (pitch * 0.26, pitch * 0.20),
+        GlyphTooth::pointed => (pitch * 0.26, pitch * 0.07),
     };
     let mut outline = String::new();
     for i in 0..teeth {
@@ -112,8 +114,8 @@ fn gear_geometry(key: &GearKey) -> Arc<GearGeom> {
     }
     outline.push('Z');
 
-    let spore_r = 1.45;
-    let spore_ring = 4.55;
+    let spore_r = 1.4;
+    let spore_ring = 4.1;
     let spores: Vec<(f64, f64, f64)> = (0..key.spores.min(12))
         .map(|i| {
             let a = -FRAC_PI_2 + TAU * (i as f64 + 0.5) / key.spores.max(1) as f64;
@@ -139,7 +141,7 @@ fn gear_geometry(key: &GearKey) -> Arc<GearGeom> {
     }
     for i in 0..key.spokes.min(16) {
         let a = -FRAC_PI_2 + TAU * i as f64 / key.spokes.max(1) as f64;
-        let half = 0.10;
+        let half = 0.08;
         let p0 = polar(spoke_r0, a - half);
         let p1 = polar(spoke_r1, a - half);
         let p2 = polar(spoke_r1, a + half);
@@ -279,12 +281,12 @@ pub fn glyph_(accrete: Glyph, _ctx: &Ctx) -> AnyView {
         }
         GlyphShape::gear => {
             let key = GearKey {
-                teeth: attrs.teeth.unwrap_or(12).clamp(3, 32),
+                teeth: attrs.teeth.unwrap_or(8).clamp(3, 32),
                 tooth: match attrs.tooth.unwrap_or_default() {
                     GlyphTooth::square => 0,
                     GlyphTooth::pointed => 1,
                 },
-                spores: attrs.spores.unwrap_or(5).min(12),
+                spores: attrs.spores.unwrap_or(0).min(12),
                 spokes: attrs.spokes.unwrap_or(0).min(16),
                 fill,
             };
