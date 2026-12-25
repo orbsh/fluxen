@@ -36,5 +36,7 @@ cp ~/world/fluxen/assets/modules/fof/index.js \
    ~/world/fluxen/crates/ui_leptos/assets/fof/
 ```
 
-Example: `examples/yaml/34.fof.addon.yaml` (mount from a data slot, append a row delta through
-the `updates` list slot, and route interaction events to `sink: {dest: fof/select}`).
+Examples: `examples/yaml/34.fof.addon.yaml` (mount from a data slot, append a row delta through
+the `updates` list slot, and route interaction events to `sink: {dest: fof/select}`), and the
+streaming `examples/walkthrough_fof.py` (a line grown by row deltas, a `top_n` bar chart and an
+aggregated theta donut, all through the Addon boundary).
