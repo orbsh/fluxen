@@ -158,7 +158,9 @@
         /* The page endpoints, paired by the mode: one setting slot holds one value, so the
            pair is a token rather than a setting. */
         --fg: light-dark(oklch(0.18 0 0), oklch(0.98 0 0));
-        --bg: light-dark(oklch(1 0 0), oklch(0.15 0 0));
+        /* Default page paper is a warm off-white; a host wanting pure white sets both the
+           lightness to 1 and the chroma to 0 (the pair is a setting leaf, replaced whole). */
+        --bg: light-dark(oklch(0.975 0.016 92), oklch(0.16 0.012 92));
 
         /* Type. `--font-size` is the whole interface's scale: every size in the utilities is in rem, so this one
            number moves all of it. `--font-family` is a stack, so it is not registered — no syntax describes a
@@ -206,9 +208,10 @@
            a theme override must land on the root/theme element, not on a subtree (a scoped
            component that flips colours writes properties, not these variables). */
 
-        /* The layer above the page: the same paper, one step toward the ink. The mix reads the
-           paired endpoints directly, so its input follows the mode without a second light-dark(). */
-        --surface: color-mix(in oklab, var(--bg) 95%, var(--fg));
+        /* The layer above the page fades lighter and less chromatic from the same paper: raise
+           the lightness one step and halve the chroma, so layers read as the same sheet growing
+           paler rather than a second grey. It follows the paired `--bg` in either mode. */
+        --surface: oklch(from var(--bg) calc(l + 0.02) calc(c * 0.5) h);
 
         /* Muted text and the pointer's washes are derived from the page pair so they follow
            both modes. Alpha rather than a second grey: a wash lands on whatever is under it. */
@@ -1382,6 +1385,7 @@
         width: 100%;
         height: auto;
         object-fit: contain;
+        border-radius: var(--round);
     }
 
     main section + section {
