@@ -30,7 +30,7 @@ Tailwind 的词汇不是手写的，是由预处理器产出的：构建期扫�
 
 原本要在 JavaScript 里量的几何，现在是声明式的：`subgrid` 把一份轨道表借给表头和它的每一行（§7），`aspect-ratio` 让色块保持方形，`100dvh` 让外壳在移动端工具栏出现时仍是真实视口高度，`max()` 与 `minmax()` 定焦点环与瓦片的轨道。
 
-引擎仍有差异时，差异是声明出来的，而不是探测出来的：`scrollbar-color` 与 `scrollbar-width` 是标准写法，一个 `@supports not selector(::-webkit-scrollbar)` 块携带 WebKit 写法——一个意图，两种拼写，没有特性检测脚本。
+引擎仍有差异时，差异是声明出来的，而不是探测出来的：WebKit 伪元素承担滚动条的绘制，一个 `@supports not selector(::-webkit-scrollbar)` 块携带标准的 `scrollbar-color`/`scrollbar-width` 兜底——一个意图，两种拼写，没有特性检测脚本。
 
 暗黑模式、层序与嵌套是同一个故事，论证放在各自该在的地方（§5、§6、§1）。
 

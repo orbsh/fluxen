@@ -255,9 +255,6 @@
         min-height: 100dvh; /* dynamic vh copes with the mobile toolbar height */
         background-color: var(--bg);
         color: var(--fg);
-        /* standardise the scrollbar styling */
-        scrollbar-color: var(--fg) transparent;
-        scrollbar-width: thin;
 
         /* layout container optimisation */
         display: grid;
@@ -564,16 +561,6 @@
         overflow-y: hidden;
         flex: 1 1 0;
         -webkit-overflow-scrolling: touch;
-
-        &::-webkit-scrollbar {
-            width: 4px;
-            height: 4px;
-        }
-
-        &::-webkit-scrollbar-thumb {
-            background: var(--fg);
-            border-radius: var(--round);
-        }
     }
 
     :where(.scrolly) {
@@ -581,15 +568,43 @@
         overflow-y: auto;
         flex: 1 1 0;
         -webkit-overflow-scrolling: touch;
+    }
 
-        &::-webkit-scrollbar {
-            width: 4px;
-            height: 4px;
-        }
+    /* One scrollbar everywhere: half the native width, pill-ended, no arrow buttons, and a warm
+       thumb derived from the page's `--bg` (deeper cream in light mode, lighter in dark). The
+       standard `scrollbar-*` properties are the no-WebKit fallback only: in Chromium they switch
+       the pseudo-elements off, so they cannot sit on `body` beside the painted rules. */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
 
-        &::-webkit-scrollbar-thumb {
-            background: var(--fg);
-            border-radius: var(--round);
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+
+    ::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background-color: light-dark(
+            oklch(from var(--bg) calc(l - 0.11) calc(c * 1.8) h),
+            oklch(from var(--bg) calc(l + 0.14) calc(c * 1.4) h)
+        );
+        border-radius: 999px;
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+        html {
+            scrollbar-width: thin;
+            scrollbar-color: light-dark(
+                oklch(from var(--bg) calc(l - 0.11) calc(c * 1.8) h),
+                oklch(from var(--bg) calc(l + 0.14) calc(c * 1.4) h)
+            ) transparent;
         }
     }
 

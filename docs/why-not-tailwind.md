@@ -30,7 +30,7 @@ Custom properties are the theming mechanism. A token is defined once and read ev
 
 Geometry that a page would otherwise measure in JavaScript is now declarative: `subgrid` lends one track list to a header and its rows (§7), `aspect-ratio` keeps a swatch square, `100dvh` keeps the shell at the real viewport height when a mobile toolbar appears, and `max()` and `minmax()` size the focus ring and the tile tracks.
 
-Where engines still differ, the difference is declared rather than detected: `scrollbar-color` and `scrollbar-width` are the standard form, and an `@supports not selector(::-webkit-scrollbar)` block carries the WebKit form — one intent, two spellings, no feature-detection script.
+Where engines still differ, the difference is declared rather than detected: WebKit pseudo-elements carry the painted scrollbar, and an `@supports not selector(::-webkit-scrollbar)` block carries the standard `scrollbar-color`/`scrollbar-width` fallback — one intent, two spellings, no feature-detection script.
 
 Dark mode, layer order and nesting are the same story, argued where they belong (§5, §6, §1).
 
