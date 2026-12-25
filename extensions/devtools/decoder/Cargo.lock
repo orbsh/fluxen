@@ -4,8 +4,8 @@ version = 4
 
 [[package]]
 name = "acc"
-version = "0.10.10"
-source = "git+https://github.com/orbsh/acc?branch=main#0a780ca7a42203a7a85f3a607a62a5096f68344f"
+version = "0.10.11"
+source = "git+https://github.com/orbsh/acc?branch=main#e123e4a0dbafe5822ca020a14739f7ff7cebb02c"
 dependencies = [
  "ryu",
  "serde",
@@ -24,12 +24,12 @@ dependencies = [
 
 [[package]]
 name = "acc_derive"
-version = "0.10.10"
-source = "git+https://github.com/orbsh/acc?branch=main#0a780ca7a42203a7a85f3a607a62a5096f68344f"
+version = "0.10.11"
+source = "git+https://github.com/orbsh/acc?branch=main#e123e4a0dbafe5822ca020a14739f7ff7cebb02c"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn",
 ]
 
 [[package]]
@@ -50,7 +50,7 @@ dependencies = [
  "anyhow",
  "proc-macro2",
  "quote",
- "syn 3.0.10",
+ "syn",
 ]
 
 [[package]]
@@ -133,7 +133,7 @@ checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.10",
+ "syn",
 ]
 
 [[package]]
@@ -147,17 +147,6 @@ dependencies = [
  "serde",
  "serde_core",
  "zmij",
-]
-
-[[package]]
-name = "syn"
-version = "2.0.119"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297"
-dependencies = [
- "proc-macro2",
- "quote",
- "unicode-ident",
 ]
 
 [[package]]
@@ -188,7 +177,7 @@ checksum = "a34eeede7ab47a68da2c8682932c532f95f05d48040854615b1abea0beb3f2a1"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.10",
+ "syn",
 ]
 
 [[package]]
