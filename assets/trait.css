@@ -575,8 +575,8 @@
        standard `scrollbar-*` properties are the no-WebKit fallback only: in Chromium they switch
        the pseudo-elements off, so they cannot sit on `body` beside the painted rules. */
     ::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
+        width: 4px;
+        height: 4px;
     }
 
     ::-webkit-scrollbar-track,
