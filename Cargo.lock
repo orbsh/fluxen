@@ -39,7 +39,6 @@ dependencies = [
 name = "accrete_macro"
 version = "0.7.14"
 dependencies = [
- "anyhow",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -528,7 +527,6 @@ version = "0.7.14"
 dependencies = [
  "acc",
  "serde",
- "serde_derive",
  "serde_json",
  "thiserror 2.0.24",
 ]
@@ -3016,7 +3014,6 @@ dependencies = [
  "leptos",
  "roughr",
  "send_wrapper",
- "serde",
  "serde_json",
  "tracing",
  "transport",

@@ -16,7 +16,6 @@ brookmd-core.workspace = true
 # Hand-drawn border (ADR 0038 §4): pure data generation, no browser involved; the geometry comes back and the colour goes on itself (currentColor).
 roughr.workspace = true
 send_wrapper.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 # The seam: core knows the `Transport` trait, never an implementation.
 transport.workspace = true
