@@ -41,10 +41,11 @@ now.
    id, add a class and remove it again. Its timing and easing are the semantic tokens
    `--frame-fade-duration` (600ms) and `--frame-fade-easing` (ease), exposed in hosts' settings
    surfaces; `--frame-fade-duration: 0ms` turns the flash off, and reduced motion stops it.
-   The flash tint is not an accent colour: `--fade-in-out-color` computes a neutral grey from
-   `--bg`'s lightness (`oklch(from var(--bg) calc(l + (0.5 - l) * 0.22) 0 h)`) — a light ground
-   moves toward light grey, a dark ground toward a lighter dark grey, and chroma is dropped so a
-   themed ground cannot cast a hue.
+   The flash tint is derived from the page's paper: `--fade-in-out-color` is computed in the
+   derived token layer as `oklch(from var(--bg) calc(l + (0.5 - l) * 0.22) calc(c * 2) h)` — a
+   light cream ground flashes a deeper cream, a dark ground a lighter warm dark grey; a host can
+   override `--fade-in-out-color` on the root/theme element. The animated children also carry
+   `border-radius: var(--round)`, so the flashed area matches the rounded mounted card.
    `.is-fade-in-and-out` is a general, public utility, not a frame-only behaviour: any container
    can carry it via `class` (a slot-backed frame adds it automatically), and when a background
    update rebuilds that container's direct children the animation replays — the same "content

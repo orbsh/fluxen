@@ -242,6 +242,18 @@
                 background-color: transparent;
             }
         }
+
+        /* The colour field's panel wrapper is the same `> * > *` shape but is not a menu row: its
+           square wash would peek out behind the rounded panel corners and fade in over the row
+           transition. Keep the wrapper transparent and untransitioned; the panel owns its surface. */
+        &.color > .color-face > div {
+            cursor: default;
+            transition: none;
+
+            &:hover {
+                background-color: transparent;
+            }
+        }
     }
 
     /* A picker's notches — `kind: number` with a `unit`: one sign per step, the number inside it. The
@@ -392,6 +404,12 @@
         & > * > * {
             transition: none;
         }
+    }
+
+    /* The open colour panel is an opaque copy of the face; the face header stays laid out but
+       invisible so its swatch/text cannot peek through the panel's rounded corners. */
+    .picker.color:has(.color-panel) > .color-face > .color-head {
+        visibility: hidden;
     }
 
     .dt-trigger {

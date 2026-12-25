@@ -38,7 +38,7 @@ fn motion_tokens_and_traits_exist() {
         "--pulse-duration: calc(var(--motion-duration) * 10);",
         "--frame-fade-duration: 600ms;",
         "--frame-fade-easing: ease;",
-        "--fade-in-out-color: oklch(from var(--bg) calc(l + (0.5 - l) * 0.22) 0 h);",
+        "--fade-in-out-color: oklch(from var(--bg) calc(l + (0.5 - l) * 0.22) calc(c * 2) h);",
         "animation-duration: var(--frame-fade-duration);",
         "animation-timing-function: var(--frame-fade-easing);",
         ".is-hover-lift {",

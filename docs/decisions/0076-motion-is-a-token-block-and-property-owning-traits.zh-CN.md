@@ -8,7 +8,7 @@
 
 ## 决定
 
-1. **第四块基础令牌：motion。** `@layer semantic` 基础段新增两个叶子（共 29 个，原为 27 个）：`--motion-duration: 180ms` 与 `--motion-easing: ease`，以及两个 frame 挂载闪烁叶子 `--frame-fade-duration: 600ms` 与 `--frame-fade-easing: ease`（共 31 个；2026-12-19，ADR 0027 的槽绑定 frame 一次性闪动）。派生 `:root` 新增 `--motion-fast: calc(var(--motion-duration) * 0.5)` 和 `--motion-slow: calc(var(--motion-duration) * 2)`（派生共 17 个）。reduced motion 不是令牌：`prefers-reduced-motion: reduce` 仍是媒体查询，因为系统偏好不能被主题覆盖。`tests/tokens.rs` 数 31/17。
+1. **第四块基础令牌：motion。** `@layer semantic` 基础段新增两个叶子（共 29 个，原为 27 个）：`--motion-duration: 180ms` 与 `--motion-easing: ease`，以及两个 frame 挂载闪烁叶子 `--frame-fade-duration: 600ms` 与 `--frame-fade-easing: ease`（共 31 个；2026-12-19，ADR 0027 的槽绑定 frame 一次性闪动）。派生 `:root` 新增 `--motion-fast: calc(var(--motion-duration) * 0.5)` 和 `--motion-slow: calc(var(--motion-duration) * 2)`（派生共 17 个）。reduced motion 不是令牌：`prefers-reduced-motion: reduce` 仍是媒体查询，因为系统偏好不能被主题覆盖。`tests/tokens.rs` 数 32/18。
 2. **现有效果默认读 motion 令牌，局部覆盖照旧。** `--hover-duration/easing`、`--fade-duration/easing`、`--pill-duration/easing` 默认改为 `var(--motion-duration)` / `var(--motion-easing)`；tiles 入场过渡也用它们，`--leave-ms` 默认改为 `var(--motion-slow)`。类仍可单独覆盖某个效果的变量。easing 对径向展开有效：`clip-path: circle(0% → 150%)` 插值的是半径，所以 `--hover-easing`（默认 `ease`）决定展开快慢曲线——`linear` 匀速，`ease-out` 快起慢收，`cubic-bezier(...)` 任意曲线。
 3. **新动效特质放 `@layer utilities`，各自只拥有一个属性族**（不新增层，不做通用动画类——ADR 0073 的属性归属规则仍成立）：
    - `.is-hover-lift`——hover/focus-visible 时独立的 `translate: 0 calc(-1 * var(--lift-distance))`；`--lift-distance: 2px`、`--lift-duration: var(--motion-duration)`、`--lift-easing: var(--motion-easing)`。

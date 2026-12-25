@@ -152,7 +152,7 @@
         --on-error: oklch(0.98 0 0);
         --border-color: oklch(0.93 0 0);
         /* The outermost application canvas: a plain leaf so a host can replace it whole. */
-        --canvas: oklch(0.89 0.066 182.49);
+        --canvas: oklch(0.93 0.03 112);
 
         /* ---- Typography: type and whitespace ---------------------------------- */
         /* The page endpoints, paired by the mode: one setting slot holds one value, so the
@@ -212,6 +212,11 @@
            the lightness one step and halve the chroma, so layers read as the same sheet growing
            paler rather than a second grey. It follows the paired `--bg` in either mode. */
         --surface: oklch(from var(--bg) calc(l + 0.02) calc(c * 0.5) h);
+
+        /* The slot-mount flash: the same warm paper moved part-way toward mid-grey, keeping its
+           hue and doubling its chroma so it flashes cream rather than neutral grey. A host can
+           override `--fade-in-out-color` on the root/theme element. */
+        --fade-in-out-color: oklch(from var(--bg) calc(l + (0.5 - l) * 0.22) calc(c * 2) h);
 
         /* Muted text and the pointer's washes are derived from the page pair so they follow
            both modes. Alpha rather than a second grey: a wash lands on whatever is under it. */
@@ -1355,15 +1360,15 @@
     }
 
     /* A generic one-shot content-change cue: any container can carry this class; a slot-bound
-       frame adds it automatically when its data area draws. The tint is computed from the page
-       ground's lightness alone — toward mid-grey and with chroma dropped — so a light ground
-       flashes a light grey and a dark ground a lighter dark grey, with no hue cast from a theme
-       accent. The keyframes animate the direct children, so it replays when a child is rebuilt
-       (a frame's slot value replaced, or a container's children re-rendered). */
+       frame adds it automatically when its data area draws. The tint is derived from the page
+       ground `--bg` in the derived token layer (warm hue kept, chroma doubled), so a light cream
+       ground flashes a warm cream and white stays neutral; a host can replace `--fade-in-out-color`
+       on the root. The keyframes animate the direct children, so it replays when a child is
+       rebuilt (a frame's slot value replaced, or a container's children re-rendered), and the
+       children carry the rounded corner so the flashing area matches the mounted card. */
     .is-fade-in-and-out {
-        --fade-in-out-color: oklch(from var(--bg) calc(l + (0.5 - l) * 0.22) 0 h);
-
         & > * {
+            border-radius: var(--round);
             animation-name: fadeInThenOut;
             animation-duration: var(--frame-fade-duration);
             animation-iteration-count: 1;

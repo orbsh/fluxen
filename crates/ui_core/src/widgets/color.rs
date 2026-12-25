@@ -404,8 +404,7 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
                     // sat at (border + padding) and the head jumped right and down the instant the panel opened —
                     // the field looked like it twitched whenever it was touched.
                     .style(
-                        "position: absolute; z-index: 30; \
-                         top: calc(-1 * var(--border-width)); left: calc(-1 * var(--border-width));",
+                        "position: absolute; z-index: 30; top: 0; left: 0;",
                     )
                     // A click inside the panel must not reach the face's toggle, or picking a value would
                     // unpin the panel and the first mouse-leave would close it mid-drag.
@@ -413,10 +412,11 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
                     .child(
                         div()
                             .class("color-panel is-card")
-                            // No padding above the head: it is the card's first row, and any top padding or
-                            // horizontal inset would move it. The rows below carry the field's own margin.
+                            // Uniform padding keeps the head and the rows inside the rounded corners;
+                            // the face header goes hidden by CSS while the panel is open, so the panel's
+                            // own copy is the only one on screen.
                             .style(
-                                "display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; \
+                                "display: flex; flex-direction: column; gap: 6px; padding: 8px; \
                                  min-width: 240px; background: var(--surface); border-radius: var(--round);",
                             )
                             .child(header_view(terms, has_value))

@@ -16,9 +16,9 @@ traits beside the hover traits: lift, press and loading states were ad-hoc CSS w
    `--motion-duration: 180ms` and `--motion-easing: ease`, plus two frame mount fade leaves
    `--frame-fade-duration: 600ms` and `--frame-fade-easing: ease` (31 total; 2026-12-19, ADR 0027's
    slot-backed frame flash). Derived `:root` gains `--motion-fast:
-   calc(var(--motion-duration) * 0.5)` and `--motion-slow: calc(var(--motion-duration) * 2)` (17 derived
+   calc(var(--motion-duration) * 0.5)` and `--motion-slow: calc(var(--motion-duration) * 2)` (18 derived
    tokens). Reduced motion is not a token: `prefers-reduced-motion: reduce` stays a media query, because
-   an OS preference must not be overridden by a theme. `tests/tokens.rs` counts 31/17.
+   an OS preference must not be overridden by a theme. `tests/tokens.rs` counts 32/18.
 2. **Existing effects read the motion tokens by default, locally overridable as before.**
    `--hover-duration/easing`, `--fade-duration/easing` and `--pill-duration/easing` default to
    `var(--motion-duration)` / `var(--motion-easing)`; tiles' arrival transition uses them and

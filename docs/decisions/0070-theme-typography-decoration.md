@@ -37,7 +37,7 @@ strength or blur.
 4. **Shadow and blur are decoration tokens.** `--shadow-ink` uses `--shadow-opacity`; `.is-glass`
    reads `--blur` and the modal backdrop scales it by 0.6. The old `--border` shorthand stays deleted:
    borders compose width, style and colour directly.
-5. **Tests and the settings surface agree.** `tests/tokens.rs` counts 31 base leaves and 17 derived
+5. **Tests and the settings surface agree.** `tests/tokens.rs` counts 32 base leaves and 18 derived
    names; `type_variants.rs` reads the line-height token; the settings tables partition the 31 leaves
    into the four groups and expose 32 controls (including `sketch`). When a base leaf feeds a derived
    token, the browser table recomputes that derived token on the region root.

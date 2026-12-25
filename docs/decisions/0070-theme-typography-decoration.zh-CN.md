@@ -30,7 +30,7 @@
    Markdown，不做 HTML table。
 4. **阴影与模糊是装饰令牌。** `--shadow-ink` 读 `--shadow-opacity`；`.is-glass` 读 `--blur`，弹层遮罩
    取它的 0.6 倍。`--border` 简写保持删除：边框直接拼宽、线型、颜色。
-5. **测试与设置面一致。** `tests/tokens.rs` 数出 31 个基础叶子和 17 个派生名；`type_variants.rs` 读
+5. **测试与设置面一致。** `tests/tokens.rs` 数出 32 个基础叶子和 18 个派生名；`type_variants.rs` 读
    行距令牌；设置表把 31 个叶子分进四组，共 32 个控件（含 `sketch`）。基础叶子喂派生值时，浏览器侧
    表在区域根上重算对应派生值。
 

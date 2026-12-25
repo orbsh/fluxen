@@ -38,9 +38,10 @@
    槽值重建，动画自己重播，不再需要 JS 去找 id 加类再删类。时长与缓动是语义令牌
    `--frame-fade-duration`（600ms）与 `--frame-fade-easing`（ease），由宿主的设置面暴露；
    `--frame-fade-duration: 0ms` 关闭闪动，reduced motion 下也不播放。
-   闪动颜色不是强调色：`--fade-in-out-color` 按 `--bg` 的亮度算中性灰
-   （`oklch(from var(--bg) calc(l + (0.5 - l) * 0.22) 0 h)`）——浅背景向浅灰移动，深背景向
-   稍亮的深灰移动，并去掉色度，主题底色不会把颜色带偏。
+   闪动颜色从页面纸色派生：`--fade-in-out-color` 在派生令牌段计算为
+   `oklch(from var(--bg) calc(l + (0.5 - l) * 0.22) calc(c * 2) h)`——浅米白背景闪出更深的米白，
+   深背景闪出稍亮的暖深灰；宿主可在根/主题元素上覆盖 `--fade-in-out-color`。被动画的直接子节点
+   同时带 `border-radius: var(--round)`，闪动区域与圆角挂载卡片一致。
    `.is-fade-in-and-out` 是通用的公开效果类，不是 frame 专属行为：任何容器都可以经 `class`
    带上它（槽绑定 frame 会自动加），后台更新重建该容器的直接子节点时动画重播——就是
    Discourse 那种“内容变了”的实时提示。要让服务端写槽触发它，最省事的形态是槽绑定 frame：
