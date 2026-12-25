@@ -37,6 +37,7 @@ cp ~/world/fluxen/assets/modules/fof/index.js \
 ```
 
 Examples: `examples/yaml/34.fof.addon.yaml` (mount from a data slot, append a row delta through
-the `updates` list slot, and route interaction events to `sink: {dest: fof/select}`), and the
-streaming `examples/walkthrough_fof.py` (a line grown by row deltas, a `top_n` bar chart and an
-aggregated theta donut, all through the Addon boundary).
+the `updates` list slot, and route interaction events to `sink: {dest: fof/select}`),
+`examples/walkthrough.py` (the full fluxen walkthrough: FoF line chart grown by row deltas plus
+three polar radar charts), and the focused `examples/walkthrough_fof.py` (line, `top_n` bar and
+aggregated theta donut), all through the Addon boundary.

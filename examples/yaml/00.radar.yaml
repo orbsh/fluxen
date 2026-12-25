@@ -42,9 +42,9 @@
 #   re-mounts the module host (measured, see docs/PLAN.md), whereas a slot write only notifies that slot's subscribers. The row carries no id:
 #   this file can be /send-ed repeatedly (no id = a positional row, so repeated pushes do not conflict), and appends are not row-addressed.
 # Usage: send examples/yaml/00.main.yaml first (the graph-left, stream-right skeleton), then send this file
-#       (append a row into the chat rack + set five slots). Combined demo
-#       python3 examples/walkthrough.py builds a row of its own, taking only this file's set frames
-#       as the sole source of chart data (sending the whole file opens an extra box), then fills it in streaming segments.
+#       (append a row into the chat rack + set five slots). This file remains the G2 standalone chart example;
+#       the combined demo python3 examples/walkthrough.py builds its own row and draws FoF charts from the data
+#       lists in this file (sending the whole file opens an extra box).
 - action: append
   slot: chat
   data:
