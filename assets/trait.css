@@ -131,7 +131,7 @@
              decoration   shape, edge, shadow and blur; colours always come from theme/typography
              motion       timing: the standard duration and easing every effect trait reads
 
-           All thirty-one leaves are settings; `--bg`/`--fg` are a light-dark pair by default
+           All thirty-two leaves are settings; `--bg`/`--fg` are a light-dark pair by default
            and are replaced as single values when a settings member is given. */
 
         /* ---- Theme: colour roles ---------------------------------------------- */
@@ -151,6 +151,8 @@
         --error: oklch(0.63 0.19 23.03);
         --on-error: oklch(0.98 0 0);
         --border-color: oklch(0.93 0 0);
+        /* The outermost application canvas: a plain leaf so a host can replace it whole. */
+        --canvas: oklch(0.89 0.066 182.49);
 
         /* ---- Typography: type and whitespace ---------------------------------- */
         /* The page endpoints, paired by the mode: one setting slot holds one value, so the
