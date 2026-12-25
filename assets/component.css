@@ -411,9 +411,6 @@
         padding: 10px;
         background: var(--surface);
         border-radius: var(--round);
-        box-shadow:
-            0 0 0 1px var(--line),
-            0 8px 20px var(--shadow-ink);
     }
 
     .dt-sides {

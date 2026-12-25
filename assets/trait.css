@@ -970,16 +970,18 @@
         }
     }
 
-    /* A surface, not a container: the card paints the layer above the page (`.is-card` owns the
-       fill and the corner, nothing which is inner space; pair it with `.box` for padding). No rule,
-       because a rule would say the same thing twice (the shade already separates it) and, under the
-       skin, would be the only straight line among drawings.
-       The skin answers with the other tool, not a copy of this one: its own shade is the page's, so
-       it separates the card with a drawn edge instead (ADR 0038 §4) — which is why a card, unlike a
-       plain box, is drawn even without `is-border`. */
+    /* A surface, not a container: the default card owns the fill, the corner and a soft shadow,
+       nothing which is inner space; pair it with `.box` for padding. It has no border by default:
+       `.is-border` stays available as an opt-in trait, but components do not apply it to a card.
+       A rule would say the same thing twice beside the shadow, and, under the skin, would be the
+       only straight line among drawings.
+       The skin answers with the other tool, not a copy of this one: its own shade is the page's and
+       a blur cannot be drawn, so it separates the card with a pen edge and drops the painted shadow
+       (ADR 0038 §4) — which is why a card, unlike a plain box, is drawn even without `is-border`. */
     .is-card {
         background-color: var(--surface);
         border-radius: var(--round);
+        box-shadow: 0 1px 2px color-mix(in oklab, var(--fg) 10%, transparent);
     }
 
     .is-highlight {
@@ -1659,7 +1661,8 @@
     }
 
     /* …and the painted offset goes where the pen already draws one: a box holds one shadow, not two. */
-    [data-sketch="true"] :is(.is-border).is-shadow {
+    [data-sketch="true"] :is(.is-border).is-shadow,
+    [data-sketch="true"] .is-card {
         box-shadow: none;
     }
 

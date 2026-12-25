@@ -412,7 +412,7 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
                     .on(ev::click, |e| e.stop_propagation())
                     .child(
                         div()
-                            .class("color-panel is-border is-shadow")
+                            .class("color-panel is-card")
                             // No padding above the head: it is the card's first row, and any top padding or
                             // horizontal inset would move it. The rows below carry the field's own margin.
                             .style(

@@ -181,12 +181,12 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             let ctx = ctx.clone();
             let accrete = accrete.clone();
             let tag = tag.clone();
-            // The fold is a box like any other: a surface with an edge and a shadow in the plain skin, and the
-            // same box drawn by the pen under the skin (`is-border` + `is-shadow` are the stylesheet's handles
-            // for exactly that swap). The menu is a top-layer popover anchored to this picker, so a row inside
-            // a table (`.tiles > *` carries `translate`, a stacking context and fixed containing block) cannot
-            // paint its next row over the menu. The positioning sits on the popover wrapper, while `.is-border`
-            // on the inner box keeps its own relative geometry.
+            // The fold is a box like any other: the default card (surface, corner and soft shadow) in the
+            // plain skin, and the same box drawn by the pen under the skin (`is-card` is the stylesheet's
+            // handle for exactly that swap). The menu is a top-layer popover anchored to this picker, so a
+            // row inside a table (`.tiles > *` carries `translate`, a stacking context and fixed containing
+            // block) cannot paint its next row over the menu. The positioning sits on the popover wrapper,
+            // while `.is-card` on the inner box keeps its own relative geometry.
             let place = format!(
                 "position: fixed; inset: auto; position-anchor: {anchor}; \
                  min-width: anchor-size(width); padding: 0; border: 0; \
@@ -207,7 +207,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
                         .node_ref(menu_ref)
                         .child(
                             div()
-                                .class("picker-menu is-border is-shadow")
+                                .class("picker-menu is-card")
                                 .style(box_style.clone())
                                 .child(row_views(
                                     &ctx, &accrete, &tag, chosen, field, folded, multiple, open,

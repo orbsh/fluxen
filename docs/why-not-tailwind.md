@@ -4,7 +4,7 @@ Tailwind is a good tool for a front-end team that writes pages by hand. This not
 
 ## 1. Composition is the principle
 
-`trait.css` has no `.card`. A card is `.box` with `.is-card` — the surface and its border — and its layout, spacing and emphasis are further classes on their own axes: `.flex`, `.grid` for structure; `gap` / `gap-*` and `pad-*` for space; `.is-shadow` for elevation; `.tone-*` and `.accent` for colour; `.is-*` for state. Each class is one property and one value; none of them carries a look the others have to defeat.
+`trait.css` has no `.card`. A card is `.box` with `.is-card` — the surface, its corner and soft shadow; a drawn edge is `.is-border`, opted in when a host asks for it — and its layout, spacing and emphasis are further classes on their own axes: `.flex`, `.grid` for structure; `gap` / `gap-*` and `pad-*` for space; `.is-shadow` for elevation; `.tone-*` and `.accent` for colour; `.is-*` for state. Each class is one property and one value; none of them carries a look the others have to defeat.
 
 Composition is the contract, not a convenience. A host that wants squarer cards replaces `--round` and the composition still holds; a page that wants no shadow omits `.is-shadow` and nothing else moves; a utility never has to beat a component bundle, because there is no bundle — it adds a trait and the layer order does the rest.
 

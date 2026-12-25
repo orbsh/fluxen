@@ -918,7 +918,7 @@ pub fn datetime_(
                     .node_ref(pop_ref)
                     .child(
                         div()
-                            .class("dt-panel is-border is-shadow")
+                            .class("dt-panel is-card")
                             .child(div().class("dt-sides").child(sides))
                             .child(rough::drawn_border(&ctx_box, None)),
                     )
