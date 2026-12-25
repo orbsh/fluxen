@@ -788,6 +788,32 @@
         gap: 2rem;
     }
 
+    /* Grid item spans: a track count on either axis, for a bento-style grid whose cards cross
+       tracks. The host resets them at its own breakpoint when the grid becomes one column. */
+    .span-col-2 {
+        grid-column: span 2;
+    }
+
+    .span-col-3 {
+        grid-column: span 3;
+    }
+
+    .span-col-4 {
+        grid-column: span 4;
+    }
+
+    .span-row-2 {
+        grid-row: span 2;
+    }
+
+    .span-row-3 {
+        grid-row: span 3;
+    }
+
+    .span-row-4 {
+        grid-row: span 4;
+    }
+
     /* A grid item that claims every track (a tool row between a wall of cards). */
     .span-all {
         grid-column: 1 / -1;
@@ -1000,6 +1026,12 @@
         background-color: var(--surface);
         border-radius: var(--round);
         box-shadow: 0 1px 2px color-mix(in oklab, var(--fg) 10%, transparent);
+    }
+
+    /* Continuous corner curvature: opt-in beside a rounded surface; engines without
+       `corner-shape` ignore it and keep the ordinary arc. The difference shows on large radii. */
+    .is-squircle {
+        corner-shape: squircle;
     }
 
     .is-highlight {

@@ -108,3 +108,14 @@ fn the_gap_trait_is_container_aware() {
         "the grid half of .gap must be tighter (0.5em)"
     );
 }
+
+#[test]
+fn grid_span_traits_and_squircle_are_declared() {
+    for n in [2, 3, 4] {
+        let col = format!(".span-col-{n} {{\n        grid-column: span {n};");
+        let row = format!(".span-row-{n} {{\n        grid-row: span {n};");
+        assert!(TRAIT.contains(&col), "missing {col}");
+        assert!(TRAIT.contains(&row), "missing {row}");
+    }
+    assert!(TRAIT.contains(".is-squircle {\n        corner-shape: squircle;"));
+}

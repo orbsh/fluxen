@@ -1,0 +1,59 @@
+# A Bento Grid: one 4-column CSS grid with a 2x2 hero card, a 2x1 wide card, a 1x2 tall card
+# and 1x1 cards, all using the shared grid-span traits (`.span-col-*`, `.span-row-*`). A host
+# responsive stylesheet resets the spans at its breakpoint, e.g.
+# `.bento > * { grid-column: auto; grid-row: auto; }` when the tracks become a single column;
+# otherwise a 2-column span on a one-column grid creates an implicit column. The grid is a plain
+# `frame` with `attrs.grid`; cards compose `.is-card`, `.is-hover-lift` and `.is-squircle`.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    id: bento-demo
+    attrs:
+      class: [box, bento]
+      grid:
+        grid-template-columns: "repeat(4, minmax(0, 1fr))"
+        grid-auto-rows: "180px"
+        gap: "1rem"
+        grid-auto-flow: "dense"
+    children:
+    - type: frame
+      attrs: {class: [box, is-card, is-hover-lift, is-squircle, span-col-2, span-row-2]}
+      children:
+      - {type: text, attrs: {class: [heading-1]}, source: {default: "2×2 · Hero"}}
+      - {type: text, attrs: {class: [muted]}, source: {default: "The one card that carries the main point."}}
+    - type: frame
+      attrs: {class: [box, is-card, is-hover-lift, is-squircle, span-col-2]}
+      children:
+      - {type: text, attrs: {class: [heading-2]}, source: {default: "2×1 · Wide"}}
+      - {type: text, attrs: {class: [muted]}, source: {default: "A summary spanning two columns."}}
+    - type: frame
+      attrs: {class: [box, is-card, is-hover-lift, is-squircle]}
+      children:
+      - {type: text, attrs: {class: [text-xl, bold]}, source: {default: "12"}}
+      - {type: text, attrs: {class: [muted]}, source: {default: "Small metric"}}
+    - type: frame
+      attrs: {class: [box, is-card, is-hover-lift, is-squircle]}
+      children:
+      - {type: text, attrs: {class: [text-xl, bold]}, source: {default: "3"}}
+      - {type: text, attrs: {class: [muted]}, source: {default: "Open tasks"}}
+    - type: frame
+      attrs: {class: [box, is-card, is-hover-lift, is-squircle, span-row-2]}
+      children:
+      - {type: text, attrs: {class: [heading-2]}, source: {default: "1×2 · Tall"}}
+      - {type: text, attrs: {class: [muted]}, source: {default: "One column, two rows."}}
+    - type: frame
+      attrs: {class: [box, is-card, is-hover-lift, is-squircle]}
+      children:
+      - {type: text, attrs: {class: [heading-2]}, source: {default: "Card"}}
+      - {type: text, attrs: {class: [muted]}, source: {default: "One short line."}}
+    - type: frame
+      attrs: {class: [box, is-card, is-hover-lift, is-squircle]}
+      children:
+      - {type: text, attrs: {class: [heading-2]}, source: {default: "Card"}}
+      - {type: text, attrs: {class: [muted]}, source: {default: "One short line."}}
+    - type: frame
+      attrs: {class: [box, is-card, is-hover-lift, is-squircle]}
+      children:
+      - {type: text, attrs: {class: [heading-2]}, source: {default: "Card"}}
+      - {type: text, attrs: {class: [muted]}, source: {default: "One short line."}}

@@ -271,14 +271,14 @@ Classes compose; layout is flex/grid by default. Components add padding, never m
 utilities).
 
 - Structure: `flex`, `grid`, `col`, `row`, `rev`, `wrap`, `wrap-reverse`, `inline`, `box`, `maximize`,
-  `scrolly`, `scrollx`, `nogrow`, `shrink`, `span-all`, `hide`, `absolute`
+  `scrolly`, `scrollx`, `nogrow`, `shrink`, `span-all`, `span-col-2|3|4`, `span-row-2|3|4`, `hide`, `absolute`
 - Alignment: `ac-*` / `ai-*` / `as-*` / `jc-*` / `ji-*` / `js-*` with
   `start|end|center|between|around|evenly|stretch|baseline` (e.g. `ac-stretch`, `jc-between`, `as-end`)
 - Spacing: `gap` is a container trait (flex `1em`, grid `0.5em`), plus fixed steps `gap-sm|md|lg|xl|xxl` on flex or grid; `pad-x-sm|md|lg`, `pad-y-sm|md|lg`
 - Type: `text`, `text-sm|md|lg|xl|xxl`, `bold`, `muted`, `heading-1|2|3`, `danger`
 - Tone (colour role): `accent`, `primary`, `secondary`, `warn`, `error`, `is-disabled`, `tone-clear`,
   `inverse`; pair with `text` / `is-border` / `fill` / `is-shadow` / `is-highlight`
-- Surface & effects: `is-card`, `is-border` (+ `round`), `is-borderless`, `is-shadow`, `is-glass`,
+- Surface & effects: `is-card`, `is-squircle`, `is-border` (+ `round`), `is-borderless`, `is-shadow`, `is-glass`,
   `is-highlight`, `is-pointer`, `is-ease`, `is-hover-wash`, `is-hover-line`, `is-hover-fade`,
   `is-hover-lift`, `is-press`, `is-pulse`, `is-shimmer`, `is-filter-gray`, `is-fade-in-and-out`
 - `is-fade-in-and-out` is a one-shot content-change cue on a container's direct children (a slot-bound

@@ -6,7 +6,7 @@ AI 原生 UI 渲染库：Accrete DSL + Leptos 渲染 + 操作协议（create/set
 
 设计文档：[Fluxora 架构](https://github.com/orbsh/wiki/blob/main/projects/fluxora-architecture.md)（wiki —— Accrete DSL、操作协议、codec 决策均在彼处）。
 
-给 AI 帧编写者的组件说明：[llms.txt](llms.txt)。表单与控件的字段地图：[docs/forms.zh-CN.md](docs/forms.zh-CN.md)；loom 的完整机制在独立文档：[docs/loom.zh-CN.md](docs/loom.zh-CN.md)。承载内容、head、显式 open 状态与 place 的 frame（吸收 panel，折叠/popup/模态/字段壳）见：[docs/frame.zh-CN.md](docs/frame.zh-CN.md)。
+给 AI 帧编写者的组件说明：[llms.txt](llms.txt)。表单与控件的字段地图：[docs/forms.zh-CN.md](docs/forms.zh-CN.md)；loom 的完整机制在独立文档：[docs/loom.zh-CN.md](docs/loom.zh-CN.md)。承载内容、head、显式 open 状态与 place 的 frame（吸收 panel，折叠/popup/模态/字段壳）见：[docs/frame.zh-CN.md](docs/frame.zh-CN.md)。Bento Grid 卡片组合、网格跨度特质、可选 squircle 圆角与响应式跨度重置见：[docs/bento-grid.zh-CN.md](docs/bento-grid.zh-CN.md)。
 
 ## 迁入内容
 
