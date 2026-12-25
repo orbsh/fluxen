@@ -2,6 +2,20 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.8.17 — 2026-12-25
+
+English:
+- Styling defaults follow the warm paper: `--bg` defaults to warm off-white (`oklch(0.975 0.016 92)` light / `oklch(0.16 0.012 92)` dark), `--surface` fades lighter with half the chroma (`oklch(from var(--bg) calc(l + 0.02) calc(c * 0.5) h)`), and `--canvas` defaults to `oklch(0.93 0.03 112)`. The slot-mount flash `--fade-in-out-color` moves to the derived token layer (warm hue, doubled chroma) so a host can override it on the root, and its animated children carry `border-radius: var(--round)`. Images get `border-radius: var(--round)`.
+- Default card style: `.is-card` carries a soft shadow and no border by default; `.is-border` remains opt-in and picker/colour/date-time panels stop applying it. Scrollbars are 4px wide with a pill-ended thumb derived from `--bg` (warm deeper cream in light mode) and no arrow buttons.
+- New traits and docs: grid spans `.span-col-2|3|4` / `.span-row-2|3|4`, opt-in `.is-squircle` (`corner-shape: squircle`), the Bento Grid guide `docs/bento-grid.md` / `docs/bento-grid.zh-CN.md` and `examples/yaml/35.bento.yaml`; input multiline stack wrapping and sketch field-host width are stabilised; the colour picker panel is padded inside its rounded corners and its square wrapper wash is opted out.
+- Dependencies and build: `acc` follows `v0.10.11` and unused direct deps are dropped; the Docker build compiles the FoF wasm module from a pinned commit; `clippy -D warnings` is clean. No wire change (protocol 17).
+
+中文：
+- 样式默认值跟随暖纸色：`--bg` 默认暖米白（浅色 `oklch(0.975 0.016 92)` / 深色 `oklch(0.16 0.012 92)`），`--surface` 向更浅、半彩度派生（`oklch(from var(--bg) calc(l + 0.02) calc(c * 0.5) h)`），`--canvas` 默认 `oklch(0.93 0.03 112)`。槽挂载闪动 `--fade-in-out-color` 移入派生令牌层（保留暖色相、彩度加倍），宿主可在根元素覆盖；被动画的直接子节点带 `border-radius: var(--round)`。图片也加 `border-radius: var(--round)`。
+- 默认卡片样式：`.is-card` 默认带柔和阴影、无边框；`.is-border` 保留为可选特质，picker / 颜色 / 日期时间面板不再默认应用。滚动条宽 4px，滑块两端圆角并由 `--bg` 派生（浅色下是更深的米白），去掉上下箭头按钮。
+- 新特质与文档：网格跨度 `.span-col-2|3|4` / `.span-row-2|3|4`、可选 `.is-squircle`（`corner-shape: squircle`）、Bento Grid 指南 `docs/bento-grid.md` / `docs/bento-grid.zh-CN.md` 与 `examples/yaml/35.bento.yaml`；稳定了多行输入框的 stack 换行与线框字段宿主宽度；颜色选择面板增加内边距并在圆角内裁切，方形包装层的 hover 水波被排除。
+- 依赖与构建：`acc` 跟到 `v0.10.11` 并移除未直接使用的依赖；Docker 构建从固定提交编译 FoF wasm 模块；`clippy -D warnings` 干净。无 wire 变化（协议 17）。
+
 ## v0.8.16 — 2026-12-25
 
 English:
