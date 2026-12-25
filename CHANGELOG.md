@@ -2,6 +2,14 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.8.16 — 2026-12-25
+
+English:
+- Dependency refresh across the workspace and wasm modules: `leptos 0.8.23`, `wasm-bindgen 0.2.131`, `syn 3.0.10`, `tokio-tungstenite 0.30.0`, `rustyline 19`, `serde 1.0.230`, `serde_json 1.0.157`, `ryu`/`schemars`/`thiserror` and the other direct crates move to their latest versions; `acc` follows `f2e4b28` (which drops the leftover `serde_json` `preserve_order` feature). The Dockerfile wasm-bindgen CLI and the 3dbrowser/forcegraph module locks/lockstep pins match `0.2.131`; unused `itertools` is removed from `ui_core`. No wire or schema change (protocol 17).
+
+中文：
+- workspace 与 wasm 模块依赖刷新：`leptos 0.8.23`、`wasm-bindgen 0.2.131`、`syn 3.0.10`、`tokio-tungstenite 0.30.0`、`rustyline 19`、`serde 1.0.230`、`serde_json 1.0.157`，`ryu`/`schemars`/`thiserror` 等直接依赖升到最新版本；`acc` 跟到 `f2e4b28`（顺带删掉遗留的 `serde_json` `preserve_order` feature）。Dockerfile 的 wasm-bindgen CLI 与 3dbrowser/forcegraph 模块的 lock/同步钉都对齐 `0.2.131`；移除 `ui_core` 未使用的 `itertools`。无 wire/schema 变化（协议 17）。
+
 ## v0.8.15 — 2026-12-24
 
 English:
