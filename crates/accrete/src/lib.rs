@@ -1759,6 +1759,9 @@ pub struct Stamp {
 #[serde(tag = "type")]
 #[derive(AccWire)]
 #[acc(packed)]
+// Frame (608 B) and Picker (400 B) are the fixed payload structs; boxing them would ripple
+// through the derived AccWire/AccreteOps shapes and every pattern match for a marginal gain.
+#[allow(clippy::large_enum_variant)]
 pub enum Accrete {
     /// A box (ADR 0027/0034). It reads a slot and it is the only place cargo lives:
     /// `attrs.draggable` makes it a drag source, `attrs.accept` + `sink` a landing.

@@ -17,6 +17,9 @@ use serde_json::{Value, to_value};
 use std::sync::Arc;
 use wasm_bindgen::JsCast;
 
+type NotchGetter = Arc<dyn Fn() -> Option<f64> + Send + Sync>;
+type Notch = Arc<dyn Fn(NotchGetter, bool) -> AnyView + Send + Sync>;
+
 /// A picker's menu (ADR 0031 §2): the rows come from a list plane, the current choice from `source`, and the choice
 /// goes out through the enclosing `loom` (ADR 0032) when there is a `tag`.
 ///
@@ -458,6 +461,7 @@ fn slider_(accrete: Picker, ctx: &Ctx, min: f64, max: f64, step: Option<f64>) ->
 /// wearing the number it always has (a ladder where the numbers move with the selection cannot be
 /// read as a scale). Clicking the candidate that is already chosen is the way back to nothing, and
 /// clicking the head does the same.
+#[allow(clippy::too_many_arguments)]
 fn interval_(
     accrete: Picker,
     ctx: &Ctx,
@@ -569,11 +573,9 @@ fn interval_(
     // that change rebuilt the box, the pointer could press one node and release on its
     // replacement — and the click would land on an ancestor that has no handler. So the box is
     // fixed and only its digits and its minus update in place.
-    let notch: Arc<
-        dyn Fn(Arc<dyn Fn() -> Option<f64> + Send + Sync>, bool) -> AnyView + Send + Sync,
-    > = Arc::new({
+    let notch: Notch = Arc::new({
         let unit = unit.clone();
-        move |read: Arc<dyn Fn() -> Option<f64> + Send + Sync>, show: bool| {
+        move |read: NotchGetter, show: bool| {
             let glyph = if unit.trim_start().starts_with('<') {
                 span().class("unit").inner_html(unit.clone()).into_any()
             } else {

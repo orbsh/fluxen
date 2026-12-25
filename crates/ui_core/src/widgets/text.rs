@@ -169,11 +169,10 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
     if tail.is_some() {
         let timer_cleanup = Arc::clone(&tail_timer);
         on_cleanup(move || {
-            if let Ok(mut open) = timer_cleanup.lock() {
-                if let Some(handle) = open.take() {
+            if let Ok(mut open) = timer_cleanup.lock()
+                && let Some(handle) = open.take() {
                     handle.clear();
                 }
-            }
         });
         let seen = StoredValue::new(value.get_untracked());
         let generation = Arc::new(AtomicU32::new(0));
@@ -187,11 +186,10 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
                 // A fresh delta restarts the cycle from its first frame (beat-a/beat-b alternate
                 // the animation-name so CSS actually restarts instead of resuming mid-phase).
                 beat.update(|b| *b = !*b);
-                if let Ok(mut open) = tail_timer.lock() {
-                    if let Some(handle) = open.take() {
+                if let Ok(mut open) = tail_timer.lock()
+                    && let Some(handle) = open.take() {
                         handle.clear();
                     }
-                }
                 let timer_slot = Arc::clone(&tail_timer);
                 let gen_check = Arc::clone(&generation);
                 match leptos::leptos_dom::helpers::set_timeout_with_handle(

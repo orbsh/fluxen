@@ -254,7 +254,6 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
         .as_deref()
         .map(|name| ctx.cast_list(name, || (*default_roots).clone()));
     let roots: Memo<Arc<Vec<Arc<Accrete>>>> = {
-        let slot = slot.clone();
         let default_roots = Arc::clone(&default_roots);
         Memo::new(move |_| match &slot {
             // Cast at setup (ADR 0067): the slot's rows are the tree, the drawing's roots its head.
@@ -338,7 +337,6 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
         let ctx = ctx.clone();
         let templates = templates.clone();
         let check = check.clone();
-        let toggle = toggle.clone();
         let emit = emit.clone();
         Arc::new(move |row: Row| -> AnyView {
             let open = row.open;
@@ -406,8 +404,7 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
             // Disclosure: the one control the container itself draws on the left.
             let twisty: AnyView = if row.has_children {
                 let path = row.path.clone();
-                let toggle = toggle.clone();
-                button()
+                        button()
                     .attr("type", "button")
                     .class("tree-twisty")
                     .attr("aria-label", if open { "收起" } else { "展开" })
@@ -664,14 +661,13 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
     };
 
     let rows_view = {
-        let table = table.clone();
         let build = Arc::clone(&build_row);
         let parent_owner = ctx.owner.clone();
         move || -> AnyView {
             // Cloned per pass: the keyed closure owns these, and a closure that hands its captures
             // to an inner one can only run once.
             let parent = parent_owner.clone();
-            let table_now = table.clone();
+            let table_now = table;
             let build_now = Arc::clone(&build);
             let t = table.get();
             let closed = collapsed.get();
@@ -696,7 +692,7 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
                 |path: &String| path.clone(),
                 move |_index: usize, path: String| {
                     let owner = parent.with(Owner::new);
-                    let table = table_now.clone();
+                    let table = table_now;
                     let build = Arc::clone(&build_now);
                     let view = owner.with(|| {
                         let key = path.clone();
@@ -740,6 +736,44 @@ pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
     match dom_id {
         Some(id) => view.id(id).into_any(),
         None => view.into_any(),
+    }
+}
+
+/// Arrow navigation over the rows that are on screen: DOM order is the visible order.
+fn move_focus(ev: &web_sys::KeyboardEvent, down: bool) {
+    let Some(target) = ev.target().and_then(|t| t.dyn_into::<web_sys::Node>().ok()) else {
+        return;
+    };
+    let Some(element) = target.clone().dyn_into::<web_sys::Element>().ok() else {
+        return;
+    };
+    let Some(container) = element.closest(".tree-rows").ok().flatten() else {
+        return;
+    };
+    let Ok(rows) = container.query_selector_all("[data-tree-row]") else {
+        return;
+    };
+    let mut current = None;
+    for index in 0..rows.length() {
+        if let Some(item) = rows.item(index)
+            && item.is_same_node(Some(&target))
+        {
+            current = Some(index as i32);
+            break;
+        }
+    }
+    let Some(index) = current else {
+        return;
+    };
+    let next = if down { index + 1 } else { index - 1 };
+    if next < 0 || next >= rows.length() as i32 {
+        return;
+    }
+    if let Some(item) = rows.item(next as u32)
+        && let Ok(element) = item.dyn_into::<web_sys::HtmlElement>()
+    {
+        let _ = element.focus();
+        ev.prevent_default();
     }
 }
 
@@ -845,43 +879,5 @@ mod tests {
         assert_eq!(re_parent("a/b", "a/b"), None);
         assert_eq!(re_parent("a/b", "d").as_deref(), Some("d/b"));
         assert_eq!(re_parent("a/b", "").as_deref(), Some("b"));
-    }
-}
-
-/// Arrow navigation over the rows that are on screen: DOM order is the visible order.
-fn move_focus(ev: &web_sys::KeyboardEvent, down: bool) {
-    let Some(target) = ev.target().and_then(|t| t.dyn_into::<web_sys::Node>().ok()) else {
-        return;
-    };
-    let Some(element) = target.clone().dyn_into::<web_sys::Element>().ok() else {
-        return;
-    };
-    let Some(container) = element.closest(".tree-rows").ok().flatten() else {
-        return;
-    };
-    let Ok(rows) = container.query_selector_all("[data-tree-row]") else {
-        return;
-    };
-    let mut current = None;
-    for index in 0..rows.length() {
-        if let Some(item) = rows.item(index)
-            && item.is_same_node(Some(&target))
-        {
-            current = Some(index as i32);
-            break;
-        }
-    }
-    let Some(index) = current else {
-        return;
-    };
-    let next = if down { index + 1 } else { index - 1 };
-    if next < 0 || next >= rows.length() as i32 {
-        return;
-    }
-    if let Some(item) = rows.item(next as u32)
-        && let Ok(element) = item.dyn_into::<web_sys::HtmlElement>()
-    {
-        let _ = element.focus();
-        ev.prevent_default();
     }
 }

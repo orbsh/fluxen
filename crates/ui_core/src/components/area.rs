@@ -29,7 +29,7 @@ const LAYER_STYLE: &str = "position: fixed; inset: 0; height: 100vh; z-index: 10
 /// vocabulary as the plain frame, without the drag/drop attrs (overlays and headed shells keep
 /// the plain frame's drag inside their own body instead).
 fn frame_classes(attrs: &FrameAttr, id: &str) -> (String, String, String) {
-    let own = vec!["frame".to_string(), id.to_string()];
+    let own = ["frame".to_string(), id.to_string()];
     let mut traits: Vec<String> = Vec::new();
     let mut style = String::new();
     let mut grid = false;
@@ -344,7 +344,7 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
     }
     let initial = toggle
         .map(|s| s.get_untracked())
-        .or_else(|| bound.as_ref().map(|b| open_bool(&ctx, b, false)))
+        .or_else(|| bound.as_ref().map(|b| open_bool(ctx, b, false)))
         .unwrap_or(false);
     let is_open = {
         let ctx = ctx.clone();
@@ -420,11 +420,10 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
                     tag == "INPUT" || tag == "TEXTAREA" || tag == "SELECT"
                 })
                 .unwrap_or(false);
-            if !editing && is_open() {
-                if let Some(b) = &bound {
+            if !editing && is_open()
+                && let Some(b) = &bound {
                     clear_open(&ctx, b);
                 }
-            }
         }
     };
     let body_view = div()
@@ -436,7 +435,7 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
             hidden_style.clone()
         })
         .node_ref(body_ref)
-        .child(render_body(&ctx, &accrete));
+        .child(render_body(ctx, &accrete));
 
     {
         let open_class = format!("{base} open");
@@ -486,7 +485,7 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
             div()
                 .class("flex trigger")
                 .on(click, press)
-                .child(render_accrete(&ctx, &head)),
+                .child(render_accrete(ctx, &head)),
         )
         .child(body_view)
         .into_any()

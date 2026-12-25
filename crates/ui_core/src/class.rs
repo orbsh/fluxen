@@ -86,11 +86,10 @@ pub fn external_classes(accrete: &impl AccreteOps) -> Vec<String> {
 /// (`AccreteOps::default_col`), not in a renderer-side list of type names.
 pub fn common_traits<T: Classify + AccreteOps>(accrete: &T, traits: &mut Vec<String>) {
     let mut vertical = accrete.default_col();
-    if let Some(attrs) = accrete.borrow_attrs() {
-        if attrs.is_horizontal() {
+    if let Some(attrs) = accrete.borrow_attrs()
+        && attrs.is_horizontal() {
             vertical = false;
         }
-    }
     if vertical {
         traits.push("col".to_string());
     }

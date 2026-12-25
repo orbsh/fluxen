@@ -20,6 +20,8 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use wasm_bindgen::JsCast;
 
+type UploadResults = Arc<Mutex<Vec<Option<Result<Value, String>>>>>;
+
 #[derive(Clone)]
 struct FileMeta {
     name: String,
@@ -197,8 +199,7 @@ fn start_batch(ui: &Ui, files: Vec<web_sys::File>) {
     };
 
     let n = chosen.len();
-    let results: Arc<Mutex<Vec<Option<Result<Value, String>>>>> =
-        Arc::new(Mutex::new(vec![None; n]));
+    let results: UploadResults = Arc::new(Mutex::new(vec![None; n]));
     let remaining = Arc::new(AtomicUsize::new(n));
     let cancels: Arc<Mutex<Vec<UploadCancel>>> = Arc::new(Mutex::new(Vec::new()));
 
@@ -425,7 +426,7 @@ pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
             return;
         }
         if let Some(el) = picker.get_untracked() {
-            let _ = el.click();
+            el.click();
         }
     };
 
@@ -563,7 +564,7 @@ pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
         .child(error_row);
 
     let upload = upload.child(rough::border_layer(
-        &ctx,
+        ctx,
         accrete.attrs.as_ref().and_then(|a| a.class.as_ref()),
         accrete.id.as_deref(),
     ));

@@ -375,8 +375,8 @@ pub fn mount(element: web_sys::Element, options: JsValue) -> Result<JsValue, JsV
         .map_err(|e| JsValue::from_str(&e))
 }
 
-/// What the returned handle is, for a page reading the generated `.d.ts`:
-/// `{ send(event: string, data: unknown): void }`.
+// What the returned handle is, for a page reading the generated `.d.ts`:
+// `{ send(event: string, data: unknown): void }`.
 
 /// The ids a mount's hooks resolved to: slots, dests, then `create`/`upload`.
 type HookIds = (

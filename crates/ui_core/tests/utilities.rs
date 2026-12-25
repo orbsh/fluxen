@@ -10,6 +10,8 @@
 //! This test exists because those six classes shipped misspelled (`evently`) and compressed (`-s-`) and nothing
 //! noticed: no page used them, so no page broke.
 
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
 const TRAIT: &str = include_str!("../../../assets/trait.css");
 
 /// The property each prefix stands for. A class whose prefix is not here is not a layout utility.

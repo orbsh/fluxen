@@ -422,11 +422,10 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         tracing::warn!("tiles: attrs.min_column is a parameter of overflow: wrap; ignoring it");
     }
     if wall_mode {
-        if let Some(attrs) = accrete.attrs.as_ref() {
-            if matches!(attrs.dir, Some(d) if d != Dir::Row) {
+        if let Some(attrs) = accrete.attrs.as_ref()
+            && matches!(attrs.dir, Some(d) if d != Dir::Row) {
                 tracing::warn!("tiles: attrs.min_column flows items row-major; ignoring attrs.dir");
             }
-        }
     } else if grid_mode
         && accrete
             .attrs
@@ -516,11 +515,10 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             .collect();
         decls.push(format!("--tile-fields: {};", tracks.join(" ")));
     }
-    if wall_mode {
-        if let Some(min) = min_column {
+    if wall_mode
+        && let Some(min) = min_column {
             decls.push(format!("--tile-min-column: {min};"));
         }
-    }
     let style = if decls.is_empty() {
         None
     } else {
@@ -550,7 +548,6 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         .as_deref()
         .map(|name| ctx.cast_list(name, || (*default_items).clone()));
     let items: Memo<Arc<Vec<Arc<Accrete>>>> = {
-        let slot = slot.clone();
         let default_items = Arc::clone(&default_items);
         Memo::new(move |_| match &slot {
             Some(slot) => slot.get().rows,
@@ -913,8 +910,8 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                 Indicator::Left => "left",
                 Indicator::Right => "right",
             };
-            let ks = keys.clone();
-            let st = start.clone();
+            let ks = keys;
+            let st = start;
             move || -> AnyView {
                 let keys_now = ks.get();
                 let at = st.get();

@@ -4,10 +4,10 @@ use leptos::prelude::*;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 
-/// Append common CSS: a non-horizontal Box/Case/Text/Tab/Picker gets `col`, and the class list is extended.
-///
-/// `Tiles` is left out: it names its own direction from `attrs.dir` (ADR 0035), and a second opinion
-/// here would fight it — `dir: row` has to be able to say row, whatever this function would add.
+// Append common CSS: a non-horizontal Box/Case/Text/Tab/Picker gets `col`, and the class list is extended.
+//
+// `Tiles` is left out: it names its own direction from `attrs.dir` (ADR 0035), and a second opinion
+// here would fight it — `dir: row` has to be able to say row, whatever this function would add.
 
 /// The primary read channel (ADR 0031 §2: `source` is where a value comes from).
 pub fn source(accrete: &impl AccreteOps) -> Option<&Source> {
@@ -208,11 +208,10 @@ impl Field {
     /// Clear the open timeout without touching the generation counter: used when replacing a window
     /// and when the owning loom unmounts.
     pub(crate) fn cancel_timer(&self) {
-        if let Ok(mut open) = self.timer.lock() {
-            if let Some(handle) = open.take() {
+        if let Ok(mut open) = self.timer.lock()
+            && let Some(handle) = open.take() {
                 handle.clear();
             }
-        }
     }
 }
 

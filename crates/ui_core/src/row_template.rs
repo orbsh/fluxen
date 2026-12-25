@@ -90,7 +90,7 @@ fn count_holes(node: &Accrete, host: RowHost) -> usize {
         .unwrap_or(0)
 }
 
-fn find_hole<'a>(node: &'a Accrete, host: RowHost) -> Option<&'a Accrete> {
+fn find_hole(node: &Accrete, host: RowHost) -> Option<&Accrete> {
     if host.is_hole(node) {
         return Some(node);
     }
@@ -120,7 +120,7 @@ fn replace_hole(node: &Accrete, host: RowHost, row: &Accrete) -> Accrete {
     {
         let replaced = replace_hole(head, host, row);
         if let Some(slot) = f.head.as_mut() {
-            *slot = Box::new(replaced);
+            **slot = replaced;
         }
     }
     if let Some(kids) = out.borrow_children_mut() {
