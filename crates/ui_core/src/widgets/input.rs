@@ -210,10 +210,15 @@ fn mark_multiline(el: &web_sys::HtmlTextAreaElement) {
     if line <= 0.0 {
         return;
     }
+    // Measure the wrap in the one-row layout even when the field is already stacked: the
+    // attribute itself widens the textarea to the full box, so reading its height while it is
+    // set would see one line and clear the mark, flipping the layout on every keystroke.
+    let stacked = el.has_attribute("data-multiline");
+    if stacked {
+        let _ = el.remove_attribute("data-multiline");
+    }
     if f64::from(el.scroll_height()) > line * 1.5 {
         let _ = el.set_attribute("data-multiline", "true");
-    } else {
-        let _ = el.remove_attribute("data-multiline");
     }
 }
 
