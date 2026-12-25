@@ -192,6 +192,31 @@ fn target_value(kind: &Option<InputKind>, target: Option<web_sys::EventTarget>) 
     String::new()
 }
 
+/// Mark a textarea that has grown past its first line (`data-multiline="true"`) so the input
+/// template's `stack` trait can move its action group under the content; a single-line field
+/// clears the mark and returns to the one-row template.
+fn mark_multiline(el: &web_sys::HtmlTextAreaElement) {
+    let Some(style) = web_sys::window()
+        .and_then(|w| w.get_computed_style(el).ok().flatten())
+    else {
+        return;
+    };
+    let Ok(raw) = style.get_property_value("line-height") else {
+        return;
+    };
+    let Ok(line) = raw.trim().trim_end_matches("px").parse::<f64>() else {
+        return;
+    };
+    if line <= 0.0 {
+        return;
+    }
+    if f64::from(el.scroll_height()) > line * 1.5 {
+        let _ = el.set_attribute("data-multiline", "true");
+    } else {
+        let _ = el.remove_attribute("data-multiline");
+    }
+}
+
 /// The name the hand draws by: the field's `tag` (what its form calls it), else its `id` (its identity when it
 /// stands alone). Either way it is stable across re-renders, so the same field keeps the same hand.
 fn seed_of(accrete: &accrete::Input) -> Option<&str> {
@@ -568,10 +593,11 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
                     el.set_value(&want);
                 }
             }
-            if let Some(el) = node_area.get_untracked()
-                && el.value() != want
-            {
-                el.set_value(&want);
+            if let Some(el) = node_area.get_untracked() {
+                if el.value() != want {
+                    el.set_value(&want);
+                }
+                mark_multiline(&el);
             }
         });
     }
@@ -599,6 +625,11 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
                 ev::input,
                 on_input(kind.clone(), slot, field, tag.clone(), emit, ctx.clone()),
             )
+            .on(ev::input, move |_event: web_sys::Event| {
+                if let Some(el) = node_area.get_untracked() {
+                    mark_multiline(&el);
+                }
+            })
             .on(
                 ev::keydown,
                 on_key(true, accrete.newline, field, ctx.clone()),

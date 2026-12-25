@@ -758,6 +758,24 @@
         }
     }
 
+    /* Content-driven stacking: a multiline field that has wrapped past one line marks its
+       textarea `data-multiline="true"`; the action group drops under the content like the narrow
+       breakpoint, so controls never sit beside a growing paragraph. */
+    :where(.input-box) > .stack:has(textarea.input-inner[data-multiline="true"]) {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    :where(.input-box) > .stack:has(textarea.input-inner[data-multiline="true"]) > .input-inner {
+        flex: 0 0 auto;
+        width: 100%;
+        min-width: 0;
+    }
+
+    :where(.input-box) > .stack:has(textarea.input-inner[data-multiline="true"]) > .stack-actions {
+        align-self: flex-end;
+    }
+
     /* A labelled switch (ADR 0050 §three): the two words flank the control, off first — the order
        the `labels` array itself carries. The word that is not current is dimmed by an inline style
        (it tracks the value), so nothing here decides which one is lit. */
