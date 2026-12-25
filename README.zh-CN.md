@@ -27,7 +27,7 @@ Fluxen 是三层栈的渲染层：reSKILL 应用跑在 Reflux 上，Reflux 产�
 - `accrete` / `accrete_macro`：闭合的强类型节点词表（`#[serde(tag = "type")]`），面向生成的 UI 提供 schema 校验。节点是数据；只有渲染器知道怎么把它画出来。
 - Leptos 渲染内核：Rust 编译到 WebAssembly，细粒度响应式，没有虚拟 DOM；release wasm 约 3 MB。
 - `codec`：`acc`（schema 驱动的二进制编码，ADR 0080）与 JSON 编解码，收到的每一帧按首字节识别，所以网关可以自由混用；`codec` 也承载页面自己发出去的编码。
-- `assets/modules/*`：Addon 渲染器（g2chart、editor、diagram、3dbrowser、splatviewer、forcegraph）。它们按需加载，且只在载荷非空时加载，不编进核心包。
+- `assets/modules/*`：Addon 渲染器（g2chart、editor、diagram、3dbrowser、splatviewer、forcegraph、fof）。它们按需加载，且只在载荷非空时加载，不编进核心包。
 
 一帧**就是**动作数组——JSON 数组或 `acc` 二进制帧，外面没有信封。动作有八个：
 

@@ -1,9 +1,9 @@
 # fof Addon module
 
-FoF (Form of Figures) crosses the fluxen Addon boundary (ADR 0011). The drawing, hit testing
-and interaction state machine live in FoF's wasm carrier (`~/world/fof/crates/fof-wasm`); this
-directory only holds the thin JS adaptor that translates page tokens into FoF style tokens and
-forwards the Addon contract:
+FoF (Form of Figures) crosses the fluxen Addon boundary (FoF ADR 0011, 0097). The drawing, hit
+testing and interaction state machine live in FoF's wasm carrier
+(`~/world/fof/crates/fof-wasm`); this directory only holds the thin JS adaptor that translates
+page tokens into FoF style tokens and forwards the Addon contract:
 
 ```text
 mount(el, data, host, options) -> ctx
@@ -11,12 +11,14 @@ update(ctx, data) / apply(ctx, delta) / resize(ctx, w, h) / unmount(ctx)
 ```
 
 Payload `data`: `{ spec, data?, state? }` — a FoF spec (JSON object), an optional data table and
-an optional reader state. Deltas passed to `apply` are any subset of
-`{ spec?, data?, row_delta?, state? }`; `row_delta` is FoF's id-keyed `append`/`update`/`remove`
-delta. Options are mount-time configuration (`{ margin?, style? }`); colours may be CSS colour
-strings or `{r,g,b,a}` objects, and unspecified tokens are read from the page
-(`--fg`, `--bg`, `--muted-fg`, `--primary`, `--error`, `--warn`). Interaction events (hover,
-leave, select, brush) go up through `host.send(event, value)`.
+an optional reader state. The fluxen `data` slot is the initial snapshot only; `updates` is an
+ordinary list slot whose rows are FoF deltas, each forwarded once to `apply`. A delta is any
+subset of `{ spec?, data?, row_delta?, state? }`; `row_delta` is FoF's id-keyed
+`append`/`update`/`remove` delta. Options are mount-time configuration (`{ margin?, style? }`);
+colours may be CSS colour strings or `{r,g,b,a}` objects, and unspecified tokens are read from
+the page (`--fg`, `--bg`, `--muted-fg`, `--primary`, `--error`, `--warn`, `--border-color`).
+Interaction events (hover, leave, select, brush) go up through `host.send(event, value)` and land
+in the Addon `sink` destination.
 
 The deployed copy needs `fof_wasm.js` and `fof_wasm_bg.wasm` next to `index.js`. The container
 image builds them from the published FoF repository at the commit pinned by `FOF_COMMIT` in the
@@ -34,4 +36,5 @@ cp ~/world/fluxen/assets/modules/fof/index.js \
    ~/world/fluxen/crates/ui_leptos/assets/fof/
 ```
 
-Example: `examples/yaml/34.fof.addon.yaml`.
+Example: `examples/yaml/34.fof.addon.yaml` (mount from a data slot, append a row delta through
+the `updates` list slot, and route interaction events to `sink: {dest: fof/select}`).
