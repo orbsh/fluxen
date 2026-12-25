@@ -2,6 +2,16 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.8.19 — 2026-12-25
+
+English:
+- Default gear glyph tuned for small sizes: stroke `1.6`, outer radius `10.1`, root radius `6.9`, default `teeth` `8` (clamped `3..32`) with narrower teeth/gaps (`square` half-angles `0.26`/`0.20`, `pointed` `0.26`/`0.07`), default `spores` `0` (pass `5` for the Rust-logo spore ring), spore radius `4.1` with `r = 1.4`, and spoke cut `0.08`. `GlyphAttr` docs, ADR 0104 and `llms.txt`/`llms.zh-CN.md` follow the new defaults. No wire or schema change (protocol 18).
+- DevTools decoder lockfile refreshed.
+
+中文：
+- 默认齿轮 glyph 针对小尺寸调整：描边 `1.6`，外半径 `10.1`，齿根半径 `6.9`，默认 `teeth` `8`（限制 `3..32`）并收窄齿与齿谷（`square` 半角 `0.26`/`0.20`、`pointed` `0.26`/`0.07`），默认 `spores` `0`（传 `5` 得到 Rust-logo 式孢子环），孢子半径 `4.1`、`r = 1.4`，辐条切口 `0.08`。`GlyphAttr` 文档、ADR 0104 与 `llms.txt`/`llms.zh-CN.md` 同步新默认值。无 wire/schema 变化（协议 18）。
+- 刷新 DevTools 解码器 lockfile。
+
 ## v0.8.18 — 2026-12-25
 
 English:
