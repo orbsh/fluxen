@@ -93,6 +93,31 @@ RUN cd assets/modules/forcegraph \
     && cp pkg/forcegraph_module.js pkg/forcegraph_module_bg.wasm index.js \
          /app/crates/ui_leptos/assets/forcegraph/
 
+# The FoF Addon module (ADR 0034 in FoF): built from the published FoF repo at a pinned
+# commit rather than shipped as an artifact. FoF pins its wasm-bindgen crate to 0.2.130
+# while this image's shared CLI above is 0.2.131, so the matching CLI is fetched beside it;
+# the commit tarball is sha256-checked like every other upstream input here.
+ARG FOF_COMMIT=e945c69a64ff5a43e25d0f80a8130f1456b1de5d
+ENV FOF_WASM_BINDGEN_VERSION=0.2.130
+ENV FOF_TARBALL_SHA256=014e6e309f5a227f5635d7ab6d319c7c170c8b63f2cee1b56d92ad7d696d38d9
+RUN mkdir -p /tmp/fof /opt/fof-wasm-bindgen \
+    && curl -fsSL \
+      "https://github.com/rustwasm/wasm-bindgen/releases/download/${FOF_WASM_BINDGEN_VERSION}/wasm-bindgen-${FOF_WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
+      | tar -xz --strip-components=1 -C /opt/fof-wasm-bindgen \
+          "wasm-bindgen-${FOF_WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl/wasm-bindgen" \
+    && curl -fsSL "https://github.com/orbsh/fof/archive/${FOF_COMMIT}.tar.gz" \
+         -o /tmp/fof.tar.gz \
+    && echo "${FOF_TARBALL_SHA256}  /tmp/fof.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/fof.tar.gz -C /tmp/fof --strip-components=1 \
+    && (cd /tmp/fof \
+        && cargo build --release --target wasm32-unknown-unknown --locked -p fof-wasm \
+        && /opt/fof-wasm-bindgen/wasm-bindgen --target web --out-dir pkg \
+             target/wasm32-unknown-unknown/release/fof_wasm.wasm) \
+    && mkdir -p crates/ui_leptos/assets/fof \
+    && cp assets/modules/fof/index.js /tmp/fof/pkg/fof_wasm.js \
+          /tmp/fof/pkg/fof_wasm_bg.wasm crates/ui_leptos/assets/fof/ \
+    && rm -rf /tmp/fof /tmp/fof.tar.gz
+
 # The chart module's runtime (ADR 0009): G2 is UMD, loaded by a <script> tag the
 # wrapper injects, so it ships beside the wrapper. The wrapper itself is tracked
 # source (assets/modules/g2chart/) — only its deployed copy is

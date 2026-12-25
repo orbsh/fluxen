@@ -18,8 +18,10 @@ strings or `{r,g,b,a}` objects, and unspecified tokens are read from the page
 (`--fg`, `--bg`, `--muted-fg`, `--primary`, `--error`, `--warn`). Interaction events (hover,
 leave, select, brush) go up through `host.send(event, value)`.
 
-The deployed copy needs `fof_wasm.js` and `fof_wasm_bg.wasm` next to `index.js`. Build them from
-FoF:
+The deployed copy needs `fof_wasm.js` and `fof_wasm_bg.wasm` next to `index.js`. The container
+image builds them from the published FoF repository at the commit pinned by `FOF_COMMIT` in the
+fluxen `Dockerfile` (with the matching wasm-bindgen `0.2.130` CLI and a checked commit tarball).
+For local development, build them from FoF:
 
 ```sh
 cd ~/world/fof
