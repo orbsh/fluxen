@@ -284,7 +284,7 @@ Classes compose; layout is flex/grid by default. Components add padding, never m
 utilities).
 
 - Structure: `flex`, `grid`, `col`, `row`, `rev`, `wrap`, `wrap-reverse`, `inline`, `box`, `maximize`,
-  `scrolly`, `scrollx`, `nogrow`, `shrink`, `span-all`, `span-col-2|3|4`, `span-row-2|3|4`, `hide`, `absolute`
+  `scrolly`, `scrollx`, `nogrow`, `grow`, `shrink`, `span-all`, `span-col-2|3|4`, `span-row-2|3|4`, `hide`, `absolute`
 - Alignment: `ac-*` / `ai-*` / `as-*` / `jc-*` / `ji-*` / `js-*` with
   `start|end|center|between|around|evenly|stretch|baseline` (e.g. `ac-stretch`, `jc-between`, `as-end`)
 - Spacing: `gap` is a container trait (flex `1em`, grid `0.5em`), plus fixed steps `gap-sm|md|lg|xl|xxl` on flex or grid; `pad-x-sm|md|lg`, `pad-y-sm|md|lg`

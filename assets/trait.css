@@ -360,6 +360,13 @@
             flex-grow: 0;
         }
 
+        /* `grow` is the opt-in counterpart of `nogrow`: a loom defaults to no grow (component.css
+           `.case`, ADR 0105), while a page that wants the group to take the row's free space says so. */
+        &.grow,
+        & > ._grow {
+            flex-grow: 1;
+        }
+
         &.shrink,
         & > ._shrink {
             flex-shrink: 1;

@@ -46,7 +46,7 @@ data:
           source: {default: lv 3}
   - type: loom
     sink: {dest: message}
-    attrs: {submit: [enter]}
+    attrs: {submit: [enter], class: [grow]}
     children:
     - type: input
       tag: message

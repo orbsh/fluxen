@@ -148,6 +148,7 @@
             attrs:
               submit: [enter]
               reset: clear
+              class: [grow]
             children:
             - type: input
               tag: message

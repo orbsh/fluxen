@@ -373,3 +373,14 @@ Plan: ADR 0104 (en + zh), ADR 0086 amendment. **implemented.**
 - [x] Reworked the default glyph for 1em indicators: stroke 2.4 → 1.6; gear defaults to 8 deep narrow teeth (`ROOT_R` 6.9, `OUTER_R` 10.1; square root/outer 0.26/0.20 pitch, pointed 0.26/0.07), spores default 5 → 0 (pass `spores: 5` for the Rust-logo ring; spore ring 4.1, radius 1.4), spoke cut 0.10 → 0.08. `36.glyph.yaml` keeps the explicit large-size variants.
 - [x] Docs synced: accrete field comments (stroke 1.6, teeth 8, spores 0), ADR 0104 en/zh, `llms.txt` / `llms.zh-CN.md`; reflux schema descriptions synced (no wire change).
 - [x] Verified: `cargo test --workspace` green (57 test blocks), clippy clean, release trunk build; Chromium stage probe at 11/16/32/64px: default gear has one path (31 `L` segments = 8 teeth), `stroke-width=1.6`, 0 spore circles; pointed variants and rings render; zero console errors. reSKILL head glyph 12.875px; `tools/gate_thinking.py` 13/13.
+
+## Loom default no-grow — 2026-12-25
+
+Plan: ADR 0105 (en + zh). **implemented; no wire/schema change.**
+
+- [x] Kept the loom `div` wrapper (CSS marker `--loom-- case`, DOM grouping/debug handle, rough layer); removing/merging it was rejected in ADR 0105 as no meaningful performance gain and a CSS/debug regression.
+- [x] `assets/component.css`: `:where(.case) { flex: 0 0 auto; }` makes a loom content-sized as a parent flex item; other `.flex` containers keep `1 0 auto`.
+- [x] `assets/trait.css`: added `&.grow, & > ._grow { flex-grow: 1; }` after `nogrow` as the explicit opt-in; inner child growth does not propagate upward (ADR 0105 §3).
+- [x] `crates/ui_core/tests/loom_layout.rs` pins the CSS rules and order; `llms.txt` / `llms.zh-CN.md`, `docs/loom{,.zh-CN}.md` document the default and `grow`.
+- [x] Examples needing to fill a horizontal row now declare `attrs.class: [grow]` (`01.default_layout.yaml` history/echo, `00.main.yaml` message, `24.compose.yaml` compose/inner, `01.text.layout.yaml` message, `01.chat_layout.yaml` message).
+- [x] Downstream reSKILL footer action looms drop the redundant `nogrow` (the actions frame keeps it); reSKILL tests/gate follow. Chromium probe: loom `flex-grow` 0 by default, `grow` gives 1; a `flex: 1 0 auto` child inside a no-grow loom measured 40px (no upward growth). `gate_thinking.py` passes 20/20; fluxen `cargo test --workspace` green.

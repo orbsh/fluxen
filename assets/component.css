@@ -4,6 +4,13 @@
    here must not be reusable outside its component. Loaded after trait.css and before overlay.css. */
 
 @layer components {
+    /* A loom is an interaction scope, not a layout box: it sits in its parent at content size
+       (0 0 auto) even though it is also a flex row for its fields. A page that wants the group to
+       take the row's free space adds the `grow` trait. ADR 0105. */
+    :where(.case) {
+        flex: 0 0 auto;
+    }
+
     :where(.text) {
         line-height: var(--line-height);
         color: var(--fg);

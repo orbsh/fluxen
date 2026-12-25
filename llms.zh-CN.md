@@ -245,7 +245,7 @@ Attrs：`class`、`selector`、`expand`（折叠在当前选择后面；展开/�
 
 class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin（没有 `m-*` 工具类）。
 
-- 结构：`flex`、`grid`、`col`、`row`、`rev`、`wrap`、`wrap-reverse`、`inline`、`box`、`maximize`、`scrolly`、`scrollx`、`nogrow`、`shrink`、`span-all`、`span-col-2|3|4`、`span-row-2|3|4`、`hide`、`absolute`
+- 结构：`flex`、`grid`、`col`、`row`、`rev`、`wrap`、`wrap-reverse`、`inline`、`box`、`maximize`、`scrolly`、`scrollx`、`nogrow`、`grow`、`shrink`、`span-all`、`span-col-2|3|4`、`span-row-2|3|4`、`hide`、`absolute`
 - 对齐：`ac-*` / `ai-*` / `as-*` / `jc-*` / `ji-*` / `js-*` 加 `start|end|center|between|around|evenly|stretch|baseline`（例如 `ac-stretch`、`jc-between`、`as-end`）
 - 间距：`gap` 是容器 trait（flex 为 `1em`，grid 为更紧的 `0.5em`），flex/grid 通用固定步长 `gap-sm|md|lg|xl|xxl`；`pad-x-sm|md|lg`、`pad-y-sm|md|lg`
 - 文字：`text`、`text-sm|md|lg|xl|xxl`、`bold`、`muted`、`heading-1|2|3`、`danger`

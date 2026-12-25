@@ -373,3 +373,14 @@
 - [x] 重新调整 1em 指示器的默认 glyph：描边 2.4 → 1.6；齿轮缺省 8 个深而窄的齿（`ROOT_R` 6.9、`OUTER_R` 10.1；方齿根/顶 0.26/0.20 pitch，尖齿 0.26/0.07）；孢子缺省 5 → 0（Rust logo 式孢子环传 `spores: 5`；孢子环 4.1、半径 1.4）；辐条切口 0.10 → 0.08。`36.glyph.yaml` 保留显式大尺寸变体。
 - [x] 文档同步：accrete 字段注释（stroke 1.6、teeth 8、spores 0）、ADR 0104 双语、`llms.txt` / `llms.zh-CN.md`；reflux schema 描述同步（无 wire 变化）。
 - [x] 验证：`cargo test --workspace` 全绿（57 个测试块），clippy 干净，trunk release 构建；Chromium stage 探针 11/16/32/64px：默认齿轮一条 path（31 个 `L` 段 = 8 齿）、`stroke-width=1.6`、0 个孢子圆；尖齿变体和圆环正常渲染；控制台零错误。reSKILL 头部 glyph 12.875px；`tools/gate_thinking.py` 13/13。
+
+## loom 默认不增长 — 2026-12-25
+
+计划：ADR 0105（英 + 中）。**已实现；无 wire/schema 变化。**
+
+- [x] 保留 loom 的 `div` wrapper（CSS 标记 `--loom-- case`、DOM 分组/调试把手、rough 层）；ADR 0105 记录了否决移除/合并的权衡：性能没有明显收益，反而损失 CSS 与调试，还撞类语法/多子节点/id 语义。
+- [x] `assets/component.css`：`:where(.case) { flex: 0 0 auto; }`，loom 作为父级 flex 子项按内容定宽；其它 `.flex` 容器仍是 `1 0 auto`。
+- [x] `assets/trait.css`：在 `nogrow` 之后加 `&.grow, & > ._grow { flex-grow: 1; }` 作为显式开关；内层子元素增长不会向上传递（ADR 0105 §3）。
+- [x] `crates/ui_core/tests/loom_layout.rs` 钉住 CSS 规则与顺序；`llms.txt` / `llms.zh-CN.md`、`docs/loom{,.zh-CN}.md` 说明默认值和 `grow`。
+- [x] 需要填充横排的示例加上 `attrs.class: [grow]`（`01.default_layout.yaml` 的 history/echo、`00.main.yaml` 的消息、`24.compose.yaml` 的 compose/内层、`01.text.layout.yaml` 的消息、`01.chat_layout.yaml` 的消息）。
+- [x] 下游 reSKILL 的 footer 动作 loom 去掉多余的 `nogrow`（actions frame 保留）；reSKILL 测试/gate 跟进。Chromium 探针：loom 默认 `flex-grow: 0`，加 `grow` 为 1；no-grow loom 内 `flex: 1 0 auto` 子元素宽 40px，没有向上撑开。`gate_thinking.py` 20/20 通过；fluxen `cargo test --workspace` 全绿。

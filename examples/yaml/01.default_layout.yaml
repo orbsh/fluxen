@@ -66,13 +66,13 @@ data:
       children:
       - type: loom
         sink: {dest: history}
-        attrs: {submit: [enter]}
+        attrs: {submit: [enter], class: [grow]}
         children:
         - type: input
           tag: history
       - type: loom
         sink: {dest: echo}
-        attrs: {submit: [enter]}
+        attrs: {submit: [enter], class: [grow]}
         children:
         - type: input
           tag: echo

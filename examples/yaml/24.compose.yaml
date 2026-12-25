@@ -24,12 +24,12 @@
     - type: loom
       tag: q
       sink: {dest: compose.send}
-      attrs: {submit: [enter, button], flatten: true}
+      attrs: {submit: [enter, button], flatten: true, class: [grow]}
       children:
       - type: loom
         tag: value
         sink: {dest: compose.suggest}
-        attrs: {submit: [change]}
+        attrs: {submit: [change], class: [grow]}
         children:
         - type: frame
           id: compose_menu

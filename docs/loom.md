@@ -204,7 +204,7 @@ so the producer rewrites the slot. `24.compose.yaml`, `28.input-tags.yaml` and
 
 ## 10. What a loom does not do
 
-- **No form element or native submit.** A loom draws a `div`; `sink.dest` is the uplink address and `tag` is the field name. There is no URL, method, or browser form submission.
+- **No form element or native submit.** A loom draws a `div`; `sink.dest` is the uplink address and `tag` is the field name. There is no URL, method, or browser form submission. The wrapper is an interaction scope, not a layout box: it defaults to `flex: 0 0 auto` (ADR 0105) and takes parent free space only when the `grow` trait is set in `attrs.class`.
 - **No structure from data.** A loom fills values; only `frame` replaces content. A slot's tree cannot distil a new field into a form.
 - **No client-side validation language.** Bounds live in the control's `kind` and the control enforces what it can; arbitrary text is the producer's judgement when the object arrives.
 - **No per-field send.** The smallest thing that leaves is the loom. That is what gives a submission an identity and makes `sends` and `reset` expressible.
