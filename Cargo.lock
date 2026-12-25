@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "acc"
 version = "0.10.10"
-source = "git+https://github.com/orbsh/acc?branch=main#0a780ca7a42203a7a85f3a607a62a5096f68344f"
+source = "git+https://github.com/orbsh/acc?branch=main#f2e4b2816752f4ba86108a4dd7df77a626437652"
 dependencies = [
  "ryu",
  "serde",
@@ -15,11 +15,11 @@ dependencies = [
 [[package]]
 name = "acc_derive"
 version = "0.10.10"
-source = "git+https://github.com/orbsh/acc?branch=main#0a780ca7a42203a7a85f3a607a62a5096f68344f"
+source = "git+https://github.com/orbsh/acc?branch=main#f2e4b2816752f4ba86108a4dd7df77a626437652"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
