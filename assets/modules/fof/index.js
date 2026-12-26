@@ -127,11 +127,29 @@ function makeOverlay(wrapper, attr, css) {
 function hideTooltip(state) {
   state.tooltip.style.display = "none";
   state.tooltip.textContent = "";
+  if (state.guideX) state.guideX.style.display = "none";
+  if (state.guideY) state.guideY.style.display = "none";
   state.hover = null;
 }
 
 function showTooltip(state, layout) {
   const node = state.tooltip;
+  if (state.guideX) {
+    if (Number.isFinite(layout.guide_x)) {
+      state.guideX.style.display = "block";
+      state.guideX.style.left = `${layout.guide_x}px`;
+    } else {
+      state.guideX.style.display = "none";
+    }
+  }
+  if (state.guideY) {
+    if (Number.isFinite(layout.guide_y)) {
+      state.guideY.style.display = "block";
+      state.guideY.style.top = `${layout.guide_y}px`;
+    } else {
+      state.guideY.style.display = "none";
+    }
+  }
   node.textContent = "";
   if (layout.title) {
     const title = node.ownerDocument.createElement("div");
@@ -321,6 +339,16 @@ export async function mount(el, data, host, options) {
     "data-fof-tooltip",
     "position:absolute;z-index:3;display:none;pointer-events:none;box-sizing:border-box;padding:6px 8px;border-radius:6px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--border-color, #d8d8d8);box-shadow:0 2px 8px rgba(0,0,0,0.12);font-size:12px;line-height:1.4;white-space:nowrap;",
   );
+  const guideX = makeOverlay(
+    wrapper,
+    "data-fof-guide-x",
+    "position:absolute;z-index:1;display:none;pointer-events:none;top:0;height:100%;border-left:1px dashed var(--border-color, #9a9a9a);",
+  );
+  const guideY = makeOverlay(
+    wrapper,
+    "data-fof-guide-y",
+    "position:absolute;z-index:1;display:none;pointer-events:none;left:0;width:100%;border-top:1px dashed var(--border-color, #9a9a9a);",
+  );
   const legend = makeOverlay(
     wrapper,
     "data-fof-legend",
@@ -352,6 +380,8 @@ export async function mount(el, data, host, options) {
     id,
     wrapper,
     tooltip,
+    guideX,
+    guideY,
     legend,
     colorLegend,
     hover: null,
