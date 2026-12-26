@@ -22,8 +22,11 @@ to override/tune it (`lightness`, `chroma`, `hue_range`, `overrides`, `data`, `h
 `options.style.color_scheme: null` to fall back to the page-token `series_colors` palette.
 Interaction events (hover, leave, select, brush, legend_toggle) go up through
 `host.send(event, value)` and land in the Addon `sink` destination. The module renders two DOM
-overlays inside a `data-fof-root` wrapper: a tooltip (`[data-fof-tooltip]`) driven by hover events
-and FoF's `tooltip` layout (only when the spec declares `interaction.tooltip`), a series legend
+overlays inside a `data-fof-root` wrapper: a guide-layer SVG (`[data-fof-guides]`) and a tooltip
+(`[data-fof-tooltip]`) driven by hover events and FoF's `tooltip` layout (only when the spec
+declares `interaction.tooltip`); guide shapes are vertical x guides for cartesian lines (with
+hollow intersection dots and a cross-series comparison), horizontal bar-top guides for cartesian
+bars, radial guides for polar lines and concentric rings for polar bars, a series legend
 (`[data-fof-legend-item]`) laid out at the bottom of the plot through `legend_layout_wrapped`;
 clicking a legend entry calls `legend_click_wrapped`, and a continuous colour legend
 (`[data-fof-color-legend]`) painted from `wasm.color_legend` (gradient stops plus tick labels).

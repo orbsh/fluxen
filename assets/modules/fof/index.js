@@ -118,6 +118,7 @@ function styleFrom(el, options) {
   const palette = Array.isArray(given.series_colors)
     ? given.series_colors
     : [accent, error, warn];
+  const scheme = colorSchemeFrom(given.color_scheme);
   return {
     font_family: given.font_family ?? (computed.fontFamily || "system-ui, sans-serif"),
     font_size: given.font_size ?? 12,
@@ -137,12 +138,25 @@ function styleFrom(el, options) {
     grid_width: given.grid_width ?? 1,
     donut_hole: given.donut_hole ?? 0,
     background: given.background === null ? null : toRgba(given.background, background),
-    selection_color: given.selection_color === null
-      ? null
-      : toRgba(given.selection_color, accent),
-    hover_color: given.hover_color === null ? null : toRgba(given.hover_color, accent),
-    focus_color: given.focus_color === null ? null : toRgba(given.focus_color, accent),
-    color_scheme: colorSchemeFrom(given.color_scheme),
+    selection_color:
+      given.selection_color === null
+        ? null
+        : given.selection_color === undefined && scheme
+          ? null
+          : toRgba(given.selection_color, accent),
+    hover_color:
+      given.hover_color === null
+        ? null
+        : given.hover_color === undefined && scheme
+          ? null
+          : toRgba(given.hover_color, accent),
+    focus_color:
+      given.focus_color === null
+        ? null
+        : given.focus_color === undefined && scheme
+          ? null
+          : toRgba(given.focus_color, accent),
+    color_scheme: scheme,
   };
 }
 
@@ -268,29 +282,71 @@ function makeOverlay(wrapper, attr, css) {
 function hideTooltip(state) {
   state.tooltip.style.display = "none";
   state.tooltip.textContent = "";
-  if (state.guideX) state.guideX.style.display = "none";
-  if (state.guideY) state.guideY.style.display = "none";
+  if (state.guides) {
+    state.guides.replaceChildren();
+    state.guides.style.display = "none";
+  }
   state.hover = null;
+}
+
+function drawGuide(state, guide) {
+  const svg = state.guides;
+  if (!svg) return;
+  const doc = svg.ownerDocument;
+  const ns = "http://www.w3.org/2000/svg";
+  svg.replaceChildren();
+  if (!guide || !guide.shape) {
+    svg.style.display = "none";
+    return;
+  }
+  const shape = guide.shape;
+  const add = (name, attrs) => {
+    const element = doc.createElementNS(ns, name);
+    for (const [key, value] of Object.entries(attrs)) {
+      element.setAttribute(key, String(value));
+    }
+    svg.appendChild(element);
+    return element;
+  };
+  const lineStyle =
+    "stroke:var(--muted-fg, #9a9a9a);stroke-width:1;stroke-dasharray:4 3;fill:none;";
+  if (shape.kind === "vertical") {
+    add("line", { x1: shape.x, y1: shape.y0, x2: shape.x, y2: shape.y1, style: lineStyle });
+  } else if (shape.kind === "horizontal") {
+    add("line", { x1: shape.x0, y1: shape.y, x2: shape.x1, y2: shape.y, style: lineStyle });
+  } else if (shape.kind === "radial") {
+    add("line", {
+      x1: shape.cx,
+      y1: shape.cy,
+      x2: shape.x,
+      y2: shape.y,
+      style: lineStyle,
+    });
+  } else if (shape.kind === "ring") {
+    add("circle", {
+      cx: shape.cx,
+      cy: shape.cy,
+      r: shape.r,
+      style: lineStyle,
+    });
+  }
+  for (const point of guide.points || []) {
+    add("circle", {
+      cx: point.x,
+      cy: point.y,
+      r: 3.2,
+      "data-fof-guide-point": point.row_id,
+      style: `stroke:var(--fg, #141414);stroke-width:1.2;fill:${
+        point.hollow ? "var(--bg, #ffffff)" : "var(--fg, #141414)"
+      };`,
+    });
+  }
+  svg.style.display = "block";
 }
 
 function showTooltip(state, layout) {
   const node = state.tooltip;
-  if (state.guideX) {
-    if (Number.isFinite(layout.guide_x)) {
-      state.guideX.style.display = "block";
-      state.guideX.style.left = `${layout.guide_x}px`;
-    } else {
-      state.guideX.style.display = "none";
-    }
-  }
-  if (state.guideY) {
-    if (Number.isFinite(layout.guide_y)) {
-      state.guideY.style.display = "block";
-      state.guideY.style.top = `${layout.guide_y}px`;
-    } else {
-      state.guideY.style.display = "none";
-    }
-  }
+  drawGuide(state, layout.guide);
   node.textContent = "";
   if (layout.title) {
     const title = node.ownerDocument.createElement("div");
@@ -299,10 +355,14 @@ function showTooltip(state, layout) {
     title.textContent = layout.title.value;
     node.appendChild(title);
   }
-  for (const entry of layout.entries || []) {
+  const comparison = Array.isArray(layout.comparison) ? layout.comparison : [];
+  const rows = comparison.length
+    ? comparison.map((item) => ({ label: item.series ?? item.row_id, value: item.value }))
+    : (layout.entries || []).map((entry) => ({ label: entry.field, value: entry.value }));
+  for (const entry of rows) {
     const line = node.ownerDocument.createElement("div");
     line.className = "fof-tooltip-entry";
-    line.textContent = `${entry.field}: ${entry.value}`;
+    line.textContent = `${entry.label}: ${entry.value}`;
     node.appendChild(line);
   }
   node.style.left = `${layout.x}px`;
@@ -512,16 +572,11 @@ export async function mount(el, data, host, options) {
     "data-fof-tooltip",
     "position:absolute;z-index:3;display:none;pointer-events:none;box-sizing:border-box;padding:6px 8px;border-radius:6px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--border-color, #d8d8d8);box-shadow:0 2px 8px rgba(0,0,0,0.12);font-size:12px;line-height:1.4;white-space:nowrap;",
   );
-  const guideX = makeOverlay(
-    wrapper,
-    "data-fof-guide-x",
-    "position:absolute;z-index:1;display:none;pointer-events:none;top:0;height:100%;border-left:1px dashed var(--border-color, #9a9a9a);",
-  );
-  const guideY = makeOverlay(
-    wrapper,
-    "data-fof-guide-y",
-    "position:absolute;z-index:1;display:none;pointer-events:none;left:0;width:100%;border-top:1px dashed var(--border-color, #9a9a9a);",
-  );
+  const guides = wrapper.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "svg");
+  guides.setAttribute("data-fof-guides", "");
+  guides.style.cssText =
+    "position:absolute;inset:0;width:100%;height:100%;z-index:1;display:none;pointer-events:none;overflow:visible;";
+  wrapper.appendChild(guides);
   const legend = makeOverlay(
     wrapper,
     "data-fof-legend",
@@ -553,8 +608,7 @@ export async function mount(el, data, host, options) {
     id,
     wrapper,
     tooltip,
-    guideX,
-    guideY,
+    guides,
     legend,
     colorLegend,
     hover: null,
