@@ -48,4 +48,4 @@ Examples: `examples/yaml/34.fof.addon.yaml` (mount from a data slot, append a ro
 the `updates` list slot, and route interaction events to `sink: {dest: fof/select}`),
 `examples/walkthrough.py` (the full fluxen walkthrough: FoF line chart grown by row deltas plus
 three polar radar charts), and the focused `examples/walkthrough_fof.py` (line, `top_n` bar and
-aggregated theta donut), all through the Addon boundary.
+aggregated polar weighted donut), all through the Addon boundary.

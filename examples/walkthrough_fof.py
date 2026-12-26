@@ -17,8 +17,8 @@ Steps (each waits for one Enter; --auto [SECONDS] runs unattended):
   5  one update per day     the line grows by row deltas (`row_delta.append`)
   6  mount the top-N chart  bar with `series` + `top_n` transform keeping the
                              two best products per category
-  7  mount the theta chart  `aggregate` + `percent` transforms on the theta
-                             coordinate, drawn as a donut (`donut_hole` option)
+  7  mount the polar donut  `aggregate` + `percent` transforms plus weighted
+                             polar categories, drawn as a donut (`donut_hole` option)
   8  type the summary
 
 Interaction: hover a mark for the FoF tooltip, click the legend to toggle a
@@ -69,9 +69,9 @@ INTRO_TEXT = """**Three small figures, one grammar.** Every chart in this box is
 
 TOP_TEXT = """The second chart is a bar chart whose spec declares `series` and a `top_n` transform (`count: 2`). FoF evaluates transforms on the rows before drawing: each category keeps only its two best products, and the result is still an ordinary bar chart with band x, linear y, and a colour band for the category."""
 
-DONUT_TEXT = """The third chart changes the coordinate, not the mark: `coordinate: theta` turns the same bar mark into wedges. Two transforms prepare the rows — `aggregate` sums each department and `percent` turns that total into a share — and the `donut_hole` style option opens the ring."""
+DONUT_TEXT = """The third chart changes the coordinate, not the mark: `coordinate: polar` with weighted category bands (`axis_layout.category_weights`) and `unit_extent` turns the same bar mark into a pie ring. Two transforms prepare the rows — `aggregate` sums each department and `percent` turns that total into a share — and the `donut_hole` style option opens the ring."""
 
-SUMMARY_TEXT = """**Summary:** the line grew from five to fifteen days through `row_delta.append` updates without resending history; the top-N bar kept two products per category by declaration; the theta chart turned aggregated shares into a ring. Hover, click and y-brush marks: each event lands in the Addon sink `fof/select` (watch the `<-` lines in the stage console)."""
+SUMMARY_TEXT = """**Summary:** the line grew from five to fifteen days through `row_delta.append` updates without resending history; the top-N bar kept two products per category by declaration; the polar weighted bar turned aggregated shares into a ring. Hover, click and y-brush marks: each event lands in the Addon sink `fof/select` (watch the `<-` lines in the stage console)."""
 
 
 def fof_node(slot, options=None):
@@ -172,13 +172,12 @@ def donut_spec():
     ]
     return {
         "spec": {
-            "coordinate": "theta",
+            "coordinate": "polar",
             "data": {"rows": rows},
             "series": {"field": "dept"},
             "presentation": {
-                "coordinates": ["theta", "cartesian"],
+                "coordinates": ["polar", "cartesian"],
                 "marks": ["bar"],
-                "stack": ["y"],
             },
             "interaction": {
                 "hover": True,
@@ -186,6 +185,7 @@ def donut_spec():
                 "tooltip": {"title": "dept", "fields": ["total", "share"]},
             },
             "mark": "bar",
+            "axis_layout": {"category_weights": "share", "unit_extent": True},
             "encoding": {
                 "x": {"field": "dept", "scale": "band"},
                 "y": {"field": "share", "scale": "linear"},
@@ -198,7 +198,6 @@ def donut_spec():
                     "ops": [{"op": "sum", "field": "score", "as": "total"}],
                 },
                 {"type": "percent", "field": "total", "as": "share"},
-                {"type": "stack", "axis": "y"},
             ],
         }
     }
@@ -284,10 +283,10 @@ def main():
     step.wait("mount the top-N bar chart (series + top_n count 2 per category)")
     print(f"    top payload → {send_json(mirror, set_addon_payload(TOP_SLOT, top_spec()))}")
 
-    step.wait("typewriter: the theta explanation")
+    step.wait("typewriter: the polar donut explanation")
     type_out(mirror, DONUT_TEXT, DONUT_TEXT, delay, "donut text")
 
-    step.wait("mount the theta donut (aggregate + percent + stack, donut_hole 0.35)")
+    step.wait("mount the polar donut (aggregate + percent + weighted categories, donut_hole 0.35)")
     print(f"    donut payload → {send_json(mirror, set_addon_payload(DONUT_SLOT, donut_spec()))}")
 
     step.wait("typewriter: the summary")
@@ -297,7 +296,7 @@ def main():
 
     print(
         "\nDone. In the box: a 15-day line grown by row deltas, a top-2 product bar,"
-        " and an aggregated theta donut — all FoF specs, all via the Addon boundary."
+        " and an aggregated polar donut — all FoF specs, all via the Addon boundary."
     )
 
 

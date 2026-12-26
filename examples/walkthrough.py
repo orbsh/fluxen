@@ -853,7 +853,7 @@ def _radar_payload(raw_rows):
             "series": {"field": "name"},
             "presentation": {
                 "coordinates": ["polar", "cartesian"],
-                "marks": ["area", "line", "point"],
+                "marks": ["line", "point"],
             },
             "interaction": {
                 "hover": True,
