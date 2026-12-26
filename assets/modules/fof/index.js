@@ -106,26 +106,255 @@ function marginFrom(options) {
   };
 }
 
+const mounts = new Map();
+const LEGEND_INSET = 8;
+const LEGEND_ROW_GAP = 4;
+
+function colorCss(color) {
+  if (!color) return "transparent";
+  const alpha = color.a === undefined ? 255 : color.a;
+  return `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha / 255})`;
+}
+
+function makeOverlay(wrapper, attr, css) {
+  const node = wrapper.ownerDocument.createElement("div");
+  node.setAttribute(attr, "");
+  node.style.cssText = css;
+  wrapper.appendChild(node);
+  return node;
+}
+
+function hideTooltip(state) {
+  state.tooltip.style.display = "none";
+  state.tooltip.textContent = "";
+  state.hover = null;
+}
+
+function showTooltip(state, layout) {
+  const node = state.tooltip;
+  node.textContent = "";
+  if (layout.title) {
+    const title = node.ownerDocument.createElement("div");
+    title.className = "fof-tooltip-title";
+    title.style.fontWeight = "600";
+    title.textContent = layout.title.value;
+    node.appendChild(title);
+  }
+  for (const entry of layout.entries || []) {
+    const line = node.ownerDocument.createElement("div");
+    line.className = "fof-tooltip-entry";
+    line.textContent = `${entry.field}: ${entry.value}`;
+    node.appendChild(line);
+  }
+  node.style.left = `${layout.x}px`;
+  node.style.top = `${layout.y}px`;
+  node.style.display = "block";
+}
+
+function clearLegend(state) {
+  state.legend.textContent = "";
+}
+
+function refreshLegend(state) {
+  const wrapper = state.wrapper;
+  const width = wrapper.clientWidth;
+  const height = wrapper.clientHeight;
+  clearLegend(state);
+  if (width <= 0 || height <= 0 || state.legendEnabled === false) return;
+  let items = [];
+  let originX = LEGEND_INSET;
+  let originY = 0;
+  let maxWidth = Math.max(1, width - 2 * LEGEND_INSET);
+  try {
+    const probe = wasm.legend_layout_wrapped(state.id, 0, 0, maxWidth);
+    if (!probe || probe.length === 0) return;
+    let totalHeight = 0;
+    for (const item of probe) {
+      totalHeight = Math.max(totalHeight, item.y + item.height);
+    }
+    originY = Math.max(0, height - LEGEND_INSET - totalHeight);
+    items = wasm.legend_layout_wrapped(state.id, originX, originY, maxWidth);
+  } catch (_error) {
+    return;
+  }
+  state.legendOriginX = originX;
+  state.legendOriginY = originY;
+  state.legendMaxWidth = maxWidth;
+  for (const item of items) {
+    const entry = wrapper.ownerDocument.createElement("div");
+    entry.setAttribute("data-fof-legend-item", "");
+    entry.setAttribute("data-series", item.series);
+    entry.style.cssText = [
+      "position:absolute",
+      `left:${item.x}px`,
+      `top:${item.y}px`,
+      `width:${item.width}px`,
+      `height:${item.height}px`,
+      "display:flex",
+      "align-items:center",
+      `gap:${LEGEND_ROW_GAP}px`,
+      "box-sizing:border-box",
+      "overflow:hidden",
+      "pointer-events:auto",
+      "cursor:pointer",
+      "font-size:12px",
+      "line-height:1",
+      "color:var(--fg, #141414)",
+      item.hidden ? "opacity:0.45" : "",
+    ]
+      .filter(Boolean)
+      .join(";");
+    const swatch = wrapper.ownerDocument.createElement("span");
+    swatch.style.cssText = [
+      `width:${item.swatch_size}px`,
+      `height:${item.swatch_size}px`,
+      "flex:none",
+      "box-sizing:border-box",
+      "border-radius:2px",
+      `background:${item.hidden ? "transparent" : colorCss(item.color)}`,
+      `border:1px solid ${item.hidden ? colorCss(item.color) : "transparent"}`,
+    ].join(";");
+    const label = wrapper.ownerDocument.createElement("span");
+    label.textContent = item.series;
+    label.style.cssText =
+      "min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+    entry.appendChild(swatch);
+    entry.appendChild(label);
+    entry.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = wrapper.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      try {
+        wasm.legend_click_wrapped(
+          state.id,
+          x,
+          y,
+          state.legendOriginX,
+          state.legendOriginY,
+          state.legendMaxWidth,
+          0,
+        );
+      } catch (_error) {
+        // A stale context during teardown is harmless.
+      }
+      refreshLegend(state);
+    });
+    state.legend.appendChild(entry);
+  }
+}
+
+function handleEvent(state, event, payload) {
+  if (!state) return;
+  if (event === "hover") {
+    if (!payload || !payload.row) {
+      state.hover = null;
+      hideTooltip(state);
+      return;
+    }
+    state.hover = payload.row.id;
+    try {
+      const layout = wasm.tooltip(state.id, payload.row.id, payload.x, payload.y);
+      if (layout) showTooltip(state, layout);
+      else hideTooltip(state);
+    } catch (_error) {
+      hideTooltip(state);
+    }
+  } else if (event === "leave") {
+    state.hover = null;
+    hideTooltip(state);
+  } else if (event === "legend_toggle") {
+    refreshLegend(state);
+  }
+}
+
 export async function mount(el, data, host, options) {
   await ensure();
-  return wasm.mount(el, data, host, {
-    style: styleFrom(el, options),
-    margin: marginFrom(options),
+  const style = styleFrom(el, options);
+  const margin = marginFrom(options);
+  const wrapper = el.ownerDocument.createElement("div");
+  wrapper.setAttribute("data-fof-root", "");
+  wrapper.style.cssText = "position:relative;width:100%;height:100%;";
+  el.appendChild(wrapper);
+  const tooltip = makeOverlay(
+    wrapper,
+    "data-fof-tooltip",
+    "position:absolute;z-index:3;display:none;pointer-events:none;box-sizing:border-box;padding:6px 8px;border-radius:6px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--border-color, #d8d8d8);box-shadow:0 2px 8px rgba(0,0,0,0.12);font-size:12px;line-height:1.4;white-space:nowrap;",
+  );
+  const legend = makeOverlay(
+    wrapper,
+    "data-fof-legend",
+    "position:absolute;inset:0;z-index:2;pointer-events:none;",
+  );
+  tooltip.style.display = "none";
+  const idRef = { value: null };
+  const forwardedHost = Object.assign({}, host || {}, {
+    send(event, payload) {
+      const state = idRef.value === null ? null : mounts.get(idRef.value);
+      handleEvent(state, event, payload);
+      if (host && typeof host.send === "function") host.send(event, payload);
+    },
   });
+  let id;
+  try {
+    id = wasm.mount(wrapper, data, forwardedHost, { style, margin });
+  } catch (error) {
+    wrapper.remove();
+    throw error;
+  }
+  idRef.value = id;
+  const state = {
+    id,
+    wrapper,
+    tooltip,
+    legend,
+    hover: null,
+    legendEnabled: !(options && options.legend === false),
+    legendOriginX: LEGEND_INSET,
+    legendOriginY: 0,
+    legendMaxWidth: 1,
+  };
+  mounts.set(id, state);
+  refreshLegend(state);
+  return id;
 }
 
 export function update(id, data) {
-  return wasm.update(id, data);
+  const result = wasm.update(id, data);
+  const state = mounts.get(id);
+  if (state) {
+    hideTooltip(state);
+    refreshLegend(state);
+  }
+  return result;
 }
 
 export function apply(id, delta) {
-  return wasm.apply(id, delta);
+  const result = wasm.apply(id, delta);
+  const state = mounts.get(id);
+  if (state) {
+    hideTooltip(state);
+    refreshLegend(state);
+  }
+  return result;
 }
 
 export function resize(id, width, height) {
-  return wasm.resize(id, width, height);
+  const result = wasm.resize(id, width, height);
+  const state = mounts.get(id);
+  if (state) {
+    hideTooltip(state);
+    refreshLegend(state);
+  }
+  return result;
 }
 
 export function unmount(id) {
+  const state = mounts.get(id);
+  if (state) {
+    state.wrapper.remove();
+    mounts.delete(id);
+  }
   return wasm.unmount(id);
 }

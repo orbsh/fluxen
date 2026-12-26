@@ -21,9 +21,10 @@ Steps (each waits for one Enter; --auto [SECONDS] runs unattended):
                              coordinate, drawn as a donut (`donut_hole` option)
   8  type the summary
 
-Interaction: hover a mark, click to select, drag on the y axis to brush; every
-FoF event goes up through the Addon sink `fof/select` and appears in the stage
-console (`<- fof/select`).
+Interaction: hover a mark for the FoF tooltip, click the legend to toggle a
+series, click a mark to select, drag on the y axis to brush; every FoF event
+goes up through the Addon sink `fof/select` and appears in the stage console
+(`<- fof/select`).
 
 Usage:
   python3 examples/walkthrough_fof.py [--host 127.0.0.1] [--port 3002]
@@ -113,7 +114,12 @@ def trend_spec(initial_rows):
             "data": {"rows": initial_rows},
             "series": {"field": "dept"},
             "presentation": {"marks": ["line", "point"], "stack": ["y", "off"]},
-            "interaction": {"hover": True, "select": "multi", "brush": "y"},
+            "interaction": {
+                "hover": True,
+                "select": "multi",
+                "brush": "y",
+                "tooltip": {"title": "day", "fields": ["dept", "avg"]},
+            },
             "mark": "line",
             "encoding": {
                 "x": {"field": "day", "scale": "time"},
@@ -141,7 +147,12 @@ def top_spec():
             "data": {"rows": rows},
             "series": {"field": "category"},
             "presentation": {"marks": ["bar", "point"], "stack": ["y", "off"]},
-            "interaction": {"hover": True, "select": "multi", "brush": "y"},
+            "interaction": {
+                "hover": True,
+                "select": "multi",
+                "brush": "y",
+                "tooltip": {"title": "product", "fields": ["category", "sales"]},
+            },
             "mark": "bar",
             "encoding": {
                 "x": {"field": "product", "scale": "band"},
@@ -169,7 +180,11 @@ def donut_spec():
                 "marks": ["bar"],
                 "stack": ["y"],
             },
-            "interaction": {"hover": True, "select": "single"},
+            "interaction": {
+                "hover": True,
+                "select": "single",
+                "tooltip": {"title": "dept", "fields": ["total", "share"]},
+            },
             "mark": "bar",
             "encoding": {
                 "x": {"field": "dept", "scale": "band"},

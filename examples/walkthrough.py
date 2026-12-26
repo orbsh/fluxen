@@ -797,7 +797,12 @@ def _trend_payload(raw_rows):
             "data": {"rows": rows},
             "series": {"field": "dept"},
             "presentation": {"marks": ["line", "point"], "stack": ["y", "off"]},
-            "interaction": {"hover": True, "select": "multi", "brush": "y"},
+            "interaction": {
+                "hover": True,
+                "select": "multi",
+                "brush": "y",
+                "tooltip": {"title": "day", "fields": ["dept", "avg"]},
+            },
             "mark": "line",
             "encoding": {
                 "x": {"field": "day", "scale": "point"},
@@ -850,7 +855,11 @@ def _radar_payload(raw_rows):
                 "coordinates": ["polar", "cartesian"],
                 "marks": ["area", "line", "point"],
             },
-            "interaction": {"hover": True, "select": "single"},
+            "interaction": {
+                "hover": True,
+                "select": "single",
+                "tooltip": {"title": "name", "fields": ["dim", "value"]},
+            },
             "mark": "line",
             "encoding": {
                 "x": {"field": "dim", "scale": "band"},

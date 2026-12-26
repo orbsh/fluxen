@@ -17,8 +17,14 @@ subset of `{ spec?, data?, row_delta?, state? }`; `row_delta` is FoF's id-keyed
 `append`/`update`/`remove` delta. Options are mount-time configuration (`{ margin?, style? }`);
 colours may be CSS colour strings or `{r,g,b,a}` objects, and unspecified tokens are read from
 the page (`--fg`, `--bg`, `--muted-fg`, `--primary`, `--error`, `--warn`, `--border-color`).
-Interaction events (hover, leave, select, brush) go up through `host.send(event, value)` and land
-in the Addon `sink` destination.
+Interaction events (hover, leave, select, brush, legend_toggle) go up through
+`host.send(event, value)` and land in the Addon `sink` destination. The module renders two DOM
+overlays inside a `data-fof-root` wrapper: a tooltip (`[data-fof-tooltip]`) driven by hover events
+and FoF's `tooltip` layout (only when the spec declares `interaction.tooltip`), and a series legend
+(`[data-fof-legend-item]`) laid out at the bottom of the plot through `legend_layout_wrapped`;
+clicking a legend entry calls `legend_click_wrapped`. Pass `options.legend = false` to disable the
+legend overlay. The wasm events are delivered after the context borrow is released (FoF ADR 0107),
+so callbacks may query `tooltip`/`legend_layout` synchronously without deferring.
 
 The deployed copy needs `fof_wasm.js` and `fof_wasm_bg.wasm` next to `index.js`. The container
 image builds them from the published FoF repository at the commit pinned by `FOF_COMMIT` in the
