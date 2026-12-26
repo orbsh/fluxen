@@ -11,8 +11,11 @@
 // `{r,g,b,a}` object. Unspecified tokens come from the page (`--fg`, `--bg`, `--muted-fg`,
 // `--primary`, `--error`, `--warn`, `--border-color`) resolved by the browser, so the module follows
 // the page theme.
-// Deltas (`apply`): any subset of `{ spec?, data?, row_delta?, state? }`. The fluxen host feeds
-// every row of an Addon `updates` list slot to `apply` as one delta.
+//
+// Deltas (`apply`): any subset of `{ spec?, data?, row_delta?, state?, style?, color_scheme? }`.
+// `color_scheme` tunes the shared OKLCH scheme (or `null` disables it); `style` merges full style
+// overrides. The fluxen host feeds every row of an Addon `updates` list slot to `apply` as one
+// delta.
 import init, * as wasm from "./fof_wasm.js";
 
 let runtime = null;
@@ -609,6 +612,7 @@ export async function mount(el, data, host, options) {
     wrapper,
     tooltip,
     guides,
+    style,
     legend,
     colorLegend,
     hover: null,
@@ -666,8 +670,21 @@ export function apply(id, delta) {
     renderTable(tableState);
     return null;
   }
-  const result = wasm.apply(id, delta);
   const state = mounts.get(id);
+  let payload = delta;
+  if (state && state.style && delta && ("color_scheme" in delta || delta.style)) {
+    const nextStyle = { ...state.style };
+    if ("color_scheme" in delta) {
+      nextStyle.color_scheme = colorSchemeFrom(delta.color_scheme);
+    }
+    if (delta.style && typeof delta.style === "object") {
+      Object.assign(nextStyle, delta.style);
+    }
+    state.style = nextStyle;
+    payload = { ...delta, style: nextStyle };
+    delete payload.color_scheme;
+  }
+  const result = wasm.apply(id, payload);
   if (state) {
     hideTooltip(state);
     refreshLegend(state);
