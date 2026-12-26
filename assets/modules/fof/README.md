@@ -13,8 +13,9 @@ update(ctx, data) / apply(ctx, delta) / resize(ctx, w, h) / unmount(ctx)
 Payload `data`: `{ spec, data?, state? }` — a FoF spec (JSON object), an optional data table and
 an optional reader state. The fluxen `data` slot is the initial snapshot only; `updates` is an
 ordinary list slot whose rows are FoF deltas, each forwarded once to `apply`. A delta is any
-subset of `{ spec?, data?, row_delta?, state? }`; `row_delta` is FoF's id-keyed
-`append`/`update`/`remove` delta. Options are mount-time configuration (`{ margin?, style? }`);
+subset of `{ spec?, data?, row_delta?, state?, style?, color_scheme? }`; `color_scheme` tunes
+the shared OKLCH scheme (or `null` disables it) and `style` merges full style overrides;
+`row_delta` is FoF's id-keyed `append`/`update`/`remove` delta. Options are mount-time configuration (`{ margin?, style? }`);
 colours may be CSS colour strings or `{r,g,b,a}` objects, and unspecified tokens are read from
 the page (`--fg`, `--bg`, `--muted-fg`, `--primary`, `--error`, `--warn`, `--border-color`).
 The Addon defaults to FoF v2's OKLCH Morandi `ColorScheme`; pass `options.style.color_scheme`
