@@ -119,6 +119,7 @@ function formatCell(value) {
 function renderTable(state) {
   const request = {
     data: { rows: state.rows },
+    shared_filter: state.shared_filter ?? null,
     view: state.view,
     selection: state.selection,
     hover: null,
@@ -440,6 +441,7 @@ export async function mount(el, data, host, options) {
       host,
       rows: Array.isArray(source.rows) ? source.rows : [],
       selection: data && data.state && Array.isArray(data.state.selection) ? data.state.selection.slice() : [],
+      shared_filter: data && data.state && data.state.shared_filter ? data.state.shared_filter : null,
       view: Object.assign(
         { columns: [], sort: [], page: 0, page_size: 20, local_filter: null },
         (options && options.view) || {},
@@ -522,6 +524,10 @@ export function update(id, data) {
   if (tableState && tableState.mode === "table") {
     const source = data && data.data ? data.data : data && data.spec && data.spec.data ? data.spec.data : { rows: [] };
     tableState.rows = Array.isArray(source.rows) ? source.rows : [];
+    if (data && data.state) {
+      if (Array.isArray(data.state.selection)) tableState.selection = data.state.selection.slice();
+      if ("shared_filter" in data.state) tableState.shared_filter = data.state.shared_filter;
+    }
     renderTable(tableState);
     return null;
   }
