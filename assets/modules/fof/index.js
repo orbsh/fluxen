@@ -56,6 +56,55 @@ function resolveToken(el, token, fallback) {
   return resolved;
 }
 
+const DEFAULT_COLOR_SCHEME = {
+  lightness: 0.68,
+  chroma: 0.06,
+  hue_range: { start: 0, end: 360 },
+  category: {},
+  data: {
+    low: { l: 0.84, c: 0.035, h: 230 },
+    high: { l: 0.48, c: 0.1, h: 280 },
+  },
+  overrides: {},
+  highlight: {
+    hover: { lightness: 0.08, chroma: 0.02 },
+    focus: { lightness: 0.12, chroma: 0.03 },
+    selected: { lightness: -0.1, chroma: -0.01 },
+  },
+};
+
+function colorSchemeFrom(given) {
+  if (given === null) return null;
+  const base = DEFAULT_COLOR_SCHEME;
+  if (!given || typeof given !== "object") return base;
+  const overrides = {};
+  if (given.overrides && typeof given.overrides === "object") {
+    for (const [key, value] of Object.entries(given.overrides)) {
+      overrides[key] = toRgba(value);
+    }
+  }
+  const highlight = given.highlight || {};
+  const data = given.data || {};
+  return {
+    lightness: given.lightness ?? base.lightness,
+    chroma: given.chroma ?? base.chroma,
+    hue_range: { ...base.hue_range, ...(given.hue_range || {}) },
+    category: { ...base.category, ...(given.category || {}) },
+    data: {
+      ...base.data,
+      ...data,
+      low: { ...base.data.low, ...(data.low || {}) },
+      high: { ...base.data.high, ...(data.high || {}) },
+    },
+    overrides,
+    highlight: {
+      hover: { ...base.highlight.hover, ...(highlight.hover || {}) },
+      focus: { ...base.highlight.focus, ...(highlight.focus || {}) },
+      selected: { ...base.highlight.selected, ...(highlight.selected || {}) },
+    },
+  };
+}
+
 function styleFrom(el, options) {
   const given = options && options.style ? options.style : {};
   const computed = getComputedStyle(el);
@@ -93,6 +142,7 @@ function styleFrom(el, options) {
       : toRgba(given.selection_color, accent),
     hover_color: given.hover_color === null ? null : toRgba(given.hover_color, accent),
     focus_color: given.focus_color === null ? null : toRgba(given.focus_color, accent),
+    color_scheme: colorSchemeFrom(given.color_scheme),
   };
 }
 

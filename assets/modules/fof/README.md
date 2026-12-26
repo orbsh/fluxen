@@ -17,6 +17,9 @@ subset of `{ spec?, data?, row_delta?, state? }`; `row_delta` is FoF's id-keyed
 `append`/`update`/`remove` delta. Options are mount-time configuration (`{ margin?, style? }`);
 colours may be CSS colour strings or `{r,g,b,a}` objects, and unspecified tokens are read from
 the page (`--fg`, `--bg`, `--muted-fg`, `--primary`, `--error`, `--warn`, `--border-color`).
+The Addon defaults to FoF v2's OKLCH Morandi `ColorScheme`; pass `options.style.color_scheme`
+to override/tune it (`lightness`, `chroma`, `hue_range`, `overrides`, `data`, `highlight`), or
+`options.style.color_scheme: null` to fall back to the page-token `series_colors` palette.
 Interaction events (hover, leave, select, brush, legend_toggle) go up through
 `host.send(event, value)` and land in the Addon `sink` destination. The module renders two DOM
 overlays inside a `data-fof-root` wrapper: a tooltip (`[data-fof-tooltip]`) driven by hover events
