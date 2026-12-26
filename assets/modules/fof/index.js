@@ -107,7 +107,97 @@ function marginFrom(options) {
 }
 
 const mounts = new Map();
+let tableSeq = 0;
 const LEGEND_INSET = 8;
+
+function formatCell(value) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+function renderTable(state) {
+  const request = {
+    data: { rows: state.rows },
+    view: state.view,
+    selection: state.selection,
+    hover: null,
+    focus: null,
+  };
+  let model;
+  try {
+    model = wasm.table_model(request);
+  } catch (error) {
+    state.table.textContent = `table error: ${error && error.message ? error.message : error}`;
+    state.controls.textContent = "";
+    return;
+  }
+  const doc = state.wrapper.ownerDocument;
+  const table = doc.createElement("table");
+  table.setAttribute("data-fof-table", "");
+  table.style.cssText =
+    "border-collapse:collapse;width:100%;font-size:12px;color:var(--fg, #141414);";
+  const thead = doc.createElement("thead");
+  const headRow = doc.createElement("tr");
+  for (const column of model.columns) {
+    const th = doc.createElement("th");
+    th.textContent = column;
+    th.style.cssText =
+      "text-align:left;padding:2px 6px;border-bottom:1px solid var(--border-color, #d8d8d8);font-weight:600;";
+    headRow.appendChild(th);
+  }
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+  const tbody = doc.createElement("tbody");
+  for (const row of model.rows) {
+    const tr = doc.createElement("tr");
+    tr.setAttribute("data-fof-table-row", row.id);
+    if (row.selected) tr.setAttribute("data-fof-table-selected", "");
+    tr.style.cssText = row.selected ? "background:var(--primary-soft, #e8eefc);cursor:pointer;" : "cursor:pointer;";
+    tr.addEventListener("click", () => {
+      const index = state.selection.indexOf(row.id);
+      if (index >= 0) state.selection.splice(index, 1);
+      else state.selection.push(row.id);
+      if (state.host && typeof state.host.send === "function") {
+        state.host.send("table_select", { row_id: row.id, selected: index < 0 });
+      }
+      renderTable(state);
+    });
+    for (const cell of row.cells) {
+      const td = doc.createElement("td");
+      td.textContent = formatCell(cell);
+      td.style.cssText = "padding:2px 6px;border-bottom:1px solid var(--border-color, #eeeeee);";
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  state.table.replaceChildren(table);
+  const total = model.total_rows;
+  const first = total === 0 ? 0 : model.page * model.page_size + 1;
+  const last = Math.min(total, (model.page + 1) * model.page_size);
+  state.controls.replaceChildren();
+  const label = doc.createElement("span");
+  label.textContent = `${first}-${last} / ${total} (page ${model.page + 1}/${model.total_pages})`;
+  label.style.cssText = "font-size:11px;color:var(--muted-fg, #646464);";
+  const prev = doc.createElement("button");
+  prev.textContent = "Prev";
+  prev.disabled = model.page === 0;
+  prev.addEventListener("click", () => {
+    state.view.page = Math.max(0, state.view.page - 1);
+    renderTable(state);
+  });
+  const next = doc.createElement("button");
+  next.textContent = "Next";
+  next.disabled = model.page + 1 >= model.total_pages;
+  next.addEventListener("click", () => {
+    state.view.page += 1;
+    renderTable(state);
+  });
+  state.controls.appendChild(prev);
+  state.controls.appendChild(label);
+  state.controls.appendChild(next);
+}
 const LEGEND_ROW_GAP = 4;
 
 function colorCss(color) {
@@ -328,6 +418,37 @@ function handleEvent(state, event, payload) {
 
 export async function mount(el, data, host, options) {
   await ensure();
+  if (options && options.table) {
+    const wrapper = el.ownerDocument.createElement("div");
+    wrapper.setAttribute("data-fof-root", "");
+    wrapper.setAttribute("data-fof-table-root", "");
+    wrapper.style.cssText = "position:relative;width:100%;height:100%;overflow:auto;";
+    const controls = el.ownerDocument.createElement("div");
+    controls.style.cssText = "display:flex;gap:8px;align-items:center;margin-bottom:4px;";
+    const table = el.ownerDocument.createElement("div");
+    wrapper.appendChild(controls);
+    wrapper.appendChild(table);
+    el.appendChild(wrapper);
+    const id = `table-${++tableSeq}`;
+    const source = data && data.data ? data.data : data && data.spec && data.spec.data ? data.spec.data : { rows: [] };
+    const state = {
+      mode: "table",
+      id,
+      wrapper,
+      table,
+      controls,
+      host,
+      rows: Array.isArray(source.rows) ? source.rows : [],
+      selection: data && data.state && Array.isArray(data.state.selection) ? data.state.selection.slice() : [],
+      view: Object.assign(
+        { columns: [], sort: [], page: 0, page_size: 20, local_filter: null },
+        (options && options.view) || {},
+      ),
+    };
+    mounts.set(id, state);
+    renderTable(state);
+    return id;
+  }
   const style = styleFrom(el, options);
   const margin = marginFrom(options);
   const wrapper = el.ownerDocument.createElement("div");
@@ -397,6 +518,13 @@ export async function mount(el, data, host, options) {
 }
 
 export function update(id, data) {
+  const tableState = mounts.get(id);
+  if (tableState && tableState.mode === "table") {
+    const source = data && data.data ? data.data : data && data.spec && data.spec.data ? data.spec.data : { rows: [] };
+    tableState.rows = Array.isArray(source.rows) ? source.rows : [];
+    renderTable(tableState);
+    return null;
+  }
   const result = wasm.update(id, data);
   const state = mounts.get(id);
   if (state) {
@@ -407,6 +535,27 @@ export function update(id, data) {
 }
 
 export function apply(id, delta) {
+  const tableState = mounts.get(id);
+  if (tableState && tableState.mode === "table") {
+    if (delta && delta.data && Array.isArray(delta.data.rows)) {
+      tableState.rows = delta.data.rows;
+    } else if (delta && delta.row_delta) {
+      const rowDelta = delta.row_delta;
+      if (Array.isArray(rowDelta.append)) tableState.rows.push(...rowDelta.append);
+      if (Array.isArray(rowDelta.update)) {
+        for (const row of rowDelta.update) {
+          const index = tableState.rows.findIndex((existing) => existing.id === row.id);
+          if (index >= 0) tableState.rows[index] = row;
+          else tableState.rows.push(row);
+        }
+      }
+      if (Array.isArray(rowDelta.remove)) {
+        tableState.rows = tableState.rows.filter((row) => !rowDelta.remove.includes(row.id));
+      }
+    }
+    renderTable(tableState);
+    return null;
+  }
   const result = wasm.apply(id, delta);
   const state = mounts.get(id);
   if (state) {
@@ -417,6 +566,8 @@ export function apply(id, delta) {
 }
 
 export function resize(id, width, height) {
+  const tableState = mounts.get(id);
+  if (tableState && tableState.mode === "table") return null;
   const result = wasm.resize(id, width, height);
   const state = mounts.get(id);
   if (state) {
@@ -428,6 +579,11 @@ export function resize(id, width, height) {
 
 export function unmount(id) {
   const state = mounts.get(id);
+  if (state && state.mode === "table") {
+    state.wrapper.remove();
+    mounts.delete(id);
+    return null;
+  }
   if (state) {
     state.wrapper.remove();
     mounts.delete(id);

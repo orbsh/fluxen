@@ -25,7 +25,11 @@ and FoF's `tooltip` layout (only when the spec declares `interaction.tooltip`), 
 clicking a legend entry calls `legend_click_wrapped`, and a continuous colour legend
 (`[data-fof-color-legend]`) painted from `wasm.color_legend` (gradient stops plus tick labels).
 Pass `options.legend = false` to disable the series legend overlay, or
-`options.color_legend = false` to disable the continuous colour legend. The wasm events are delivered after the context borrow is released (FoF ADR 0107),
+`options.color_legend = false` to disable the continuous colour legend. Pass
+`options.table = true` to mount the same data as a DOM table instead of a canvas
+chart (the table uses FoF's `table_model` view model, supports paging and row
+selection, emits `table_select` through `host.send`, and updates from `update`/
+`apply` row deltas). The wasm events are delivered after the context borrow is released (FoF ADR 0107),
 so callbacks may query `tooltip`/`legend_layout` synchronously without deferring.
 
 The deployed copy needs `fof_wasm.js` and `fof_wasm_bg.wasm` next to `index.js`. The container
