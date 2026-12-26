@@ -155,11 +155,50 @@ function clearLegend(state) {
   state.legend.textContent = "";
 }
 
+function refreshColorLegend(state) {
+  const node = state.colorLegend;
+  node.textContent = "";
+  let info = null;
+  try {
+    info = wasm.color_legend(state.id);
+  } catch (_error) {
+    info = null;
+  }
+  if (!info || !info.stops || info.stops.length < 2 || state.colorLegendEnabled === false) {
+    node.style.display = "none";
+    return;
+  }
+  const doc = node.ownerDocument;
+  const title = doc.createElement("div");
+  title.textContent = info.field;
+  title.style.cssText =
+    "font-size:10px;opacity:0.75;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+  node.appendChild(title);
+  const bar = doc.createElement("div");
+  bar.setAttribute("data-fof-color-legend-bar", "");
+  const stops = info.stops
+    .map((stop) => `${colorCss(stop.color)} ${(stop.position * 100).toFixed(2)}%`)
+    .join(", ");
+  bar.style.cssText = `height:8px;border-radius:2px;background:linear-gradient(to right, ${stops});`;
+  node.appendChild(bar);
+  const ticks = doc.createElement("div");
+  ticks.style.cssText = "position:relative;height:12px;margin-top:1px;";
+  for (const tick of info.ticks || []) {
+    const label = doc.createElement("span");
+    label.textContent = tick.label;
+    label.style.cssText = `position:absolute;left:${(tick.position * 100).toFixed(2)}%;transform:translateX(-50%);white-space:nowrap;font-size:10px;`;
+    ticks.appendChild(label);
+  }
+  node.appendChild(ticks);
+  node.style.display = "block";
+}
+
 function refreshLegend(state) {
   const wrapper = state.wrapper;
   const width = wrapper.clientWidth;
   const height = wrapper.clientHeight;
   clearLegend(state);
+  refreshColorLegend(state);
   if (width <= 0 || height <= 0 || state.legendEnabled === false) return;
   let items = [];
   let originX = LEGEND_INSET;
@@ -287,6 +326,11 @@ export async function mount(el, data, host, options) {
     "data-fof-legend",
     "position:absolute;inset:0;z-index:2;pointer-events:none;",
   );
+  const colorLegend = makeOverlay(
+    wrapper,
+    "data-fof-color-legend",
+    "position:absolute;top:6px;right:8px;z-index:2;display:none;pointer-events:none;width:140px;box-sizing:border-box;font-size:10px;line-height:1.2;color:var(--fg, #141414);",
+  );
   tooltip.style.display = "none";
   const idRef = { value: null };
   const forwardedHost = Object.assign({}, host || {}, {
@@ -309,8 +353,10 @@ export async function mount(el, data, host, options) {
     wrapper,
     tooltip,
     legend,
+    colorLegend,
     hover: null,
     legendEnabled: !(options && options.legend === false),
+    colorLegendEnabled: !(options && options.color_legend === false),
     legendOriginX: LEGEND_INSET,
     legendOriginY: 0,
     legendMaxWidth: 1,

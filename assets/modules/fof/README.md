@@ -20,10 +20,12 @@ the page (`--fg`, `--bg`, `--muted-fg`, `--primary`, `--error`, `--warn`, `--bor
 Interaction events (hover, leave, select, brush, legend_toggle) go up through
 `host.send(event, value)` and land in the Addon `sink` destination. The module renders two DOM
 overlays inside a `data-fof-root` wrapper: a tooltip (`[data-fof-tooltip]`) driven by hover events
-and FoF's `tooltip` layout (only when the spec declares `interaction.tooltip`), and a series legend
+and FoF's `tooltip` layout (only when the spec declares `interaction.tooltip`), a series legend
 (`[data-fof-legend-item]`) laid out at the bottom of the plot through `legend_layout_wrapped`;
-clicking a legend entry calls `legend_click_wrapped`. Pass `options.legend = false` to disable the
-legend overlay. The wasm events are delivered after the context borrow is released (FoF ADR 0107),
+clicking a legend entry calls `legend_click_wrapped`, and a continuous colour legend
+(`[data-fof-color-legend]`) painted from `wasm.color_legend` (gradient stops plus tick labels).
+Pass `options.legend = false` to disable the series legend overlay, or
+`options.color_legend = false` to disable the continuous colour legend. The wasm events are delivered after the context borrow is released (FoF ADR 0107),
 so callbacks may query `tooltip`/`legend_layout` synchronously without deferring.
 
 The deployed copy needs `fof_wasm.js` and `fof_wasm_bg.wasm` next to `index.js`. The container
