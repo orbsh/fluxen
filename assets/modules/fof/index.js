@@ -209,9 +209,19 @@ function renderTable(state) {
   const headRow = doc.createElement("tr");
   for (const column of model.columns) {
     const th = doc.createElement("th");
-    th.textContent = column;
+    const active = (model.sort || []).find((key) => key.field === column);
+    th.textContent = active ? `${column} ${active.order === "asc" ? "▲" : "▼"}` : column;
     th.style.cssText =
-      "text-align:left;padding:2px 6px;border-bottom:1px solid var(--border-color, #d8d8d8);font-weight:600;";
+      "text-align:left;padding:2px 6px;border-bottom:1px solid var(--border-color, #d8d8d8);font-weight:600;cursor:pointer;user-select:none;";
+    th.addEventListener("click", () => {
+      const nextOrder = !active ? "asc" : active.order === "asc" ? "desc" : null;
+      state.view.sort = nextOrder ? [{ field: column, order: nextOrder }] : [];
+      state.view.page = 0;
+      if (state.host && typeof state.host.send === "function") {
+        state.host.send("table_sort", { field: column, order: nextOrder });
+      }
+      renderTable(state);
+    });
     headRow.appendChild(th);
   }
   thead.appendChild(headRow);
@@ -651,6 +661,9 @@ export function update(id, data) {
 export function apply(id, delta) {
   const tableState = mounts.get(id);
   if (tableState && tableState.mode === "table") {
+    if (delta && delta.view && typeof delta.view === "object") {
+      tableState.view = Object.assign({}, tableState.view, delta.view);
+    }
     if (delta && delta.data && Array.isArray(delta.data.rows)) {
       tableState.rows = delta.data.rows;
     } else if (delta && delta.row_delta) {

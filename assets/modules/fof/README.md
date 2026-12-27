@@ -34,9 +34,10 @@ clicking a legend entry calls `legend_click_wrapped`, and a continuous colour le
 Pass `options.legend = false` to disable the series legend overlay, or
 `options.color_legend = false` to disable the continuous colour legend. Pass
 `options.table = true` to mount the same data as a DOM table instead of a canvas
-chart (the table uses FoF's `table_model` view model, supports paging and row
-selection, emits `table_select` through `host.send`, and updates from `update`/
-`apply` row deltas). The wasm events are delivered after the context borrow is released (FoF ADR 0107),
+chart (the table uses FoF's `table_model` view model, supports sortable headers
+(click cycles asc/desc/off and emits `table_sort`), paging and row selection,
+emits `table_select` through `host.send`, and updates from `update`/`apply` row
+deltas or a `{ view }` delta for projection/sort/page state). The wasm events are delivered after the context borrow is released (FoF ADR 0107),
 so callbacks may query `tooltip`/`legend_layout` synchronously without deferring.
 
 The deployed copy needs `fof_wasm.js` and `fof_wasm_bg.wasm` next to `index.js`. The container
