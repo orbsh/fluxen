@@ -322,6 +322,38 @@ function renderTable(state) {
   state.controls.appendChild(prev);
   state.controls.appendChild(label);
   state.controls.appendChild(next);
+  const pageSize = doc.createElement("select");
+  pageSize.setAttribute("data-fof-table-page-size", "");
+  pageSize.style.cssText =
+    "font-size:11px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--border-color, #d8d8d8);border-radius:3px;";
+  const sizes = [
+    [10, "10 / page"],
+    [20, "20 / page"],
+    [50, "50 / page"],
+    [0, "All"],
+  ];
+  if (!sizes.some(([value]) => value === state.view.page_size)) {
+    sizes.push([state.view.page_size, `${state.view.page_size} / page`]);
+  }
+  for (const [value, text] of sizes) {
+    const option = doc.createElement("option");
+    option.value = String(value);
+    option.textContent = text;
+    if (value === state.view.page_size) option.selected = true;
+    pageSize.appendChild(option);
+  }
+  pageSize.addEventListener("change", () => {
+    state.view.page_size = Number(pageSize.value);
+    state.view.page = 0;
+    if (state.host && typeof state.host.send === "function") {
+      state.host.send("table_view", {
+        page_size: state.view.page_size,
+        page: 0,
+      });
+    }
+    renderTable(state);
+  });
+  state.controls.appendChild(pageSize);
 }
 const LEGEND_ROW_GAP = 4;
 
