@@ -42,7 +42,7 @@ embedded controls too. Pass
 chart (the table uses FoF's `table_model` view model, supports sortable headers
 (click cycles asc/desc/off and emits `table_sort`), paging and row selection,
 double-click cell editing emitting `table_edit`, a page-size selector, a cross-column local filter input and column visibility
-checkboxes, emits `table_select` through `host.send`, and updates from `update`/`apply` row deltas, `{ view }` deltas for
+checkboxes, row hover emitting `table_hover`, emits `table_select` through `host.send`, and updates from `update`/`apply` row deltas, `{ view }` deltas for
 projection/sort/page state or `{ state }` deltas for selection/shared filter). The wasm events are delivered after the context borrow is released (FoF ADR 0107),
 so callbacks may query `tooltip`/`legend_layout` synchronously without deferring.
 

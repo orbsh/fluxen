@@ -200,8 +200,8 @@ function renderTable(state) {
     shared_filter: state.shared_filter ?? null,
     view: state.view,
     selection: state.selection,
-    hover: null,
-    focus: null,
+    hover: state.hover ?? null,
+    focus: state.focus ?? null,
   };
   let model;
   try {
@@ -242,7 +242,28 @@ function renderTable(state) {
     const tr = doc.createElement("tr");
     tr.setAttribute("data-fof-table-row", row.id);
     if (row.selected) tr.setAttribute("data-fof-table-selected", "");
-    tr.style.cssText = row.selected ? "background:var(--primary-soft, #e8eefc);cursor:pointer;" : "cursor:pointer;";
+    if (row.hovered) tr.setAttribute("data-fof-table-hovered", "");
+    if (row.focused) tr.setAttribute("data-fof-table-focused", "");
+    const rowBackground = row.selected
+      ? "var(--primary-soft, #e8eefc)"
+      : row.hovered
+        ? "var(--hover-soft, rgba(74, 111, 165, 0.08))"
+        : "transparent";
+    tr.style.cssText = `background:${rowBackground};cursor:pointer;`;
+    tr.addEventListener("mouseenter", () => {
+      if (state.hover === row.id) return;
+      state.hover = row.id;
+      if (state.host && typeof state.host.send === "function") {
+        state.host.send("table_hover", { row_id: row.id });
+      }
+    });
+    tr.addEventListener("mouseleave", () => {
+      if (state.hover !== row.id) return;
+      state.hover = null;
+      if (state.host && typeof state.host.send === "function") {
+        state.host.send("table_hover", { row_id: null });
+      }
+    });
     tr.addEventListener("click", () => {
       const index = state.selection.indexOf(row.id);
       if (index >= 0) state.selection.splice(index, 1);
@@ -884,6 +905,8 @@ export async function mount(el, data, host, options) {
       rows: Array.isArray(source.rows) ? source.rows : [],
       selection: data && data.state && Array.isArray(data.state.selection) ? data.state.selection.slice() : [],
       shared_filter: data && data.state && data.state.shared_filter ? data.state.shared_filter : null,
+      hover: data && data.state && data.state.hover ? data.state.hover : null,
+      focus: data && data.state && data.state.focus ? data.state.focus : null,
       view: Object.assign(
         { columns: [], sort: [], page: 0, page_size: 20, local_filter: null },
         (options && options.view) || {},
@@ -975,6 +998,8 @@ export function update(id, data) {
     if (data && data.state) {
       if (Array.isArray(data.state.selection)) tableState.selection = data.state.selection.slice();
       if ("shared_filter" in data.state) tableState.shared_filter = data.state.shared_filter;
+      if ("hover" in data.state) tableState.hover = data.state.hover;
+      if ("focus" in data.state) tableState.focus = data.state.focus;
     }
     renderTable(tableState);
     return null;
@@ -1002,6 +1027,8 @@ export function apply(id, delta) {
       if ("shared_filter" in delta.state) {
         tableState.shared_filter = delta.state.shared_filter;
       }
+      if ("hover" in delta.state) tableState.hover = delta.state.hover;
+      if ("focus" in delta.state) tableState.focus = delta.state.focus;
     }
     if (delta && delta.data && Array.isArray(delta.data.rows)) {
       tableState.rows = delta.data.rows;
