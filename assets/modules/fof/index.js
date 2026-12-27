@@ -190,6 +190,14 @@ function tableFilterPredicate(text, columns) {
     pattern: `*${text}*`,
     ignore_case: true,
   }));
+  if (text.trim() !== "") {
+    const numeric = Number(text);
+    if (Number.isFinite(numeric)) {
+      for (const field of columns) {
+        clauses.push({ op: "compare", field, cmp: "eq", value: numeric });
+      }
+    }
+  }
   if (clauses.length === 0) return null;
   return clauses.length === 1 ? clauses[0] : { op: "or", clauses };
 }
