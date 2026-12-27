@@ -1,0 +1,38 @@
+# FoF table display mode (FoF v2 table view model over the same dataset shape as the chart addon).
+# Click a header to cycle sort asc/desc/off, use the filter box, page-size selector and column
+# checkboxes, double-click a cell to edit (emits `table_edit`), and click a row to select.
+# Usage: send examples/yaml/00.main.yaml first, then this file.
+
+- action: append
+  slot: chat
+  data:
+    type: addon
+    url: /assets/fof/index.js
+    attrs:
+      class: addon-fof
+    data: {slot: fof_table}
+    sink: {dest: fof/table}
+    options:
+      table: true
+      view:
+        page_size: 5
+        sort:
+          - {field: sales, order: desc}
+
+- action: set
+  slot: fof_table
+  data:
+    type: payload
+    value:
+      data:
+        rows:
+          - {id: r1, fields: {region: east, quarter: Q1, sales: 10}}
+          - {id: r2, fields: {region: west, quarter: Q1, sales: 14}}
+          - {id: r3, fields: {region: east, quarter: Q2, sales: 12}}
+          - {id: r4, fields: {region: west, quarter: Q2, sales: 16}}
+          - {id: r5, fields: {region: east, quarter: Q3, sales: 18}}
+          - {id: r6, fields: {region: west, quarter: Q3, sales: 22}}
+          - {id: r7, fields: {region: east, quarter: Q4, sales: 21}}
+          - {id: r8, fields: {region: west, quarter: Q4, sales: 26}}
+      state:
+        selection: [r2]
