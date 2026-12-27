@@ -516,6 +516,96 @@ function refreshLegend(state) {
   }
 }
 
+function refreshControls(state) {
+  const box = state.controls;
+  if (!box) return;
+  let model;
+  try {
+    model = wasm.context_controls(state.id);
+  } catch (_error) {
+    return;
+  }
+  if (!model) return;
+  const doc = box.ownerDocument;
+  box.replaceChildren();
+  const addSelect = (name, label, control, setter) => {
+    if (!control || !Array.isArray(control.options) || control.options.length <= 1) return;
+    const wrap = doc.createElement("label");
+    wrap.style.cssText = "display:inline-flex;align-items:center;gap:3px;";
+    const caption = doc.createElement("span");
+    caption.textContent = label;
+    const select = doc.createElement("select");
+    select.setAttribute("data-fof-control", name);
+    select.style.cssText =
+      "font-size:11px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--border-color, #d8d8d8);border-radius:3px;padding:0 2px;";
+    for (const option of control.options) {
+      const node = doc.createElement("option");
+      node.value = JSON.stringify(option.value);
+      node.textContent = option.label;
+      if (option.selected) node.selected = true;
+      select.appendChild(node);
+    }
+    select.addEventListener("change", () => {
+      try {
+        setter(JSON.parse(select.value));
+      } catch (_error) {
+        // Ignore rejected presentation switches (the state stays valid).
+      }
+      hideTooltip(state);
+      refreshLegend(state);
+      refreshControls(state);
+    });
+    wrap.appendChild(caption);
+    wrap.appendChild(select);
+    box.appendChild(wrap);
+  };
+  addSelect("coordinate", "coord", model.coordinate, (value) =>
+    wasm.set_coordinate(state.id, value),
+  );
+  addSelect("mark", "mark", model.mark, (value) => wasm.set_mark(state.id, value));
+  addSelect("stack", "stack", model.stack, (value) => wasm.set_stack(state.id, value));
+  const addSlider = (name, label, slider) => {
+    if (!slider) return;
+    const wrap = doc.createElement("label");
+    wrap.style.cssText = "display:inline-flex;align-items:center;gap:3px;";
+    const caption = doc.createElement("span");
+    caption.textContent = label;
+    const input = doc.createElement("input");
+    input.type = "range";
+    input.setAttribute("data-fof-control", name);
+    input.min = String(slider.min);
+    input.max = String(slider.max);
+    input.step = String(slider.step);
+    input.value = String(slider.value);
+    input.style.cssText = "width:58px;";
+    const readout = doc.createElement("span");
+    readout.textContent = Number(slider.value).toFixed(2);
+    readout.style.cssText = "min-width:26px;color:var(--muted-fg, #646464);";
+    input.addEventListener("input", () => {
+      const scheme = {
+        ...DEFAULT_COLOR_SCHEME,
+        ...(state.style.color_scheme || {}),
+      };
+      scheme[name] = Number(input.value);
+      state.style = { ...state.style, color_scheme: scheme };
+      readout.textContent = Number(input.value).toFixed(2);
+      try {
+        wasm.apply(state.id, { style: state.style });
+      } catch (_error) {
+        // Keep the last valid style if apply rejects the scheme.
+      }
+      hideTooltip(state);
+      refreshLegend(state);
+    });
+    wrap.appendChild(caption);
+    wrap.appendChild(input);
+    wrap.appendChild(readout);
+    box.appendChild(wrap);
+  };
+  addSlider("lightness", "L", model.lightness);
+  addSlider("chroma", "C", model.chroma);
+}
+
 function handleEvent(state, event, payload) {
   if (!state) return;
   if (event === "hover") {
@@ -600,6 +690,14 @@ export async function mount(el, data, host, options) {
     "data-fof-color-legend",
     "position:absolute;top:6px;right:8px;z-index:2;display:none;pointer-events:none;width:140px;box-sizing:border-box;font-size:10px;line-height:1.2;color:var(--fg, #141414);",
   );
+  const controlsBox =
+    options && options.controls
+      ? makeOverlay(
+          wrapper,
+          "data-fof-controls",
+          "position:absolute;top:6px;left:8px;z-index:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:3px 6px;border-radius:5px;background:var(--bg, #ffffff);border:1px solid var(--border-color, #d8d8d8);font-size:11px;line-height:1.2;color:var(--fg, #141414);pointer-events:auto;",
+        )
+      : null;
   tooltip.style.display = "none";
   const idRef = { value: null };
   const forwardedHost = Object.assign({}, host || {}, {
@@ -623,6 +721,7 @@ export async function mount(el, data, host, options) {
     tooltip,
     guides,
     style,
+    controls: controlsBox,
     legend,
     colorLegend,
     hover: null,
@@ -634,6 +733,7 @@ export async function mount(el, data, host, options) {
   };
   mounts.set(id, state);
   refreshLegend(state);
+  refreshControls(state);
   return id;
 }
 
@@ -654,6 +754,7 @@ export function update(id, data) {
   if (state) {
     hideTooltip(state);
     refreshLegend(state);
+    refreshControls(state);
   }
   return result;
 }
@@ -701,6 +802,7 @@ export function apply(id, delta) {
   if (state) {
     hideTooltip(state);
     refreshLegend(state);
+    refreshControls(state);
   }
   return result;
 }

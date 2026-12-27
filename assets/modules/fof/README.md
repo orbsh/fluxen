@@ -33,6 +33,10 @@ clicking a legend entry calls `legend_click_wrapped`, and a continuous colour le
 (`[data-fof-color-legend]`) painted from `wasm.color_legend` (gradient stops plus tick labels).
 Pass `options.legend = false` to disable the series legend overlay, or
 `options.color_legend = false` to disable the continuous colour legend. Pass
+`options.controls = true` to mount the built-in chart controls overlay (`[data-fof-controls]`):
+coordinate/mark/stack selects for the spec's offered presentation choices plus OKLCH L/C
+sliders; controls are re-read from the wasm context after every `apply`/`update`, so external
+changes update the embedded controls too. Pass
 `options.table = true` to mount the same data as a DOM table instead of a canvas
 chart (the table uses FoF's `table_model` view model, supports sortable headers
 (click cycles asc/desc/off and emits `table_sort`), paging and row selection,
