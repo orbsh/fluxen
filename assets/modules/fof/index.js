@@ -529,13 +529,14 @@ function drawGuide(state, guide) {
     });
   }
   for (const point of guide.points || []) {
+    const color = point.color ? colorCss(point.color) : "var(--fg, #141414)";
     add("circle", {
       cx: point.x,
       cy: point.y,
       r: 3.2,
       "data-fof-guide-point": point.row_id,
-      style: `stroke:var(--fg, #141414);stroke-width:1.2;fill:${
-        point.hollow ? "var(--bg, #ffffff)" : "var(--fg, #141414)"
+      style: `stroke:${color};stroke-width:1.2;fill:${
+        point.hollow ? "var(--bg, #ffffff)" : color
       };`,
     });
   }
