@@ -3,8 +3,9 @@
 # tokens to FoF style tokens. Usage: send examples/yaml/00.main.yaml first, then this file. The
 # first frame mounts the addon from the `fof_chart` data slot; the last frame appends one FoF
 # delta row to the `fof_updates` list slot (the host calls `apply`, never resending history).
-# The spec declares its interaction surface: hover readout, multi select and a range brush on the
-# linear y axis; presentation offers mark and stack switches.
+# The spec declares its interaction surface: hover readout with a tooltip (enabling the
+# cross-series guide), multi select and a range brush on the linear y axis; presentation offers
+# mark and stack switches. The addon enables its built-in chart controls overlay.
 
 - action: append
   slot: chat
@@ -16,6 +17,8 @@
     data: {slot: fof_chart}
     updates: {slot: fof_updates}
     sink: {dest: fof/select}
+    options:
+      controls: true
 
 - action: set
   slot: fof_chart
@@ -38,6 +41,9 @@
           hover: true
           select: multi
           brush: y
+          tooltip:
+            title: month
+            fields: [sales]
         mark: line
         line: {smooth: true, fill: true}
         encoding:
