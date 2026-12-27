@@ -251,6 +251,7 @@ function renderTable(state) {
         : "transparent";
     tr.style.cssText = `background:${rowBackground};cursor:pointer;`;
     tr.addEventListener("mouseenter", () => {
+      if (!row.selected) tr.style.background = "var(--hover-soft, rgba(74, 111, 165, 0.08))";
       if (state.hover === row.id) return;
       state.hover = row.id;
       if (state.host && typeof state.host.send === "function") {
@@ -258,6 +259,7 @@ function renderTable(state) {
       }
     });
     tr.addEventListener("mouseleave", () => {
+      if (!row.selected) tr.style.background = "transparent";
       if (state.hover !== row.id) return;
       state.hover = null;
       if (state.host && typeof state.host.send === "function") {
