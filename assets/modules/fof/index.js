@@ -284,6 +284,21 @@ function colorCss(color) {
   return `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha / 255})`;
 }
 
+function rgbToHex(color) {
+  const byte = (value) => Math.max(0, Math.min(255, Number(value) || 0)).toString(16).padStart(2, "0");
+  return `#${byte(color.r)}${byte(color.g)}${byte(color.b)}`;
+}
+
+function hexToRgba(hex) {
+  const text = String(hex).replace("#", "");
+  return {
+    r: Number.parseInt(text.slice(0, 2), 16) || 0,
+    g: Number.parseInt(text.slice(2, 4), 16) || 0,
+    b: Number.parseInt(text.slice(4, 6), 16) || 0,
+    a: 255,
+  };
+}
+
 function makeOverlay(wrapper, attr, css) {
   const node = wrapper.ownerDocument.createElement("div");
   node.setAttribute(attr, "");
@@ -604,6 +619,71 @@ function refreshControls(state) {
   };
   addSlider("lightness", "L", model.lightness);
   addSlider("chroma", "C", model.chroma);
+  for (const category of model.categories || []) {
+    const wrap = doc.createElement("label");
+    wrap.style.cssText = "display:inline-flex;align-items:center;gap:3px;";
+    const caption = doc.createElement("span");
+    caption.textContent = category.category;
+    const input = doc.createElement("input");
+    input.type = "color";
+    input.setAttribute("data-fof-control", `category:${category.category}`);
+    input.title = category.overridden ? "pinned colour" : "auto colour";
+    input.value = rgbToHex(category.color);
+    input.style.cssText = "width:20px;height:16px;padding:0;border:1px solid var(--border-color, #d8d8d8);border-radius:2px;background:none;";
+    input.addEventListener("change", () => {
+      try {
+        wasm.set_category_color(state.id, category.category, hexToRgba(input.value));
+      } catch (_error) {
+        // Ignore invalid colours; the scheme stays unchanged.
+      }
+      hideTooltip(state);
+      refreshLegend(state);
+      refreshControls(state);
+    });
+    wrap.appendChild(caption);
+    wrap.appendChild(input);
+    if (category.overridden) {
+      const clear = doc.createElement("button");
+      clear.textContent = "×";
+      clear.title = "clear colour override";
+      clear.style.cssText = "font-size:11px;line-height:1;padding:0 2px;border:none;background:none;color:var(--muted-fg, #646464);cursor:pointer;";
+      clear.addEventListener("click", () => {
+        try {
+          wasm.set_category_color(state.id, category.category, null);
+        } catch (_error) {
+          // Ignore clearing errors.
+        }
+        hideTooltip(state);
+        refreshLegend(state);
+        refreshControls(state);
+      });
+      wrap.appendChild(clear);
+    }
+    box.appendChild(wrap);
+  }
+  for (const entry of model.legend || []) {
+    const wrap = doc.createElement("label");
+    wrap.style.cssText = "display:inline-flex;align-items:center;gap:3px;";
+    const input = doc.createElement("input");
+    input.type = "checkbox";
+    input.checked = !entry.hidden;
+    input.setAttribute("data-fof-control", `legend:${entry.series}`);
+    input.addEventListener("change", () => {
+      try {
+        wasm.toggle_series(state.id, entry.series);
+      } catch (_error) {
+        // Ignore series toggle errors.
+      }
+      hideTooltip(state);
+      refreshLegend(state);
+      refreshControls(state);
+    });
+    const caption = doc.createElement("span");
+    caption.textContent = entry.series;
+    wrap.appendChild(input);
+    wrap.appendChild(caption);
+    box.appendChild(wrap);
+  }
 }
 
 function handleEvent(state, event, payload) {
