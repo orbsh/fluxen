@@ -696,6 +696,7 @@ function refreshLegend(state) {
         // A stale context during teardown is harmless.
       }
       refreshLegend(state);
+      refreshControls(state);
     });
     state.legend.appendChild(entry);
   }
@@ -877,6 +878,7 @@ function handleEvent(state, event, payload) {
     hideTooltip(state);
   } else if (event === "legend_toggle") {
     refreshLegend(state);
+    refreshControls(state);
   }
 }
 
