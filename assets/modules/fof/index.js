@@ -241,10 +241,57 @@ function renderTable(state) {
       }
       renderTable(state);
     });
-    for (const cell of row.cells) {
+    for (let cellIndex = 0; cellIndex < row.cells.length; cellIndex += 1) {
+      const cell = row.cells[cellIndex];
       const td = doc.createElement("td");
       td.textContent = formatCell(cell);
       td.style.cssText = "padding:2px 6px;border-bottom:1px solid var(--border-color, #eeeeee);";
+      td.title = "double-click to edit";
+      td.addEventListener("dblclick", () => {
+        const column = model.columns[cellIndex];
+        if (!column) return;
+        const input = doc.createElement("input");
+        input.value = formatCell(cell);
+        input.style.cssText =
+          "width:100%;font:inherit;font-size:11px;padding:0 2px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--primary, #4a6fa5);";
+        td.replaceChildren(input);
+        input.focus();
+        input.select();
+        let done = false;
+        const commit = (save) => {
+          if (done) return;
+          done = true;
+          if (!save) {
+            td.textContent = formatCell(cell);
+            return;
+          }
+          const text = input.value;
+          let value = text;
+          if (typeof cell === "number" && text.trim() !== "" && Number.isFinite(Number(text))) {
+            value = Number(text);
+          } else if (typeof cell === "boolean" && (text === "true" || text === "false")) {
+            value = text === "true";
+          }
+          const target = state.rows.find((entry) => entry.id === row.id);
+          if (target && target.fields && typeof target.fields === "object") {
+            target.fields[column] = value;
+          }
+          if (state.host && typeof state.host.send === "function") {
+            state.host.send("table_edit", { row_id: row.id, field: column, value });
+          }
+          renderTable(state);
+        };
+        input.addEventListener("blur", () => commit(true));
+        input.addEventListener("keydown", (event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            input.blur();
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            commit(false);
+          }
+        });
+      });
       tr.appendChild(td);
     }
     tbody.appendChild(tr);
@@ -844,6 +891,14 @@ export function apply(id, delta) {
   if (tableState && tableState.mode === "table") {
     if (delta && delta.view && typeof delta.view === "object") {
       tableState.view = Object.assign({}, tableState.view, delta.view);
+    }
+    if (delta && delta.state) {
+      if (Array.isArray(delta.state.selection)) {
+        tableState.selection = delta.state.selection.slice();
+      }
+      if ("shared_filter" in delta.state) {
+        tableState.shared_filter = delta.state.shared_filter;
+      }
     }
     if (delta && delta.data && Array.isArray(delta.data.rows)) {
       tableState.rows = delta.data.rows;
