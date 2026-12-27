@@ -183,6 +183,17 @@ function formatCell(value) {
   return String(value);
 }
 
+function tableFilterPredicate(text, columns) {
+  const clauses = columns.map((field) => ({
+    op: "like",
+    field,
+    pattern: `*${text}*`,
+    ignore_case: true,
+  }));
+  if (clauses.length === 0) return null;
+  return clauses.length === 1 ? clauses[0] : { op: "or", clauses };
+}
+
 function renderTable(state) {
   const request = {
     data: { rows: state.rows },
@@ -322,6 +333,28 @@ function renderTable(state) {
   state.controls.appendChild(prev);
   state.controls.appendChild(label);
   state.controls.appendChild(next);
+  const filter = doc.createElement("input");
+  filter.type = "search";
+  filter.setAttribute("data-fof-table-filter", "");
+  filter.placeholder = "Filter";
+  filter.value = state.filterText || "";
+  filter.style.cssText =
+    "width:110px;font-size:11px;padding:1px 4px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--border-color, #d8d8d8);border-radius:3px;";
+  filter.addEventListener("change", () => {
+    state.filterText = filter.value.trim();
+    state.view.local_filter = state.filterText
+      ? tableFilterPredicate(state.filterText, model.columns)
+      : null;
+    state.view.page = 0;
+    if (state.host && typeof state.host.send === "function") {
+      state.host.send("table_view", {
+        local_filter: state.view.local_filter,
+        page: 0,
+      });
+    }
+    renderTable(state);
+  });
+  state.controls.appendChild(filter);
   const pageSize = doc.createElement("select");
   pageSize.setAttribute("data-fof-table-page-size", "");
   pageSize.style.cssText =
@@ -818,6 +851,7 @@ export async function mount(el, data, host, options) {
         { columns: [], sort: [], page: 0, page_size: 20, local_filter: null },
         (options && options.view) || {},
       ),
+      filterText: "",
     };
     mounts.set(id, state);
     renderTable(state);
