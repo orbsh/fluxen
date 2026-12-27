@@ -355,6 +355,43 @@ function renderTable(state) {
     renderTable(state);
   });
   state.controls.appendChild(filter);
+  const fields = [];
+  for (const row of state.rows) {
+    if (row.fields && typeof row.fields === "object") {
+      for (const key of Object.keys(row.fields)) {
+        if (!fields.includes(key)) fields.push(key);
+      }
+    }
+  }
+  const visibleFields = state.view.columns.length ? state.view.columns : fields.slice();
+  for (const field of fields) {
+    const wrap = doc.createElement("label");
+    wrap.style.cssText = "display:inline-flex;align-items:center;gap:2px;font-size:11px;";
+    const input = doc.createElement("input");
+    input.type = "checkbox";
+    input.checked = visibleFields.includes(field);
+    input.setAttribute("data-fof-table-column", field);
+    input.addEventListener("change", () => {
+      const current = state.view.columns.length ? state.view.columns.slice() : fields.slice();
+      let next = input.checked
+        ? current.includes(field)
+          ? current
+          : current.concat(field)
+        : current.filter((name) => name !== field);
+      if (next.length === fields.length) next = [];
+      state.view.columns = next;
+      state.view.page = 0;
+      if (state.host && typeof state.host.send === "function") {
+        state.host.send("table_view", { columns: next, page: 0 });
+      }
+      renderTable(state);
+    });
+    const caption = doc.createElement("span");
+    caption.textContent = field;
+    wrap.appendChild(input);
+    wrap.appendChild(caption);
+    state.controls.appendChild(wrap);
+  }
   const pageSize = doc.createElement("select");
   pageSize.setAttribute("data-fof-table-page-size", "");
   pageSize.style.cssText =
