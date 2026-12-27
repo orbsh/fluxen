@@ -555,12 +555,28 @@ function showTooltip(state, layout) {
   }
   const comparison = Array.isArray(layout.comparison) ? layout.comparison : [];
   const rows = comparison.length
-    ? comparison.map((item) => ({ label: item.series ?? item.row_id, value: item.value }))
-    : (layout.entries || []).map((entry) => ({ label: entry.field, value: entry.value }));
+    ? comparison.map((item) => ({
+        label: item.series ?? item.row_id,
+        value: item.value,
+        color: item.color ?? null,
+      }))
+    : (layout.entries || []).map((entry) => ({
+        label: entry.field,
+        value: entry.value,
+        color: null,
+      }));
   for (const entry of rows) {
     const line = node.ownerDocument.createElement("div");
     line.className = "fof-tooltip-entry";
-    line.textContent = `${entry.label}: ${entry.value}`;
+    line.style.cssText = "display:flex;align-items:center;gap:4px;";
+    if (entry.color) {
+      const swatch = node.ownerDocument.createElement("span");
+      swatch.style.cssText = `display:inline-block;width:8px;height:8px;border-radius:2px;background:${colorCss(entry.color)};`;
+      line.appendChild(swatch);
+    }
+    const text = node.ownerDocument.createElement("span");
+    text.textContent = `${entry.label}: ${entry.value}`;
+    line.appendChild(text);
     node.appendChild(line);
   }
   node.style.left = `${layout.x}px`;
