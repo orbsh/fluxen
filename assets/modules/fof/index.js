@@ -1416,14 +1416,88 @@ function eventLevelFrom(options) {
   return level === undefined ? 1 : level;
 }
 
+const DEFAULT_HOVER_DEBOUNCE_MS = 100;
+
+function hoverDebounceFrom(options) {
+  const raw = options && (options.hover_debounce_ms ?? options.hoverDebounceMs);
+  if (raw === undefined || raw === null) return DEFAULT_HOVER_DEBOUNCE_MS;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? value : DEFAULT_HOVER_DEBOUNCE_MS;
+}
+
 // Wraps a host so internal tooltip/guide handling always sees every wasm event, while the
-// external host only sees events allowed by the selected publication level.
+// external host only sees events allowed by the selected publication level. Non-active hover
+// events (`hover`, `leave`, `table_hover`) settle through a trailing debounce (default 100 ms)
+// and row dedupe; click/keyboard events are never delayed. Raw `all` telemetry bypasses this.
 function makeEventPublisher(host, options) {
   const level = eventLevelFrom(options);
+  const hoverDebounceMs = hoverDebounceFrom(options);
   const rawSend = (event, payload) => {
     if (host && typeof host.send === "function") host.send(event, payload);
   };
-  let hoveredRow = null;
+  let sentHoverRow = null;
+  let targetHoverRow = null;
+  let pendingHoverPayload = null;
+  let hoverTimer = null;
+  let pendingTableHover = null;
+  let tableHoverTimer = null;
+  const clearHoverTimer = () => {
+    if (hoverTimer !== null) {
+      clearTimeout(hoverTimer);
+      hoverTimer = null;
+    }
+  };
+  const clearTableHoverTimer = () => {
+    if (tableHoverTimer !== null) {
+      clearTimeout(tableHoverTimer);
+      tableHoverTimer = null;
+    }
+  };
+  const emitLeave = (previous) => {
+    rawSend("leave", { type: "leave", row_id: previous });
+  };
+  const flushHover = () => {
+    hoverTimer = null;
+    const rowId = targetHoverRow;
+    const payload = pendingHoverPayload;
+    pendingHoverPayload = null;
+    if (rowId === sentHoverRow) return;
+    if (rowId === null) {
+      const previous = sentHoverRow;
+      sentHoverRow = null;
+      if (previous !== null) emitLeave(previous);
+      return;
+    }
+    sentHoverRow = rowId;
+    rawSend("hover", payload);
+  };
+  const scheduleHover = (rowId, payload) => {
+    if (rowId === targetHoverRow) return;
+    targetHoverRow = rowId;
+    pendingHoverPayload = payload;
+    clearHoverTimer();
+    if (hoverDebounceMs <= 0) {
+      flushHover();
+      return;
+    }
+    hoverTimer = setTimeout(flushHover, hoverDebounceMs);
+  };
+  const flushTableHover = () => {
+    tableHoverTimer = null;
+    const payload = pendingTableHover;
+    pendingTableHover = null;
+    if (payload === null) return;
+    rawSend("table_hover", payload);
+  };
+  const scheduleTableHover = (payload) => {
+    pendingTableHover = payload;
+    clearTableHoverTimer();
+    if (hoverDebounceMs <= 0) {
+      flushTableHover();
+      return;
+    }
+    tableHoverTimer = setTimeout(flushTableHover, hoverDebounceMs);
+  };
   return {
     send(event, payload) {
       if (level === 0) return;
@@ -1433,25 +1507,31 @@ function makeEventPublisher(host, options) {
       }
       if (event === "hover") {
         const rowId = payload && payload.row && payload.row.id !== undefined ? payload.row.id : null;
-        if (rowId === hoveredRow) return;
-        const previous = hoveredRow;
-        hoveredRow = rowId;
-        if (rowId === null) {
-          rawSend("leave", { type: "leave", row_id: previous });
-          return;
-        }
-        rawSend("hover", payload);
+        scheduleHover(rowId, payload);
         return;
       }
       if (event === "leave") {
-        if (hoveredRow === null) return;
-        const previous = hoveredRow;
-        hoveredRow = null;
-        rawSend("leave", { type: "leave", row_id: previous });
+        clearHoverTimer();
+        targetHoverRow = null;
+        pendingHoverPayload = null;
+        if (sentHoverRow === null) return;
+        const previous = sentHoverRow;
+        sentHoverRow = null;
+        emitLeave(previous);
+        return;
+      }
+      if (event === "table_hover") {
+        scheduleTableHover(payload);
         return;
       }
       if (event === "brush_preview") return;
       rawSend(event, payload);
+    },
+    cancel() {
+      clearHoverTimer();
+      clearTableHoverTimer();
+      pendingHoverPayload = null;
+      pendingTableHover = null;
     },
   };
 }
@@ -1750,11 +1830,13 @@ export function resize(id, width, height) {
 export function unmount(id) {
   const state = mounts.get(id);
   if (state && state.mode === "table") {
+    if (state.host && typeof state.host.cancel === "function") state.host.cancel();
     state.wrapper.remove();
     mounts.delete(id);
     return null;
   }
   if (state) {
+    if (state.host && typeof state.host.cancel === "function") state.host.cancel();
     if (state.resizeObserver) state.resizeObserver.disconnect();
     if (state.documentListeners) state.documentListeners();
     if (state.transitionOverlay) state.transitionOverlay.remove();

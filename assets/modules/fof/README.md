@@ -34,7 +34,10 @@ publication level is controlled by `options.events` (alias `options.event_level`
 and `hover` only when a point/row is entered or changes, with one `leave` carrying `row_id`
 when the point is left; per-pointer-move `hover` samples and `brush_preview` are dropped;
 `all`/`verbose`/`pointer`/`2` sends every raw wasm event including per-move hover coordinates
-and drag previews. Internal tooltip and guide handling still consumes the raw event stream at
+and drag previews (raw telemetry bypasses the hover debounce). In the default level non-active
+hover events (`hover`, `leave`, `table_hover`) go through a trailing debounce (default 100 ms,
+override with `options.hover_debounce_ms`; row dedupe still keeps one event per entered row),
+while click and keyboard events stay immediate. Internal tooltip and guide handling still consumes the raw event stream at
 every level. The module renders two DOM
 overlays inside a `data-fof-root` wrapper: a guide-layer SVG (`[data-fof-guides]`) and a tooltip
 (`[data-fof-tooltip]`) driven by hover events and FoF's `tooltip` layout (only when the spec
