@@ -3,6 +3,7 @@
 pub mod frame;
 pub use frame::frame_;
 pub mod addon;
+pub mod tiles_query;
 pub use addon::addon_;
 pub mod loom;
 pub use loom::loom_;

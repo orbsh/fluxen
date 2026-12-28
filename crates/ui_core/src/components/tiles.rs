@@ -15,6 +15,7 @@
 //! that key, never by a position recomputed from the current list.
 
 use crate::Ctx;
+use crate::components::tiles_query::query_indices;
 use crate::row_template::{RowHost, RowLayout, apply_row_template};
 use crate::ctx::render_accrete;
 use crate::class::{common_traits, component_class, external_classes};
@@ -22,7 +23,7 @@ use crate::hooks::{self, use_source_id};
 use accrete::classify::Classify;
 use accrete::{
     Accrete, AccreteOps, Align, Dir, Field, Header, HeaderSide, Indicator, Overflow, Rule, Scope,
-    Source, Step, Tiles,
+    Source, Step, TileView, Tiles,
 };
 use leptos::html::*;
 use leptos::leptos_dom::helpers::set_interval_with_handle;
@@ -32,6 +33,9 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
+
+/// One row of the query projection: its stable key and the item node.
+type TileRow = (String, Arc<Accrete>);
 
 /// The key of every item, in list order (ADR 0031 §4).
 ///
@@ -346,6 +350,18 @@ fn head_view(header: &Header, fields: &[Field], dir: Dir) -> AnyView {
     div().class("tiles-head").child(layers).into_any()
 }
 
+/// Parse a `tiles.attrs.view` value into the query state; a malformed value warns and falls back
+/// to the identity view rather than silently dropping rows (ADR 0108).
+fn parse_view(value: &Value) -> TileView {
+    match serde_json::from_value(value.clone()) {
+        Ok(view) => view,
+        Err(error) => {
+            tracing::warn!("tiles: invalid attrs.view: {error}");
+            TileView::default()
+        }
+    }
+}
+
 /// A slot's items, cut into blocks (ADR 0031 §4).
 ///
 /// No `window` lays every item out. `window: {size: 1}` gives the area to a single item, chosen by
@@ -389,6 +405,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         .and_then(|a| a.fields.clone())
         .filter(|f| !f.is_empty());
     let header = accrete.attrs.as_ref().and_then(|a| a.header.clone());
+    let view_source = accrete.attrs.as_ref().and_then(|a| a.view.clone());
     // Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `stack`. Absent defaults to
     // `grow` for both shapes.
     let min_column = accrete
@@ -555,14 +572,47 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         })
     };
 
+    // Generic view query (ADR 0108): read the view state through the ordinary Source rules, then
+    // apply filter -> stable sort -> page to the list. The raw keys are minted for every row; the
+    // shown keys/rows are the query's projection, so a filtered-out row stays in the slot and
+    // keeps its identity when it comes back.
+    let view_ctx = ctx.clone();
+    let view_state: Memo<TileView> = Memo::new(move |_| {
+        let Some(bind) = view_source.as_ref() else {
+            return TileView::default();
+        };
+        let source = bind.as_source();
+        hooks::value_of(&view_ctx, Some(&source), true)
+            .map(|value| parse_view(&value))
+            .unwrap_or_default()
+    });
     // Where the arrival positions live. A storage, not a signal: who minted which key is not
     // something anything subscribes to, and it has to outlive every render pass that reads it.
     let born = StoredValue::new(HashMap::<usize, String>::new());
-    let keys: Memo<Arc<Vec<String>>> = Memo::new(move |_| {
+    let raw_keys: Memo<Arc<Vec<String>>> = Memo::new(move |_| {
         let rows = items.get();
         let mut ks = Vec::new();
         born.update_value(|m| ks = tile_keys(&rows[..], m));
         Arc::new(ks)
+    });
+    let projected: Memo<Arc<Vec<TileRow>>> = Memo::new(move |_| {
+        let rows = items.get();
+        let raw = raw_keys.get();
+        let view = view_state.get();
+        let indices = query_indices(&rows[..], &view);
+        Arc::new(
+            indices
+                .into_iter()
+                .filter_map(|index| {
+                    let key = raw.get(index)?.clone();
+                    let row = rows.get(index)?.clone();
+                    Some((key, row))
+                })
+                .collect(),
+        )
+    });
+    let keys: Memo<Arc<Vec<String>>> = Memo::new(move |_| {
+        Arc::new(projected.get().iter().map(|(key, _)| key.clone()).collect())
     });
     let index: Memo<Arc<HashMap<String, usize>>> =
         Memo::new(move |_| Arc::new(positions(&keys.get()[..])));
@@ -712,8 +762,10 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             .unwrap_or(true);
 
     (move || -> AnyView {
-        // Subscribing to the item channel: a static table subscribes to nothing and renders once.
+        // Subscribing to the item channel and the query projection: a static table subscribes to
+        // nothing and renders once.
         let _rows = items.get();
+        let _projected = projected.get();
         let ks = keys.get();
         // Every item stays in the list; the window only decides which of them are ON it, so a
         // paged table keeps the state of the pages around it (that is why `pages` kept every row
@@ -741,7 +793,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                     // else. The lookup is a table read (key → position), not a scan.
                     let memo = Memo::new(move |_| {
                         let pos = *index.get().get(&k2)?;
-                        items.get().get(pos).cloned()
+                        projected.get().get(pos).map(|(_, row)| Arc::clone(row))
                     });
                     let rctx = lcx.clone();
                     let name = key;

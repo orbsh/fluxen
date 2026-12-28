@@ -1204,6 +1204,166 @@ pub struct TilesAttr {
     /// refused at load. It is a state display, not an input — control stays `step` / timer / slot.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub indicator: Option<Indicator>,
+    /// Generic row query state (ADR 0108): sort keys, filter predicate and paging over the
+    /// `tiles` list. The value is read through the ordinary `Source` rules, with a local default
+    /// scope because view state is page-local unless a host publishes it; `default` carries the
+    /// initial view (or the whole literal when no `slot` is named). Absent = identity view.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub view: Option<TileViewSource>,
+}
+
+/// A view-state binding for `tiles.attrs.view` (ADR 0108). Same wire shape as `Source`, except
+/// that an omitted scope means `local` (view state belongs to the page by default).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+#[derive(AccWire)]
+pub struct TileViewSource {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slot: Option<String>,
+    #[serde(default = "view_local_scope", skip_serializing_if = "scope_is_local")]
+    pub scope: Scope,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
+    pub path: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
+    pub default: Option<Value>,
+}
+
+impl Default for TileViewSource {
+    fn default() -> Self {
+        Self {
+            slot: None,
+            scope: Scope::Local,
+            path: None,
+            default: None,
+        }
+    }
+}
+
+fn view_local_scope() -> Scope {
+    Scope::Local
+}
+
+fn scope_is_local(scope: &Scope) -> bool {
+    *scope == Scope::Local
+}
+
+impl TileViewSource {
+    /// Read the binding through the same channel vocabulary as any other `Source`.
+    pub fn as_source(&self) -> Source {
+        Source {
+            slot: self.slot.clone(),
+            scope: self.scope,
+            path: self.path.clone(),
+            default: self.default.clone(),
+        }
+    }
+}
+
+/// The query state carried by `tiles.attrs.view` (ADR 0108): stable multi-key sort, one closed
+/// filter predicate, and paging applied after filter and sort. `page_size: 0` means all rows and
+/// an out-of-range page clamps to the last page. The wire vocabulary matches FoF's table view.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+#[derive(AccWire)]
+pub struct TileView {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sort: Vec<TileSortKey>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter: Option<TilePredicate>,
+    #[serde(default, skip_serializing_if = "is_zero_usize")]
+    pub page: usize,
+    #[serde(default, skip_serializing_if = "is_zero_usize")]
+    pub page_size: usize,
+}
+
+fn is_zero_usize(value: &usize) -> bool {
+    *value == 0
+}
+
+/// One sort key for a `tiles` query; `field` names a `fields[].key` in 2D mode or a selector /
+/// data-path expression in either mode (ADR 0108).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+#[derive(AccWire)]
+pub struct TileSortKey {
+    pub field: String,
+    #[serde(default)]
+    pub order: TileOrder,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+#[derive(AccWire)]
+pub enum TileOrder {
+    #[default]
+    Asc,
+    Desc,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+#[derive(AccWire)]
+pub enum TileCompare {
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+/// One row predicate for a `tiles` query. This is the same closed vocabulary as FoF's table
+/// predicate (ADR 0108): compare, boolean composition, null tests, `in`, anchored wildcard
+/// `like` and inclusive numeric `between`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(tag = "op", rename_all = "snake_case")]
+#[derive(AccWire)]
+pub enum TilePredicate {
+    Compare {
+        field: String,
+        cmp: TileCompare,
+        #[cfg_attr(feature = "schema", schemars(with = "serde_json::Value"))]
+        value: Value,
+    },
+    And {
+        clauses: Vec<TilePredicate>,
+    },
+    Or {
+        clauses: Vec<TilePredicate>,
+    },
+    Not {
+        clause: Box<TilePredicate>,
+    },
+    IsNull {
+        field: String,
+    },
+    NotNull {
+        field: String,
+    },
+    In {
+        field: String,
+        #[cfg_attr(feature = "schema", schemars(with = "Vec<serde_json::Value>"))]
+        values: Vec<Value>,
+    },
+    Like {
+        field: String,
+        pattern: String,
+        #[serde(default, skip_serializing_if = "is_false")]
+        ignore_case: bool,
+    },
+    Between {
+        field: String,
+        low: f64,
+        high: f64,
+    },
 }
 
 /// Where a windowed `tiles` paints its built-in pager bars (ADR 0100). Only meaningful when

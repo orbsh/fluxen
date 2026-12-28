@@ -12,7 +12,9 @@
     clippy::panic_in_result_fn
 )]
 
-use accrete::{Accrete, AccreteOps, HeaderSide, Indicator, Overflow, Step, Window};
+use accrete::{
+    Accrete, AccreteOps, HeaderSide, Indicator, Overflow, Scope, Step, TileOrder, TileView, Window,
+};
 
 fn tiles(src: &str) -> accrete::Tiles {
     let node: Accrete = serde_json::from_str(src).expect("decode");
@@ -392,6 +394,57 @@ fn the_four_rule_words_combine_freely() {
         )
         .is_err(),
         "an undefined rule word must not decode"
+    );
+}
+
+/// ADR 0108: the view binding reuses the Source shape with a local default scope, and the view
+/// value is the FoF-compatible sort/filter/page vocabulary.
+#[test]
+fn tiles_view_defaults_to_local_and_round_trips_query_state() {
+    let t = tiles(
+        r#"{
+            "type": "tiles",
+            "attrs": {
+                "fields": [{"key": "name"}, {"key": "qty"}],
+                "view": {
+                    "slot": "table-view",
+                    "default": {
+                        "sort": [{"field": "qty", "order": "desc"}],
+                        "filter": {"op": "and", "clauses": [
+                            {"op": "compare", "field": "qty", "cmp": "ge", "value": 10},
+                            {"op": "like", "field": "name", "pattern": "a*", "ignore_case": true}
+                        ]},
+                        "page": 1,
+                        "page_size": 20
+                    }
+                }
+            },
+            "source": {"slot": "rows"}
+        }"#,
+    );
+    let view = t.attrs.expect("attrs").view.expect("view binding");
+    assert_eq!(view.slot.as_deref(), Some("table-view"));
+    assert_eq!(view.scope, Scope::Local, "absent scope means page-local view state");
+    let source = view.as_source();
+    assert_eq!(source.scope, Scope::Local);
+    assert!(source.path.is_none());
+
+    let value = serde_json::to_value(view.default.as_ref().expect("default")).expect("encode");
+    let parsed: TileView = serde_json::from_value(value).expect("view");
+    assert_eq!(parsed.page, 1);
+    assert_eq!(parsed.page_size, 20);
+    assert_eq!(parsed.sort.len(), 1);
+    assert_eq!(parsed.sort[0].field, "qty");
+    assert_eq!(parsed.sort[0].order, TileOrder::Desc);
+    assert!(parsed.filter.is_some());
+
+    let bare: Accrete =
+        serde_json::from_str(r#"{"type":"tiles","source":{"slot":"rows"}}"#).expect("decode");
+    assert!(
+        !serde_json::to_string(&bare)
+            .expect("encode")
+            .contains("view"),
+        "absent view stays off the wire"
     );
 }
 
