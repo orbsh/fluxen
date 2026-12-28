@@ -219,6 +219,8 @@ function renderTable(state) {
     state.controls.textContent = "";
     return;
   }
+  state.view.page = model.page;
+  state.view.page_size = model.page_size;
   const doc = state.wrapper.ownerDocument;
   const table = doc.createElement("table");
   table.setAttribute("data-fof-table", "");
