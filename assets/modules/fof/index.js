@@ -777,6 +777,17 @@ function refreshLegend(state) {
   }
 }
 
+function updateSchemeOverride(state, category, rgba) {
+  const current =
+    state.style.color_scheme && typeof state.style.color_scheme === "object"
+      ? state.style.color_scheme
+      : { ...DEFAULT_COLOR_SCHEME };
+  const overrides = { ...(current.overrides || {}) };
+  if (rgba) overrides[category] = rgba;
+  else delete overrides[category];
+  state.style = { ...state.style, color_scheme: { ...current, overrides } };
+}
+
 function refreshControls(state) {
   const box = state.controls;
   if (!box) return;
@@ -878,8 +889,10 @@ function refreshControls(state) {
     input.value = rgbToHex(category.color);
     input.style.cssText = "width:20px;height:16px;padding:0;border:1px solid var(--border-color, #d8d8d8);border-radius:2px;background:none;";
     input.addEventListener("change", () => {
+      const rgba = hexToRgba(input.value);
       try {
-        wasm.set_category_color(state.id, category.category, hexToRgba(input.value));
+        wasm.set_category_color(state.id, category.category, rgba);
+        updateSchemeOverride(state, category.category, rgba);
       } catch (_error) {
         // Ignore invalid colours; the scheme stays unchanged.
       }
@@ -897,6 +910,7 @@ function refreshControls(state) {
       clear.addEventListener("click", () => {
         try {
           wasm.set_category_color(state.id, category.category, null);
+          updateSchemeOverride(state, category.category, null);
         } catch (_error) {
           // Ignore clearing errors.
         }
