@@ -68,5 +68,6 @@ Examples: `examples/yaml/34.fof.addon.yaml` (mount from a data slot, append a ro
 the `updates` list slot, and route interaction events to `sink: {dest: fof/select}`),
 `examples/yaml/37.fof.table.yaml` (table display mode with initial sort and pagination),
 `examples/walkthrough.py` (the full fluxen walkthrough: FoF line chart grown by row deltas plus
-three polar radar charts), and the focused `examples/walkthrough_fof.py` (line, `top_n` bar and
-aggregated polar weighted donut), all through the Addon boundary.
+three polar radar charts), and the focused `examples/walkthrough_fof.py` (line, `top_n` bar,
+aggregated polar weighted donut and a table view, with built-in controls), all through the Addon
+boundary.

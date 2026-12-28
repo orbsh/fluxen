@@ -19,10 +19,17 @@ Steps (each waits for one Enter; --auto [SECONDS] runs unattended):
                              two best products per category
   7  mount the polar donut  `aggregate` + `percent` transforms plus weighted
                              polar categories, drawn as a donut (`donut_hole` option)
-  8  type the summary
+  8  mount the table view   the same trend rows through `options.table`: sortable
+                             headers, filter, pagination, column visibility and
+                             double-click cell editing over FoF's `table_model`
+  9  type the summary
 
-Interaction: hover a mark for the FoF tooltip, click the legend to toggle a
-series, click a mark to select, drag on the y axis to brush; every FoF event
+The charts also enable FoF v2's built-in controls overlay (`options.controls`):
+coordinate/mark/stack switches, OKLCH lightness/chroma sliders, category colours
+and legend toggles. Interaction: hover a mark for the FoF tooltip and guide
+(vertical guide with cross-series comparison on the line chart, bar-top guide on
+the bar chart, radial/ring guide on the polar chart), click the legend to toggle
+a series, click a mark to select, drag on the y axis to brush; every FoF event
 goes up through the Addon sink `fof/select` and appears in the stage console
 (`<- fof/select`).
 
@@ -57,21 +64,25 @@ FOF_SINK = "fof/select"
 TREND_SLOT = "trend"
 TOP_SLOT = "top"
 DONUT_SLOT = "donut"
+TABLE_SLOT = "table"
 INTRO = "fof_intro"
 TOP_TEXT = "fof_top_text"
 DONUT_TEXT = "fof_donut_text"
+TABLE_TEXT = "fof_table_text"
 SUMMARY = "fof_summary"
 
 DEPTS = ("R&D", "Marketing", "Operations")
 TAIL_DAYS = range(6, 16)  # days 6..15 arrive one frame at a time
 
-INTRO_TEXT = """**Three small figures, one grammar.** Every chart in this box is a FoF Addon module: the spec is plain JSON, the data table is rows with ids, and the engine derives scales, axes, geometry and hit testing. The handle that produced this row only had to send payloads and row deltas — no chart options, no library-specific dataset shape."""
+INTRO_TEXT = """**Four small figures, one grammar.** Every chart in this box is a FoF Addon module: the spec is plain JSON, the data table is rows with ids, and the engine derives scales, axes, geometry and hit testing. The handle that produced this row only had to send payloads and row deltas — no chart options, no library-specific dataset shape. The built-in controls overlay shows FoF v2's readable/writable surface: coordinate, mark and stack choices, OKLCH lightness/chroma, category colours and legend visibility."""
 
 TOP_TEXT = """The second chart is a bar chart whose spec declares `series` and a `top_n` transform (`count: 2`). FoF evaluates transforms on the rows before drawing: each category keeps only its two best products, and the result is still an ordinary bar chart with band x, linear y, and a colour band for the category."""
 
 DONUT_TEXT = """The third chart changes the coordinate, not the mark: `coordinate: polar` with weighted category bands (`axis_layout.category_weights`) and `unit_extent` turns the same bar mark into a pie ring. Two transforms prepare the rows — `aggregate` sums each department and `percent` turns that total into a share — and the `donut_hole` style option opens the ring."""
 
-SUMMARY_TEXT = """**Summary:** the line grew from five to fifteen days through `row_delta.append` updates without resending history; the top-N bar kept two products per category by declaration; the polar weighted bar turned aggregated shares into a ring. Hover, click and y-brush marks: each event lands in the Addon sink `fof/select` (watch the `<-` lines in the stage console)."""
+TABLE_TEXT = """The fourth is not a new data shape but another display mode: `options.table` hands the same id-keyed rows to FoF's table view model. Click a header to cycle sort, type in the filter box (string columns match substring, numeric columns match parsed value), page through rows, toggle column visibility, and double-click a cell to edit it (commits emit `table_edit`)."""
+
+SUMMARY_TEXT = """**Summary:** the line grew from five to fifteen days through `row_delta.append` updates without resending history; the top-N bar kept two products per category by declaration; the polar weighted bar turned aggregated shares into a ring; and the table view exposed the same rows with sorting, filtering, paging and editing. Hover, click, y-brush and table events land in the Addon sink `fof/select` (watch the `<-` lines in the stage console)."""
 
 
 def fof_node(slot, options=None):
@@ -121,6 +132,7 @@ def trend_spec(initial_rows):
                 "tooltip": {"title": "day", "fields": ["dept", "avg"]},
             },
             "mark": "line",
+            "line": {"smooth": True, "fill": True},
             "encoding": {
                 "x": {"field": "day", "scale": "time"},
                 "y": {"field": "avg", "scale": "linear"},
@@ -203,8 +215,12 @@ def donut_spec():
     }
 
 
+def table_payload(rows):
+    return {"data": {"rows": rows}, "state": {"selection": [rows[0]["id"]]}}
+
+
 def frame_message():
-    """One message row: paragraphs and three FoF addon hosts, all slot-bound."""
+    """One message row: paragraphs and FoF addon hosts (three charts + table), all slot-bound."""
     return {
         "action": "append",
         "slot": "chat",
@@ -212,11 +228,16 @@ def frame_message():
             "type": "frame",
             "children": [
                 text_node(INTRO, "block"),
-                fof_node(TREND_SLOT),
+                fof_node(TREND_SLOT, {"controls": True}),
                 text_node(TOP_TEXT, "gear"),
-                fof_node(TOP_SLOT),
+                fof_node(TOP_SLOT, {"controls": True}),
                 text_node(DONUT_TEXT, "ring"),
-                fof_node(DONUT_SLOT, {"style": {"donut_hole": 0.35}}),
+                fof_node(DONUT_SLOT, {"controls": True, "style": {"donut_hole": 0.35}}),
+                text_node(TABLE_TEXT, "block"),
+                fof_node(
+                    TABLE_SLOT,
+                    {"table": True, "view": {"page_size": 5, "sort": [{"field": "avg", "order": "desc"}]}},
+                ),
                 text_node(SUMMARY, "block"),
             ],
         },
@@ -260,7 +281,7 @@ def main():
 
     step.wait("the message row arrives (three FoF chart hosts, all slot-bound; charts open when payloads land)")
     print(f"    append row → {send_json(mirror, frame_message())}")
-    for slot in (INTRO, TOP_TEXT, DONUT_TEXT, SUMMARY):
+    for slot in (INTRO, TOP_TEXT, DONUT_TEXT, TABLE_TEXT, SUMMARY):
         print(f"    seed slot  → {send_json(mirror, frame_seed_text(slot))}")
 
     step.wait("typewriter: the intro")
@@ -289,6 +310,13 @@ def main():
     step.wait("mount the polar donut (aggregate + percent + weighted categories, donut_hole 0.35)")
     print(f"    donut payload → {send_json(mirror, set_addon_payload(DONUT_SLOT, donut_spec()))}")
 
+    step.wait("typewriter: the table view explanation")
+    type_out(mirror, TABLE_TEXT, TABLE_TEXT, delay, "table text")
+
+    step.wait("mount the table view (same trend rows, sort/filter/paging/edit via table_model)")
+    table_rows = [row for day in range(1, 16) for row in trend_day_rows(day)]
+    print(f"    table payload → {send_json(mirror, set_addon_payload(TABLE_SLOT, table_payload(table_rows)))}")
+
     step.wait("typewriter: the summary")
     type_out(mirror, SUMMARY, SUMMARY_TEXT, delay, "summary")
 
@@ -296,7 +324,8 @@ def main():
 
     print(
         "\nDone. In the box: a 15-day line grown by row deltas, a top-2 product bar,"
-        " and an aggregated polar donut — all FoF specs, all via the Addon boundary."
+        " an aggregated polar donut, and a table view of the trend rows — all FoF v2,"
+        " all via the Addon boundary."
     )
 
 
