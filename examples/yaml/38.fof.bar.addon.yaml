@@ -1,0 +1,47 @@
+# FoF bar chart Addon example: bar-top horizontal guide guide shape, OKLCH hover highlight and
+# built-in chart controls. Hover near a bar's top edge (the horizontal extension) to inspect the
+# guide and tooltip comparison across regions. Usage: send examples/yaml/00.main.yaml first, then
+# this file.
+
+- action: append
+  slot: chat
+  data:
+    type: addon
+    url: /assets/fof/index.js
+    attrs:
+      class: addon-fof
+    data: {slot: fof_bar}
+    sink: {dest: fof/bar}
+    options:
+      controls: true
+
+- action: set
+  slot: fof_bar
+  data:
+    type: payload
+    value:
+      spec:
+        coordinate: cartesian
+        data:
+          rows:
+          - {id: r1, fields: {quarter: Q1, sales: 12, region: east}}
+          - {id: r2, fields: {quarter: Q1, sales: 16, region: west}}
+          - {id: r3, fields: {quarter: Q2, sales: 18, region: east}}
+          - {id: r4, fields: {quarter: Q2, sales: 22, region: west}}
+          - {id: r5, fields: {quarter: Q3, sales: 21, region: east}}
+          - {id: r6, fields: {quarter: Q3, sales: 26, region: west}}
+        series: {field: region}
+        presentation:
+          marks: [bar, line, point]
+          stack: [off, y]
+        interaction:
+          hover: true
+          select: multi
+          tooltip:
+            title: quarter
+            fields: [sales]
+        mark: bar
+        encoding:
+          x: {field: quarter, scale: band}
+          y: {field: sales, scale: linear}
+          color: {field: region, scale: band}
