@@ -2,6 +2,18 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.9.0 — 2026-12-28
+
+English:
+- Data paths are expressions (ADR 0106). `Source.path` becomes a JSON value: a select path (`$.a.b`, `.'quoted key'`, a numeric segment is an array index; `$` is the slot value, `$name` variables, `$$` escapes) or a JSON literal template (`{a: "$.b"}`) evaluated on the slot value. `Accrete::get_at` / `get_at_value` use the new grammar, `hooks::extract` / `value_of` and `loom.source` honour the expression (before tag distribution). Structural paths keep `/` (RFC 6901 for `patch`, tree row paths `a/b`).
+- `Sink.path` is removed; `Sink.merge: bool` replaces it: on the local half, `merge: true` merges the payload object's members into the root of `vals[dest]` (siblings kept, a `null` member removes that key); without `merge` a local write still stores the `Outflow` wrapper. A remote-only sink with `merge` is refused at load. `write_local_at` / `write_into` and the local pointer machinery are gone.
+- `PROTOCOL_VERSION` 18 → 19; the DevTools decoder wasm is rebuilt. Examples (`00.main.yaml`, `14.local_routing.yaml`, `15.tabs.yaml`, `17.controls.yaml`), README/llms, `docs/loom`, `docs/external-integration`, `docs/why-not-json-render` and ADR 0008/0031/0038/0039/0063 updated; design note in `docs/data-path.md` (+ `.zh-CN.md`).
+
+中文：
+- 数据路径改为表达式（ADR 0106）。`Source.path` 变成 JSON 值：选择路径（`$.a.b`、`.'带引号的键'`、数字段是数组下标；`$` 是槽值，`$name` 变量，`$$` 转义）或 JSON 字面量模板（`{a: "$.b"}`），在槽值上求值。`Accrete::get_at` / `get_at_value` 用新语法，`hooks::extract` / `value_of` 与 `loom.source` 认这个表达式（在按 tag 分发之前）。结构路径保留 `/`（`patch` 仍 RFC 6901，tree 行路径仍是 `a/b`）。
+- 删除 `Sink.path`，改为 `Sink.merge: bool`：本地半边 `merge: true` 把载荷对象的成员合并进 `vals[dest]` 的根（同级保留，`null` 成员删掉该键）；不带 `merge` 时本地写仍存 `Outflow` 包装。只有远端 scope 的 sink 写 `merge` 在加载时拒绝。`write_local_at` / `write_into` 与本地指针机件删除。
+- `PROTOCOL_VERSION` 18 → 19；重建 DevTools 解码 wasm。示例（`00.main.yaml`、`14.local_routing.yaml`、`15.tabs.yaml`、`17.controls.yaml`）、README/llms、`docs/loom`、`docs/external-integration`、`docs/why-not-json-render` 与 ADR 0008/0031/0038/0039/0063 同步；设计笔记在 `docs/data-path.md`（+ `.zh-CN.md`）。
+
 ## v0.8.20 — 2026-12-25
 
 English:
