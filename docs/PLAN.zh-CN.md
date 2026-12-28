@@ -387,8 +387,7 @@
 
 ## 数据路径表达式与模板构造 — 2026-12-28
 
-设计已在对话中定下；未实现，还没有 ADR——词汇定下来之前本条目就是决策文本。
+设计已在对话中定下；未实现，还没有 ADR。读侧（`Source.path`）的方案写在 `docs/data-path.md`（+ `.zh-CN.md`）；写侧（`Sink`）另行分析后补到那份文档。字段名保留 `path`——它本身就是路径表达式，不改 `expr`。
 
-- [ ] 按领域切分路径：结构路径保留 `/`（patch 仍是 JSON Pointer `/a/b`；tree 行路径仍是 `a/b`）；数据路径改为表达式——变量根（`$` = 当前/上下文值，`$name` = 变量，与 stamp 的整值 `"$name"` 同一词表，`$$` 是字面量转义）后面跟点分链：`.ident`、`.'带引号的键'`，数字段是数组下标（不要 `[0]` 形态）。
-- [ ] 替换全部数据路径：`Source.path` 与 `Sink.path`（改名为 `expr`）、`Accrete::get_at` / `ui_core::hooks::extract`、`Ctx::write_local_at` / `write_into`、示例（`path: /` → `expr: $`、`/sketch` → `$.sketch`、`/data/chan` → `$.data.chan`、`/data/page` → `$.data.page`）、reflux `sdk` schema 描述、下游（reSKILL settings 的 `path="/"` → `"$"`）。patch 的 `replace_at` / `append_at` / `with_pointer` 保持 RFC 6901 不动。
-- [ ] `expr` 同时取代 `path` 和单独的载荷字段：`$` 绑定该通道的输入——读侧 `Source` 是槽里的值（`$.a.b` 选字段，`{a: "$.x"}` 构造）；写侧 `Sink` 是发射者的载荷（loom 打包 `{tag: value}`、frame 拖放 `{id?, tag?}`、tree 操作、addon 值）。本地 sink 写入沿用 `write_into` 语义：对象结果按成员在根处合并（嵌套对象/数组按路径落位，其余成员保留），标量则整体替换；本地 sink 不带 `expr` 仍写 `Outflow {dest, id?, data}` 事件包装。于是旧 `path: /` 就是 `expr: $`，旧 `path: /a/b` 就是 `{a: {b: "$"}}`，`{q: "$.pick"}` 把 loom 载荷 `{pick: "…"}` 变成 `{q: "…"}`（picker 采用 → vals → 输入框所在 loom 的 `source` 分发到字段 q）。待定：引号转义与未命中处理。
+- [ ] 读侧（`Source.path`）按 `docs/data-path.md`：表达式语法（`$` 上下文值、`$name` 与 stamp 同词表的变量、`$$` 转义、`.ident` / `.'带引号的键'` / 数字下标，不要 `[0]`）与构造模板（`{a: {b: "$.x"}}`）；结构路径保留 `/`（patch 仍 RFC 6901，tree 行路径）。落点：`Accrete::get_at`、`hooks::extract`、`value_of`、示例（`/sketch` → `$.sketch`、`/data/chan` → `$.data.chan`、`/data/page` → `$.data.page`）、reflux sdk 描述、文档/测试。
+- [ ] 写侧（`Sink.path`）：待分析——自 ADR 0039 起是共享类型字段，只在 ADR 0038 的 `write_local_at` 里生效，ADR 0039 §5 记它在远端 sink 上被忽略；载荷的层次本来就由 loom 自己的 tag/嵌套生成。分析完先把决定补进 `docs/data-path.md` 再实现。
