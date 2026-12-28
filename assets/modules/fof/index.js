@@ -722,6 +722,7 @@ function refreshLegend(state) {
       } catch (_error) {
         // A stale context during teardown is harmless.
       }
+      hideTooltip(state);
       refreshLegend(state);
       refreshControls(state);
     });
@@ -904,6 +905,7 @@ function handleEvent(state, event, payload) {
     state.hover = null;
     hideTooltip(state);
   } else if (event === "legend_toggle") {
+    hideTooltip(state);
     refreshLegend(state);
     refreshControls(state);
   }
