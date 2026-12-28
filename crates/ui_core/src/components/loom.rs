@@ -245,17 +245,20 @@ fn distribute(state: &Arc<LoomState>, value: &Value) {
     refresh(state);
 }
 
-/// The nearest loom above this one that declared a `source`: a nested loom reads the same address
-/// its enclosing loom reads, cut by tags on the way down (ADR 0064).
-fn inherited_source(state: &Arc<LoomState>) -> Option<crate::ctx::ValueSlot> {
+/// The nearest loom above this one that declared a `source`: the nested loom reads the same address
+/// its enclosing loom reads, cut by tags on the way down (ADR 0064). Its path expression
+/// (ADR 0106) travels with the slot.
+fn inherited_source(
+    state: &Arc<LoomState>,
+) -> (Option<crate::ctx::ValueSlot>, Option<accrete::Value>) {
     let mut cur = state.parent.clone();
     while let Some(s) = cur {
         if let Some(slot) = s.source {
-            return Some(slot);
+            return (Some(slot), s.source_path.clone());
         }
         cur = s.parent.clone();
     }
-    None
+    (None, None)
 }
 
 /// A loom packs a group of fields into one object and sends it (ADR 0032).
@@ -321,12 +324,14 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
 
     let sends = attrs.sends;
     // ADR 0064: the object slot this loom declared (values, not structure, value plane only —
-    // ADR 0066: a server's record arrives as a node, not here).
+    // ADR 0066: a server's record arrives as a node, not here). Its data path expression (ADR
+    // 0106) is applied to the slot value before tag distribution.
     let declared = accrete
         .source
         .as_ref()
         .and_then(|b| b.slot.as_ref())
         .map(|name| ctx.slot_for_value(name));
+    let declared_path = accrete.source.as_ref().and_then(|b| b.path.clone());
     let state = Arc::new(LoomState {
         fields,
         modes: attrs.submit.clone(),
@@ -342,6 +347,7 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
         mirror,
         key: if pulled { None } else { loom_key(&accrete.tag) },
         source: declared,
+        source_path: declared_path,
         flatten,
         pulled,
         busy: RwSignal::new(0),
@@ -376,10 +382,13 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
     // ADR 0064: fill from the object slot, at mount and whenever it is written. No source anywhere
     // above = no effect and no subscription — the fields keep their defaults, nothing is paid for.
     // A pulled loom without its own source is already filled by the flattening parent's object.
-    let source = if pulled {
-        state.source
+    let (source, source_path) = if pulled {
+        (state.source, state.source_path.clone())
     } else {
-        state.source.or_else(|| inherited_source(&state))
+        match state.source {
+            Some(slot) => (Some(slot), state.source_path.clone()),
+            None => inherited_source(&state),
+        }
     };
     if let Some(slot) = source {
         let filled = Arc::clone(&state);
@@ -387,6 +396,20 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
             Effect::new(move |_| {
                 let Some(value) = slot.get() else {
                     return;
+                };
+                // ADR 0106: the slot's data path expression adapts the value before tags cut it.
+                let value = match &source_path {
+                    Some(p) => {
+                        let spec = accrete::json::to_value(p);
+                        match accrete::path::eval(&value, &spec) {
+                            Ok(v) => v,
+                            Err(e) => {
+                                tracing::warn!("loom source path {spec}: {e}");
+                                return;
+                            }
+                        }
+                    }
+                    None => value,
                 };
                 let Some(mine) = share(&filled, &value) else {
                     return;
@@ -536,6 +559,7 @@ mod tests {
             mirror: None,
             key: key.map(str::to_string),
             source: None,
+            source_path: None,
             flatten: false,
             pulled: false,
             busy: RwSignal::new(0),

@@ -77,3 +77,7 @@ is a schema that keeps teaching the wrong thing about two directions that were d
 `path` on a **remote** sink is still ignored: `emit` writes the member locally but sends the whole payload up. It
 is legal because a `both` sink uses the local half of it; it is unused because nothing has asked for the remote
 half yet. When that changes the decision belongs to the send side, not to this type.
+
+## Amendment 2026-12-28 (ADR 0106)
+
+§5's wart is resolved by removing `Sink.path` altogether: the local member merge it gated is `Sink.merge: true` (local half only; refused on a remote-only sink). `Source.path` became a data path expression (`$.a.b` or a template).

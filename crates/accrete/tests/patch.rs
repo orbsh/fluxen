@@ -92,7 +92,7 @@ fn append_array_value() {
     }));
     b.append_at("/options/default", json!("b"))
         .expect("append into array");
-    assert_eq!(b.get_at("/options/default").unwrap(), json!(["a", "b"]));
+    assert_eq!(b.get_at("$.options.default").unwrap(), json!(["a", "b"]));
 }
 
 #[test]

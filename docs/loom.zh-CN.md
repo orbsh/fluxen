@@ -20,7 +20,7 @@ Loom 是一组字段的行为单元。它收集自己认领的字段，按 `tag`
   children: [...]
 ```
 
-- `sink` 是打包对象要去的地方。`sink.dest` 指定远端上行；`scope: local` 写入页面的 `vals` 表（可带 `path`）。没有 `sink` 的 loom 只是一个分组，从不发送。
+- `sink` 是打包对象要去的地方。`sink.dest` 指定远端上行；`scope: local` 写入页面的 `vals` 表（`merge: true` 时把打包对象的成员合并进槽根，ADR 0106）。没有 `sink` 的 loom 只是一个分组，从不发送。
 - `attrs.submit` 是触发集合：`enter`、`button`、`change`。缺席即 `[enter]`；只有一种模式时可以写裸字符串；多种模式可以并用。
 - `attrs.reset` 是一次发送之后字段变成什么：`keep`（缺席）、`clear`、`default`。
 - `attrs.sends` 是次数，不是速率限制：缺席或 `-1` 不限，`0` 一开始就锁死；每次真正发出的提交扣掉一次。

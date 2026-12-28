@@ -1,6 +1,7 @@
 //! ADR 0031 wire shape of one value, split by direction (ADR 0039): a read is a `Source`
-//! (`slot`, `scope`, `path`, `default`), a write is a `Sink` (`dest`, `scope`, `path`). The retired `kind`
-//! vocabulary must not decode, and neither direction may spell the other's address.
+//! (`slot`, `scope`, `path`, `default`), a write is a `Sink` (`dest`, `scope`, `merge`; ADR 0106).
+//! The retired `kind` vocabulary must not decode, and neither direction may spell the other's
+//! address.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -27,9 +28,18 @@ fn a_slot_carries_its_scope_and_optional_path() {
     assert_eq!(b.scope, Scope::Local);
     assert_eq!(b.path, None);
 
-    let b = source(json!({"slot": "chan", "scope": "local", "path": "/id"}));
+    let b = source(json!({"slot": "chan", "scope": "local", "path": "$.id"}));
     assert_eq!(b.slot.as_deref(), Some("chan"));
-    assert_eq!(b.path.as_deref(), Some("/id"));
+    assert_eq!(
+        b.path.as_ref().map(accrete::json::to_value),
+        Some(json!("$.id"))
+    );
+    // A template is a JSON literal, not a string (ADR 0106).
+    let b = source(json!({"slot": "chan", "path": {"a": "$.b"}}));
+    assert_eq!(
+        b.path.as_ref().map(accrete::json::to_value),
+        Some(json!({"a": "$.b"}))
+    );
 }
 
 #[test]
@@ -127,13 +137,20 @@ fn get_at_walks_wire_shape() {
     }))
     .unwrap();
     assert_eq!(
-        a.get_at("/children/0/source/default").unwrap(),
+        a.get_at("$.children.0.source.default").unwrap(),
         json!("hello")
     );
     // miss on a key skipped by skip_serializing_if is an error, not a panic
-    assert!(a.get_at("/id").is_err());
-    assert!(a.get_at("/children/9/source").is_err());
+    assert!(a.get_at("$.id").is_err());
+    assert!(a.get_at("$.children.9.source").is_err());
+    assert!(a.get_at("$.children.03.source").is_err());
     assert!(a.get_at("nope").is_err());
+    // A template adapts the wire shape into a new object.
+    let spec = accrete::json::from_value(&json!({"text": "$.children.0.source.default"}));
+    assert_eq!(
+        a.get_at_value(&spec).unwrap(),
+        json!({"text": "hello"})
+    );
 }
 
 #[test]

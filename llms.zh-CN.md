@@ -51,7 +51,7 @@ children: [{...}, ...]  # 内容树 / 默认项 / 标签节点（按类型而定
 source:
   slot: intro           # 槽名；缺省 = 无槽（把 default 当字面量）
   scope: remote         # remote（默认，由帧写入）、local（仅本页，vals 表）、both
-  path: /title          # 可选的 JSON Pointer，指向槽值内部
+  path: $.title         # 可选的数据路径表达式（$ = 槽值）或 JSON 模板
   default: "untitled"   # 槽为空时显示什么；容器上不允许
 ```
 
@@ -63,7 +63,7 @@ source:
 sink:
   dest: chat.send       # 上行发往哪里（真正发送时必填）
   scope: local          # local：写入页内 vals 槽；both/remote：按声明
-  path: /field          # local 写入合并到该成员；"/" 合并到根对象
+  merge: true           # 本地半边：把载荷对象的成员合并进 vals 槽的根
 ```
 
 字段（`input`、`picker`、`upload`）**没有** `sink`。出口归外层 `loom` 所有：字段带 `tag`（打包对象里的名字），由 loom 打包并发送它们。

@@ -19,7 +19,7 @@ This adds one node, `tree`, as a sibling of `tiles`. It is the first of the "edi
     guides: true             # per-level guide lines (default true)
     draggable: true          # rows may be dragged
     deletable: true          # rows carry a delete control
-    check: /bind/value/default   # optional tri-state checkbox, a pointer into a row's value
+    check: $.bind.value.default   # optional tri-state checkbox, a pointer into a row's value
     collapsed: [acme/old]    # initial closed paths
   children: [ ...row templates... ]
 ```

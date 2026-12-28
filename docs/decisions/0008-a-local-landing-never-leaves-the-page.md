@@ -72,3 +72,7 @@ A value slot is level-triggered: write the same value twice and a subscriber see
 - The exit's type is `Sink { dest, scope, path }`, the entrance's type is `Source { slot, scope, path, default }` (ADR 0039: a read and a write are not one type). The `target` kind is gone, so an old frame carrying it fails to decode — the repo's examples confirm no producer, and external producers (fluxora-era templates) get no compatibility anyway (the ADR 0005 precedent).
 - The `emit` helper makes "uplink vs local" an explicit declaration in the layout frame for the first time; event semantics no longer imply "a server must exist".
 - A pure-front-end linkage has zero RTT; the transport carries only the interactions that really need the server.
+
+## Amendment 2026-12-28 (ADR 0106)
+
+`Source.path` is now a data path expression (`$.a.b`, optionally a JSON literal template), not a JSON Pointer, and a local sink's member merge is `Sink.merge: true` — there is no `Sink.path`. The reasoning stands: a write is whole and extraction is the reader's business; the syntax and the flag are in ADR 0106.

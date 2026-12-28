@@ -31,7 +31,7 @@ fn sample() -> serde_json::Value {
             "guides": true,
             "draggable": true,
             "deletable": true,
-            "check": "/bind/value/default",
+            "check": "$.bind.value.default",
             "collapsed": ["acme/old"]
         },
         "source": { "slot": "org.rows" },
@@ -60,7 +60,7 @@ fn the_whole_shape_decodes_and_round_trips() {
     );
     let attrs = t.attrs.as_ref().unwrap();
     assert_eq!(attrs.indent.as_deref(), Some("1.5rem"));
-    assert_eq!(attrs.check.as_deref(), Some("/bind/value/default"));
+    assert_eq!(attrs.check.as_deref(), Some("$.bind.value.default"));
     assert_eq!(attrs.collapsed.as_ref().map(Vec::len), Some(1));
     assert_eq!(t.children.as_ref().map(Vec::len), Some(1));
     assert_eq!(serde_json::to_value(&node).unwrap(), wire);

@@ -26,7 +26,7 @@ and how buttons and input templates sit inside the loom tree.
   children: [...]
 ```
 
-- `sink` is where a packed object goes. `sink.dest` names a remote uplink; a `scope: local` sink writes the page's `vals` table (with an optional `path`). Without a `sink` the loom is a grouping and never sends.
+- `sink` is where a packed object goes. `sink.dest` names a remote uplink; a `scope: local` sink writes the page's `vals` table (with `merge: true` to merge the packed object's members into the slot root, ADR 0106). Without a `sink` the loom is a grouping and never sends.
 - `attrs.submit` is the set of triggers: `enter`, `button`, `change`. Absent means `[enter]`; a bare string is accepted for the one-mode case; modes combine.
 - `attrs.reset` is `keep` (absent), `clear` or `default` — what the packed fields become after a send.
 - `attrs.sends` is a count, not a rate limit: absent or `-1` is unlimited, `0` is locked from the start, and every send that actually leaves takes one off.

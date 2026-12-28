@@ -1,5 +1,7 @@
-//! RFC 6901 pointer grammar (ADR 0005): an array index is `0` or `[1-9][0-9]*`, `~` must be followed by
-//! `0` or `1`, and the empty pointer is the whole document on read while a write has no segment to land on.
+//! RFC 6901 pointer grammar stays with `patch` writes (ADR 0005, ADR 0106): structural paths keep
+//! `/`; an array index is `0` or `[1-9][0-9]*`, `~` must be followed by `0` or `1`, and a write has
+//! no segment to land on for the empty pointer. Data paths (`get_at`) use `$.a.b` instead and are
+//! covered in `bind_routing.rs` and the `path` unit tests.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -25,13 +27,6 @@ fn four_children() -> Accrete {
 }
 
 #[test]
-fn the_empty_pointer_reads_the_whole_node() {
-    let a = four_children();
-    let whole = a.get_at("").unwrap();
-    assert_eq!(whole["children"][3]["source"]["default"], json!("d"));
-}
-
-#[test]
 fn an_empty_pointer_is_refused_on_write() {
     let mut a = four_children();
     assert!(
@@ -41,22 +36,29 @@ fn an_empty_pointer_is_refused_on_write() {
 }
 
 #[test]
+fn a_pointer_write_replaces_the_named_value() {
+    let mut a = four_children();
+    a.replace_at("/children/3/source/default", json!("d2")).unwrap();
+    assert_eq!(a.get_at("$.children.3.source.default").unwrap(), json!("d2"));
+}
+
+#[test]
 fn an_index_with_a_leading_zero_is_a_parse_error_not_index_three() {
-    let a = four_children();
-    assert_eq!(a.get_at("/children/3/source/default").unwrap(), json!("d"));
+    let mut a = four_children();
+    a.replace_at("/children/3/source/default", json!("d")).unwrap();
     assert!(
-        a.get_at("/children/03/source/default").is_err(),
+        a.replace_at("/children/03/source/default", json!("x")).is_err(),
         "`03` is a producer typo, not index 3"
     );
-    assert!(a.get_at("/children/+1/source/default").is_err());
-    assert!(a.get_at("/children/-1/source/default").is_err());
+    assert!(a.replace_at("/children/+1/source/default", json!("x")).is_err());
+    assert!(a.replace_at("/children/-1/source/default", json!("x")).is_err());
 }
 
 #[test]
 fn a_tilde_must_be_followed_by_0_or_1() {
-    let a = four_children();
+    let mut a = four_children();
     assert!(
-        a.get_at("/children/~2").is_err(),
+        a.replace_at("/children/~2", json!(1)).is_err(),
         "a stray escape is a parse error"
     );
 }

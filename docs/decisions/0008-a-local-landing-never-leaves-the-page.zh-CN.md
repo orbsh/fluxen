@@ -74,3 +74,7 @@ Canvas 的 `host.send` 同样只到 `ctx.send`——将来 Canvas 要事件绑�
 - 出口的类型是 `Sink { dest, scope, path }`，入口的类型是 `Source { slot, scope, path, default }`（ADR 0039：读与写不是一种类型）。`target` 这个 kind 消失，旧帧里若有它会 decode 失败——全仓示例确认无生产者，外部生产者（fluxora 时代模板）本就不做兼容（ADR 0005 先例）。
 - `emit` 助手让"上行 vs 本地"第一次成为布局帧里的显式声明，事件语义不再隐含"必有服务端"。
 - 纯前端联动零 RTT；transport 只承载真正需要服务端参与的交互。
+
+## 修订 2026-12-28（ADR 0106）
+
+`Source.path` 现在是数据路径表达式（`$.a.b`，可选 JSON 字面量模板），不再是 JSON Pointer；本地 sink 的成员合并改由 `Sink.merge: true` 表示——不再有 `Sink.path`。原来的推理不变：写是整值的，提取是读方的事；语法和开关见 ADR 0106。

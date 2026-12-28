@@ -74,6 +74,9 @@ pub fn parse_yaml_to_frame(
         if let Some(msg) = pill_conflict(&v) {
             return Err(crate::error::ParseError { msg });
         }
+        if let Some(msg) = remote_merge(&v) {
+            return Err(crate::error::ParseError { msg });
+        }
     }
     let content = items;
     if content.is_empty() {
@@ -578,6 +581,35 @@ fn pill_conflict(v: &serde_yaml::Value) -> Option<String> {
     }
 }
 
+/// `sink.merge` is the local half only (ADR 0106): a sink whose scope is `remote` alone would
+/// quietly ignore it, so it is refused at load rather than read as a merge that did not happen.
+fn remote_merge(v: &serde_yaml::Value) -> Option<String> {
+    match v {
+        serde_yaml::Value::Mapping(m) => {
+            if let Some(sink) = m.get("sink") {
+                let merge = sink
+                    .get("merge")
+                    .and_then(|x| x.as_bool())
+                    .unwrap_or(false);
+                let scope = sink
+                    .get("scope")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("remote");
+                if merge && scope == "remote" {
+                    let kind = m.get("type").and_then(|t| t.as_str()).unwrap_or("node");
+                    return Some(format!(
+                        "node `{kind}`: `sink.merge: true` is the local half only, but its scope \
+                         is `remote` — add `local`/`both` or drop `merge`"
+                    ));
+                }
+            }
+            m.iter().find_map(|(_, val)| remote_merge(val))
+        }
+        serde_yaml::Value::Sequence(s) => s.iter().find_map(remote_merge),
+        _ => None,
+    }
+}
+
 /// The keys a node contributes to a loom's scope on the YAML tree: a tagged input/picker is one
 /// key; a nested loom is its own `tag` or, when the enclosing loom pulls, its scope keys instead.
 fn flatten_keys(
@@ -641,8 +673,8 @@ fn push_key(name: String, seen: &mut Vec<String>, dups: &mut Vec<String>) {
 mod tests {
     use super::{
         container_source_default, dead_end_drop, flatten_conflict, header_without_fields,
-        illegal_channel, pill_conflict, retired_header_rows, retired_stage, retired_template_body,
-        stepper_without_window, tiles_conflict,
+        illegal_channel, pill_conflict, remote_merge, retired_header_rows, retired_stage,
+        retired_template_body, stepper_without_window, tiles_conflict,
     };
 
     fn y(src: &str) -> serde_yaml::Value {
@@ -694,6 +726,18 @@ mod tests {
             "action: set\nslot: graph\ndata:\n  type: frame\n  source: {default: {nodes: []}}\n",
         );
         assert!(container_source_default(&payload).is_none());
+    }
+
+    #[test]
+    fn merge_is_the_local_half_only() {
+        let ok = y("type: loom\nsink: {dest: cfg, scope: local, merge: true}\nchildren: []\n");
+        assert!(remote_merge(&ok).is_none());
+        let both = y("type: loom\nsink: {dest: cfg, scope: both, merge: true}\nchildren: []\n");
+        assert!(remote_merge(&both).is_none());
+        let bad = y("type: loom\nsink: {dest: cfg, merge: true}\nchildren: []\n");
+        assert!(remote_merge(&bad).is_some(), "remote-only merge must be refused");
+        let remote = y("type: loom\nsink: {dest: cfg, scope: remote, merge: true}\nchildren: []\n");
+        assert!(remote_merge(&remote).is_some());
     }
 
     #[test]

@@ -60,7 +60,7 @@ A frame **is** the action list — a JSON array or an `acc` binary frame, with n
 - `tmpl`: register a stamp definition — a node tree whose `$name` holes are filled in whole (ADR 0037).
 - `empty`: a no-op.
 
-`Source` and `Sink` are the two directions of binding: `Source { slot?, scope?, path?, default? }` reads a value (with `remote` / `local` / `both` scope), `Sink { dest?, scope?, path? }` names where an interaction goes. A `loom` groups tagged fields into one object and owns the submit timing (`enter` / `button` / `change`), send count, reset behavior, and its instance `id`; fields themselves do not carry a network exit. A `path` of `/` on a read merges members into the value already there.
+`Source` and `Sink` are the two directions of binding: `Source { slot?, scope?, path?, default? }` reads a value (with `remote` / `local` / `both` scope; `path` is a data path expression, ADR 0106), `Sink { dest?, scope?, merge? }` names where an interaction goes. A `loom` groups tagged fields into one object and owns the submit timing (`enter` / `button` / `change`), send count, reset behavior, and its instance `id`; fields themselves do not carry a network exit. `merge: true` on a local sink merges the payload's object members into the slot root; without it the local write stores the `Outflow` wrapper.
 
 A container's default is not a merge policy (ADR 0067); the verb carries the relation. A `frame` binds a data slot and reads its default while the slot is empty — a value has no increments, so overriding it is the only relation. `tiles` and `tree` bind list slots and cast their `children` as rows at the first draw: `append` adds after them, a whole-table `set` replaces them, and a container that must hold only the world's rows is written once with `set`. A list's default belongs to the drawing that cast it — a second container binding a cast name draws the slot and warns — so a shared or dynamic list declares no `children`: they are rows that exist, not an empty state, and two views of one list differ in `items`. `source.default` belongs to value-bearing nodes; on `frame`, `tiles` and `tree` in a layout it is refused.
 
@@ -106,12 +106,12 @@ Uplinks go through the handle `mount()` returns — `handle.send(event, data)` �
 ## Data binding
 
 Two types, one per direction: a read is a `Source` — `{slot?, scope?, path?, default?}` — and a write is a
-`Sink` — `{dest?, scope?, path?}` (ADR 0031 split the channels, ADR 0039 the type). Both name one value and one
+`Sink` — `{dest?, scope?, merge?}` (ADR 0031 split the channels, ADR 0039 the type). Both name one value and one
 scope; what differs is what each direction has to say about it.
 
 ```yaml
 type: text
-source: {slot: "notice", path: "/title", default: "untitled"}
+source: {slot: "notice", path: "$.title", default: "untitled"}
 ```
 
 - `slot` — the name a value lives under. Absent = no slot: `default` alone is a constant.
@@ -119,11 +119,14 @@ source: {slot: "notice", path: "/title", default: "untitled"}
   sink and a frame say the same thing about one address.
 - `scope` — who is authoritative: `remote` (default; written by ops, replayed), `local` (this page only, dies
   with the tree), `both` (local now, mirrored up).
-- `path` — a JSON Pointer into the value, so the shape belongs to the producer and a node picks one field out of
-  it (ADR 0008). Read side: which member to show. Write side: which member this node owns — it writes that one
-  and leaves the rest alone, which only a `scope: local` write uses. `"/"` means the root: an object written
-  there merges into what is already there, member by member, which is how a control sets its own options
-  without owning the rest of the slot.
+- `path` — read side only (ADR 0106): a data path expression (`$.a.b`, `.'quoted key'`, a numeric segment is an
+  array index) or a JSON literal template (`{a: "$.b"}`) evaluated with `$` bound to the value the slot
+  carries, so the shape belongs to the producer and the node adapts it. `$.a.b` replaces the old JSON Pointer
+  `/a/b`; `$name` variables and `$$` escapes follow stamp's whole-value vocabulary; a template adapts a
+  structure read (e.g. `{a: "$.b", b: "$.a"}`). `patch` paths keep JSON Pointer `/a/b`.
+- `merge` — write side only, local half only: `merge: true` merges the payload object's members into the root
+  of the `vals[dest]` value (siblings kept; a `null` member removes that key), instead of storing the
+  `Outflow {dest, id?, data}` event wrapper. A remote-only sink refuses `merge`.
 - `default` — read side only: what to show when there is no value. A write has no use for it, and a sink does
   not accept it.
 

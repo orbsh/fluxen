@@ -58,7 +58,7 @@ fn bind_value(
     a: &impl AccreteOps,
 ) -> (
     Option<(accrete::Scope, String)>,
-    Option<String>,
+    Option<accrete::Value>,
     Option<Value>,
 ) {
     match a.get_source() {
@@ -103,7 +103,7 @@ fn mount_module(
     style: &str,
     attrs: Option<Value>,
     source: Option<(accrete::Scope, String)>,
-    path: Option<String>,
+    path: Option<accrete::Value>,
     inline_default: Option<Value>,
     updates: Option<(accrete::Scope, String)>,
     options: Option<Value>,
@@ -604,12 +604,16 @@ mod tests {
         let node: accrete::Accrete = serde_json::from_value(serde_json::json!({
             "type": "addon",
             "url": "mod.js",
-            "data": { "slot": "sketch", "path": "/spec" }
+            "data": { "slot": "sketch", "path": "$.spec" }
         }))
         .unwrap();
         let (source, path, inline) = bind_value(&node);
         assert!(source.is_some(), "the slot is kept");
-        assert_eq!(path.as_deref(), Some("/spec"), "the path is not dropped");
+        assert_eq!(
+            path.as_ref().map(accrete::json::to_value),
+            Some(serde_json::json!("$.spec")),
+            "the path is not dropped"
+        );
         assert!(inline.is_none());
     }
 }

@@ -6,6 +6,7 @@ pub mod classify;
 use classify::Classify;
 #[cfg(feature = "ops")]
 pub mod template;
+pub mod path;
 use acc_derive::AccWire;
 #[cfg(any(feature = "ops", feature = "classify"))]
 use accrete_macro::AccreteOps;
@@ -385,11 +386,12 @@ pub struct Source {
     pub slot: Option<String>,
     #[serde(default, skip_serializing_if = "Scope::is_remote")]
     pub scope: Scope,
-    /// JSON Pointer into the slot's value (ADR 0008): the shape belongs to the
-    /// producer, the read picks one field out of it. ADR 0031 is silent on
-    /// extraction — it is orthogonal to the address, so it stays.
+    /// A data path expression over the slot's value (ADR 0106): a string expression (`$.a.b`) or a
+    /// JSON literal template (`{a: "$.b"}`) evaluated with `$` bound to the value the channel
+    /// carries. The shape belongs to the producer, the read adapts it.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub path: Option<String>,
+    #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
+    pub path: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
     pub default: Option<Value>,
@@ -409,10 +411,11 @@ pub struct Sink {
     pub dest: Option<String>,
     #[serde(default, skip_serializing_if = "Scope::is_remote")]
     pub scope: Scope,
-    /// JSON Pointer into the target value. Only a `scope: local` write uses it: it names the member this node
-    /// owns, and the rest of the object is left alone.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub path: Option<String>,
+    /// Local half only (ADR 0106): merge the payload object's members into the root of the `vals`
+    /// slot value (siblings kept; a `null` member removes that key), instead of storing the
+    /// `Outflow {dest, id?, data}` event wrapper. Refused on a remote-only sink.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub merge: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -1935,28 +1938,18 @@ impl Accrete {
         }
     }
 
-    /// Read-only JSON Pointer walk over the WIRE shape (ADR 0008, the
-    /// `Source.path` extraction). Same segment vocabulary as the patch
-    /// path — one syntax for both directions.
+    /// Read-only data path over the WIRE shape (ADR 0106): the expression's `$` is this node, and
+    /// the result is a JSON value. Structural `patch` paths keep RFC 6901 in `replace_at`.
     pub fn get_at(&self, path: &str) -> Result<JsonValue, String> {
-        let segs = Self::pointer_segments(path)?;
-        let mut cur = serde_json::to_value(self).map_err(|e| e.to_string())?;
-        for seg in segs {
-            cur = match cur {
-                JsonValue::Object(map) => map
-                    .get(seg.as_str())
-                    .cloned()
-                    .ok_or_else(|| format!("pointer miss: {path:?} (no key {seg:?})"))?,
-                JsonValue::Array(arr) => {
-                    let idx = Self::parse_index(&seg, path)?;
-                    arr.into_iter()
-                        .nth(idx)
-                        .ok_or_else(|| format!("pointer miss: {path:?} (no index {idx})"))?
-                }
-                _ => return Err(format!("pointer miss: {path:?} (hit non-container)")),
-            };
-        }
-        Ok(cur)
+        let wire = serde_json::to_value(self).map_err(|e| e.to_string())?;
+        crate::path::eval_expr(&wire, path)
+    }
+
+    /// Evaluate a data path spec — a string expression or a JSON template (ADR 0106) — on the
+    /// node's wire shape.
+    pub fn get_at_value(&self, spec: &Value) -> Result<JsonValue, String> {
+        let wire = serde_json::to_value(self).map_err(|e| e.to_string())?;
+        crate::path::eval(&wire, &crate::json::to_value(spec))
     }
 
     /// JSON Pointer (RFC 6901) segments, with `~1`/`~0` unescaping. The empty pointer is the whole document:

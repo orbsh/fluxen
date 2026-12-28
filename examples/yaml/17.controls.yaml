@@ -18,7 +18,7 @@
         - flex
         - col
         submit: [change]
-      sink: {dest: __CONFIG__, scope: local, path: /}
+      sink: {dest: __CONFIG__, scope: local, merge: true}
       children:
       - type: text
         source: {default: "volume — a slider, its interval in kind"}

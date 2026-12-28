@@ -19,7 +19,7 @@
     guides: true             # 每层的引导线（缺省 true）
     draggable: true          # 行可以被拖
     deletable: true          # 行携带一个删除控件
-    check: /bind/value/default   # 可选的三态复选框，指向行值的一个指针
+    check: $.bind.value.default   # 可选的三态复选框，指向行值的一个指针
     collapsed: [acme/old]    # 初始关闭的路径
   children: [ ...行模板... ]
 ```

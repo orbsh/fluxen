@@ -144,8 +144,8 @@ data: { type: text, source: {default: "hello"} }
    `emit(bytes)`：组装 `content::Outflow { dest, id?, data }`，用页面构建时钉住的编码（JSON → text
    帧，`acc` → 二进制帧）编码后发出。socket 还没打开时发出的 emit 由宿主 transport 排队、打开时按序
    冲出（`fluxen-host.js` 留 256 帧的发件箱），所以抢在 `open` 之前的发射不会丢。
-3. **`scope: local` 不出页面。** 带 `path` 的本地写只改那个槽里值的一个成员（合并写，ADR 0031 §2）；
-   不带 `path` 的把整个 `Outflow` 存进以 `dest` 命名的槽——本地 emit 与上行帧因此共一种形状
+3. **`scope: local` 不出页面。** 带 `merge: true` 的本地写把载荷对象的成员合并进那个槽值的根（同级保留，ADR 0106）；
+   不带 `merge` 的把整个 `Outflow` 存进以 `dest` 命名的槽——本地 emit 与上行帧因此共一种形状
    （ADR 0010），整条链可以在没有 socket 的情况下演练。
 4. **页面自己的把手。** `mount()` 返回一个带 `send(name, data)` 的句柄，它汇入同一个 `Ctx::send`。
    页面脚本与组件共用一条上行、一种帧形状。

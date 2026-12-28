@@ -352,21 +352,18 @@ impl Ctx {
             return false;
         };
         if sink.scope.local() {
-            match sink.path.as_deref() {
-                // A sink WITH a path writes a value into the `vals` table, merged at that path (ADR 0031 §2):
-                // the control owns one member of the value and does not have to know the rest of it.
-                Some(path) => self.write_local_at(&dest, path, payload.clone()),
-                // A sink with no path is a message: the plane holds the event and pages read it back with
-                // `path: /data`.
-                None => {
-                    let wrapped = to_value(&content::Outflow {
-                        dest: dest.clone(),
-                        id: id.clone(),
-                        data: accrete::json::from_value(&payload),
-                    })
-                    .unwrap_or(Value::Null);
-                    self.slot_for_value(&dest).set(Some(wrapped));
-                }
+            if sink.merge {
+                // ADR 0106: the local half merges the payload object's members into the slot value.
+                self.merge_local(&dest, payload.clone());
+            } else {
+                // No merge: the plane holds the event wrapper and pages read it back with `$.data…`.
+                let wrapped = to_value(&content::Outflow {
+                    dest: dest.clone(),
+                    id: id.clone(),
+                    data: accrete::json::from_value(&payload),
+                })
+                .unwrap_or(Value::Null);
+                self.slot_for_value(&dest).set(Some(wrapped));
             }
         }
         if sink.scope.remote() {
@@ -492,30 +489,13 @@ impl Ctx {
         self.config_members(&slot).remove(member)
     }
 
-    /// A sink that names a `path` writes INTO the `vals` table at that path, merging (ADR 0031 §2): several
-    /// controls can own several members of one value, and none of them has to know the others. A sink with no
-    /// path keeps the event shape (`{dest, id, data}`) — that is what a slot used as a message channel carries,
-    /// and pages read it back with `path: /data`.
-    pub fn write_local_at(&self, slot: &str, path: &str, value: Value) {
-        let segs = match pointer_segments(path) {
-            Ok(segs) => segs,
-            Err(e) => {
-                tracing::warn!("local write into {slot:?} skipped: {e}");
-                return;
-            }
-        };
+    /// A sink with `merge: true` (ADR 0106) writes the payload object's members into the root of the
+    /// `vals` slot value: siblings are kept and a `null` member removes that key, handing it back to
+    /// the far side. A non-object payload replaces the value.
+    pub fn merge_local(&self, slot: &str, payload: Value) {
         let sig = self.slot_for_value(slot);
-        let mut acc = sig.get_untracked().unwrap_or(Value::Null);
-        // A null at one segment removes that member: "the page stops choosing this", which hands the member
-        // back to the far side on the next read.
-        let result = match (value.is_null(), segs.as_slice()) {
-            (true, [one]) => remove_member(&mut acc, one),
-            _ => write_into(&mut acc, &segs, value),
-        };
-        match result {
-            Ok(()) => sig.set(Some(acc)),
-            Err(e) => tracing::warn!("local write {path:?} into {slot:?} skipped: {e}"),
-        }
+        let merged = merge_into_local(sig.get_untracked(), payload);
+        sig.set(Some(merged));
     }
 
     /// Mirror the option slot onto **this instance's root element** as `data-<member>` (ADR 0038 §3, docs/why-not-json-render.md §5):
@@ -603,71 +583,26 @@ fn scalar_text(v: &Value) -> Option<String> {
     }
 }
 
-/// Drop one member of a local object: the write that says "the page stops choosing this".
-fn remove_member(root: &mut Value, member: &str) -> Result<(), String> {
-    match root {
-        Value::Object(map) => {
-            map.remove(member);
-            Ok(())
-        }
-        Value::Null => Ok(()),
-        _ => Err(format!(
-            "the local value is not an object, cannot drop {member:?}"
-        )),
-    }
-}
-
-/// JSON Pointer (RFC 6901) segments, with `~1`/`~0` unescaped — the same syntax as `Accrete::with_pointer`.
-fn pointer_segments(path: &str) -> Result<Vec<String>, String> {
-    if !path.starts_with('/') {
-        return Err(format!("config path must start with '/': {path:?}"));
-    }
-    // "/" is the root itself: no segments. That is how a control writes its own members into the slot
-    // without owning the rest of it (a switch sets `{sketch: true}` and leaves the other options alone).
-    if path == "/" {
-        return Ok(Vec::new());
-    }
-    Ok(path[1..]
-        .split('/')
-        .map(|s| s.replace("~1", "/").replace("~0", "~"))
-        .collect())
-}
-
-/// Write the value into the position named by `segs`, growing missing containers as needed. An empty path
-/// is the root: two objects merge (a control owns the members it writes and not the slot), anything else
-/// replaces.
-fn write_into(root: &mut Value, segs: &[String], value: Value) -> Result<(), String> {
-    let Some((seg, rest)) = segs.split_first() else {
-        match (root, value) {
-            (Value::Object(into), Value::Object(from)) => {
-                for (k, v) in from {
+/// The local merge write (ADR 0106): merge an object payload's members into the existing value at
+/// the root (a `null` member removes that key, handing it back to the far side); any other payload
+/// replaces the value. A fresh slot starts as an empty object when the payload is an object.
+fn merge_into_local(existing: Option<Value>, payload: Value) -> Value {
+    match payload {
+        Value::Object(from) => {
+            let mut into = match existing {
+                Some(Value::Object(map)) => map,
+                _ => Map::new(),
+            };
+            for (k, v) in from {
+                if v.is_null() {
+                    into.remove(&k);
+                } else {
                     into.insert(k, v);
                 }
             }
-            (slot, value) => *slot = value,
+            Value::Object(into)
         }
-        return Ok(());
-    };
-    match root {
-        Value::Object(map) => {
-            let child = map.entry(seg.clone()).or_insert(Value::Null);
-            write_into(child, rest, value)
-        }
-        Value::Array(arr) => {
-            let at: usize = seg
-                .parse()
-                .map_err(|_| format!("config path segment {seg:?} is not an array index"))?;
-            let child = arr
-                .get_mut(at)
-                .ok_or_else(|| format!("config path index {at} is out of range"))?;
-            write_into(child, rest, value)
-        }
-        Value::Null => {
-            // Never written = empty: grow an object at this segment, then keep going
-            *root = Value::Object(Map::new());
-            write_into(root, segs, value)
-        }
-        _ => Err(format!("config path hits a scalar at segment {seg:?}")),
+        other => other,
     }
 }
 
@@ -1311,7 +1246,7 @@ pub fn render_children(ctx: &Ctx, subs: &[Accrete]) -> Vec<AnyView> {
 
 #[cfg(test)]
 mod config_tests {
-    use super::{merge_members, pointer_segments, remove_member, scalar_text, write_into};
+    use super::{merge_into_local, merge_members, scalar_text};
     use serde_json::{Value, json};
 
     /// One control owns one member; the far side keeps the members the page never touched.
@@ -1338,53 +1273,33 @@ mod config_tests {
     /// The write a control makes is a merge: `{sketch: true}` written after `{density: ...}` adds a member,
     /// it does not replace the object.
     #[test]
-    fn a_path_write_merges_into_the_local_object() {
-        let mut acc = json!({"density": "compact"});
-        write_into(&mut acc, &pointer_segments("/sketch").unwrap(), json!(true)).unwrap();
-        assert_eq!(acc, json!({"density": "compact", "sketch": true}));
+    fn a_merge_write_adds_members_at_the_root() {
+        let merged = merge_into_local(Some(json!({"density": "compact"})), json!({"sketch": true}));
+        assert_eq!(merged, json!({"density": "compact", "sketch": true}));
     }
 
     #[test]
     fn a_null_member_drops_the_pages_choice() {
-        let mut acc = json!({"sketch": true, "density": "compact"});
-        remove_member(&mut acc, "sketch").unwrap();
+        let merged =
+            merge_into_local(Some(json!({"sketch": true, "density": "compact"})), json!({"sketch": null}));
         assert_eq!(
-            acc,
+            merged,
             json!({"density": "compact"}),
             "the far side decides that member again"
         );
-        assert!(
-            remove_member(&mut Value::Null, "sketch").is_ok(),
-            "dropping what is not there is not an error"
-        );
     }
 
     #[test]
-    fn a_pointer_creates_the_object_it_names() {
-        let mut acc = Value::Null;
-        let segs = pointer_segments("/density/number").unwrap();
-        write_into(&mut acc, &segs, json!(4)).unwrap();
-        assert_eq!(acc, json!({"density": {"number": 4}}));
-    }
-
-    #[test]
-    fn a_pointer_through_a_scalar_is_refused() {
-        let mut acc = json!({"density": "compact"});
-        let segs = pointer_segments("/density/number").unwrap();
-        assert!(write_into(&mut acc, &segs, json!(4)).is_err());
-    }
-
-    #[test]
-    fn a_path_without_a_leading_slash_is_refused() {
-        assert!(pointer_segments("sketch").is_err());
-    }
-
-    #[test]
-    fn pointer_escapes_are_unescaped() {
+    fn a_scalar_write_replaces_the_value() {
         assert_eq!(
-            pointer_segments("/a~1b/c~0d").unwrap(),
-            vec!["a/b".to_string(), "c~d".to_string()]
+            merge_into_local(Some(json!({"a": 1})), json!("plain")),
+            json!("plain")
         );
+    }
+
+    #[test]
+    fn a_merge_into_an_empty_slot_starts_an_object() {
+        assert_eq!(merge_into_local(None, json!({"sketch": true})), json!({"sketch": true}));
     }
 
     /// A CSS attribute is one text: a bool or a number has one, an object does not.

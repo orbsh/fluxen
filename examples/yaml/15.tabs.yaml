@@ -40,7 +40,7 @@
       source:
         slot: page
         scope: local
-        path: /data/page
+        path: $.data.page
         default: "**（未打开任何页）**"
     - type: tiles
       id: pager

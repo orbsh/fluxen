@@ -79,12 +79,12 @@
               class:
               - nogrow
               submit: [change]
-            sink: {dest: __CONFIG__, scope: local, path: /}
+            sink: {dest: __CONFIG__, scope: local, merge: true}
             children:
             - type: input
               tag: sketch
               kind: bool
-              source: {slot: __CONFIG__, path: /sketch, scope: both}
+              source: {slot: __CONFIG__, path: $.sketch, scope: both}
     # ---- right column: message stream ---------------------------------------
     - type: frame
       attrs:

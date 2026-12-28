@@ -44,20 +44,18 @@ pub fn bind_list(
         .map(|slot| ctx.slot_for_list(slot).get().rows)
 }
 
-/// One field out of a slot's value (ADR 0008): the JSON Pointer the bind names,
-/// or the value itself when there is none.
-pub(crate) fn extract(v: Value, path: Option<&String>) -> Option<Value> {
+/// One field out of a slot's value (ADR 0106): the data path expression or template the bind
+/// names, evaluated on the value; the value itself when there is no path.
+pub(crate) fn extract(v: Value, path: Option<&accrete::Value>) -> Option<Value> {
     let Some(p) = path else { return Some(v) };
-    let mut cur = v;
-    for seg in p.split('/').skip(1) {
-        let seg = seg.replace("~1", "/").replace("~0", "~");
-        cur = match cur {
-            Value::Object(m) => m.get(seg.as_str())?.clone(),
-            Value::Array(a) => a.get(seg.parse::<usize>().ok()?)?.clone(),
-            _ => return None,
-        };
+    let spec = accrete::json::to_value(p);
+    match accrete::path::eval(&v, &spec) {
+        Ok(out) => Some(out),
+        Err(e) => {
+            tracing::warn!("source path {spec}: {e}");
+            None
+        }
     }
-    Some(cur)
 }
 
 /// Resolve one channel to a value (ADR 0031 §1: one resolution path).
@@ -101,24 +99,25 @@ pub fn value_of(ctx: &Ctx, bind: Option<&Source>, tracked: bool) -> Option<Value
         && let Some(node) = read_data(slot)
     {
         return match b.path.as_ref() {
-            Some(p) => match node.get_at(p) {
-                Ok(v) => Some(v),
-                // The node's wire shape is one place a path can land; its PAYLOAD (`source.default`) is the
-                // other, and it is where a slot's value actually lives (ADR 0012). Options are read this way:
-                // the far side sends one node whose payload is the option object, and a page reads `/sketch`.
-                Err(e) => node
-                    .get_source()
-                    .and_then(|s| s.default.as_ref())
-                    .map(accrete::json::to_value)
-                    .and_then(|d| extract(d, Some(&p.to_string())))
-                    .or_else(|| {
-                        // Both the wire shape and the payload missed: the path is wrong for this node.
-                        // Say so with the original miss — the earlier `Err(e)` arm was unreachable and
-                        // swallowed this text.
-                        tracing::warn!("source {slot:?} path {p:?}: {e}");
-                        None
-                    }),
-            },
+            Some(p) => {
+                let spec = accrete::json::to_value(p);
+                match node.get_at_value(p) {
+                    Ok(v) => Some(v),
+                    // The node's wire shape is one place a path can land; its PAYLOAD (`source.default`) is the
+                    // other, and it is where a slot's value actually lives (ADR 0012).
+                    Err(e) => node
+                        .get_source()
+                        .and_then(|s| s.default.as_ref())
+                        .map(accrete::json::to_value)
+                        .and_then(|d| accrete::path::eval(&d, &spec).ok())
+                        .or_else(|| {
+                            // Both the wire shape and the payload missed: the expression is wrong for this
+                            // node. Say so with the original miss.
+                            tracing::warn!("source {slot:?} path {spec}: {e}");
+                            None
+                        }),
+                }
+            }
             // Same-slot pass-through: the row's own value, else our default.
             None => node
                 .get_source()
@@ -248,6 +247,9 @@ pub struct LoomState {
     /// The object slot this loom declared itself. `None` means it takes the nearest one above it,
     /// or nothing at all.
     pub source: Option<crate::ctx::ValueSlot>,
+    /// The `Source.path` expression of the slot above (ADR 0106): evaluated on the slot's value
+    /// before tag distribution. `None` = the value is used as it stands.
+    pub source_path: Option<accrete::Value>,
     /// `attrs.flatten` (ADR 0072): this loom's own scope pulls the keys of its direct child looms.
     pub flatten: bool,
     /// This loom sits in a flattening parent's scope: its fields are shared with the parent's
@@ -652,6 +654,7 @@ mod tests {
                     mirror: None,
                     key: None,
                     source: None,
+                    source_path: None,
                     flatten: false,
                     pulled: false,
                     busy: RwSignal::new(0),
@@ -674,11 +677,15 @@ mod extract_tests {
     use super::extract;
     use serde_json::json;
 
+    fn path(v: serde_json::Value) -> accrete::Value {
+        accrete::json::from_value(&v)
+    }
+
     #[test]
-    fn extract_follows_an_object_path() {
+    fn extract_follows_a_data_path() {
         let v = json!({"spec": {"a": 1}});
         assert_eq!(
-            extract(v, Some(&"/spec".to_string())),
+            extract(v, Some(&path(json!("$.spec")))),
             Some(json!({"a": 1}))
         );
     }
@@ -686,7 +693,16 @@ mod extract_tests {
     #[test]
     fn extract_follows_an_array_index() {
         let v = json!([10, 20, 30]);
-        assert_eq!(extract(v, Some(&"/1".to_string())), Some(json!(20)));
+        assert_eq!(extract(v, Some(&path(json!("$.1")))), Some(json!(20)));
+    }
+
+    #[test]
+    fn extract_evaluates_a_template() {
+        let v = json!({"a": 1, "b": "x"});
+        assert_eq!(
+            extract(v, Some(&path(json!({"swap": "$.b", "keep": "$.a"})))),
+            Some(json!({"swap": "x", "keep": 1}))
+        );
     }
 
     #[test]
@@ -698,6 +714,7 @@ mod extract_tests {
     #[test]
     fn extract_miss_is_none() {
         let v = json!({"a": 1});
-        assert_eq!(extract(v, Some(&"/nope".to_string())), None);
+        assert_eq!(extract(v.clone(), Some(&path(json!("$.nope")))), None);
+        assert_eq!(extract(v.clone(), Some(&path(json!("/a")))), None);
     }
 }

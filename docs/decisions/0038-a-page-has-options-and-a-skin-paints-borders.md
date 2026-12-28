@@ -115,3 +115,7 @@ What the earlier version of this section refused — a frame writing options —
 3. The `data-<member>` mirror on the instance's root, the skin block in `trait.css`, and the bar that owns `sketch` from the page's side. Live check: the bar's checkbox flips `[data-sketch]`, the drawn borders appear and go, and the page returns to exactly its pre-skin state.
 4. `rough_border` in ui_core, `roughr` behind a wasm target dependency, the size probe — the measured delta goes into this ADR before anything is attached.
 5. Attach at the five widgets. Gates: `normal` renders no observer and no extra node; `sketch` covers `examples/yaml` (tabs, form, login, table, chart, forcegraph); frames per second with a 200-row list.
+
+## Amendment 2026-12-28 (ADR 0106)
+
+The option group's outlet is now `sink: {dest: __CONFIG__, scope: both, merge: true}`; `path: /` and the local pointer-write machinery (`write_local_at` / `write_into`) are gone, and a `null` member still drops the page's choice in the root object merge. A reader spells members as data paths: `source: {slot: __CONFIG__, path: $.sketch, scope: both}`.

@@ -46,7 +46,7 @@ Fluxen 是三层栈的渲染层：reSKILL 应用跑在 Reflux 上，Reflux 产�
 - `tmpl`：注册一个 stamp 定义——一棵带 `$name` 洞的节点树，实例化时整值填入（ADR 0037）。
 - `empty`：空操作。
 
-`Source` 和 `Sink` 是绑定的两个方向：`Source { slot?, scope?, path?, default? }` 读一个值（作用域有 `remote` / `local` / `both`），`Sink { dest?, scope?, path? }` 指定一次交互去哪里。`loom` 把带 `tag` 的字段打成一个对象，并管理提交时机（`enter` / `button` / `change`）、发送次数、重置行为和实例 `id`；字段自己没有网络出口。读通道的 `path` 为 `/` 时把对象按成员合并进已有的值。
+`Source` 和 `Sink` 是绑定的两个方向：`Source { slot?, scope?, path?, default? }` 读一个值（作用域有 `remote` / `local` / `both`；`path` 是数据路径表达式，ADR 0106），`Sink { dest?, scope?, merge? }` 指定一次交互去哪里。`loom` 把带 `tag` 的字段打成一个对象，并管理提交时机（`enter` / `button` / `change`）、发送次数、重置行为和实例 `id`；字段自己没有网络出口。本地 sink 带 `merge: true` 时把载荷对象的成员合并进槽根；不带则存 `Outflow` 包装。
 
 容器的默认值不是合并策略（ADR 0067），关系由动词承担。`frame` 绑 data 槽，槽空时读它的默认值——值没有增量语义，覆盖是唯一的关系。`tiles` 与 `tree` 绑 list 槽，在首次渲染把 `children` 铸成行：`append` 接在它们后面，整表 `set` 换掉它们，必须只装世界的行的容器由世界写一次 `set`。列表的默认值属于铸它的那张图——第二个容器绑已铸的名字时画槽并告警——所以共享或动态的列表不写 `children`：它是真实存在的行，不是空态，同一张列表的两个视图差别在 `items`。`source.default` 属于带值的节点；写在布局里的 `frame`、`tiles`、`tree` 上会被拒。
 
@@ -91,20 +91,19 @@ wasm 胶水层裸的 `mount(element, options)` 只收渲染器自己的事实：
 
 ## 数据绑定
 
-两个方向各一种类型：读是 `Source` —— `{slot?, scope?, path?, default?}`，写是 `Sink` —— `{dest?, scope?, path?}`
+两个方向各一种类型：读是 `Source` —— `{slot?, scope?, path?, default?}`，写是 `Sink` —— `{dest?, scope?, merge?}`
 （ADR 0031 拆开的是通道，ADR 0039 拆开的是类型）。两者都描述一个值和一个作用域；不同的是每个方向各自需要说什么。
 
 ```yaml
 type: text
-source: {slot: "notice", path: "/title", default: "untitled"}
+source: {slot: "notice", path: "$.title", default: "untitled"}
 ```
 
 - `slot` —— 值住在哪个名字下。不写 = 没有槽：只剩 `default` 就是一个常量。
 - `dest` —— 值送到哪里去。和上行帧用的是同一个词（Outflow `{dest, id?, data}`，ADR 0023），所以 sink 和帧对同一个地址说的是同一句话。
 - `scope` —— 谁权威：`remote`（缺省；由 op 写入、重放）、`local`（只在这个页面，随树消亡）、`both`（先落本地，再镜像上行）。
-- `path` —— 指向值内部的 JSON Pointer（ADR 0008）。读侧：显示哪个成员。写侧：这个节点拥有哪个成员，它只写这一个、
-  其余不动，只有 `scope: local` 的写会用到。`"/"` 是根：写在那里的对象按成员合并进已有内容，所以一个控件可以只
-  设置自己的选项，不接管整个槽。
+- `path` —— 只在读侧（ADR 0106）：数据路径表达式（`$.a.b`、`.'带引号的键'`、数字段是数组下标）或 JSON 字面量模板（`{a: "$.b"}`），`$` 绑定该槽携带的值求值，所以形状归生产端、节点自行适配。`$.a.b` 取代旧 JSON Pointer `/a/b`；`$name` 变量和 `$$` 转义沿用 stamp 的整值词表；模板用来适配结构读取（如 `{a: "$.b", b: "$.a"}`）。`patch` 路径仍是 JSON Pointer `/a/b`。
+- `merge` —— 只在写侧、只在本地半边：`merge: true` 把载荷对象的成员合并进 `vals[dest]` 值的根处（同级保留；`null` 成员删掉该键），而不是存 `Outflow {dest, id?, data}` 事件包装。只有远端 scope 的 sink 拒绝 `merge`。
 - `default` —— 只在读侧：没有值时显示什么。写用不到它，sink 也不接受它。
 
 `source` 和 `sink` 是两条通道，不是同一个类型用两次。哪种节点能有它，是设计的一部分 —— `text`、`tiles`

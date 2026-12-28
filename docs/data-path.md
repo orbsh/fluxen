@@ -1,6 +1,6 @@
 # Data path expressions (`Source.path`)
 
-Status: design note (2026-12-28). Not implemented; no ADR yet. Scope: the read side (`Source.path`). The `Sink` side is analysed separately and will be appended below.
+Status: implemented as ADR 0106 (2026-12-28). Design note covering the read side (`Source.path`) and the write side (`Sink`); the ADR is the decision record.
 
 ## The problem
 

@@ -226,3 +226,7 @@ sorting/paging follow it. Do it last.
 
 `grab` / `dock` / `template` / `group` are named for how they look rather than what they do, but
 their semantics are still moving; renaming them now is churn without a definition to land on.
+
+## Amendment 2026-12-28 (ADR 0106)
+
+`Sink.path` is gone: the local member merge it switched on is `Sink.merge: true` (payload object members merged into the root of `vals[dest]`, siblings kept). `Source.path` is a data path expression. See ADR 0106.

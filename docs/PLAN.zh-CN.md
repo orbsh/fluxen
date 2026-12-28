@@ -387,7 +387,9 @@
 
 ## 数据路径表达式与模板构造 — 2026-12-28
 
-设计已在对话中定下；未实现，还没有 ADR。读侧（`Source.path`）的方案写在 `docs/data-path.md`（+ `.zh-CN.md`）；写侧（`Sink`）另行分析后补到那份文档。字段名保留 `path`——它本身就是路径表达式，不改 `expr`。
+计划：ADR 0106（英 + 中）。**已实现；content 协议 19。**
 
-- [ ] 读侧（`Source.path`）按 `docs/data-path.md`：表达式语法（`$` 上下文值、`$name` 与 stamp 同词表的变量、`$$` 转义、`.ident` / `.'带引号的键'` / 数字下标，不要 `[0]`）与构造模板（`{a: {b: "$.x"}}`）；结构路径保留 `/`（patch 仍 RFC 6901，tree 行路径）。落点：`Accrete::get_at`、`hooks::extract`、`value_of`、`loom.source`（今天忽略 `path`/`scope`/`default`，要让它认表达式）、示例（`/sketch` → `$.sketch`、`/data/chan` → `$.data.chan`、`/data/page` → `$.data.page`）、reflux sdk 描述、文档/测试。
-- [ ] 写侧（`Sink.path`）：删掉——分析在 `docs/data-path.md` 的「写侧（Sink）」节。唯一活着的用途是本地写的 `/` 根合并（ADR 0038 选项槽）；非根路径只在单测里，远端忽略（ADR 0039 §5），载荷层次本来就由 loom 的 tag/嵌套生成。行为保留为 `Sink.merge: true`（本地对象在 `vals[dest]` 根处合并）；写侧不引入表达式。
+- [x] `crates/accrete`：新增 `path` 模块（表达式解析/求值 + JSON 模板求值；`$`/`$name`、`.ident` / `.'带引号的键'` / 数字下标、`$$` 转义）；`Accrete::get_at` 与新的 `get_at_value` 走它；`Source.path` 改为 JSON 值；删 `Sink.path`、加 `Sink.merge: bool`；`replace_at` / `append_at` / `with_pointer` 为 `patch` 保留 RFC 6901。
+- [x] `crates/ui_core`：`hooks::extract` / `value_of`、`area.rs` / `addon.rs` 的 path 类型；`Ctx::emit` 本地半边——`merge` → `merge_local` 根合并（`null` 删成员），否则 `Outflow` 包装；删掉 `write_local_at` / `write_into` / 本地 `pointer_segments`；`loom.source` 在按 tag 分发之前对槽值求值 `Source.path`（tree 的 check 路径改为 `$.source.default`）。
+- [x] `crates/stage`：`remote_merge` 在加载时拒绝只有远端 scope 却带 `merge` 的 sink。`crates/content` PROTOCOL_VERSION 18 → 19；DevTools 解码 wasm 重建，`decoder.test.mjs` 通过。
+- [x] 示例（`00.main.yaml` merge + `$.sketch`、`14.local_routing.yaml` `$.data.chan`、`15.tabs.yaml` `$.data.page`、`17.controls.yaml` merge）、文档（`README*`、`llms*`、`docs/loom*`、`docs/external-integration*`、`docs/why-not-json-render*`、ADR 0008/0031/0038/0039 修订）与设计笔记 `docs/data-path.*`。工作区全量测试通过；reflux schema + SDK 重新生成（`sync_schema` / `gen_sdk`），reflux 724 例通过；reSKILL `settings` 改 `merge=True`。

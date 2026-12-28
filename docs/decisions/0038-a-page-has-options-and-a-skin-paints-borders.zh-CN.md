@@ -115,3 +115,7 @@ wasm 事实，记下来免得重新发现：`rand 0.8` 依赖到 `getrandom 0.2`
 3. 实例根上的 `data-<member>` 镜像、`trait.css` 里的皮肤块，以及从页面一侧掌管 `sketch` 的那根横条。现场检查：横条上的复选框翻转 `[data-sketch]`，画出来的边框出现又消失，页面回到它皮肤之前的精确状态。
 4. ui_core 里的 `rough_border`、wasm 目标依赖后面的 `roughr`、尺寸探针——量到的差值在挂上任何东西之前写进本 ADR。
 5. 在五个 widget 上挂。闸门：`normal` 不渲染观察者、不多一个节点；`sketch` 覆盖 `examples/yaml`（tabs、form、login、table、chart、forcegraph）；200 行列表的每秒帧数。
+
+## 修订 2026-12-28（ADR 0106）
+
+选项组的出口现在是 `sink: {dest: __CONFIG__, scope: both, merge: true}`；`path: /` 和本地指针写机件（`write_local_at` / `write_into`）删除，`null` 成员在根对象合并里仍会丢掉页面的选择。读者用数据路径拼成员：`source: {slot: __CONFIG__, path: $.sketch, scope: both}`。

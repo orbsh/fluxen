@@ -816,19 +816,19 @@ mod tests {
     fn a_parent_shows_the_fold_of_its_children() {
         let all = show_states(
             &rows_of(&[("x", false), ("x/a", true), ("x/b", true)]),
-            "/source/default",
+            "$.source.default",
         );
         assert_eq!(all["x"], Check::T);
 
         let mixed = show_states(
             &rows_of(&[("x", false), ("x/a", true), ("x/b", false)]),
-            "/source/default",
+            "$.source.default",
         );
         assert_eq!(mixed["x"], Check::H);
 
         let none = show_states(
             &rows_of(&[("x", true), ("x/a", false), ("x/b", false)]),
-            "/source/default",
+            "$.source.default",
         );
         // The parent's own value does not participate: its box is what the subtree looks like.
         assert_eq!(none["x"], Check::F);
@@ -844,7 +844,7 @@ mod tests {
                 ("x/a/2", false),
                 ("x/b", true),
             ]),
-            "/source/default",
+            "$.source.default",
         );
         assert_eq!(states["x/a"], Check::H);
         assert_eq!(states["x"], Check::H);
@@ -852,7 +852,7 @@ mod tests {
 
     #[test]
     fn a_leaf_keeps_its_own_value() {
-        let states = show_states(&rows_of(&[("x/a", true)]), "/source/default");
+        let states = show_states(&rows_of(&[("x/a", true)]), "$.source.default");
         assert_eq!(states["x/a"], Check::T);
     }
 

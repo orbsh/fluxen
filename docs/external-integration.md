@@ -168,9 +168,9 @@ appending does not remount the rows above it.
    page was built with (JSON → text frame, `acc` → binary frame) and sends. A host transport queues
    emits made before its socket opens and flushes them in order on open (`fluxen-host.js` keeps a
    256-frame backlog), so an emit fired before open is not lost.
-3. **`scope: local` never leaves the page.** A local write with a `path` changes one member of the
-   value in that slot and leaves the rest alone (ADR 0031 §2); without a `path` the whole `Outflow` is
-   stored in the slot named by `dest`. A local emit and an uplink frame therefore carry one shape
+3. **`scope: local` never leaves the page.** A local write with `merge: true` merges the payload
+   object's members into the root of the value in that slot and leaves the siblings alone (ADR 0106);
+   without `merge` the whole `Outflow` is stored in the slot named by `dest`. A local emit and an uplink frame therefore carry one shape
    (ADR 0010), which is how the whole chain can be exercised with no socket at all.
 4. **The page's own handle.** `mount()` returns a handle with `send(name, data)` on it; it funnels into
    the same `Ctx::send`. A page script and a component share one uplink and one frame shape.

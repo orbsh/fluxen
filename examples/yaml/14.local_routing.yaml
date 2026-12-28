@@ -23,7 +23,7 @@
         source:
           slot: chan
           scope: local
-          path: /data/chan
+          path: $.data.chan
           default: "**未选频道**"
     - type: frame
       attrs:

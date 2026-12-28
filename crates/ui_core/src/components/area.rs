@@ -77,7 +77,7 @@ fn bind_slot(
     Option<String>,
     Option<String>,
     Option<Value>,
-    Option<String>,
+    Option<accrete::Value>,
 ) {
     match &bind.slot {
         Some(slot) if bind.scope.local() => (
@@ -101,7 +101,7 @@ fn read_payload(
     local: &Option<String>,
     source: &Option<String>,
     inline: &Option<Value>,
-    path: &Option<String>,
+    path: &Option<accrete::Value>,
     tracked: bool,
 ) -> Value {
     if let Some(slot) = local {
@@ -143,7 +143,7 @@ fn open_bool(
         Option<String>,
         Option<String>,
         Option<Value>,
-        Option<String>,
+        Option<accrete::Value>,
     ),
     tracked: bool,
 ) -> bool {
@@ -158,7 +158,7 @@ fn clear_open(
         Option<String>,
         Option<String>,
         Option<Value>,
-        Option<String>,
+        Option<accrete::Value>,
     ),
 ) {
     if let Some(slot) = &state.0 {
