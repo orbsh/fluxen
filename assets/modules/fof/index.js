@@ -772,6 +772,15 @@ function updateSchemeOverride(state, category, rgba) {
   state.style = { ...state.style, color_scheme: { ...current, overrides } };
 }
 
+function setSettingsOpen(state, open) {
+  if (!state || !state.controls) return;
+  state.controlsOpen = Boolean(open);
+  state.controls.style.transform = state.controlsOpen ? "translateX(0)" : "translateX(100%)";
+  if (state.settingsButton) {
+    state.settingsButton.setAttribute("aria-expanded", state.controlsOpen ? "true" : "false");
+  }
+}
+
 function syncCanvasSize(state) {
   if (!state || state.mode === "table") return;
   const width = Math.max(1, Math.round(state.wrapper.clientWidth));
@@ -800,6 +809,11 @@ function refreshControls(state) {
   if (!model) return;
   const doc = box.ownerDocument;
   box.replaceChildren();
+  const heading = doc.createElement("div");
+  heading.textContent = "Settings";
+  heading.style.cssText =
+    "font-weight:600;font-size:12px;padding-bottom:4px;border-bottom:1px solid var(--border-color, #d8d8d8);";
+  box.appendChild(heading);
   const addSelect = (name, label, control, setter) => {
     if (!control || !Array.isArray(control.options) || control.options.length <= 1) return;
     const wrap = doc.createElement("label");
@@ -1144,20 +1158,37 @@ export async function mount(el, data, host, options) {
   const margin = marginFrom(options);
   const root = el.ownerDocument.createElement("div");
   root.setAttribute("data-fof-root", "");
-  root.style.cssText = "position:relative;width:100%;height:100%;display:flex;flex-direction:column;";
+  root.style.cssText = "position:relative;width:100%;height:100%;overflow:hidden;";
   el.appendChild(root);
+  const wrapper = el.ownerDocument.createElement("div");
+  wrapper.setAttribute("data-fof-plot", "");
+  wrapper.style.cssText = "position:relative;width:100%;height:100%;";
+  root.appendChild(wrapper);
   const controlsBox =
     options && options.controls
       ? makeOverlay(
-          root,
+          wrapper,
           "data-fof-controls",
-          "position:relative;z-index:3;flex:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 8px;box-sizing:border-box;width:100%;background:var(--bg, #ffffff);border-bottom:1px solid var(--border-color, #d8d8d8);font-size:11px;line-height:1.2;color:var(--fg, #141414);pointer-events:auto;",
+          "position:absolute;top:0;right:0;bottom:0;width:220px;max-width:80%;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:stretch;box-sizing:border-box;padding:8px 8px 40px;overflow-y:auto;background:var(--bg, #ffffff);border-left:1px solid var(--border-color, #d8d8d8);box-shadow:-2px 0 8px rgba(0,0,0,0.08);font-size:11px;line-height:1.2;color:var(--fg, #141414);pointer-events:auto;transform:translateX(100%);transition:transform 0.18s ease;",
         )
       : null;
-  const wrapper = el.ownerDocument.createElement("div");
-  wrapper.setAttribute("data-fof-plot", "");
-  wrapper.style.cssText = "position:relative;width:100%;flex:1;min-height:0;";
-  root.appendChild(wrapper);
+  const settingsButton =
+    options && options.controls
+      ? (() => {
+          const button = wrapper.ownerDocument.createElement("button");
+          button.type = "button";
+          button.setAttribute("data-fof-settings-toggle", "");
+          button.setAttribute("aria-label", "Chart settings");
+          button.setAttribute("aria-expanded", "false");
+          button.title = "Settings";
+          button.style.cssText =
+            "position:absolute;right:8px;bottom:8px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:6px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--border-color, #d8d8d8);box-shadow:0 1px 4px rgba(0,0,0,0.12);cursor:pointer;line-height:1;";
+          button.innerHTML =
+            '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
+          wrapper.appendChild(button);
+          return button;
+        })()
+      : null;
   const tooltip = makeOverlay(
     wrapper,
     "data-fof-tooltip",
@@ -1209,6 +1240,8 @@ export async function mount(el, data, host, options) {
     style,
     initialScheme: style.color_scheme ? JSON.parse(JSON.stringify(style.color_scheme)) : null,
     controls: controlsBox,
+    settingsButton,
+    controlsOpen: false,
     legend,
     colorLegend,
     hover: null,
@@ -1219,6 +1252,13 @@ export async function mount(el, data, host, options) {
     legendMaxWidth: 1,
   };
   mounts.set(id, state);
+  if (settingsButton) {
+    settingsButton.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setSettingsOpen(state, !state.controlsOpen);
+    });
+  }
   refreshLegend(state);
   refreshControls(state);
   syncCanvasSize(state);
