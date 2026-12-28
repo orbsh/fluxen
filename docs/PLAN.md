@@ -384,3 +384,11 @@ Plan: ADR 0105 (en + zh). **implemented; no wire/schema change.**
 - [x] `crates/ui_core/tests/loom_layout.rs` pins the CSS rules and order; `llms.txt` / `llms.zh-CN.md`, `docs/loom{,.zh-CN}.md` document the default and `grow`.
 - [x] Examples needing to fill a horizontal row now declare `attrs.class: [grow]` (`01.default_layout.yaml` history/echo, `00.main.yaml` message, `24.compose.yaml` compose/inner, `01.text.layout.yaml` message, `01.chat_layout.yaml` message).
 - [x] Downstream reSKILL footer action looms drop the redundant `nogrow` (the actions frame keeps it); reSKILL tests/gate follow. Chromium probe: loom `flex-grow` 0 by default, `grow` gives 1; a `flex: 1 0 auto` child inside a no-grow loom measured 40px (no upward growth). `gate_thinking.py` passes 20/20; fluxen `cargo test --workspace` green.
+
+## Data path expressions and template construction — 2026-12-28
+
+Design settled in conversation; not implemented, no ADR yet — this entry carries the decision until the vocabulary settles.
+
+- [ ] Path split by domain: structural paths keep `/` (patch stays JSON Pointer `/a/b`; tree row paths stay `a/b`); data paths become expressions — a variable root (`$` = the context value, `$name` = a variable, the same whole-value `"$name"` vocabulary as stamp, `$$` the literal escape) followed by dot-separated segments: `.ident`, `.'quoted key'`, and a numeric segment is an array index (no `[0]` form).
+- [ ] Replace every data path: `Source.path`, `Sink.path`, `Accrete::get_at` / `ui_core::hooks::extract`, `Ctx::write_local_at` / `write_into`, examples (`path: /` → `$`, `/sketch` → `$.sketch`, `/data/chan` → `$.data.chan`, `/data/page` → `$.data.page`), reflux `sdk` schema descriptions, and downstream (`reSKILL` settings `path="/"` → `"$"`). Patch `replace_at` / `append_at` / `with_pointer` keep RFC 6901 unchanged.
+- [ ] Add construction templates: a JSON literal whose string leaves are expressions (`{a: {b: "$.xxx"}}`), whole-value rule as in ADR 0037; "wrap a field at a path" is its one-leaf case. Open: where a template is evaluated (which value channels accept one — source-side path vs a local sink payload), quote escaping, and miss handling.

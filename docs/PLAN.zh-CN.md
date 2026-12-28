@@ -384,3 +384,11 @@
 - [x] `crates/ui_core/tests/loom_layout.rs` 钉住 CSS 规则与顺序；`llms.txt` / `llms.zh-CN.md`、`docs/loom{,.zh-CN}.md` 说明默认值和 `grow`。
 - [x] 需要填充横排的示例加上 `attrs.class: [grow]`（`01.default_layout.yaml` 的 history/echo、`00.main.yaml` 的消息、`24.compose.yaml` 的 compose/内层、`01.text.layout.yaml` 的消息、`01.chat_layout.yaml` 的消息）。
 - [x] 下游 reSKILL 的 footer 动作 loom 去掉多余的 `nogrow`（actions frame 保留）；reSKILL 测试/gate 跟进。Chromium 探针：loom 默认 `flex-grow: 0`，加 `grow` 为 1；no-grow loom 内 `flex: 1 0 auto` 子元素宽 40px，没有向上撑开。`gate_thinking.py` 20/20 通过；fluxen `cargo test --workspace` 全绿。
+
+## 数据路径表达式与模板构造 — 2026-12-28
+
+设计已在对话中定下；未实现，还没有 ADR——词汇定下来之前本条目就是决策文本。
+
+- [ ] 按领域切分路径：结构路径保留 `/`（patch 仍是 JSON Pointer `/a/b`；tree 行路径仍是 `a/b`）；数据路径改为表达式——变量根（`$` = 当前/上下文值，`$name` = 变量，与 stamp 的整值 `"$name"` 同一词表，`$$` 是字面量转义）后面跟点分链：`.ident`、`.'带引号的键'`，数字段是数组下标（不要 `[0]` 形态）。
+- [ ] 替换全部数据路径：`Source.path`、`Sink.path`、`Accrete::get_at` / `ui_core::hooks::extract`、`Ctx::write_local_at` / `write_into`、示例（`path: /` → `$`、`/sketch` → `$.sketch`、`/data/chan` → `$.data.chan`、`/data/page` → `$.data.page`）、reflux `sdk` schema 描述、下游（reSKILL settings 的 `path="/"` → `"$"`）。patch 的 `replace_at` / `append_at` / `with_pointer` 保持 RFC 6901 不动。
+- [ ] 增加构造模板：JSON 字面量，字符串叶子是表达式（`{a: {b: "$.xxx"}}`），沿用 ADR 0037 的整值规则；"把字段按路径包起来"是它只有一个叶子的特例。待定：模板在哪里求值（哪些值通道接受模板——source 侧的 path 还是本地 sink 载荷）、引号转义、未命中处理。
