@@ -53,4 +53,12 @@
 
 ## 写侧（Sink）
 
-待分析。`Sink.path` 自 ADR 0039 起存在（共享形状），只在 ADR 0038 的本地合并写（`write_local_at`）里生效；ADR 0039 §5 记录它在远端 sink 上被忽略。分析完后把决定补到本节。
+`Sink.path` 从来不是 `Source.path` 的镜像：它随共享类型进来（ADR 0039），`emit` 一直忽略它，直到 ADR 0038 的选项槽给了它唯一的本地用途（`write_local_at`）；ADR 0039 §5 记录它在远端 sink 上被忽略。它今天实际做的事：
+
+- 只在 `scope: local` / `both` 的写上：把发射者的载荷按指针合并进 `vals` 槽；
+- 起开关作用的是它**在不在**，不是值：有 path = 值合并；无 path = `Outflow {dest, id?, data}` 事件包装（消息通道，用 `$.data…` 读回）；
+- 示例和下游唯一写过的值是 `/`（根合并：设置表单的 `{sketch, paper, …}` 成员并进 `__CONFIG__`，同级成员保留）。非根路径只出现在 `ctx.rs` 单测里。载荷的层次本来就由 loom 生成——tag 就是键，嵌套 loom / `flatten` 就是层次——写不需要 path 来搭结构。
+
+**决定：删掉 `Sink.path`。** 它原来开着的那个行为改成显式开关 `Sink.merge: true`（只管本地半边）：载荷对象的成员在根处合并进 `vals[dest]`，同级成员保留；不带它时本地 sink 仍写 `Outflow` 包装。只有远端 scope 的 sink 写 `merge` 没有意义，加载时拒绝。写侧不引入路径表达式：想改键名就改 loom 的 tag；想要层次就用 loom 嵌套。
+
+落点：`accrete::Sink`（去 `path`、加 `merge`）、`ui_core::Ctx::emit`（只保留根合并；删掉本地写的指针行走）、示例 `00.main.yaml` / `17.controls.yaml`（`path: /` → `merge: true`）、reSKILL `settings` 的 `Sink(dest=CONFIG, scope="both", path="/")` → `merge=True`、reflux `sdk` 的 `Sink` 描述、ADR 0008 / 0031 / 0038 / 0039 措辞、`ctx.rs` 测试（指针写测试随 `write_into` 删除，保留根合并测试）。

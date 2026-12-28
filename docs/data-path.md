@@ -53,4 +53,12 @@ A miss (missing key, index out of range, walking into a scalar) yields no value,
 
 ## Sink side
 
-Pending analysis. `Sink.path` exists since ADR 0039 (shared shape) and is live only through ADR 0038's local merge write (`write_local_at`); ADR 0039 §5 records that it is ignored on remote sinks. The decision goes here once made.
+`Sink.path` was never the mirror of `Source.path`: it came in with the shared type (ADR 0039), `emit` ignored it until ADR 0038's option slot gave it one local use (`write_local_at`), and ADR 0039 §5 records that it is ignored on remote sinks. What it does today:
+
+- only on a `scope: local` / `both` write: merge the emitter's payload at the pointer into the `vals` slot;
+- its presence — not its value — is the switch between the two local write shapes: path present = value merge; path absent = the `Outflow {dest, id?, data}` event wrapper (a message channel, read back with `$.data…`);
+- the only value any example or downstream writes is `/` (root merge: the settings form's `{sketch, paper, …}` members merge into `__CONFIG__`, siblings kept). Non-root paths exist only in `ctx.rs` unit tests. The payload's hierarchy is already produced by the loom — tags are the keys, nested looms / `flatten` make the nesting — so a write needs no path to build structure.
+
+**Decision: remove `Sink.path`.** Keep the behaviour it switched on as an explicit flag, `Sink.merge: true` (local half only): the payload object's members are merged into `vals[dest]` at the root, siblings kept; without it a local sink still writes the `Outflow` wrapper. A remote-only sink with `merge` is meaningless and refused at load. No write-side path expression: if a writer wants another key, the loom tag is that key; if it wants nesting, the loom nests.
+
+Sites: `accrete::Sink` (drop `path`, add `merge`), `ui_core::Ctx::emit` (root merge only; drop pointer walking for local writes), examples `00.main.yaml` / `17.controls.yaml` (`path: /` → `merge: true`), reSKILL `settings` `Sink(dest=CONFIG, scope="both", path="/")` → `merge=True`, reflux `sdk` `Sink` description, ADR 0008 / 0031 / 0038 / 0039 wording, `ctx.rs` tests (pointer-write tests go with `write_into`; keep the root merge test).
