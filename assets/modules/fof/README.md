@@ -41,15 +41,15 @@ bars, radial guides for polar lines and concentric rings for polar bars, a serie
 clicking a legend entry calls `legend_click_wrapped`, and a continuous colour legend
 (`[data-fof-color-legend]`) painted from `wasm.color_legend` (gradient stops plus tick labels).
 Pass `options.legend = false` to disable the series legend overlay, or
-`options.color_legend = false` to disable the continuous colour legend. Pass
-`options.controls = true` to mount the built-in settings panel (`[data-fof-controls]`): a small
-gear button (`[data-fof-settings-toggle]`) sits at the bottom-right corner opposite the bottom-left
+`options.color_legend = false` to disable the continuous colour legend. Every chart mount carries the built-in settings panel (`[data-fof-controls]`): a small gear
+button (`[data-fof-settings-toggle]`) sits at the bottom-right corner opposite the bottom-left
 legend; clicking it slides the panel in from the right (covering part of the plot) and clicking
-again closes it. All coordinate/mark/stack selects for the spec's offered presentation choices,
-OKLCH L/C sliders, category colour pickers (with override clear), legend visibility checkboxes and
-a `data-fof-control="reset"` colour reset button restoring the mount-time scheme live inside that
-panel; controls are re-read from the wasm context after every `apply`/`update`, so external
-changes update the embedded controls too. Control edits are reported through `host.send("control", ...)`:
+again closes it. All coordinate/mark/stack selects (the universal display vocabulary; the spec's
+own choice is only the initial recommendation and incompatible combinations fall back instead of
+being rejected), OKLCH L/C sliders, category colour pickers (with override clear), legend
+visibility checkboxes and a `data-fof-control="reset"` colour reset button restoring the
+mount-time scheme live inside that panel; controls are re-read from the wasm context after every
+`apply`/`update`, so external changes update the embedded controls too. Control edits are reported through `host.send("control", ...)`:
 select switches `{control, value}`, L/C slider changes `{control, value}`, category colours
 `{control, category, color}` (or `color: null` on clear), and reset `{control: "reset", value: null}`;
 legend checkbox changes keep emitting `legend_toggle`. Pass

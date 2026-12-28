@@ -24,7 +24,7 @@ Steps (each waits for one Enter; --auto [SECONDS] runs unattended):
                              double-click cell editing over FoF's `table_model`
   9  type the summary
 
-The charts also enable FoF v2's built-in controls overlay (`options.controls`):
+The charts also carry FoF v2's built-in settings panel (gear at the bottom-right):
 coordinate/mark/stack switches, OKLCH lightness/chroma sliders, category colours
 and legend toggles. Interaction: hover a mark for the FoF tooltip and guide
 (vertical guide with cross-series comparison on the line chart, bar-top guide on
@@ -74,7 +74,7 @@ SUMMARY = "fof_summary"
 DEPTS = ("R&D", "Marketing", "Operations")
 TAIL_DAYS = range(6, 16)  # days 6..15 arrive one frame at a time
 
-INTRO_TEXT = """**Four small figures, one grammar.** Every chart in this box is a FoF Addon module: the spec is plain JSON, the data table is rows with ids, and the engine derives scales, axes, geometry and hit testing. The handle that produced this row only had to send payloads and row deltas — no chart options, no library-specific dataset shape. The built-in controls overlay shows FoF v2's readable/writable surface: coordinate, mark and stack choices, OKLCH lightness/chroma, category colours and legend visibility."""
+INTRO_TEXT = """**Four small figures, one grammar.** Every chart in this box is a FoF Addon module: the spec is plain JSON, the data table is rows with ids, and the engine derives scales, axes, geometry and hit testing. The handle that produced this row only had to send payloads and row deltas — no chart options, no library-specific dataset shape. The built-in settings panel shows FoF v2's readable/writable surface: coordinate, mark and stack choices, OKLCH lightness/chroma, category colours and legend visibility."""
 
 TOP_TEXT = """The second chart is a bar chart whose spec declares `series` and a `top_n` transform (`count: 2`). FoF evaluates transforms on the rows before drawing: each category keeps only its two best products, and the result is still an ordinary bar chart with band x, linear y, and a colour band for the category."""
 
@@ -228,11 +228,11 @@ def frame_message():
             "type": "frame",
             "children": [
                 text_node(INTRO, "block"),
-                fof_node(TREND_SLOT, {"controls": True}),
+                fof_node(TREND_SLOT),
                 text_node(TOP_TEXT, "gear"),
-                fof_node(TOP_SLOT, {"controls": True}),
+                fof_node(TOP_SLOT),
                 text_node(DONUT_TEXT, "ring"),
-                fof_node(DONUT_SLOT, {"controls": True, "style": {"donut_hole": 0.35}}),
+                fof_node(DONUT_SLOT, {"style": {"donut_hole": 0.35}}),
                 text_node(TABLE_TEXT, "block"),
                 fof_node(
                     TABLE_SLOT,

@@ -5,7 +5,7 @@
 # delta row to the `fof_updates` list slot (the host calls `apply`, never resending history).
 # The spec declares its interaction surface: hover readout with a tooltip (enabling the
 # cross-series guide), multi select and a range brush on the linear y axis; presentation offers
-# mark and stack switches. The addon enables its built-in chart controls overlay.
+# mark and stack switches. The chart carries the built-in settings panel on every mount.
 
 - action: append
   slot: chat
@@ -17,8 +17,6 @@
     data: {slot: fof_chart}
     updates: {slot: fof_updates}
     sink: {dest: fof/select}
-    options:
-      controls: true
 
 - action: set
   slot: fof_chart

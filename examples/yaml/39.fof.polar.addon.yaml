@@ -13,7 +13,6 @@
     data: {slot: fof_polar}
     sink: {dest: fof/polar}
     options:
-      controls: true
       style:
         donut_hole: 0.35
 

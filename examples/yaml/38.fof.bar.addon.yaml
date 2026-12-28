@@ -1,5 +1,5 @@
 # FoF bar chart Addon example: bar-top horizontal guide guide shape, OKLCH hover highlight and
-# built-in chart controls. Hover near a bar's top edge (the horizontal extension) to inspect the
+# built-in settings panel. Hover near a bar's top edge (the horizontal extension) to inspect the
 # guide and tooltip comparison across regions. Usage: send examples/yaml/00.main.yaml first, then
 # this file.
 
@@ -12,8 +12,6 @@
       class: addon-fof
     data: {slot: fof_bar}
     sink: {dest: fof/bar}
-    options:
-      controls: true
 
 - action: set
   slot: fof_bar

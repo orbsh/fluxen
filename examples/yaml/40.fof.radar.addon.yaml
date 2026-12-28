@@ -11,8 +11,6 @@
       class: addon-fof
     data: {slot: fof_radar}
     sink: {dest: fof/radar}
-    options:
-      controls: true
 
 - action: set
   slot: fof_radar

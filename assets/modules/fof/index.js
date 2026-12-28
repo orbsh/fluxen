@@ -1164,31 +1164,25 @@ export async function mount(el, data, host, options) {
   wrapper.setAttribute("data-fof-plot", "");
   wrapper.style.cssText = "position:relative;width:100%;height:100%;";
   root.appendChild(wrapper);
-  const controlsBox =
-    options && options.controls
-      ? makeOverlay(
-          wrapper,
-          "data-fof-controls",
-          "position:absolute;top:0;right:0;bottom:0;width:220px;max-width:80%;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:stretch;box-sizing:border-box;padding:8px 8px 40px;overflow-y:auto;background:var(--bg, #ffffff);border-left:1px solid var(--border-color, #d8d8d8);box-shadow:-2px 0 8px rgba(0,0,0,0.08);font-size:11px;line-height:1.2;color:var(--fg, #141414);pointer-events:auto;transform:translateX(100%);transition:transform 0.18s ease;",
-        )
-      : null;
-  const settingsButton =
-    options && options.controls
-      ? (() => {
-          const button = wrapper.ownerDocument.createElement("button");
-          button.type = "button";
-          button.setAttribute("data-fof-settings-toggle", "");
-          button.setAttribute("aria-label", "Chart settings");
-          button.setAttribute("aria-expanded", "false");
-          button.title = "Settings";
-          button.style.cssText =
-            "position:absolute;right:8px;bottom:8px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:6px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--border-color, #d8d8d8);box-shadow:0 1px 4px rgba(0,0,0,0.12);cursor:pointer;line-height:1;";
-          button.innerHTML =
-            '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
-          wrapper.appendChild(button);
-          return button;
-        })()
-      : null;
+  const controlsBox = makeOverlay(
+    wrapper,
+    "data-fof-controls",
+    "position:absolute;top:0;right:0;bottom:0;width:220px;max-width:80%;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:stretch;box-sizing:border-box;padding:8px 8px 40px;overflow-y:auto;background:var(--bg, #ffffff);border-left:1px solid var(--border-color, #d8d8d8);box-shadow:-2px 0 8px rgba(0,0,0,0.08);font-size:11px;line-height:1.2;color:var(--fg, #141414);pointer-events:auto;transform:translateX(100%);transition:transform 0.18s ease;",
+  );
+  const settingsButton = (() => {
+    const button = wrapper.ownerDocument.createElement("button");
+    button.type = "button";
+    button.setAttribute("data-fof-settings-toggle", "");
+    button.setAttribute("aria-label", "Chart settings");
+    button.setAttribute("aria-expanded", "false");
+    button.title = "Settings";
+    button.style.cssText =
+      "position:absolute;right:8px;bottom:8px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:6px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--border-color, #d8d8d8);box-shadow:0 1px 4px rgba(0,0,0,0.12);cursor:pointer;line-height:1;";
+    button.innerHTML =
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
+    wrapper.appendChild(button);
+    return button;
+  })();
   const tooltip = makeOverlay(
     wrapper,
     "data-fof-tooltip",
