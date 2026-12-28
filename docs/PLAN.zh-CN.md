@@ -401,4 +401,4 @@
 - [x] `crates/ui_core/src/widgets/autocomplete.rs`：线程本地 `Autocomplete` 单元（输入框侧 `accept` 回调 + driver 槽），RAII 作用域恢复；`input.rs` 在模板渲染期间安装它并处理 Tab/Shift+Tab/Enter（有行 → 交给 picker driver；无行 → 多行插入 `\t`、单行吞掉；Enter 只在有活动行时接受；接受后与键入时清活动行；`insert_text` 从换行推广而来）。
 - [x] `picker.rs`：根可聚焦（`tabindex="0"`、`data-picker`）、`.picker-row` + `data-row-index`、活动行信号加 `.active` 类、Tab/Shift+Tab 移动（循环；折叠首次 Tab 打开）、Enter 打开或选择、行 `mousedown` 阻止失焦；模板 picker 注册 driver 并把行的可见标签经输入框变更路径接受（无 loom 字段）；`next_active` 单测；`assets/component.css` 活动行样式。
 - [x] 文档：ADR 0107 英/中；`docs/forms{,.zh-CN}.md` 的 picker 键盘与输入模板候选列表；在 reflux 装入的 bundle 上用 Chromium 验证：Tab 把活动行从 alpha 移到 beta，Enter 填入 `beta`，点击填入 `gamma`，焦点留在输入框，零错误；独立折叠 picker 用 Enter 打开，Tab 移到 `y`，Enter 选择并关闭。reSKILL 扩展 gate 18/18 覆盖 composer 模板 picker。
-- [x] 下游：reflux vendor 从 `ad79521` 重新构建（reflux 无代码/schema 变化；协议不变）。
+- [x] 下游：reflux vendor 取到 release `v0.9.1`（`ae7b6e8`，3,797,744 B；wire/schema/编解码不变）。
