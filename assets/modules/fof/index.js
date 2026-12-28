@@ -816,40 +816,49 @@ function refreshControls(state) {
   box.appendChild(heading);
   const addSelect = (name, label, control, setter) => {
     if (!control || !Array.isArray(control.options) || control.options.length <= 1) return;
-    const wrap = doc.createElement("label");
-    wrap.style.cssText = "display:inline-flex;align-items:center;gap:3px;";
+    const wrap = doc.createElement("div");
+    wrap.style.cssText = "display:flex;flex-direction:column;gap:3px;";
     const caption = doc.createElement("span");
     caption.textContent = label;
-    const select = doc.createElement("select");
-    select.setAttribute("data-fof-control", name);
-    select.style.cssText =
-      "font-size:11px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--border-color, #d8d8d8);border-radius:3px;padding:0 2px;";
+    caption.style.cssText = "color:var(--muted-fg, #646464);font-size:10px;";
+    const pills = doc.createElement("div");
+    pills.setAttribute("data-fof-control", name);
+    pills.style.cssText =
+      "display:flex;align-items:center;gap:1px;padding:2px;box-sizing:border-box;width:100%;border:1px solid var(--border-color, #d8d8d8);border-radius:999px;background:var(--bg, #ffffff);overflow:hidden;";
     for (const option of control.options) {
-      const node = doc.createElement("option");
-      node.value = JSON.stringify(option.value);
-      node.textContent = option.label;
-      if (option.selected) node.selected = true;
-      select.appendChild(node);
+      const button = doc.createElement("button");
+      button.type = "button";
+      button.textContent = option.label;
+      button.title = option.label;
+      button.setAttribute("data-fof-option", JSON.stringify(option.value));
+      button.setAttribute("aria-pressed", option.selected ? "true" : "false");
+      button.style.cssText =
+        `flex:1 1 0;min-width:0;border:none;border-radius:999px;padding:3px 4px;font-size:10px;line-height:1.2;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;` +
+        (option.selected
+          ? "background:var(--primary, #3b82f6);color:#ffffff;"
+          : "background:transparent;color:var(--fg, #141414);");
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (option.selected) return;
+        let applied = false;
+        try {
+          setter(option.value);
+          applied = true;
+        } catch (_error) {
+          // Ignore rejected switches (the state stays valid).
+        }
+        if (applied && state.host && typeof state.host.send === "function") {
+          state.host.send("control", { control: name, value: option.value });
+        }
+        hideTooltip(state);
+        refreshLegend(state);
+        refreshControls(state);
+      });
+      pills.appendChild(button);
     }
-    select.addEventListener("change", () => {
-      let value = null;
-      let applied = false;
-      try {
-        value = JSON.parse(select.value);
-        setter(value);
-        applied = true;
-      } catch (_error) {
-        // Ignore rejected presentation switches (the state stays valid).
-      }
-      if (applied && state.host && typeof state.host.send === "function") {
-        state.host.send("control", { control: name, value });
-      }
-      hideTooltip(state);
-      refreshLegend(state);
-      refreshControls(state);
-    });
     wrap.appendChild(caption);
-    wrap.appendChild(select);
+    wrap.appendChild(pills);
     box.appendChild(wrap);
   };
   addSelect("coordinate", "coord", model.coordinate, (value) =>
@@ -1232,6 +1241,7 @@ export async function mount(el, data, host, options) {
     tooltip,
     guides,
     style,
+    host: publisher,
     initialScheme: style.color_scheme ? JSON.parse(JSON.stringify(style.color_scheme)) : null,
     controls: controlsBox,
     settingsButton,
