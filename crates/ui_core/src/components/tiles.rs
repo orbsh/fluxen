@@ -23,7 +23,7 @@ use crate::hooks::{self, use_source_id};
 use accrete::classify::Classify;
 use accrete::{
     Accrete, AccreteOps, Align, Dir, Field, Header, HeaderSide, Indicator, Overflow, Rule, Scope,
-    Source, Step, TileView, Tiles,
+    Source, Step, TileOrder, TileSortKey, TileView, Tiles,
 };
 use leptos::html::*;
 use leptos::leptos_dom::helpers::set_interval_with_handle;
@@ -36,6 +36,9 @@ use std::time::Duration;
 
 /// One row of the query projection: its stable key and the item node.
 type TileRow = (String, Arc<Accrete>);
+
+/// Header sort callback: cycles the generic `tiles.attrs.view` sort for one field.
+type SortClick = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// The key of every item, in list order (ADR 0031 §4).
 ///
@@ -286,7 +289,13 @@ fn direction_traits(dir: Dir) -> &'static [&'static str] {
 /// run DOWN the grid's row axis, and the header's layers are columns; with `dir: col*` the items
 /// flow down, the fields run along the grid's column axis, and the layers are rows. The leaf layer
 /// is placed rather than auto-flowed so the groups cannot push it into an implicit track of its own.
-fn head_view(header: &Header, fields: &[Field], dir: Dir) -> AnyView {
+fn head_view(
+    header: &Header,
+    fields: &[Field],
+    dir: Dir,
+    sort: &[TileSortKey],
+    on_sort: Option<SortClick>,
+) -> AnyView {
     // The fields sit on the grid's row axis when the items flow on the horizontal one.
     let field_rows = matches!(dir, Dir::Row | Dir::RowReverse);
     // Each layer is one line of header cells along the field axis, wrapped in its own box
@@ -330,16 +339,43 @@ fn head_view(header: &Header, fields: &[Field], dir: Dir) -> AnyView {
         let title = field.title.clone().unwrap_or_else(|| leaf.to_string());
         let align = align_token("align", field.align.unwrap_or_default());
         let valign = align_token("valign", field.valign.unwrap_or(Align::Center));
-        leaves.push(
-            div()
-                .class(format!(
-                    "tiles-hcell leaf {} {align} {valign}",
-                    header.selector
-                ))
-                .attr("data-key", field.key.clone())
-                .child(title)
-                .into_any(),
+        let order = sort
+            .iter()
+            .find(|key| key.field == field.key)
+            .map(|key| key.order);
+        let mut class = format!(
+            "tiles-hcell leaf {} {align} {valign}",
+            header.selector
         );
+        if on_sort.is_some() {
+            class.push_str(" sortable");
+        }
+        if let Some(order) = order {
+            class.push_str(match order {
+                TileOrder::Asc => " sort-asc",
+                TileOrder::Desc => " sort-desc",
+            });
+        }
+        let base = div()
+            .class(class)
+            .attr("data-key", field.key.clone());
+        if let Some(callback) = on_sort.clone() {
+            let key = field.key.clone();
+            let aria_sort = match order {
+                Some(TileOrder::Asc) => "ascending",
+                Some(TileOrder::Desc) => "descending",
+                None => "none",
+            };
+            leaves.push(
+                base.attr("aria-sort", aria_sort)
+                    .attr("data-sortable", "true")
+                    .on(leptos::ev::click, move |_| callback(&key))
+                    .child(title)
+                    .into_any(),
+            );
+        } else {
+            leaves.push(base.child(title).into_any());
+        }
     }
     layers.push(
         div()
@@ -406,6 +442,15 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         .filter(|f| !f.is_empty());
     let header = accrete.attrs.as_ref().and_then(|a| a.header.clone());
     let view_source = accrete.attrs.as_ref().and_then(|a| a.view.clone());
+    let view_writable_slot = view_source.as_ref().and_then(|bind| {
+        if bind.scope.local() {
+            bind.slot.clone()
+        } else {
+            None
+        }
+    });
+    let has_view = view_source.is_some();
+    let override_enabled = view_writable_slot.is_none();
     // Geometry overflow (ADR 0099): `wrap` / `wrap-reverse` / `grow` / `stack`. Absent defaults to
     // `grow` for both shapes.
     let min_column = accrete
@@ -577,7 +622,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     // shown keys/rows are the query's projection, so a filtered-out row stays in the slot and
     // keeps its identity when it comes back.
     let view_ctx = ctx.clone();
-    let view_state: Memo<TileView> = Memo::new(move |_| {
+    let view_base: Memo<TileView> = Memo::new(move |_| {
         let Some(bind) = view_source.as_ref() else {
             return TileView::default();
         };
@@ -585,6 +630,53 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         hooks::value_of(&view_ctx, Some(&source), true)
             .map(|value| parse_view(&value))
             .unwrap_or_default()
+    });
+    let view_override = RwSignal::new(None::<TileView>);
+    let view_state: Memo<TileView> = Memo::new(move |_| {
+        if override_enabled
+            && let Some(view) = view_override.get()
+        {
+            return view;
+        }
+        view_base.get()
+    });
+    let sort_ctx = ctx.clone();
+    let on_sort: Option<SortClick> = has_view.then(|| {
+        let slot = view_writable_slot.clone();
+        Arc::new(move |field: &str| {
+            let current = view_state.get_untracked();
+            let first_order = current
+                .sort
+                .first()
+                .filter(|key| key.field == field)
+                .map(|key| key.order);
+            let sort = match first_order {
+                Some(TileOrder::Asc) => vec![TileSortKey {
+                    field: field.to_string(),
+                    order: TileOrder::Desc,
+                }],
+                Some(TileOrder::Desc) => Vec::new(),
+                None => vec![TileSortKey {
+                    field: field.to_string(),
+                    order: TileOrder::Asc,
+                }],
+            };
+            let mut next = current;
+            next.sort = sort;
+            if let Some(slot) = &slot {
+                if let Ok(mut payload) = serde_json::to_value(&next) {
+                    if let Some(object) = payload.as_object_mut() {
+                        object.insert(
+                            "sort".into(),
+                            serde_json::to_value(&next.sort).unwrap_or_else(|_| Value::Array(Vec::new())),
+                        );
+                    }
+                    sort_ctx.merge_local(slot, payload);
+                }
+            } else {
+                view_override.set(Some(next));
+            }
+        }) as Arc<dyn Fn(&str) + Send + Sync>
     });
     // Where the arrival positions live. A storage, not a signal: who minted which key is not
     // something anything subscribes to, and it has to outlive every render pass that reads it.
@@ -766,6 +858,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         // nothing and renders once.
         let _rows = items.get();
         let _projected = projected.get();
+        let current_view = view_state.get();
         let ks = keys.get();
         // Every item stays in the list; the window only decides which of them are ON it, so a
         // paged table keeps the state of the pages around it (that is why `pages` kept every row
@@ -949,7 +1042,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         let head = header
             .as_ref()
             .zip(fields.as_ref())
-            .map(|(h, f)| head_view(h, f, dir));
+            .map(|(h, f)| head_view(h, f, dir, &current_view.sort, on_sort.clone()));
 
         // The built-in pager bars (ADR 0100): one bar per item/position, the window's first item
         // highlighted. It is state display only — no click, no slot write, no protocol; control

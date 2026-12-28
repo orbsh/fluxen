@@ -22,7 +22,7 @@ FoF 的 v2 `TableModel`/`TableViewState` 目前是唯一带 UI 的表格集成�
 3. **排序语义明确且共用。** 排序是稳定的多键 `{field, order}` 列表，order 为 `asc`/`desc`（与 FoF 表格的 wire 词表一致）；后续键打破平局；全序一致地处理数字、字符串、布尔、null 与混合类型。null/缺失值的顺序是契约的一部分，和 FoF 的 `Datum::cmp_total` 顺序一致，同批行在两处实现得到同一顺序。
 4. **过滤语义是一套封闭词表。** predicate 语法就是 FoF 表格的集合：比较（`eq`/`ne`/`lt`/`le`/`gt`/`ge`）、`and`/`or`/`not`、`is_null`/`not_null`、`in`、`like`（通配符 `*` 与 `?`，可选 `ignore_case`，整串锚定）和 `between`（数值闭区间）。缺失字段使正向比较失败；`is_null` 匹配缺失或 null。词表与边界用共享测试向量钉住，不靠两处各写一套慢慢漂移。
 5. **分页是视图状态，不是新容器。** 页大小和页索引在过滤与排序之后生效；页大小为 `0` 表示过滤后的全部行；越界页夹到最后一页。现有 `window`/`step` 仍是布局/开窗机制（窗口可以显示固定数量的行并按 key 步进）；查询的页投影先于布局窗口应用。除非宿主决定把查询发给远端数据源，否则它是本地展示状态。
-6. **视图状态就是普通的槽值。** 排序、过滤、分页是通过现有 `Source` 规则读取的槽值（默认本地 scope，未写 scope 即本地），所以控件用普通 `input`/`picker`/`loom` 节点组合，远端也可以预置视图。没有藏在特殊控件节点里的每表状态。二维表头单元格可以提供通用的排序操作并写同一份视图状态；这是可选便利，不是新节点类型。
+6. **视图状态就是普通的槽值。** 排序、过滤、分页是通过现有 `Source` 规则读取的槽值（默认本地 scope，未写 scope 即本地），所以控件用普通 `input`/`picker`/`loom` 节点组合，远端也可以预置视图。没有藏在特殊控件节点里的每表状态。二维叶子表头单元格在存在 `view` 时可点击：点击按 `升序 → 降序 → 关闭` 切换该字段排序，并写同一份视图状态（local slot 走合并写，字面量视图走本地覆盖）；这是通用查询之上的便利，不是新节点类型。
 7. **FoF 边界。** FoF 保留 `TableViewState`、`TableModel`、`TableSource`/`TableQuery` 和独立 DOM 表（`options.table`）作为模型与独立渲染器。fluxen 中 FoF Addon 只渲染图表；fluxen 页面用 `tiles` 显示表格。FoF 的 workspace 级能力——图表/表格共享的 `selection`/`hover`/`focus`、`shared_filter`、`table_page_scope`、远端分页和单元格编辑 action——不是通用列表布局，留在 FoF 的 workspace/宿主适配层，通过宿主单独交换。`tiles` 拥有本地视图查询；通过共享 workspace action 联动图表和表格是宿主的问题，不是 `tiles` 的属性。
 8. **本 ADR 不做。** `tree` 的查询（层级需要同级作用域）、远端/服务端排序分页，以及 `tiles` 的完整表格编辑面。封闭的 predicate/排序词表与 FoF 通过规范和测试向量对齐，不通过两个仓库之间的运行时依赖。
 
