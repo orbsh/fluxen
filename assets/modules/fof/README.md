@@ -41,9 +41,11 @@ embedded controls too. Pass
 `options.table = true` to mount the same data as a DOM table instead of a canvas
 chart (the table uses FoF's `table_model` view model, supports sortable headers
 (click cycles asc/desc/off and emits `table_sort`), paging and row selection,
-double-click cell editing emitting `table_edit`, a page-size selector, a cross-column local filter input and column visibility
-checkboxes, row hover emitting `table_hover`, emits `table_select` through `host.send`, and updates from `update`/`apply` row deltas, `{ view }` deltas for
-projection/sort/page state or `{ state }` deltas for selection/shared filter). The wasm events are delivered after the context borrow is released (FoF ADR 0107),
+double-click cell editing emitting `table_edit`, a page-size selector, a cross-column local filter input
+(matching string columns by substring and numeric columns by parsed value) and column visibility
+checkboxes, row hover emitting `table_hover` plus immediate hover highlight, emits
+`table_select` and `table_view` through `host.send`, and updates from `update`/`apply` row deltas,
+`{ view }` deltas for projection/sort/page state or `{ state }` deltas for selection/shared filter). The wasm events are delivered after the context borrow is released (FoF ADR 0107),
 so callbacks may query `tooltip`/`legend_layout` synchronously without deferring.
 
 The deployed copy needs `fof_wasm.js` and `fof_wasm_bg.wasm` next to `index.js`. The container
@@ -64,6 +66,7 @@ cp ~/world/fluxen/assets/modules/fof/index.js \
 
 Examples: `examples/yaml/34.fof.addon.yaml` (mount from a data slot, append a row delta through
 the `updates` list slot, and route interaction events to `sink: {dest: fof/select}`),
+`examples/yaml/37.fof.table.yaml` (table display mode with initial sort and pagination),
 `examples/walkthrough.py` (the full fluxen walkthrough: FoF line chart grown by row deltas plus
 three polar radar charts), and the focused `examples/walkthrough_fof.py` (line, `top_n` bar and
 aggregated polar weighted donut), all through the Addon boundary.
