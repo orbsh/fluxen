@@ -414,6 +414,7 @@ function renderTable(state) {
     const input = doc.createElement("input");
     input.type = "checkbox";
     input.checked = visibleFields.includes(field);
+    input.disabled = input.checked && visibleFields.length === 1;
     input.setAttribute("data-fof-table-column", field);
     input.addEventListener("change", () => {
       const current = state.view.columns.length ? state.view.columns.slice() : fields.slice();
@@ -423,6 +424,7 @@ function renderTable(state) {
           : current.concat(field)
         : current.filter((name) => name !== field);
       if (next.length === fields.length) next = [];
+      else if (next.length === 0) next = [field];
       state.view.columns = next;
       state.view.page = 0;
       if (state.host && typeof state.host.send === "function") {
