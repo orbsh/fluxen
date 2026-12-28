@@ -61,8 +61,8 @@ L/C slider changes `{control, value}`, category colours
 `{control, category, color}` (or `color: null` on clear), and reset `{control: "reset", value: null}`;
 legend checkbox changes keep emitting `legend_toggle`. The single `[data-fof-control="surface"]`
 pill group holds Fill and Stroke toggles; it shows the options the current mark supports and
-applies mark defaults (bar/rect: fill on, stroke optional; line: stroke on, fill optional; rule:
-stroke only; point/text: fill only). Pass
+applies mark defaults (bar/point/text: fill on, optional bar stroke; line: stroke on, fill
+optional). Pass
 `options.table = true` to mount the same data as a DOM table instead of a canvas
 chart (the table uses FoF's `table_model` view model, supports sortable headers
 (click cycles asc/desc/off and emits `table_sort`), paging and row selection,
