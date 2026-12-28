@@ -826,6 +826,7 @@ function refreshControls(state) {
       hideTooltip(state);
       refreshLegend(state);
     });
+    input.addEventListener("change", () => refreshControls(state));
     wrap.appendChild(caption);
     wrap.appendChild(input);
     wrap.appendChild(readout);
