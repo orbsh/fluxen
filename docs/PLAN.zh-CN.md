@@ -406,6 +406,6 @@
 ## 组件层下沉：loom 收缩、picker 行态与圆角、文本截断 — 2026-12-28
 
 - [x] loom/字段尺寸：`:where(.case)` 增加 `min-width: 0`；loom 直接字段子节点（`.case > .input > input/textarea`，排除 checkbox/radio/range/color/file/按钮类 input）加 `flex: 1 1 0; width: 0; min-width: 0`；`.case` 直接 `.button` 加 `flex: 0 0 auto`（ADR 0105 已修订）。窄 grid 单元不再溢出或把图标按钮挤成零宽；reSKILL 删掉 channel-row 的 `.case`/input/button 反制规则。
-- [x] picker 行状态与圆角：`.active` 现在落到 `.picker-row` 包装层（不再是内部内容节点）；picker 默认活动样式指向 `.picker-row.active`，默认 hover/selected/行子节点圆角走 `--round`（`.picker-row > *` 与 `.selected` 圆角规则下沉到 `component.css`；ADR 0107 已修订）。产品直接给外层行表面上色，不再用 `:has(.active)` 加内部清零。
+- [x] picker 行状态与圆角：hover 洗色、`.active` 与行圆角现在都落到 `.picker-row` 包装层（不是内部内容节点）；picker 默认活动样式指向 `.picker-row.active`，默认 hover/selected/行子节点圆角走 `--round`（`.picker-row > *` 与 `.selected` 圆角规则下沉到 `component.css`；ADR 0107 已修订）。产品直接给外层行表面上色，不再用 `:has(.active)` 加内部清零；reSKILL 的建议芯片也不再需要内部 hover 清零。
 - [x] 文本截断 trait：`.text.truncate` 在外层文本框和 markdown 行盒（`.text-block`、`.text-block > *`）上同时设置 ellipsis/nowrap/min-width 0/max-width 100%；reSKILL 的频道标题与 rank 评论改用 `classes=[..., "truncate"]`，删掉 `.text-block`/`p` 选择器。`type_variants.rs` 钉住该规则。
 - [x] 验证：`cargo test -p ui-core`（单测 + CSS 测试）通过；本地 vendor 重建后 reSKILL `tools/gate_extensions.py` 36/36 通过；`docs/PLAN.zh-CN.md` 同步本条目。

@@ -306,13 +306,13 @@
     }
 
     :where(.picker) {
-        & > * > * {
+        & .picker-row {
             cursor: pointer;
             transition: all 0.3s ease-in-out 0s;
+            border-radius: var(--round);
 
             &:hover {
                 background-color: var(--wash);
-                border-radius: var(--round);
             }
         }
 
