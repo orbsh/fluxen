@@ -27,6 +27,12 @@
 - `$name` 是变量——与 stamp 同一套整值 `"$name"` 词表（ADR 0037）；`$name.a` 是在该变量上取路径；`$$` 仍是字面量转义。
 - `.ident` 取成员；`.'带引号的键'` 取任意键（`$.a.'b-123'.c`）；数字段就是数组下标（`$.items.0.id`）——不要 `[0]` 形态。前导零或正负号一律拒绝（沿用 RFC 6901 的下标规则）。
 - 字符串叶子是表达式的 JSON 字面量就是构造模板：`{a: {b: "$.x"}}`（沿用 ADR 0037 的整值规则——字符串恰好是整个表达式时才算表达式）。`{a: {b: "$"}}` 是"把值按路径包起来"的情形（旧 `path: /a/b` 带一个值）。字面量里的其他东西都是数据。
+- 引号：表达式就是一个整值符合路径语法的 JSON 字符串。在线路上（JSON）要带引号（`"$.b.c.d"`）；YAML 里不带引号的标量本身就是字符串，所以 `path: $.b.c.d` 和 `{a: $.b.c.d}` 都不用额外加引号。以 `$` 开头的字面量字符串用 `$$…` 转义（ADR 0037）。
+- 因此 `path` 字段接受 JSON 值：字符串（选择路径）或对象/数组字面量（模板），不再只接受字符串。
+
+## 什么时候需要模板
+
+单值读取方（`text`、`image` 等）只要一个值，路径就够。模板是给**结构**读取方用的，当槽带的形状和它要的形状不同时——`loom.source` 从对象槽填字段正是这种场合，例如 `{a: "$.b", b: "$.a"}` 交换两个键。（现在 `loom.source` 只读 `Source.slot`，忽略 `scope`/`path`/`default`；重构时要让它认这个表达式。）
 
 ## 读侧 `$` 是什么
 
@@ -59,6 +65,6 @@
 - 起开关作用的是它**在不在**，不是值：有 path = 值合并；无 path = `Outflow {dest, id?, data}` 事件包装（消息通道，用 `$.data…` 读回）；
 - 示例和下游唯一写过的值是 `/`（根合并：设置表单的 `{sketch, paper, …}` 成员并进 `__CONFIG__`，同级成员保留）。非根路径只出现在 `ctx.rs` 单测里。载荷的层次本来就由 loom 生成——tag 就是键，嵌套 loom / `flatten` 就是层次——写不需要 path 来搭结构。
 
-**决定：删掉 `Sink.path`。** 它原来开着的那个行为改成显式开关 `Sink.merge: true`（只管本地半边）：载荷对象的成员在根处合并进 `vals[dest]`，同级成员保留；不带它时本地 sink 仍写 `Outflow` 包装。只有远端 scope 的 sink 写 `merge` 没有意义，加载时拒绝。写侧不引入路径表达式：想改键名就改 loom 的 tag；想要层次就用 loom 嵌套。
+**决定：删掉 `Sink.path`。** 它原来开着的那个行为改成显式开关 `Sink.merge: true`（只管本地半边）：载荷对象的成员在根处合并进 `vals[dest]`，同级成员保留；不带它时本地 sink 仍写 `Outflow` 包装。只有远端 scope 的 sink 写 `merge` 没有意义，加载时拒绝。写侧不引入路径表达式：想改键名就改 loom 的 tag；想要层次就用 loom 嵌套。`merge` 挂在发射节点的 `Sink` 上——`loom`、`frame`、`tree`、`addon`——不在字段上：`input`/`picker` 根本没有 sink（ADR 0032 §2），发送的是包住它的 loom。
 
 落点：`accrete::Sink`（去 `path`、加 `merge`）、`ui_core::Ctx::emit`（只保留根合并；删掉本地写的指针行走）、示例 `00.main.yaml` / `17.controls.yaml`（`path: /` → `merge: true`）、reSKILL `settings` 的 `Sink(dest=CONFIG, scope="both", path="/")` → `merge=True`、reflux `sdk` 的 `Sink` 描述、ADR 0008 / 0031 / 0038 / 0039 措辞、`ctx.rs` 测试（指针写测试随 `write_into` 删除，保留根合并测试）。

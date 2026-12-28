@@ -27,6 +27,12 @@ The read path has no root (it must begin with `/`), spells "the whole value" as 
 - `$name` is a variable — the same whole-value `"$name"` vocabulary as stamp (ADR 0037); `$name.a` is a path on that variable; `$$` stays the literal escape.
 - `.ident` names a member; `.'quoted key'` names any key (`$.a.'b-123'.c`); a numeric segment is an array index (`$.items.0.id`) — no `[0]` form. A leading zero or sign is refused (the RFC 6901 index rule, kept).
 - A JSON literal whose string leaves are expressions is a construction template: `{a: {b: "$.x"}}` (whole-value rule as in ADR 0037 — a string is an expression only when it is the whole value). `{a: {b: "$"}}` is the wrap-under-a-path case (the old `path: /a/b` with a value). Everything else in the literal is data.
+- Quoting: an expression is just a JSON string whose whole value matches the path grammar. On the wire (JSON) it carries quotes (`"$.b.c.d"`); in YAML an unquoted scalar is already a string, so `path: $.b.c.d` and `{a: $.b.c.d}` need no extra quotes. A literal string that starts with `$` escapes as `$$…` (ADR 0037).
+- The `path` field therefore accepts a JSON value: a string (a select path) or an object/array literal (a template), not only a string.
+
+## When a template is useful
+
+A single-value reader (`text`, `image`, …) wants one value: a path is enough. A template is for a **structure** reader whose input shape differs from what the slot carries — `loom.source` filling its fields from an object slot is the case, e.g. `{a: "$.b", b: "$.a"}` swaps two keys. (Today `loom.source` reads only `Source.slot` and ignores its `scope`/`path`/`default`; the refactor must make it honour the expression.)
 
 ## What `$` is on the read side
 
@@ -59,6 +65,6 @@ A miss (missing key, index out of range, walking into a scalar) yields no value,
 - its presence — not its value — is the switch between the two local write shapes: path present = value merge; path absent = the `Outflow {dest, id?, data}` event wrapper (a message channel, read back with `$.data…`);
 - the only value any example or downstream writes is `/` (root merge: the settings form's `{sketch, paper, …}` members merge into `__CONFIG__`, siblings kept). Non-root paths exist only in `ctx.rs` unit tests. The payload's hierarchy is already produced by the loom — tags are the keys, nested looms / `flatten` make the nesting — so a write needs no path to build structure.
 
-**Decision: remove `Sink.path`.** Keep the behaviour it switched on as an explicit flag, `Sink.merge: true` (local half only): the payload object's members are merged into `vals[dest]` at the root, siblings kept; without it a local sink still writes the `Outflow` wrapper. A remote-only sink with `merge` is meaningless and refused at load. No write-side path expression: if a writer wants another key, the loom tag is that key; if it wants nesting, the loom nests.
+**Decision: remove `Sink.path`.** Keep the behaviour it switched on as an explicit flag, `Sink.merge: true` (local half only): the payload object's members are merged into `vals[dest]` at the root, siblings kept; without it a local sink still writes the `Outflow` wrapper. A remote-only sink with `merge` is meaningless and refused at load. No write-side path expression: if a writer wants another key, the loom tag is that key; if it wants nesting, the loom nests. `merge` sits on the `Sink` of the node that emits — `loom`, `frame`, `tree`, `addon` — not on a field: `input`/`picker` have no sink at all (ADR 0032 §2), the enclosing loom sends.
 
 Sites: `accrete::Sink` (drop `path`, add `merge`), `ui_core::Ctx::emit` (root merge only; drop pointer walking for local writes), examples `00.main.yaml` / `17.controls.yaml` (`path: /` → `merge: true`), reSKILL `settings` `Sink(dest=CONFIG, scope="both", path="/")` → `merge=True`, reflux `sdk` `Sink` description, ADR 0008 / 0031 / 0038 / 0039 wording, `ctx.rs` tests (pointer-write tests go with `write_into`; keep the root merge test).

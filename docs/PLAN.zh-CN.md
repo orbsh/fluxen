@@ -389,5 +389,5 @@
 
 设计已在对话中定下；未实现，还没有 ADR。读侧（`Source.path`）的方案写在 `docs/data-path.md`（+ `.zh-CN.md`）；写侧（`Sink`）另行分析后补到那份文档。字段名保留 `path`——它本身就是路径表达式，不改 `expr`。
 
-- [ ] 读侧（`Source.path`）按 `docs/data-path.md`：表达式语法（`$` 上下文值、`$name` 与 stamp 同词表的变量、`$$` 转义、`.ident` / `.'带引号的键'` / 数字下标，不要 `[0]`）与构造模板（`{a: {b: "$.x"}}`）；结构路径保留 `/`（patch 仍 RFC 6901，tree 行路径）。落点：`Accrete::get_at`、`hooks::extract`、`value_of`、示例（`/sketch` → `$.sketch`、`/data/chan` → `$.data.chan`、`/data/page` → `$.data.page`）、reflux sdk 描述、文档/测试。
+- [ ] 读侧（`Source.path`）按 `docs/data-path.md`：表达式语法（`$` 上下文值、`$name` 与 stamp 同词表的变量、`$$` 转义、`.ident` / `.'带引号的键'` / 数字下标，不要 `[0]`）与构造模板（`{a: {b: "$.x"}}`）；结构路径保留 `/`（patch 仍 RFC 6901，tree 行路径）。落点：`Accrete::get_at`、`hooks::extract`、`value_of`、`loom.source`（今天忽略 `path`/`scope`/`default`，要让它认表达式）、示例（`/sketch` → `$.sketch`、`/data/chan` → `$.data.chan`、`/data/page` → `$.data.page`）、reflux sdk 描述、文档/测试。
 - [ ] 写侧（`Sink.path`）：删掉——分析在 `docs/data-path.md` 的「写侧（Sink）」节。唯一活着的用途是本地写的 `/` 根合并（ADR 0038 选项槽）；非根路径只在单测里，远端忽略（ADR 0039 §5），载荷层次本来就由 loom 的 tag/嵌套生成。行为保留为 `Sink.merge: true`（本地对象在 `vals[dest]` 根处合并）；写侧不引入表达式。
