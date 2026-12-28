@@ -402,3 +402,10 @@
 - [x] `picker.rs`：根可聚焦（`tabindex="0"`、`data-picker`）、`.picker-row` + `data-row-index`、活动行信号加 `.active` 类、Tab/Shift+Tab 移动（循环；折叠首次 Tab 打开）、Enter 打开或选择、行 `mousedown` 阻止失焦；模板 picker 注册 driver 并把行的可见标签经输入框变更路径接受（无 loom 字段）；`next_active` 单测；`assets/component.css` 活动行样式。
 - [x] 文档：ADR 0107 英/中；`docs/forms{,.zh-CN}.md` 的 picker 键盘与输入模板候选列表；在 reflux 装入的 bundle 上用 Chromium 验证：Tab 把活动行从 alpha 移到 beta，Enter 填入 `beta`，点击填入 `gamma`，焦点留在输入框，零错误；独立折叠 picker 用 Enter 打开，Tab 移到 `y`，Enter 选择并关闭。reSKILL 扩展 gate 18/18 覆盖 composer 模板 picker。
 - [x] 下游：reflux vendor 取到 release `v0.9.1`（`ae7b6e8`，3,797,744 B；wire/schema/编解码不变）。
+
+## 组件层下沉：loom 收缩、picker 行态与圆角、文本截断 — 2026-12-28
+
+- [x] loom/字段尺寸：`:where(.case)` 增加 `min-width: 0`；loom 直接字段子节点（`.case > .input > input/textarea`，排除 checkbox/radio/range/color/file/按钮类 input）加 `flex: 1 1 0; width: 0; min-width: 0`；`.case` 直接 `.button` 加 `flex: 0 0 auto`（ADR 0105 已修订）。窄 grid 单元不再溢出或把图标按钮挤成零宽；reSKILL 删掉 channel-row 的 `.case`/input/button 反制规则。
+- [x] picker 行状态与圆角：`.active` 现在落到 `.picker-row` 包装层（不再是内部内容节点）；picker 默认活动样式指向 `.picker-row.active`，默认 hover/selected/行子节点圆角走 `--round`（`.picker-row > *` 与 `.selected` 圆角规则下沉到 `component.css`；ADR 0107 已修订）。产品直接给外层行表面上色，不再用 `:has(.active)` 加内部清零。
+- [x] 文本截断 trait：`.text.truncate` 在外层文本框和 markdown 行盒（`.text-block`、`.text-block > *`）上同时设置 ellipsis/nowrap/min-width 0/max-width 100%；reSKILL 的频道标题与 rank 评论改用 `classes=[..., "truncate"]`，删掉 `.text-block`/`p` 选择器。`type_variants.rs` 钉住该规则。
+- [x] 验证：`cargo test -p ui-core`（单测 + CSS 测试）通过；本地 vendor 重建后 reSKILL `tools/gate_extensions.py` 36/36 通过；`docs/PLAN.zh-CN.md` 同步本条目。

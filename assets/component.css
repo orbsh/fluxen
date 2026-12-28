@@ -9,6 +9,21 @@
        take the row's free space adds the `grow` trait. ADR 0105. */
     :where(.case) {
         flex: 0 0 auto;
+        min-width: 0;
+    }
+
+    /* A field that is a direct child of a loom takes the row's free width and may shrink below its
+       intrinsic width; without this an input + button loom overflows a narrow grid/flex cell and
+       squeezes its button to nothing. Buttons keep their own size as loom controls. */
+    :where(.case) > .input > input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+    :where(.case) > .input > textarea {
+        flex: 1 1 0;
+        width: 0;
+        min-width: 0;
+    }
+
+    :where(.case) > .button {
+        flex: 0 0 auto;
     }
 
     :where(.text) {
@@ -18,6 +33,25 @@
 
         &.bold {
             font-weight: bold;
+        }
+
+        /* Single-line truncation. The ellipsis has to live on the markdown paragraph line box as
+           well as the outer text box; products say `classes=["truncate"]` instead of reaching into
+           `.text-block > p`. */
+        &.truncate {
+            min-width: 0;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+
+            .text-block,
+            .text-block > * {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
         }
 
         /* ---- Semantic type variants ----------------------------------
@@ -278,15 +312,22 @@
 
             &:hover {
                 background-color: var(--wash);
+                border-radius: var(--round);
             }
         }
 
         & .selected {
             background: var(--wash);
+            border-radius: var(--round);
         }
 
-        /* ADR 0107: the row Tab/Shift+Tab moved onto (before Enter accepts it). */
-        & .active {
+        & .picker-row > * {
+            border-radius: var(--round);
+        }
+
+        /* ADR 0107: the row Tab/Shift+Tab moved onto (before Enter accepts it). The state lives on
+           the row wrapper so row templates can style the outer surface, not only inner content. */
+        & .picker-row.active {
             background-color: var(--wash);
             box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--primary) 55%, transparent);
             border-radius: var(--round);

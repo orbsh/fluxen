@@ -28,6 +28,10 @@ rules, id conflicts, layout semantics).
    opt-in must be on the loom itself.
 4. **No DOM elimination or attribute merge.** The wrapper remains: it holds the class marker, id,
    rough border layer and children mounting point; `Ctx.loom` is still the sole interaction route.
+5. **Inner controls shrink correctly.** `:where(.case)` also gets `min-width: 0`, a direct field
+   child (`:where(.case) > .input > input/textarea`) gets `flex: 1 1 0; width: 0; min-width: 0`,
+   and a direct `.button` gets `flex: 0 0 auto`. Without these a `loom` in a narrow grid/flex cell
+   overflows its cell with the field's intrinsic width and squeezes its button to zero.
 
 ## Consequences
 

@@ -25,6 +25,10 @@ loom 画一个 `display: flex` 的 `div`，让字段和按钮排成一行；但 
    空余宽度，内层子元素再 grow 也不能把 loom 撑大；开关必须加在 loom 自己身上。
 4. **不移除 DOM，也不把属性合并到子节点。** wrapper 仍保留：它承载类标记、id、rough border 层和
    子节点挂载点；`Ctx.loom` 仍是唯一的交互查找通道。
+5. **内部控件正确收缩。** `:where(.case)` 同时加 `min-width: 0`；loom 的直接字段子节点
+   （`:where(.case) > .input > input/textarea`）加 `flex: 1 1 0; width: 0; min-width: 0`；直接
+   `.button` 加 `flex: 0 0 auto`。缺少这些规则时，窄 grid/flex 单元里的 loom 会被字段固有宽度
+   撑出单元，并把按钮挤成零宽。
 
 ## 结果
 

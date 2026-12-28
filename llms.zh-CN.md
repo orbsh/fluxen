@@ -248,7 +248,7 @@ class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin�
 - 结构：`flex`、`grid`、`col`、`row`、`rev`、`wrap`、`wrap-reverse`、`inline`、`box`、`maximize`、`scrolly`、`scrollx`、`nogrow`、`grow`、`shrink`、`span-all`、`span-col-2|3|4`、`span-row-2|3|4`、`hide`、`absolute`
 - 对齐：`ac-*` / `ai-*` / `as-*` / `jc-*` / `ji-*` / `js-*` 加 `start|end|center|between|around|evenly|stretch|baseline`（例如 `ac-stretch`、`jc-between`、`as-end`）
 - 间距：`gap` 是容器 trait（flex 为 `1em`，grid 为更紧的 `0.5em`），flex/grid 通用固定步长 `gap-sm|md|lg|xl|xxl`；`pad-x-sm|md|lg`、`pad-y-sm|md|lg`
-- 文字：`text`、`text-sm|md|lg|xl|xxl`、`bold`、`muted`、`heading-1|2|3`、`danger`
+- 文字：`text`、`text-sm|md|lg|xl|xxl`、`bold`、`muted`、`heading-1|2|3`、`danger`、`truncate`
 - 色调（颜色角色）：`accent`、`primary`、`secondary`、`warn`、`error`、`is-disabled`、`tone-clear`、`inverse`；搭配 `text` / `is-border` / `fill` / `is-shadow` / `is-highlight`
 - 表面与效果：`is-card`、`is-squircle`、`is-border`（+ `round`）、`is-borderless`、`is-shadow`、`is-glass`、`is-highlight`、`is-pointer`、`is-ease`、`is-hover-wash`、`is-hover-line`、`is-hover-fade`、`is-hover-lift`、`is-press`、`is-pulse`、`is-shimmer`、`is-filter-gray`、`is-fade-in-and-out`
 - `is-fade-in-and-out` 是容器直接子节点的一次性变化提示（槽绑定 frame 自动加）：闪动颜色按 `--bg` 亮度算中性灰（浅底→浅灰，深底→稍亮的深灰），不带强调色色偏。

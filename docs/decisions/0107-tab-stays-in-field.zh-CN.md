@@ -17,7 +17,7 @@
 2. **菜单 picker 可以键盘导航。** picker 根可聚焦（`tabindex="0"`）、带 `data-picker`，并处理 keydown：
    - Tab / Shift+Tab 在选项行间移动活动行索引（首尾循环；折叠 picker 首次 Tab 打开并落在第一行或最后一行）。
    - Enter 打开关闭的折叠 picker（活动行停在当前选择或第一行）；有活动行时选择它；选择后折叠 picker 关闭。Escape 仍关闭折叠 picker。
-   - 活动行在渲染后的节点上加 `.active` 类（与 `.selected` 同一位置）；CSS 用 wash 加内嵌 primary 描边标出。行还带 `.picker-row` 和 `data-row-index` 便于查找与样式。
+   - 活动行在`.picker-row`包装层上加`.active`类（不放在内部内容节点上）；CSS 用 wash 加内嵌 primary 描边标出包装层。行还带`data-row-index`便于查找与样式，行模板因此能直接给外层表面着色。
 3. **input 模板里的 picker 就是该输入框的候选列表（自动补全）。** 模板就是 ADR 0082 已有的 `children` 布局模板。输入框渲染模板时装上一个客户端单元；在该作用域里渲染的菜单 picker 注册 driver 并读取单元的 `accept` 回调。这类 picker 没有 loom 字段（`tag` 不打包成员），选中行也不发自己的 `field_changed`，而是接受该行：
    - Tab / Shift+Tab 移动活动行，DOM 焦点始终留在可编辑控件上。
    - 只有存在活动行时 Enter 才接受它（所以普通 Enter 仍提交 loom 或插入换行；接受后以及任何键入都会清掉活动行）。

@@ -73,6 +73,13 @@ fn every_variant_draws_what_its_name_says() {
         danger.contains("color: var(--error)"),
         "danger is the error role: {danger}"
     );
+    let truncate = variant(&text, "truncate");
+    assert!(
+        truncate.contains("text-overflow: ellipsis")
+            && truncate.contains("white-space: nowrap")
+            && truncate.contains(".text-block > *"),
+        "truncate must reach the markdown line box, not only the outer text box: {truncate}"
+    );
 }
 
 #[test]

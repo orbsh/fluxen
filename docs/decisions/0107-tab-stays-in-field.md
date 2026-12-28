@@ -30,9 +30,9 @@ to tab out of and back into the control.
    - Enter opens a closed folded picker (active at the chosen row, or the first), chooses the active
      row when there is one, and closes a folded picker after choosing. Escape keeps closing a folded
      picker.
-   - The active row carries the `.active` class on its rendered node (same place `.selected` lives);
-     CSS marks it with the wash plus an inset primary outline. Rows also carry `.picker-row` and
-     `data-row-index` for lookup and styling.
+   - The active row carries the `.active` class on its `.picker-row` wrapper (not on the inner
+     content node); CSS marks the wrapper with the wash plus an inset primary outline. Rows also
+     carry `data-row-index` for lookup and styling, so a row template can style its outer surface.
 3. **A picker inside an input's template is that input's candidate list (autocomplete).** The
    template is the existing `children` layout template of ADR 0082. While the input renders its
    template it installs a client-side cell; a menu picker rendered in that scope registers a driver

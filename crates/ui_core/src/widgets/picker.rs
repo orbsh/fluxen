@@ -1339,9 +1339,7 @@ fn row_views(
         if selected {
             node.add_class("selected");
         }
-        if active.get() == Some(idx) {
-            node.add_class("active");
-        }
+        let row_active = active.get() == Some(idx);
         if only_chosen {
             // The face of a folded select is a readout, not a menu: it does not choose anything.
             out.push(div().child(render_accrete(ctx, &node)).into_any());
@@ -1359,10 +1357,16 @@ fn row_views(
             },
             None => node.clone(),
         };
+        let row_class = if row_active {
+            "picker-row active"
+        } else {
+            "picker-row"
+        };
+        let row = div()
+            .class(row_class)
+            .attr("data-row-index", idx.to_string());
         out.push(
-            div()
-                .class("picker-row")
-                .attr("data-row-index", idx.to_string())
+            row
                 .on(ev::mousedown, move |ev: web_sys::MouseEvent| {
                     // ADR 0107: a click on a candidate must not move focus out of the field that
                     // owns the menu (the editable control in a composite input, or the picker).
