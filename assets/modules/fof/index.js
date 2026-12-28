@@ -781,6 +781,58 @@ function setSettingsOpen(state, open) {
   }
 }
 
+function snapshotCanvas(state) {
+  const doc = state.wrapper.ownerDocument;
+  const canvas = state.wrapper.querySelector("canvas[data-fof-canvas]");
+  if (!canvas || !canvas.width || !canvas.height) return null;
+  const overlay = doc.createElement("canvas");
+  overlay.setAttribute("data-fof-transition-overlay", "");
+  overlay.width = canvas.width;
+  overlay.height = canvas.height;
+  overlay.style.cssText =
+    "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;";
+  try {
+    const ctx = overlay.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(canvas, 0, 0);
+  } catch (_error) {
+    return null;
+  }
+  return overlay;
+}
+
+function animateCanvasChange(state, mutate, duration = 220) {
+  const reduced =
+    typeof window !== "undefined" &&
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const previousOverlay = state.transitionOverlay;
+  if (previousOverlay) {
+    previousOverlay.remove();
+    state.transitionOverlay = null;
+  }
+  const overlay = reduced ? null : snapshotCanvas(state);
+  mutate();
+  if (!overlay) return;
+  state.wrapper.appendChild(overlay);
+  state.transitionOverlay = overlay;
+  let start = null;
+  const step = (now) => {
+    if (state.transitionOverlay !== overlay) return;
+    if (start === null) start = now;
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    overlay.style.opacity = String(1 - eased);
+    if (progress < 1) {
+      requestAnimationFrame(step);
+    } else {
+      overlay.remove();
+      if (state.transitionOverlay === overlay) state.transitionOverlay = null;
+    }
+  };
+  requestAnimationFrame(step);
+}
+
 function syncCanvasSize(state) {
   if (!state || state.mode === "table") return;
   const width = Math.max(1, Math.round(state.wrapper.clientWidth));
@@ -843,7 +895,7 @@ function refreshControls(state) {
         if (option.selected) return;
         let applied = false;
         try {
-          setter(option.value);
+          animateCanvasChange(state, () => setter(option.value));
           applied = true;
         } catch (_error) {
           // Ignore rejected switches (the state stays valid).
@@ -926,8 +978,10 @@ function refreshControls(state) {
     input.addEventListener("change", () => {
       const rgba = hexToRgba(input.value);
       try {
-        wasm.set_category_color(state.id, category.category, rgba);
-        updateSchemeOverride(state, category.category, rgba);
+        animateCanvasChange(state, () => {
+          wasm.set_category_color(state.id, category.category, rgba);
+          updateSchemeOverride(state, category.category, rgba);
+        });
         if (state.host && typeof state.host.send === "function") {
           state.host.send("control", {
             control: "category_color",
@@ -951,8 +1005,10 @@ function refreshControls(state) {
       clear.style.cssText = "font-size:11px;line-height:1;padding:0 2px;border:none;background:none;color:var(--muted-fg, #646464);cursor:pointer;";
       clear.addEventListener("click", () => {
         try {
-          wasm.set_category_color(state.id, category.category, null);
-          updateSchemeOverride(state, category.category, null);
+          animateCanvasChange(state, () => {
+            wasm.set_category_color(state.id, category.category, null);
+            updateSchemeOverride(state, category.category, null);
+          });
           if (state.host && typeof state.host.send === "function") {
             state.host.send("control", {
               control: "category_color",
@@ -981,7 +1037,9 @@ function refreshControls(state) {
     const scheme = state.initialScheme ? JSON.parse(JSON.stringify(state.initialScheme)) : null;
     state.style = { ...state.style, color_scheme: scheme };
     try {
-      wasm.apply(state.id, { style: state.style });
+      animateCanvasChange(state, () => {
+        wasm.apply(state.id, { style: state.style });
+      });
       if (state.host && typeof state.host.send === "function") {
         state.host.send("control", { control: "reset", value: null });
       }
@@ -1002,7 +1060,9 @@ function refreshControls(state) {
     input.setAttribute("data-fof-control", `legend:${entry.series}`);
     input.addEventListener("change", () => {
       try {
-        wasm.toggle_series(state.id, entry.series);
+        animateCanvasChange(state, () => {
+          wasm.toggle_series(state.id, entry.series);
+        });
       } catch (_error) {
         // Ignore series toggle errors.
       }
@@ -1265,6 +1325,42 @@ export async function mount(el, data, host, options) {
       setSettingsOpen(state, !state.controlsOpen);
     });
   }
+  const ownerDocument = wrapper.ownerDocument;
+  const closeSettingsOutside = (event) => {
+    if (!state.controlsOpen) return;
+    const target = event.target;
+    if (controlsBox.contains(target)) return;
+    if (settingsButton && settingsButton.contains(target)) return;
+    setSettingsOpen(state, false);
+  };
+  const closeSettingsOnFocusOut = (event) => {
+    if (!state.controlsOpen) return;
+    const next = event.relatedTarget;
+    if (next && (controlsBox.contains(next) || (settingsButton && settingsButton.contains(next)))) {
+      return;
+    }
+    setTimeout(() => {
+      if (!state.controlsOpen) return;
+      const active = ownerDocument.activeElement;
+      if (controlsBox.contains(active)) return;
+      if (settingsButton && settingsButton.contains(active)) return;
+      setSettingsOpen(state, false);
+    }, 0);
+  };
+  const closeSettingsOnKey = (event) => {
+    if (event.key === "Escape" && state.controlsOpen) {
+      setSettingsOpen(state, false);
+      if (settingsButton && typeof settingsButton.focus === "function") settingsButton.focus();
+    }
+  };
+  ownerDocument.addEventListener("pointerdown", closeSettingsOutside, true);
+  controlsBox.addEventListener("focusout", closeSettingsOnFocusOut);
+  ownerDocument.addEventListener("keydown", closeSettingsOnKey);
+  state.documentListeners = () => {
+    ownerDocument.removeEventListener("pointerdown", closeSettingsOutside, true);
+    controlsBox.removeEventListener("focusout", closeSettingsOnFocusOut);
+    ownerDocument.removeEventListener("keydown", closeSettingsOnKey);
+  };
   refreshLegend(state);
   refreshControls(state);
   syncCanvasSize(state);
@@ -1387,6 +1483,8 @@ export function unmount(id) {
   }
   if (state) {
     if (state.resizeObserver) state.resizeObserver.disconnect();
+    if (state.documentListeners) state.documentListeners();
+    if (state.transitionOverlay) state.transitionOverlay.remove();
     (state.root || state.wrapper).remove();
     mounts.delete(id);
   }
