@@ -922,6 +922,25 @@ function refreshControls(state) {
     }
     box.appendChild(wrap);
   }
+  const reset = doc.createElement("button");
+  reset.type = "button";
+  reset.textContent = "reset colours";
+  reset.setAttribute("data-fof-control", "reset");
+  reset.style.cssText =
+    "font-size:11px;line-height:1.2;padding:1px 5px;border:1px solid var(--border-color, #d8d8d8);border-radius:3px;background:var(--bg, #ffffff);color:var(--fg, #141414);cursor:pointer;";
+  reset.addEventListener("click", () => {
+    const scheme = state.initialScheme ? JSON.parse(JSON.stringify(state.initialScheme)) : null;
+    state.style = { ...state.style, color_scheme: scheme };
+    try {
+      wasm.apply(state.id, { style: state.style });
+    } catch (_error) {
+      // Keep the current chart if reset rejects a style.
+    }
+    hideTooltip(state);
+    refreshLegend(state);
+    refreshControls(state);
+  });
+  box.appendChild(reset);
   for (const entry of model.legend || []) {
     const wrap = doc.createElement("label");
     wrap.style.cssText = "display:inline-flex;align-items:center;gap:3px;";
@@ -1086,6 +1105,7 @@ export async function mount(el, data, host, options) {
     tooltip,
     guides,
     style,
+    initialScheme: style.color_scheme ? JSON.parse(JSON.stringify(style.color_scheme)) : null,
     controls: controlsBox,
     legend,
     colorLegend,

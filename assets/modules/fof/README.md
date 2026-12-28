@@ -35,7 +35,8 @@ Pass `options.legend = false` to disable the series legend overlay, or
 `options.color_legend = false` to disable the continuous colour legend. Pass
 `options.controls = true` to mount the built-in chart controls overlay (`[data-fof-controls]`):
 coordinate/mark/stack selects for the spec's offered presentation choices, OKLCH L/C sliders,
-category colour pickers (with override clear), and legend visibility checkboxes; controls are
+category colour pickers (with override clear), legend visibility checkboxes and a
+`data-fof-control="reset"` colour reset button restoring the mount-time scheme; controls are
 re-read from the wasm context after every `apply`/`update`, so external changes update the
 embedded controls too. Pass
 `options.table = true` to mount the same data as a DOM table instead of a canvas
