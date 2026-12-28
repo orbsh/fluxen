@@ -470,6 +470,25 @@ function renderTable(state) {
     renderTable(state);
   });
   state.controls.appendChild(pageSize);
+  const pageScopeWrap = doc.createElement("label");
+  pageScopeWrap.style.cssText = "display:inline-flex;align-items:center;gap:2px;font-size:11px;";
+  pageScopeWrap.title = "Restrict the linked chart to this table page";
+  const pageScope = doc.createElement("input");
+  pageScope.type = "checkbox";
+  pageScope.checked = Boolean(state.page_scope);
+  pageScope.setAttribute("data-fof-table-page-scope", "");
+  pageScope.addEventListener("change", () => {
+    state.page_scope = pageScope.checked;
+    if (state.host && typeof state.host.send === "function") {
+      state.host.send("table_view", { page_scope: state.page_scope });
+    }
+    renderTable(state);
+  });
+  const pageScopeCaption = doc.createElement("span");
+  pageScopeCaption.textContent = "page scope";
+  pageScopeWrap.appendChild(pageScope);
+  pageScopeWrap.appendChild(pageScopeCaption);
+  state.controls.appendChild(pageScopeWrap);
 }
 const LEGEND_ROW_GAP = 4;
 
@@ -975,6 +994,9 @@ export async function mount(el, data, host, options) {
         (options && options.view) || {},
       ),
       filterText: "",
+      page_scope: Boolean(
+        data && data.state && (data.state.page_scope ?? data.state.table_page_scope),
+      ),
     };
     mounts.set(id, state);
     renderTable(state);
@@ -1063,6 +1085,8 @@ export function update(id, data) {
       if ("shared_filter" in data.state) tableState.shared_filter = data.state.shared_filter;
       if ("hover" in data.state) tableState.hover = data.state.hover;
       if ("focus" in data.state) tableState.focus = data.state.focus;
+      if ("page_scope" in data.state) tableState.page_scope = Boolean(data.state.page_scope);
+      if ("table_page_scope" in data.state) tableState.page_scope = Boolean(data.state.table_page_scope);
     }
     renderTable(tableState);
     return null;
@@ -1092,6 +1116,8 @@ export function apply(id, delta) {
       }
       if ("hover" in delta.state) tableState.hover = delta.state.hover;
       if ("focus" in delta.state) tableState.focus = delta.state.focus;
+      if ("page_scope" in delta.state) tableState.page_scope = Boolean(delta.state.page_scope);
+      if ("table_page_scope" in delta.state) tableState.page_scope = Boolean(delta.state.table_page_scope);
     }
     if (delta && delta.data && Array.isArray(delta.data.rows)) {
       tableState.rows = delta.data.rows;
