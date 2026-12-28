@@ -492,19 +492,105 @@ function colorCss(color) {
   return `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha / 255})`;
 }
 
-function rgbToHex(color) {
-  const byte = (value) => Math.max(0, Math.min(255, Number(value) || 0)).toString(16).padStart(2, "0");
-  return `#${byte(color.r)}${byte(color.g)}${byte(color.b)}`;
+function srgbToLinear(value) {
+  return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
 }
 
-function hexToRgba(hex) {
-  const text = String(hex).replace("#", "");
-  return {
-    r: Number.parseInt(text.slice(0, 2), 16) || 0,
-    g: Number.parseInt(text.slice(2, 4), 16) || 0,
-    b: Number.parseInt(text.slice(4, 6), 16) || 0,
-    a: 255,
-  };
+function linearToSrgb(value) {
+  const clamped = Math.max(0, Math.min(1, value));
+  return clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
+}
+
+function oklabToLinearSrgb(l, a, b) {
+  const l_ = l + 0.3963377774 * a + 0.2158037573 * b;
+  const m_ = l - 0.1055613458 * a - 0.0638541728 * b;
+  const s_ = l - 0.0894841775 * a - 1.291485548 * b;
+  const l3 = l_ * l_ * l_;
+  const m3 = m_ * m_ * m_;
+  const s3 = s_ * s_ * s_;
+  return [
+    4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3,
+    -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3,
+    -0.0041960863 * l3 - 0.7034186147 * m3 + 1.707614701 * s3,
+  ];
+}
+
+function inSrgbGamut(rgb) {
+  const eps = 1e-6;
+  return rgb.every((channel) => channel >= -eps && channel <= 1 + eps);
+}
+
+function oklchToRgba(l, c, h, alpha = 255) {
+  const lightness = Number.isFinite(l) ? Math.max(0, Math.min(1, l)) : 0;
+  let chroma = Number.isFinite(c) ? Math.max(0, c) : 0;
+  const hue = Number.isFinite(h) ? h : 0;
+  const rad = (hue * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  let rgb = oklabToLinearSrgb(lightness, cos * chroma, sin * chroma);
+  if (!inSrgbGamut(rgb)) {
+    let low = 0;
+    let high = chroma;
+    for (let i = 0; i < 32; i += 1) {
+      const mid = (low + high) / 2;
+      const candidate = oklabToLinearSrgb(lightness, cos * mid, sin * mid);
+      if (inSrgbGamut(candidate)) low = mid;
+      else high = mid;
+    }
+    chroma = low;
+    rgb = oklabToLinearSrgb(lightness, cos * chroma, sin * chroma);
+  }
+  const byte = (channel) => Math.round(linearToSrgb(channel) * 255);
+  return { r: byte(rgb[0]), g: byte(rgb[1]), b: byte(rgb[2]), a: alpha };
+}
+
+function rgbaToOklch(color) {
+  const r = srgbToLinear(Math.max(0, Math.min(255, Number(color && color.r) || 0)) / 255);
+  const g = srgbToLinear(Math.max(0, Math.min(255, Number(color && color.g) || 0)) / 255);
+  const b = srgbToLinear(Math.max(0, Math.min(255, Number(color && color.b) || 0)) / 255);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const lightness = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  const chroma = Math.hypot(a, bb);
+  let hue = (Math.atan2(bb, a) * 180) / Math.PI;
+  if (hue < 0) hue += 360;
+  if (chroma < 1e-9) hue = 0;
+  return { l: lightness, c: chroma, h: hue };
+}
+
+function wrapHue(hue) {
+  if (hue >= 0 && hue <= 360) return hue;
+  return ((hue % 360) + 360) % 360;
+}
+
+function formatOklchTerm(term, value) {
+  return term === "H" ? String(Math.round(value)) : value.toFixed(2);
+}
+
+function oklchLiteral(l, c, h) {
+  return `oklch(${l.toFixed(2)} ${c.toFixed(2)} ${Math.round(h)})`;
+}
+
+function ensureColorPickerStyle(doc) {
+  if (doc.querySelector("style[data-fof-color-style]")) return;
+  const style = doc.createElement("style");
+  style.setAttribute("data-fof-color-style", "");
+  style.textContent = `
+.fof-color-row { display:flex; align-items:center; gap:4px; }
+.fof-color-row[data-term="L"] input[type="range"] { --bar: linear-gradient(to right, oklch(0 0 0), oklch(1 0 0)); }
+.fof-color-row[data-term="C"] input[type="range"] { --bar: linear-gradient(to right, oklch(var(--l, 0.7) 0 var(--h, 0)), oklch(var(--l, 0.7) 0.4 var(--h, 0))); }
+.fof-color-row[data-term="H"] input[type="range"] { --bar: linear-gradient(to right, oklch(0.7 0.15 0), oklch(0.7 0.15 30), oklch(0.7 0.15 60), oklch(0.7 0.15 90), oklch(0.7 0.15 120), oklch(0.7 0.15 150), oklch(0.7 0.15 180), oklch(0.7 0.15 210), oklch(0.7 0.15 240), oklch(0.7 0.15 270), oklch(0.7 0.15 300), oklch(0.7 0.15 330), oklch(0.7 0.15 360)); }
+.fof-color-row input[type="range"] { appearance:none; -webkit-appearance:none; height:14px; flex:1 1 auto; min-width:70px; background:transparent; cursor:pointer; }
+.fof-color-row input[type="range"]::-webkit-slider-runnable-track { height:14px; border-radius:7px; background:var(--bar, var(--secondary, #e8e8e8)); box-shadow:inset 0 0 0 1px var(--border-color, #d8d8d8); }
+.fof-color-row input[type="range"]::-webkit-slider-thumb { appearance:none; -webkit-appearance:none; width:10px; height:10px; margin-top:2px; border:none; border-radius:50%; background:var(--fg, #141414); box-shadow:0 0 0 2px var(--bg, #ffffff); }
+.fof-color-row input[type="range"]::-moz-range-track { height:14px; border-radius:7px; background:var(--bar, var(--secondary, #e8e8e8)); box-shadow:inset 0 0 0 1px var(--border-color, #d8d8d8); }
+.fof-color-row input[type="range"]::-moz-range-thumb { width:10px; height:10px; border:none; border-radius:50%; background:var(--fg, #141414); box-shadow:0 0 0 2px var(--bg, #ffffff); }
+.fof-color-row input[type="range"]:focus-visible { outline:2px solid var(--fg, #141414); outline-offset:2px; }
+`;
+  (doc.head || doc.documentElement).appendChild(style);
 }
 
 function makeOverlay(wrapper, attr, css) {
@@ -1016,67 +1102,206 @@ function refreshControls(state) {
   };
   addSlider("lightness", "L", model.lightness);
   addSlider("chroma", "C", model.chroma);
+  ensureColorPickerStyle(doc);
   for (const category of model.categories || []) {
-    const wrap = doc.createElement("label");
-    wrap.style.cssText = "display:inline-flex;align-items:center;gap:3px;";
+    const wrap = doc.createElement("div");
+    wrap.style.cssText = "display:flex;flex-direction:column;gap:3px;";
+    const head = doc.createElement("div");
+    head.style.cssText = "display:flex;align-items:center;gap:4px;";
     const caption = doc.createElement("span");
     caption.textContent = category.category;
-    const input = doc.createElement("input");
-    input.type = "color";
-    input.setAttribute("data-fof-control", `category:${category.category}`);
-    input.title = category.overridden ? "pinned colour" : "auto colour";
-    input.value = rgbToHex(category.color);
-    input.style.cssText = "width:20px;height:16px;padding:0;border:1px solid var(--border-color, #d8d8d8);border-radius:2px;background:none;";
-    input.addEventListener("change", () => {
-      const rgba = hexToRgba(input.value);
+    caption.title = category.category;
+    caption.style.cssText = "flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+    head.appendChild(caption);
+    let overridden = Boolean(category.overridden);
+    const clear = doc.createElement("button");
+    clear.type = "button";
+    clear.textContent = "×";
+    clear.title = "clear colour override";
+    clear.style.cssText = `display:${overridden ? "inline" : "none"};font-size:11px;padding:0 2px;border:none;background:none;color:var(--muted-fg, #646464);cursor:pointer;`;
+    head.appendChild(clear);
+    wrap.appendChild(head);
+
+    const seed = rgbaToOklch(category.color);
+    const terms = { l: seed.l, c: seed.c, h: seed.h };
+    const field = doc.createElement("div");
+    field.setAttribute("data-fof-control", `category:${category.category}`);
+    field.tabIndex = 0;
+    field.title = category.overridden ? "pinned colour" : "auto colour";
+    field.style.cssText =
+      "position:relative;display:flex;align-items:center;gap:5px;padding:2px 5px;border:1px solid var(--border-color, #d8d8d8);border-radius:4px;background:var(--bg, #ffffff);cursor:pointer;min-width:0;";
+    const swatch = doc.createElement("span");
+    swatch.style.cssText = "display:inline-block;width:14px;height:14px;border-radius:3px;flex:0 0 auto;box-sizing:border-box;";
+    const literal = doc.createElement("span");
+    literal.style.cssText =
+      "flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono, ui-monospace, monospace);font-size:10px;";
+    field.appendChild(swatch);
+    field.appendChild(literal);
+    wrap.appendChild(field);
+
+    const panel = doc.createElement("div");
+    panel.style.cssText =
+      "display:none;flex-direction:column;gap:4px;padding:4px;box-sizing:border-box;border:1px solid var(--border-color, #d8d8d8);border-radius:4px;background:var(--bg, #ffffff);";
+    wrap.appendChild(panel);
+
+    const paint = () => {
+      swatch.style.background = oklchLiteral(terms.l, terms.c, terms.h);
+      literal.textContent = oklchLiteral(terms.l, terms.c, terms.h);
+      literal.title = literal.textContent;
+      for (const row of rows) {
+        row.element.style.setProperty("--l", terms.l.toFixed(4));
+        row.element.style.setProperty("--c", terms.c.toFixed(4));
+        row.element.style.setProperty("--h", String(Math.round(terms.h)));
+      }
+    };
+    const applyColor = (commit) => {
+      const rgba = oklchToRgba(terms.l, terms.c, terms.h, 255);
+      try {
+        wasm.set_category_color(state.id, category.category, rgba);
+        updateSchemeOverride(state, category.category, rgba);
+      } catch (_error) {
+        return;
+      }
+      overridden = true;
+      clear.style.display = "inline";
+      field.title = "pinned colour";
+      hideTooltip(state);
+      refreshLegend(state);
+      if (commit && state.host && typeof state.host.send === "function") {
+        state.host.send("control", {
+          control: "category_color",
+          category: category.category,
+          color: rgba,
+        });
+      }
+    };
+    const rows = [];
+    for (const [term, min, max, step, key] of [
+      ["L", 0, 1, 0.01, "l"],
+      ["C", 0, 0.4, 0.01, "c"],
+      ["H", 0, 360, 1, "h"],
+    ]) {
+      const row = doc.createElement("div");
+      row.className = "fof-color-row";
+      row.dataset.term = term;
+      row.style.cssText = "display:flex;align-items:center;gap:4px;";
+      const label = doc.createElement("span");
+      label.textContent = term;
+      label.style.cssText = "width:10px;color:var(--muted-fg, #646464);font-size:10px;";
+      const slider = doc.createElement("input");
+      slider.type = "range";
+      slider.min = String(min);
+      slider.max = String(max);
+      slider.step = String(step);
+      slider.value = String(key === "h" ? Math.round(terms.h) : terms[key]);
+      slider.setAttribute("data-fof-color-term", term);
+      slider.style.cssText = "flex:1 1 auto;min-width:60px;";
+      const number = doc.createElement("input");
+      number.type = "number";
+      number.min = String(min);
+      number.max = String(max);
+      number.step = String(step);
+      number.value = formatOklchTerm(term, terms[key]);
+      number.style.cssText =
+        "width:46px;font-family:var(--mono, ui-monospace, monospace);font-size:10px;padding:0 2px;border:1px solid var(--border-color, #d8d8d8);border-radius:3px;background:var(--bg, #ffffff);color:var(--fg, #141414);";
+      slider.addEventListener("input", () => {
+        const value = parseFloat(slider.value);
+        if (!Number.isFinite(value)) return;
+        if (key === "h") terms.h = wrapHue(value);
+        else terms[key] = Math.max(min, Math.min(max, value));
+        number.value = formatOklchTerm(term, terms[key]);
+        paint();
+        applyColor(false);
+      });
+      slider.addEventListener("change", () => applyColor(true));
+      number.addEventListener("input", () => {
+        const value = parseFloat(number.value);
+        if (!Number.isFinite(value)) return;
+        if (key === "h") terms.h = wrapHue(value);
+        else terms[key] = Math.max(min, Math.min(max, value));
+        slider.value = String(value);
+        paint();
+        applyColor(false);
+      });
+      number.addEventListener("change", () => {
+        number.value = formatOklchTerm(term, terms[key]);
+        applyColor(true);
+      });
+      row.appendChild(label);
+      row.appendChild(slider);
+      row.appendChild(number);
+      panel.appendChild(row);
+      rows.push({ term, key, element: row, slider, number });
+    }
+    paint();
+
+    let open = false;
+    let pinned = false;
+    const setOpen = (next) => {
+      open = Boolean(next);
+      panel.style.display = open ? "flex" : "none";
+      field.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    setOpen(false);
+    field.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      pinned = !pinned;
+      setOpen(pinned);
+      if (open) field.focus();
+    });
+    field.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        pinned = !pinned;
+        setOpen(pinned);
+      } else if (event.key === "Escape") {
+        pinned = false;
+        setOpen(false);
+      }
+    });
+    wrap.addEventListener("pointerenter", () => {
+      if (!open) setOpen(true);
+    });
+    wrap.addEventListener("pointerleave", () => {
+      if (!pinned && !wrap.contains(doc.activeElement)) setOpen(false);
+    });
+    wrap.addEventListener("focusin", () => {
+      if (!open) setOpen(true);
+    });
+    wrap.addEventListener("focusout", (event) => {
+      if (!pinned && !wrap.contains(event.relatedTarget)) setOpen(false);
+    });
+    panel.addEventListener("click", (event) => event.stopPropagation());
+    panel.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        pinned = false;
+        setOpen(false);
+        field.focus();
+      }
+    });
+    clear.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
       try {
         animateCanvasChange(state, () => {
-          wasm.set_category_color(state.id, category.category, rgba);
-          updateSchemeOverride(state, category.category, rgba);
+          wasm.set_category_color(state.id, category.category, null);
+          updateSchemeOverride(state, category.category, null);
         });
         if (state.host && typeof state.host.send === "function") {
           state.host.send("control", {
             control: "category_color",
             category: category.category,
-            color: rgba,
+            color: null,
           });
         }
       } catch (_error) {
-        // Ignore invalid colours; the scheme stays unchanged.
+        // Ignore clearing errors.
       }
       hideTooltip(state);
       refreshLegend(state);
       refreshControls(state);
     });
-    wrap.appendChild(caption);
-    wrap.appendChild(input);
-    if (category.overridden) {
-      const clear = doc.createElement("button");
-      clear.textContent = "×";
-      clear.title = "clear colour override";
-      clear.style.cssText = "font-size:11px;line-height:1;padding:0 2px;border:none;background:none;color:var(--muted-fg, #646464);cursor:pointer;";
-      clear.addEventListener("click", () => {
-        try {
-          animateCanvasChange(state, () => {
-            wasm.set_category_color(state.id, category.category, null);
-            updateSchemeOverride(state, category.category, null);
-          });
-          if (state.host && typeof state.host.send === "function") {
-            state.host.send("control", {
-              control: "category_color",
-              category: category.category,
-              color: null,
-            });
-          }
-        } catch (_error) {
-          // Ignore clearing errors.
-        }
-        hideTooltip(state);
-        refreshLegend(state);
-        refreshControls(state);
-      });
-      wrap.appendChild(clear);
-    }
     box.appendChild(wrap);
   }
   const reset = doc.createElement("button");

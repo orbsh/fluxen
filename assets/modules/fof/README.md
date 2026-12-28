@@ -52,7 +52,10 @@ again closes it; clicking outside the panel, moving focus out of it, or pressing
 closes it. Control, legend and category-colour edits cross-fade the canvas over ~220ms (skipped
 under `prefers-reduced-motion`). All coordinate/mark/stack pill sliders (the universal display vocabulary; the spec's
 own choice is only the initial recommendation and incompatible combinations fall back instead of
-being rejected), OKLCH L/C sliders, category colour pickers (with override clear), legend
+being rejected), OKLCH L/C sliders, category colour pickers (with override clear; each is an
+OKLCH field ported from fluxen's colour field — swatch + `oklch(L C H)` literal opening
+L/C/H sliders with numeric boxes and colour bars, converted to the FoF sRGB token on apply and
+emitted as `{control: "category_color", category, color}`), legend
 visibility checkboxes and a `data-fof-control="reset"` colour reset button restoring the
 mount-time scheme live inside that panel; controls are re-read from the wasm context after every
 `apply`/`update`, so external changes update the embedded controls too. Control edits are reported through `host.send("control", ...)`:
