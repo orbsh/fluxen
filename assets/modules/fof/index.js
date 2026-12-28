@@ -884,6 +884,22 @@ function refreshControls(state) {
       } catch (_error) {
         // Ignore series toggle errors.
       }
+      const hidden = !input.checked;
+      if (state.host && typeof state.host.send === "function") {
+        let hidden_series = [];
+        try {
+          const model = wasm.context_controls(state.id);
+          hidden_series = (model.legend || []).filter((item) => item.hidden).map((item) => item.series);
+        } catch (_error) {
+          // Fall back to a partial event when controls are unavailable.
+        }
+        state.host.send("legend_toggle", {
+          type: "legend_toggle",
+          series: entry.series,
+          hidden,
+          hidden_series,
+        });
+      }
       hideTooltip(state);
       refreshLegend(state);
       refreshControls(state);
