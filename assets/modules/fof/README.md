@@ -42,7 +42,7 @@ clicking a legend entry calls `legend_click_wrapped`, and a continuous colour le
 (`[data-fof-color-legend]`) painted from `wasm.color_legend` (gradient stops plus tick labels).
 Pass `options.legend = false` to disable the series legend overlay, or
 `options.color_legend = false` to disable the continuous colour legend. Pass
-`options.controls = true` to mount the built-in chart controls overlay (`[data-fof-controls]`):
+`options.controls = true` to mount the built-in chart controls bar (`[data-fof-controls]`, laid out in flow above the canvas so it never covers the plot; the canvas resizes when it wraps or the container changes):
 coordinate/mark/stack selects for the spec's offered presentation choices, OKLCH L/C sliders,
 category colour pickers (with override clear), legend visibility checkboxes and a
 `data-fof-control="reset"` colour reset button restoring the mount-time scheme; controls are

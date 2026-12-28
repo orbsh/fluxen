@@ -144,8 +144,8 @@ function marginFrom(options) {
   const margin = options && options.margin ? options.margin : {};
   return {
     top: margin.top ?? 20,
-    right: margin.right ?? 20,
-    bottom: margin.bottom ?? 40,
+    right: margin.right ?? 42,
+    bottom: margin.bottom ?? 52,
     left: margin.left ?? 50,
   };
 }
@@ -772,6 +772,22 @@ function updateSchemeOverride(state, category, rgba) {
   state.style = { ...state.style, color_scheme: { ...current, overrides } };
 }
 
+function syncCanvasSize(state) {
+  if (!state || state.mode === "table") return;
+  const width = Math.max(1, Math.round(state.wrapper.clientWidth));
+  const height = Math.max(1, Math.round(state.wrapper.clientHeight));
+  if (Math.abs(width - state.viewWidth) < 0.5 && Math.abs(height - state.viewHeight) < 0.5) return;
+  state.viewWidth = width;
+  state.viewHeight = height;
+  try {
+    wasm.resize(state.id, width, height);
+  } catch (_error) {
+    return;
+  }
+  hideTooltip(state);
+  refreshLegend(state);
+}
+
 function refreshControls(state) {
   const box = state.controls;
   if (!box) return;
@@ -993,6 +1009,7 @@ function refreshControls(state) {
     wrap.appendChild(caption);
     box.appendChild(wrap);
   }
+  syncCanvasSize(state);
 }
 
 function handleEvent(state, event, payload) {
@@ -1125,10 +1142,22 @@ export async function mount(el, data, host, options) {
   }
   const style = styleFrom(el, options);
   const margin = marginFrom(options);
+  const root = el.ownerDocument.createElement("div");
+  root.setAttribute("data-fof-root", "");
+  root.style.cssText = "position:relative;width:100%;height:100%;display:flex;flex-direction:column;";
+  el.appendChild(root);
+  const controlsBox =
+    options && options.controls
+      ? makeOverlay(
+          root,
+          "data-fof-controls",
+          "position:relative;z-index:3;flex:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 8px;box-sizing:border-box;width:100%;background:var(--bg, #ffffff);border-bottom:1px solid var(--border-color, #d8d8d8);font-size:11px;line-height:1.2;color:var(--fg, #141414);pointer-events:auto;",
+        )
+      : null;
   const wrapper = el.ownerDocument.createElement("div");
-  wrapper.setAttribute("data-fof-root", "");
-  wrapper.style.cssText = "position:relative;width:100%;height:100%;";
-  el.appendChild(wrapper);
+  wrapper.setAttribute("data-fof-plot", "");
+  wrapper.style.cssText = "position:relative;width:100%;flex:1;min-height:0;";
+  root.appendChild(wrapper);
   const tooltip = makeOverlay(
     wrapper,
     "data-fof-tooltip",
@@ -1149,14 +1178,8 @@ export async function mount(el, data, host, options) {
     "data-fof-color-legend",
     "position:absolute;top:6px;right:8px;z-index:2;display:none;pointer-events:none;width:140px;box-sizing:border-box;font-size:10px;line-height:1.2;color:var(--fg, #141414);",
   );
-  const controlsBox =
-    options && options.controls
-      ? makeOverlay(
-          wrapper,
-          "data-fof-controls",
-          "position:absolute;top:6px;left:8px;z-index:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:3px 6px;border-radius:5px;background:var(--bg, #ffffff);border:1px solid var(--border-color, #d8d8d8);font-size:11px;line-height:1.2;color:var(--fg, #141414);pointer-events:auto;",
-        )
-      : null;
+  const mountWidth = wrapper.clientWidth;
+  const mountHeight = wrapper.clientHeight;
   tooltip.style.display = "none";
   const idRef = { value: null };
   const publisher = makeEventPublisher(host, options);
@@ -1171,13 +1194,16 @@ export async function mount(el, data, host, options) {
   try {
     id = wasm.mount(wrapper, data, forwardedHost, { style, margin });
   } catch (error) {
-    wrapper.remove();
+    root.remove();
     throw error;
   }
   idRef.value = id;
   const state = {
     id,
     wrapper,
+    root,
+    viewWidth: mountWidth,
+    viewHeight: mountHeight,
     tooltip,
     guides,
     style,
@@ -1195,6 +1221,11 @@ export async function mount(el, data, host, options) {
   mounts.set(id, state);
   refreshLegend(state);
   refreshControls(state);
+  syncCanvasSize(state);
+  if (typeof ResizeObserver !== "undefined") {
+    state.resizeObserver = new ResizeObserver(() => syncCanvasSize(state));
+    state.resizeObserver.observe(wrapper);
+  }
   return id;
 }
 
@@ -1293,6 +1324,8 @@ export function resize(id, width, height) {
   const result = wasm.resize(id, width, height);
   const state = mounts.get(id);
   if (state) {
+    state.viewWidth = width;
+    state.viewHeight = height;
     hideTooltip(state);
     refreshLegend(state);
   }
@@ -1307,7 +1340,8 @@ export function unmount(id) {
     return null;
   }
   if (state) {
-    state.wrapper.remove();
+    if (state.resizeObserver) state.resizeObserver.disconnect();
+    (state.root || state.wrapper).remove();
     mounts.delete(id);
   }
   return wasm.unmount(id);
