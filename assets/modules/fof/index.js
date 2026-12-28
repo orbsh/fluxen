@@ -248,6 +248,16 @@ function renderTable(state) {
   thead.appendChild(headRow);
   table.appendChild(thead);
   const tbody = doc.createElement("tbody");
+  if (model.rows.length === 0) {
+    const emptyRow = doc.createElement("tr");
+    const emptyCell = doc.createElement("td");
+    emptyCell.colSpan = Math.max(1, model.columns.length);
+    emptyCell.textContent = "No rows";
+    emptyCell.style.cssText =
+      "padding:6px;color:var(--muted-fg, #646464);font-style:italic;text-align:center;";
+    emptyRow.appendChild(emptyCell);
+    tbody.appendChild(emptyRow);
+  }
   for (const row of model.rows) {
     const tr = doc.createElement("tr");
     tr.setAttribute("data-fof-table-row", row.id);
