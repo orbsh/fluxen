@@ -2,6 +2,18 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.9.2 — 2026-12-28
+
+English:
+- FoF Addon updates (pinned to fof 2032157): a gear button at the legend corner slides out the settings panel with the universal display choices (coordinate, mark `bar`/`line`/`point`/`text`, stack, fill/stroke, colour and legend); canvas changes animate (~220 ms, reduced-motion respected), controls keep the panel open across refreshes, and pointer loss/focus loss/Escape dismiss it. The 2D mark vocabulary drops `rect` and `rule` (fof ADR 0111: heatmaps defer to a 3D data mark; reference lines belong to annotations). Smooth lines follow AntV G2/d3 (Steffen monotone cubic, centripetal Catmull-Rom polar), continuous-axis stacking/bars and wheel zoom with axis hover highlighting work on time/linear axes, fills are translucent with optional bar/line strokes, and wide-glyph legend widths no longer truncate labels.
+- Tiles gained the generic sort/filter/page view query in `ui-core` (ADR 0108, `tiles_query.rs`, example 41); sortable headers cycle the query. Picker hover paints the row wrapper, sink looms shrink, and text rows truncate.
+- No fluxen wire or schema change (protocol 19).
+
+中文：
+- FoF Addon 更新（钉 fof 2032157）：图例同角齿轮滑出设置面板，承载通用显示选项（坐标系、mark `bar`/`line`/`point`/`text`、堆叠、fill/stroke、颜色与图例）；画布变化带过渡动画（约 220 ms，遵守 reduced-motion），控制刷新不关闭面板，失焦或 Esc 收回。2D mark 词汇移除 `rect`/`rule`（fof ADR 0111：热力格留给三维数据 mark，参考线归标注层）。平滑线采用 AntV G2/d3 方案（Steffen 单调三次；极坐标向心 Catmull-Rom），连续轴堆叠/柱与滚轮缩放（轴悬停高亮）在时间/线性轴上可用，填充为半透明、bar/line 描边可选，宽字形图例不再截断。
+- Tiles 在 `ui-core` 增加通用排序/过滤/分页视图查询（ADR 0108、`tiles_query.rs`、示例 41），表头排序循环切换查询；picker hover 画在行包装上，sink loom 收缩，文本行截断。
+- 无 fluxen wire/schema 变化（协议 19）。
+
 ## v0.9.1 — 2026-12-28
 
 English:
