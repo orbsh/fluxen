@@ -341,8 +341,13 @@ function renderTable(state) {
   table.appendChild(tbody);
   state.table.replaceChildren(table);
   const total = model.total_rows;
-  const first = total === 0 ? 0 : model.page * model.page_size + 1;
-  const last = Math.min(total, (model.page + 1) * model.page_size);
+  const allPages = model.page_size === 0;
+  const first = total === 0 ? 0 : allPages ? 1 : model.page * model.page_size + 1;
+  const last = total === 0
+    ? 0
+    : allPages
+      ? total
+      : Math.min(total, (model.page + 1) * model.page_size);
   state.controls.replaceChildren();
   const label = doc.createElement("span");
   label.textContent = `${first}-${last} / ${total} (page ${model.page + 1}/${model.total_pages})`;
@@ -352,6 +357,9 @@ function renderTable(state) {
   prev.disabled = model.page === 0;
   prev.addEventListener("click", () => {
     state.view.page = Math.max(0, state.view.page - 1);
+    if (state.host && typeof state.host.send === "function") {
+      state.host.send("table_view", { page: state.view.page });
+    }
     renderTable(state);
   });
   const next = doc.createElement("button");
@@ -359,6 +367,9 @@ function renderTable(state) {
   next.disabled = model.page + 1 >= model.total_pages;
   next.addEventListener("click", () => {
     state.view.page += 1;
+    if (state.host && typeof state.host.send === "function") {
+      state.host.send("table_view", { page: state.view.page });
+    }
     renderTable(state);
   });
   state.controls.appendChild(prev);
