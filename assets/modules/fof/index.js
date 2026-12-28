@@ -852,6 +852,8 @@ function syncCanvasSize(state) {
 function refreshControls(state) {
   const box = state.controls;
   if (!box) return;
+  const hadFocus = box.contains(box.ownerDocument.activeElement);
+  if (hadFocus) state.ignoreFocusCloseUntil = Date.now() + 120;
   let model;
   try {
     model = wasm.context_controls(state.id);
@@ -1335,12 +1337,14 @@ export async function mount(el, data, host, options) {
   };
   const closeSettingsOnFocusOut = (event) => {
     if (!state.controlsOpen) return;
+    if (Date.now() < (state.ignoreFocusCloseUntil || 0)) return;
     const next = event.relatedTarget;
     if (next && (controlsBox.contains(next) || (settingsButton && settingsButton.contains(next)))) {
       return;
     }
     setTimeout(() => {
       if (!state.controlsOpen) return;
+      if (Date.now() < (state.ignoreFocusCloseUntil || 0)) return;
       const active = ownerDocument.activeElement;
       if (controlsBox.contains(active)) return;
       if (settingsButton && settingsButton.contains(active)) return;
