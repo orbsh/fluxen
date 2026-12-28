@@ -143,7 +143,7 @@ function styleFrom(el, options) {
 function marginFrom(options) {
   const margin = options && options.margin ? options.margin : {};
   return {
-    top: margin.top ?? 20,
+    top: margin.top ?? 40,
     right: margin.right ?? 42,
     bottom: margin.bottom ?? 52,
     left: margin.left ?? 50,
@@ -762,18 +762,12 @@ function refreshLegend(state) {
   refreshColorLegend(state);
   if (width <= 0 || height <= 0 || state.legendEnabled === false) return;
   let items = [];
-  let originX = LEGEND_INSET;
-  let originY = 0;
-  let maxWidth = Math.max(1, width - 2 * LEGEND_INSET);
+  const originX = LEGEND_INSET;
+  const originY = LEGEND_INSET;
+  const maxWidth = Math.max(1, width - 2 * LEGEND_INSET - 34);
   try {
-    const probe = wasm.legend_layout_wrapped(state.id, 0, 0, maxWidth);
-    if (!probe || probe.length === 0) return;
-    let totalHeight = 0;
-    for (const item of probe) {
-      totalHeight = Math.max(totalHeight, item.y + item.height);
-    }
-    originY = Math.max(0, height - LEGEND_INSET - totalHeight);
     items = wasm.legend_layout_wrapped(state.id, originX, originY, maxWidth);
+    if (!items || items.length === 0) return;
   } catch (_error) {
     return;
   }
@@ -1515,7 +1509,7 @@ export async function mount(el, data, host, options) {
   const controlsBox = makeOverlay(
     wrapper,
     "data-fof-controls",
-    "position:absolute;top:0;right:0;bottom:0;width:220px;max-width:80%;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:stretch;box-sizing:border-box;padding:8px 8px 40px;overflow-y:auto;background:var(--bg, #ffffff);border-left:1px solid var(--border-color, #d8d8d8);box-shadow:-2px 0 8px rgba(0,0,0,0.08);font-size:11px;line-height:1.2;color:var(--fg, #141414);pointer-events:auto;transform:translateX(100%);transition:transform 0.18s ease;",
+    "position:absolute;top:0;right:0;bottom:0;width:220px;max-width:80%;z-index:4;display:flex;flex-direction:column;gap:6px;align-items:stretch;box-sizing:border-box;padding:40px 8px 8px;overflow-y:auto;background:var(--bg, #ffffff);border-left:1px solid var(--border-color, #d8d8d8);box-shadow:-2px 0 8px rgba(0,0,0,0.08);font-size:11px;line-height:1.2;color:var(--fg, #141414);pointer-events:auto;transform:translateX(100%);transition:transform 0.18s ease;",
   );
   const settingsButton = (() => {
     const button = wrapper.ownerDocument.createElement("button");
@@ -1525,7 +1519,7 @@ export async function mount(el, data, host, options) {
     button.setAttribute("aria-expanded", "false");
     button.title = "Settings";
     button.style.cssText =
-      "position:absolute;right:8px;bottom:8px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:6px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--border-color, #d8d8d8);box-shadow:0 1px 4px rgba(0,0,0,0.12);cursor:pointer;line-height:1;";
+      "position:absolute;right:8px;top:8px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:6px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--border-color, #d8d8d8);box-shadow:0 1px 4px rgba(0,0,0,0.12);cursor:pointer;line-height:1;";
     button.innerHTML =
       '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
     wrapper.appendChild(button);
@@ -1549,7 +1543,7 @@ export async function mount(el, data, host, options) {
   const colorLegend = makeOverlay(
     wrapper,
     "data-fof-color-legend",
-    "position:absolute;top:6px;right:8px;z-index:2;display:none;pointer-events:none;width:140px;box-sizing:border-box;font-size:10px;line-height:1.2;color:var(--fg, #141414);",
+    "position:absolute;top:6px;right:42px;z-index:2;display:none;pointer-events:none;width:140px;box-sizing:border-box;font-size:10px;line-height:1.2;color:var(--fg, #141414);",
   );
   const mountWidth = wrapper.clientWidth;
   const mountHeight = wrapper.clientHeight;

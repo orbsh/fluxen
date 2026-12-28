@@ -46,8 +46,9 @@ clicking a legend entry calls `legend_click_wrapped`, and a continuous colour le
 (`[data-fof-color-legend]`) painted from `wasm.color_legend` (gradient stops plus tick labels).
 Pass `options.legend = false` to disable the series legend overlay, or
 `options.color_legend = false` to disable the continuous colour legend. Every chart mount carries the built-in settings panel (`[data-fof-controls]`): a small gear
-button (`[data-fof-settings-toggle]`) sits at the bottom-right corner opposite the bottom-left
-legend; clicking it slides the panel in from the right (covering part of the plot) and clicking
+button (`[data-fof-settings-toggle]`) sits at the top-right corner with the series legend at the
+top-left (in an expanded top margin; the continuous colour legend sits beside the gear);
+clicking it slides the panel in from the right (covering part of the plot) and clicking
 again closes it; clicking outside the panel, moving focus out of it, or pressing Escape also
 closes it. Control, legend and category-colour edits cross-fade the canvas over ~220ms (skipped
 under `prefers-reduced-motion`). All coordinate/mark/stack pill sliders (the universal display vocabulary; the spec's
