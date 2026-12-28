@@ -920,6 +920,56 @@ function refreshControls(state) {
   );
   addSelect("mark", "mark", model.mark, (value) => wasm.set_mark(state.id, value));
   addSelect("stack", "stack", model.stack, (value) => wasm.set_stack(state.id, value));
+  const surfaceOptions = [];
+  if (model.fill) surfaceOptions.push({ name: "fill", label: "Fill", control: model.fill });
+  if (model.stroke) surfaceOptions.push({ name: "stroke", label: "Stroke", control: model.stroke });
+  if (surfaceOptions.length > 0) {
+    const wrap = doc.createElement("div");
+    wrap.style.cssText = "display:flex;flex-direction:column;gap:3px;";
+    const caption = doc.createElement("span");
+    caption.textContent = "fill / stroke";
+    caption.style.cssText = "color:var(--muted-fg, #646464);font-size:10px;";
+    const pills = doc.createElement("div");
+    pills.setAttribute("data-fof-control", "surface");
+    pills.style.cssText =
+      "display:flex;align-items:center;gap:1px;padding:2px;box-sizing:border-box;width:100%;border:1px solid var(--border-color, #d8d8d8);border-radius:999px;background:var(--bg, #ffffff);overflow:hidden;";
+    for (const option of surfaceOptions) {
+      const button = doc.createElement("button");
+      button.type = "button";
+      button.textContent = option.label;
+      button.title = option.label;
+      button.setAttribute("data-fof-option", option.name);
+      button.setAttribute("aria-pressed", option.control.value ? "true" : "false");
+      button.style.cssText =
+        `flex:1 1 0;min-width:0;border:none;border-radius:999px;padding:3px 4px;font-size:10px;line-height:1.2;cursor:pointer;white-space:nowrap;` +
+        (option.control.value
+          ? "background:var(--primary, #3b82f6);color:#ffffff;"
+          : "background:transparent;color:var(--fg, #141414);");
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const next = !option.control.value;
+        try {
+          animateCanvasChange(state, () => {
+            if (option.name === "fill") wasm.set_fill(state.id, next);
+            else wasm.set_stroke(state.id, next);
+          });
+        } catch (_error) {
+          // Ignore rejected surface toggles.
+        }
+        if (state.host && typeof state.host.send === "function") {
+          state.host.send("control", { control: option.name, value: next });
+        }
+        hideTooltip(state);
+        refreshLegend(state);
+        refreshControls(state);
+      });
+      pills.appendChild(button);
+    }
+    wrap.appendChild(caption);
+    wrap.appendChild(pills);
+    box.appendChild(wrap);
+  }
   const addSlider = (name, label, slider) => {
     if (!slider) return;
     const wrap = doc.createElement("label");
