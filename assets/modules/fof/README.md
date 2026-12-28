@@ -14,15 +14,24 @@ Payload `data`: `{ spec, data?, state? }` — a FoF spec (JSON object), an optio
 an optional reader state. The fluxen `data` slot is the initial snapshot only; `updates` is an
 ordinary list slot whose rows are FoF deltas, each forwarded once to `apply`. A delta is any
 subset of `{ spec?, data?, row_delta?, state?, style?, color_scheme? }`; `color_scheme` tunes
-the shared OKLCH scheme (or `null` disables it) and `style` merges full style overrides;
-`row_delta` is FoF's id-keyed `append`/`update`/`remove` delta. Options are mount-time configuration (`{ margin?, style? }`);
+the shared OKLCH scheme (omitted/`null` resets to the default Morandi scheme; the legacy
+`series_colors`/`sequential_colors` arrays are removed) and `style` merges full style overrides;
+`row_delta` is FoF's id-keyed `append`/`update`/`remove` delta. Options are mount-time configuration (`{ margin?, style?, events? }`);
 colours may be CSS colour strings or `{r,g,b,a}` objects, and unspecified tokens are read from
 the page (`--fg`, `--bg`, `--muted-fg`, `--primary`, `--error`, `--warn`, `--border-color`).
-The Addon defaults to FoF v2's OKLCH Morandi `ColorScheme`; pass `options.style.color_scheme`
-to override/tune it (`lightness`, `chroma`, `hue_range`, `overrides`, `data`, `highlight`), or
-`options.style.color_scheme: null` to fall back to the page-token `series_colors` palette.
-Interaction events (hover, leave, select, brush, legend_toggle) go up through
-`host.send(event, value)` and land in the Addon `sink` destination. The module renders two DOM
+The Addon uses FoF v2's OKLCH Morandi `ColorScheme` as its only colour source; pass
+`options.style.color_scheme` to override/tune it (`lightness`, `chroma`, `hue_range`, `overrides`,
+`data`, `highlight`). Legacy `series_colors`/`sequential_colors` are no longer accepted.
+Host events (hover, leave, select, activate, focus, brush, legend_toggle, controls and table
+events) go up through `host.send(event, value)` and land in the Addon `sink` destination. The
+publication level is controlled by `options.events` (alias `options.event_level`):
+`off`/`none`/`0` sends none; `deterministic`/`default`/`1` (the default) sends discrete events
+(`select`, `activate`, `focus`, committed `brush`, `legend_toggle`, controls and table events)
+and `hover` only when a point/row is entered or changes, with one `leave` carrying `row_id`
+when the point is left; per-pointer-move `hover` samples and `brush_preview` are dropped;
+`all`/`verbose`/`pointer`/`2` sends every raw wasm event including per-move hover coordinates
+and drag previews. Internal tooltip and guide handling still consumes the raw event stream at
+every level. The module renders two DOM
 overlays inside a `data-fof-root` wrapper: a guide-layer SVG (`[data-fof-guides]`) and a tooltip
 (`[data-fof-tooltip]`) driven by hover events and FoF's `tooltip` layout (only when the spec
 declares `interaction.tooltip`); guide shapes are vertical x guides for cartesian lines (with

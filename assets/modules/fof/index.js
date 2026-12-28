@@ -13,9 +13,9 @@
 // the page theme.
 //
 // Deltas (`apply`): any subset of `{ spec?, data?, row_delta?, state?, style?, color_scheme? }`.
-// `color_scheme` tunes the shared OKLCH scheme (or `null` disables it); `style` merges full style
-// overrides. The fluxen host feeds every row of an Addon `updates` list slot to `apply` as one
-// delta.
+// `color_scheme` tunes the shared OKLCH scheme (omitted/`null` falls back to the default Morandi
+// scheme; the legacy palette arrays are gone); `style` merges full style overrides. The fluxen
+// host feeds every row of an Addon `updates` list slot to `apply` as one delta.
 import init, * as wasm from "./fof_wasm.js";
 
 let runtime = null;
@@ -77,7 +77,6 @@ const DEFAULT_COLOR_SCHEME = {
 };
 
 function colorSchemeFrom(given) {
-  if (given === null) return null;
   const base = DEFAULT_COLOR_SCHEME;
   if (!given || typeof given !== "object") return base;
   const overrides = {};
@@ -118,9 +117,6 @@ function styleFrom(el, options) {
   const error = resolveToken(el, "--error", "#c8501e");
   const warn = resolveToken(el, "--warn", "#28a05a");
   const boundary = resolveToken(el, "--border-color", "#d8d8d8");
-  const palette = Array.isArray(given.series_colors)
-    ? given.series_colors
-    : [accent, error, warn];
   const scheme = colorSchemeFrom(given.color_scheme);
   return {
     font_family: given.font_family ?? (computed.fontFamily || "system-ui, sans-serif"),
@@ -130,10 +126,7 @@ function styleFrom(el, options) {
     axis_width: given.axis_width ?? 1,
     tick_length: given.tick_length ?? 4,
     label_gap: given.label_gap ?? 5,
-    series_colors: palette.map((color) => toRgba(color)),
-    sequential_colors: Array.isArray(given.sequential_colors)
-      ? given.sequential_colors.map((color) => toRgba(color))
-      : null,
+    color_scheme: scheme,
     stroke_width: given.stroke_width ?? 2,
     point_radius: given.point_radius ?? 4,
     size_range: given.size_range ?? [3, 9],
@@ -141,25 +134,9 @@ function styleFrom(el, options) {
     grid_width: given.grid_width ?? 1,
     donut_hole: given.donut_hole ?? 0,
     background: given.background === null ? null : toRgba(given.background, background),
-    selection_color:
-      given.selection_color === null
-        ? null
-        : given.selection_color === undefined && scheme
-          ? null
-          : toRgba(given.selection_color, accent),
-    hover_color:
-      given.hover_color === null
-        ? null
-        : given.hover_color === undefined && scheme
-          ? null
-          : toRgba(given.hover_color, accent),
-    focus_color:
-      given.focus_color === null
-        ? null
-        : given.focus_color === undefined && scheme
-          ? null
-          : toRgba(given.focus_color, accent),
-    color_scheme: scheme,
+    selection_color: given.selection_color == null ? null : toRgba(given.selection_color, accent),
+    hover_color: given.hover_color == null ? null : toRgba(given.hover_color, accent),
+    focus_color: given.focus_color == null ? null : toRgba(given.focus_color, accent),
   };
 }
 
@@ -1044,6 +1021,68 @@ function handleEvent(state, event, payload) {
   }
 }
 
+// Host event publication levels. Default "deterministic" suppresses the per-pointer-move
+// hover sample stream and drag preview samples; hosts that need raw pointer telemetry can
+// opt into "all" (or level 2). Level 0 disables host events altogether.
+const EVENT_LEVELS = {
+  off: 0,
+  none: 0,
+  default: 1,
+  deterministic: 1,
+  settled: 1,
+  all: 2,
+  verbose: 2,
+  pointer: 2,
+};
+
+function eventLevelFrom(options) {
+  const raw = options && (options.events ?? options.event_level);
+  if (raw === undefined || raw === null) return 1;
+  if (typeof raw === "number") return raw <= 0 ? 0 : raw >= 2 ? 2 : 1;
+  const level = EVENT_LEVELS[String(raw).toLowerCase()];
+  return level === undefined ? 1 : level;
+}
+
+// Wraps a host so internal tooltip/guide handling always sees every wasm event, while the
+// external host only sees events allowed by the selected publication level.
+function makeEventPublisher(host, options) {
+  const level = eventLevelFrom(options);
+  const rawSend = (event, payload) => {
+    if (host && typeof host.send === "function") host.send(event, payload);
+  };
+  let hoveredRow = null;
+  return {
+    send(event, payload) {
+      if (level === 0) return;
+      if (level >= 2) {
+        rawSend(event, payload);
+        return;
+      }
+      if (event === "hover") {
+        const rowId = payload && payload.row && payload.row.id !== undefined ? payload.row.id : null;
+        if (rowId === hoveredRow) return;
+        const previous = hoveredRow;
+        hoveredRow = rowId;
+        if (rowId === null) {
+          rawSend("leave", { type: "leave", row_id: previous });
+          return;
+        }
+        rawSend("hover", payload);
+        return;
+      }
+      if (event === "leave") {
+        if (hoveredRow === null) return;
+        const previous = hoveredRow;
+        hoveredRow = null;
+        rawSend("leave", { type: "leave", row_id: previous });
+        return;
+      }
+      if (event === "brush_preview") return;
+      rawSend(event, payload);
+    },
+  };
+}
+
 export async function mount(el, data, host, options) {
   await ensure();
   if (options && options.table) {
@@ -1065,7 +1104,7 @@ export async function mount(el, data, host, options) {
       wrapper,
       table,
       controls,
-      host,
+      host: makeEventPublisher(host, options),
       rows: Array.isArray(source.rows) ? source.rows : [],
       selection: data && data.state && Array.isArray(data.state.selection) ? data.state.selection.slice() : [],
       shared_filter: data && data.state && data.state.shared_filter ? data.state.shared_filter : null,
@@ -1120,11 +1159,12 @@ export async function mount(el, data, host, options) {
       : null;
   tooltip.style.display = "none";
   const idRef = { value: null };
+  const publisher = makeEventPublisher(host, options);
   const forwardedHost = Object.assign({}, host || {}, {
     send(event, payload) {
       const state = idRef.value === null ? null : mounts.get(idRef.value);
       handleEvent(state, event, payload);
-      if (host && typeof host.send === "function") host.send(event, payload);
+      publisher.send(event, payload);
     },
   });
   let id;
