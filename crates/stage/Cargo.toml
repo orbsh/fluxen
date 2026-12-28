@@ -1,6 +1,6 @@
 [package]
 name = "stage"
-version = "0.7.14"
+version = "0.9.3"
 edition = "2021"
 
 [[bin]]

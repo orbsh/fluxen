@@ -14,7 +14,7 @@ dependencies = [
 
 [[package]]
 name = "acc-decoder"
-version = "0.7.14"
+version = "0.9.3"
 dependencies = [
  "acc",
  "accrete",
@@ -34,7 +34,7 @@ dependencies = [
 
 [[package]]
 name = "accrete"
-version = "0.7.14"
+version = "0.9.3"
 dependencies = [
  "acc",
  "acc_derive",
@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "accrete_macro"
-version = "0.7.14"
+version = "0.9.3"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -54,7 +54,7 @@ dependencies = [
 
 [[package]]
 name = "content"
-version = "0.7.14"
+version = "0.9.3"
 dependencies = [
  "acc",
  "serde",
