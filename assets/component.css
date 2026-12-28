@@ -285,6 +285,13 @@
             background: var(--wash);
         }
 
+        /* ADR 0107: the row Tab/Shift+Tab moved onto (before Enter accepts it). */
+        & .active {
+            background-color: var(--wash);
+            box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--primary) 55%, transparent);
+            border-radius: var(--round);
+        }
+
         /* A slider and a switch are the same node under another kind (ADR 0050 §three), and neither is
            a column of rows: the handle is the value and the readout is its spelling. The `> * > *` hover
            above is written for menu rows, so both opt out of it — a range input has no hover state of its

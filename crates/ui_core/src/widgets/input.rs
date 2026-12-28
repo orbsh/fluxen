@@ -9,7 +9,10 @@ use leptos::html::*;
 use leptos::prelude::*;
 use serde_json::Value;
 use std::cell::Cell;
+use std::sync::Arc;
 use wasm_bindgen::JsCast;
+
+use super::autocomplete::Autocomplete;
 
 thread_local! {
     static NEXT_HOLE: Cell<u64> = const { Cell::new(1) };
@@ -120,7 +123,9 @@ fn field_box(
     children: Option<&[Accrete]>,
     template: Option<(&[Accrete], &str)>,
     el: AnyView,
+    auto: Option<&Autocomplete>,
 ) -> AnyView {
+    let scope = auto.cloned().map(super::autocomplete::enter);
     let kids = match template {
         Some((template, marker)) => {
             let mut kids = render_children(ctx, template);
@@ -136,6 +141,7 @@ fn field_box(
             kids
         }
     };
+    drop(scope);
     div().class(box_css).child(kids).into_any()
 }
 
@@ -356,10 +362,11 @@ fn enter_chord(ev: &web_sys::KeyboardEvent) -> Option<Option<accrete::EnterModif
     }
 }
 
-/// Insert a line break at the caret by hand. Chromium only gives Shift+Enter a native line break;
+/// Insert text at the caret by hand. Chromium only gives Shift+Enter a native line break;
 /// Ctrl+Enter and Alt+Enter have none, so the field writes it through `setRangeText` and announces
-/// it as an `input` event for its own value handler.
-fn insert_newline(ev: &web_sys::KeyboardEvent) {
+/// it as an `input` event for its own value handler. Tab with no candidates uses the same path
+/// with a literal tab (ADR 0107).
+fn insert_text(ev: &web_sys::KeyboardEvent, text: &str) {
     let Some(target) = ev.target() else {
         return;
     };
@@ -372,7 +379,7 @@ fn insert_newline(ev: &web_sys::KeyboardEvent) {
         .ok()
         .flatten()
         .unwrap_or_else(|| el.value().encode_utf16().count() as u32);
-    if el.set_range_text("\n").is_err() {
+    if el.set_range_text(text).is_err() {
         return;
     }
     let _ = el.set_selection_range(caret + 1, caret + 1);
@@ -381,19 +388,70 @@ fn insert_newline(ev: &web_sys::KeyboardEvent) {
     }
 }
 
-/// Enter. The field's own `newline` chord (multiline only) inserts a line break and returns, so
-/// that chord never reaches a loom. Every other chord is handed to the nearest enclosing loom whose
-/// `enter` trigger matches it; only a consumed Enter is prevented. Nothing else intercepts, so a
-/// multiline field falls back to the browser's native newline and an untagged field needs no rule.
+fn insert_newline(ev: &web_sys::KeyboardEvent) {
+    insert_text(ev, "\n");
+}
+
+/// Tell a template picker's active row to stand down (after accepting, or on a new keystroke).
+fn clear_active(auto: &Option<Autocomplete>) {
+    if let Some(a) = auto {
+        let _ = a.with_driver(|d| (d.clear_active)());
+    }
+}
+
+/// Enter, Tab and the candidate menu (ADR 0107).
+///
+/// Tab never leaves a text-like field: with a template picker that has rows it moves the picker's
+/// active row; with none, a multiline field inserts a literal tab and a single-line field swallows
+/// it. Enter accepts the active candidate when there is one (before the loom's own Enter work);
+/// otherwise the field's `newline` chord inserts a line break and every other chord is handed to
+/// the nearest enclosing loom whose `enter` trigger matches it.
 fn on_key(
     multiline: bool,
     newline: Option<accrete::EnterModifier>,
     field: Option<RwSignal<Value>>,
     ctx: Ctx,
+    autocomplete: Option<Autocomplete>,
+    trap_tab: bool,
 ) -> impl Fn(web_sys::KeyboardEvent) + 'static {
     move |ev: web_sys::KeyboardEvent| {
-        if ev.key() != "Enter" || ev.is_composing() {
+        if ev.is_composing() {
             return;
+        }
+        let key = ev.key();
+        if key == "Tab" {
+            if !trap_tab {
+                return;
+            }
+            ev.prevent_default();
+            let mut handled = false;
+            if let Some(a) = &autocomplete {
+                handled = a
+                    .with_driver(|d| {
+                        if (d.has_rows)() {
+                            (d.move_by)(if ev.shift_key() { -1 } else { 1 });
+                            true
+                        } else {
+                            false
+                        }
+                    })
+                    .unwrap_or(false);
+            }
+            if !handled && multiline && !ev.shift_key() {
+                insert_text(&ev, "\t");
+            }
+            return;
+        }
+        if key != "Enter" {
+            return;
+        }
+        if let Some(a) = &autocomplete {
+            let active = a.with_driver(|d| (d.has_active)()).unwrap_or(false);
+            if active {
+                ev.prevent_default();
+                let _ = a.with_driver(|d| (d.choose_active)());
+                return;
+            }
         }
         let Some(chord) = enter_chord(&ev) else {
             return;
@@ -607,6 +665,45 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
         });
     }
 
+    // ADR 0107: a picker inside this field's template is its candidate list (autocomplete). The
+    // accept callback writes the chosen row's label as the field's value through the same path
+    // typing takes (draft, slot, field + change); the cell receives the picker's driver once the
+    // template renders under `field_box`.
+    let autocomplete = children.is_some().then(|| {
+        let kind = kind.clone();
+        let tag = tag.clone();
+        let ctx_accept = ctx.clone();
+        let slot_a = slot;
+        let draft_a = draft;
+        let field_a = field;
+        let node_el_a = node_el;
+        let node_area_a = node_area;
+        Autocomplete {
+            accept: Arc::new(move |text: &str| {
+                let parsed = parse(&kind, text);
+                draft_a.set(text.to_string());
+                slot_a.set(parsed.clone());
+                if let Some(el) = node_el_a.get_untracked() {
+                    el.set_value(text);
+                }
+                if let Some(el) = node_area_a.get_untracked() {
+                    el.set_value(text);
+                    mark_multiline(&el);
+                }
+                if let (Some(sig), Some(name)) = (field_a, tag.clone()) {
+                    sig.set(parsed);
+                    field_changed(
+                        &ctx_accept,
+                        ctx_accept.loom.as_ref(),
+                        &name,
+                        Some(accrete::Emit::IMMEDIATE),
+                    );
+                }
+            }),
+            driver: Arc::new(std::sync::Mutex::new(None)),
+        }
+    });
+
     let placeholder = value_of(&ctx, accrete.placeholder.as_ref(), false)
         .and_then(|d| d.as_str().map(String::from));
 
@@ -620,6 +717,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
             Value::Bool(b) => b.to_string(),
             v => v.as_str().unwrap_or("").to_string(),
         };
+        let auto_clear = autocomplete.clone();
         let base = textarea()
             .class(el_css.as_str())
             .attr("rows", "1")
@@ -631,13 +729,21 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
                 on_input(kind.clone(), slot, field, tag.clone(), emit, ctx.clone()),
             )
             .on(ev::input, move |_event: web_sys::Event| {
+                clear_active(&auto_clear);
                 if let Some(el) = node_area.get_untracked() {
                     mark_multiline(&el);
                 }
             })
             .on(
                 ev::keydown,
-                on_key(true, accrete.newline, field, ctx.clone()),
+                on_key(
+                    true,
+                    accrete.newline,
+                    field,
+                    ctx.clone(),
+                    autocomplete.clone(),
+                    true,
+                ),
             );
         let el = match placeholder {
             Some(ph) => base.placeholder(ph).into_any(),
@@ -647,7 +753,14 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
             .as_ref()
             .map(|(nodes, marker, _)| (nodes.as_slice(), marker.as_str()));
         let content = if boxed {
-            field_box(&ctx, &box_css, children.as_deref(), template_ref, el)
+            field_box(
+                &ctx,
+                &box_css,
+                children.as_deref(),
+                template_ref,
+                el,
+                autocomplete.as_ref(),
+            )
         } else {
             el
         };
@@ -656,6 +769,13 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
 
     let value = move || draft.get();
     let checked = move || slot.get().as_bool().unwrap_or(false);
+    let bool_kind = kind.as_ref().is_some_and(|k| k.is_bool());
+    let auto_clear = autocomplete.clone();
+    let auto_key = if bool_kind {
+        None
+    } else {
+        autocomplete.clone()
+    };
 
     // An input states a form, not a domain (ADR 0050): the element type is the whole of it, and an
     // interval belongs to the picker that takes one by dragging.
@@ -668,8 +788,13 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
             ev::input,
             on_input(kind.clone(), slot, field, tag.clone(), emit, ctx.clone()),
         )
-        .on(ev::keydown, on_key(false, None, field, ctx.clone()));
-    let bool_kind = kind.as_ref().is_some_and(|k| k.is_bool());
+        .on(ev::input, move |_event: web_sys::Event| {
+            clear_active(&auto_clear);
+        })
+        .on(
+            ev::keydown,
+            on_key(false, None, field, ctx.clone(), auto_key, !bool_kind),
+        );
     let el = match (bool_kind, placeholder) {
         (true, Some(ph)) => base.checked(checked).placeholder(ph).into_any(),
         (true, None) => base.checked(checked).into_any(),
@@ -698,7 +823,14 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
             .as_ref()
             .map(|(nodes, marker, _)| (nodes.as_slice(), marker.as_str()));
         let content = if boxed {
-            field_box(&ctx, &box_css, children.as_deref(), template_ref, stepper)
+            field_box(
+                &ctx,
+                &box_css,
+                children.as_deref(),
+                template_ref,
+                stepper,
+                autocomplete.as_ref(),
+            )
         } else {
             stepper
         };
@@ -708,7 +840,14 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
         .as_ref()
         .map(|(nodes, marker, _)| (nodes.as_slice(), marker.as_str()));
     let content = if boxed {
-        field_box(&ctx, &box_css, children.as_deref(), template_ref, el)
+        field_box(
+            &ctx,
+            &box_css,
+            children.as_deref(),
+            template_ref,
+            el,
+            autocomplete.as_ref(),
+        )
     } else if children.is_some() {
         // A switch has no field box of its own: its content sits before the checkbox, or at a
         // template hole when `children` provides one.

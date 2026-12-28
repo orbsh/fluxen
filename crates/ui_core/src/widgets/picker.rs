@@ -5,6 +5,7 @@ use crate::hooks::{bind_list, field_changed, locked, use_source_untracked, value
 use crate::rough;
 use crate::row_template::{RowHost, RowLayout, apply_row_template};
 use crate::top_layer::{next_anchor_name, top_layer_hide, top_layer_show};
+use crate::widgets::autocomplete::{self, Autocomplete, PickerDriver};
 use crate::widgets::color::color_;
 use accrete::{
     Accrete, AccreteOps, Dir, Picker, PickerKind, PickerStated, Spot, SpotH, SpotV,
@@ -87,9 +88,15 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let css = component_class("picker", &own.join(" "), &traits.join(" "), &external);
 
     let tag = accrete.tag.clone().filter(|t| !t.is_empty());
-    let field = tag
-        .as_ref()
-        .and_then(|t| ctx.loom.as_ref().and_then(|b| b.field(t)));
+    // ADR 0107: a menu picker rendered inside an input's template is that input's candidate list;
+    // its tag does not become a loom field — accepting a row writes the input's value instead.
+    let auto: Option<Autocomplete> = autocomplete::current();
+    let field = if auto.is_some() {
+        None
+    } else {
+        tag.as_ref()
+            .and_then(|t| ctx.loom.as_ref().and_then(|b| b.field(t)))
+    };
 
     // Initial value read untracked (same reason as `input_`: a component that emits must not subscribe to the
     // slot its own send writes).
@@ -114,6 +121,9 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         });
     }
     let open = RwSignal::new(false);
+    // ADR 0107: the row Tab moved onto (None = no candidate selected yet, so Enter keeps its own
+    // meaning).
+    let active = RwSignal::new(None::<usize>);
 
     // A loom that used up its `sends` disables the select with its fields.
     let locked_ctx = ctx.clone();
@@ -145,6 +155,113 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         "flex-direction: column;"
     };
 
+    // ADR 0107: the row labels and active index. A template picker registers its driver in the
+    // input's autocomplete cell; a standalone picker drives itself from its own root keydown.
+    let root_ref = NodeRef::<Div>::new();
+    let keys_now: Arc<dyn Fn() -> Vec<String> + Send + Sync> = {
+        let ctx_k = ctx.clone();
+        let accrete_k = accrete.clone();
+        Arc::new(move || picker_keys(&ctx_k, &accrete_k))
+    };
+    let move_active: Arc<dyn Fn(i32) + Send + Sync> = {
+        let keys = keys_now.clone();
+        Arc::new(move |delta: i32| {
+            let len = keys().len();
+            if len == 0 {
+                return;
+            }
+            if folded && !open.get_untracked() {
+                open.set(true);
+                active.set(Some(if delta > 0 { 0 } else { len - 1 }));
+                return;
+            }
+            active.set(next_active(active.get_untracked(), len, delta));
+        })
+    };
+    let choose_active: Arc<dyn Fn() + Send + Sync> = {
+        let keys = keys_now.clone();
+        let ctx_c = ctx.clone();
+        let tag_c = tag.clone();
+        let auto_c = auto.clone();
+        Arc::new(move || {
+            let Some(idx) = active.get_untracked() else {
+                return;
+            };
+            let Some(key) = keys().get(idx).cloned() else {
+                return;
+            };
+            let label = row_label(&root_ref, idx);
+            choose_picker_row(
+                &ctx_c,
+                &tag_c,
+                field,
+                multiple,
+                chosen,
+                open,
+                folded,
+                &auto_c,
+                &key,
+                label.as_deref(),
+            );
+            active.set(None);
+        })
+    };
+    let has_rows: Arc<dyn Fn() -> bool + Send + Sync> = {
+        let keys = keys_now.clone();
+        Arc::new(move || !keys().is_empty())
+    };
+    let has_active: Arc<dyn Fn() -> bool + Send + Sync> =
+        Arc::new(move || active.get_untracked().is_some());
+    let clear_active: Arc<dyn Fn() + Send + Sync> = Arc::new(move || active.set(None));
+    if let Some(cell) = &auto {
+        if let Ok(mut slot) = cell.driver.lock() {
+            *slot = Some(PickerDriver {
+                has_rows: has_rows.clone(),
+                move_by: move_active.clone(),
+                has_active: has_active.clone(),
+                choose_active: choose_active.clone(),
+                clear_active: clear_active.clone(),
+            });
+        }
+    }
+    let keydown: Arc<dyn Fn(web_sys::KeyboardEvent) + Send + Sync> = {
+        let ctx_k = ctx.clone();
+        let move_active = move_active.clone();
+        let choose_active = choose_active.clone();
+        let has_active = has_active.clone();
+        let keys = keys_now.clone();
+        Arc::new(move |ev: web_sys::KeyboardEvent| {
+            if locked(ctx_k.loom.as_ref()) {
+                return;
+            }
+            match ev.key().as_str() {
+                "Tab" => {
+                    ev.prevent_default();
+                    move_active(if ev.shift_key() { -1 } else { 1 });
+                }
+                "Enter" => {
+                    if folded && !open.get_untracked() {
+                        ev.prevent_default();
+                        open.set(true);
+                        let keys = keys();
+                        let at = chosen
+                            .get_untracked()
+                            .first()
+                            .and_then(|key| keys.iter().position(|k| k == key))
+                            .unwrap_or(0);
+                        if !keys.is_empty() {
+                            active.set(Some(at));
+                        }
+                    } else if has_active() {
+                        ev.prevent_default();
+                        choose_active();
+                    }
+                }
+                _ => {}
+            }
+        })
+    };
+
     let body = if folded {
         let toggle_ctx = ctx.clone();
         let toggle = move |_ev: web_sys::MouseEvent| {
@@ -158,9 +275,11 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             let ctx = ctx.clone();
             let accrete = accrete.clone();
             let tag = tag.clone();
+            let auto = auto.clone();
             move || {
                 row_views(
-                    &ctx, &accrete, &tag, chosen, field, folded, multiple, open, true,
+                    &ctx, &accrete, &tag, chosen, field, folded, multiple, open, active,
+                    auto.clone(), true,
                 )
             }
         };
@@ -181,6 +300,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             let ctx = ctx.clone();
             let accrete = accrete.clone();
             let tag = tag.clone();
+            let auto = auto.clone();
             // The fold is a box like any other: the default card (surface, corner and soft shadow) in the
             // plain skin, and the same box drawn by the pen under the skin (`is-card` is the stylesheet's
             // handle for exactly that swap). The menu is a top-layer popover anchored to this picker, so a
@@ -211,7 +331,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
                                 .style(box_style.clone())
                                 .child(row_views(
                                     &ctx, &accrete, &tag, chosen, field, folded, multiple, open,
-                                    false,
+                                    active, auto.clone(), false,
                                 ))
                                 .child(rough::drawn_border(&ctx_box, None)),
                         )
@@ -283,20 +403,27 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         let ctx = ctx.clone();
         let accrete = accrete.clone();
         let tag = tag.clone();
+        let auto = auto.clone();
         div()
             .child(move || {
                 row_views(
-                    &ctx, &accrete, &tag, chosen, field, folded, multiple, open, false,
+                    &ctx, &accrete, &tag, chosen, field, folded, multiple, open, active,
+                    auto.clone(), false,
                 )
             })
             .into_any()
     };
 
     if folded {
+        let kd = keydown.clone();
         div()
             .class(css.clone())
             .style(direction.to_string())
             .attr("aria-disabled", is_locked.clone())
+            .attr("tabindex", "0")
+            .attr("data-picker", "")
+            .node_ref(root_ref)
+            .on(ev::keydown, move |ev: web_sys::KeyboardEvent| kd(ev))
             .child(body)
             .child(layer)
             .into_any()
@@ -306,13 +433,19 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         let ctx = ctx.clone();
         let accrete = accrete.clone();
         let tag = tag.clone();
+        let kd = keydown.clone();
         div()
             .class(css.clone())
             .style(direction.to_string())
             .attr("aria-disabled", is_locked.clone())
+            .attr("tabindex", "0")
+            .attr("data-picker", "")
+            .node_ref(root_ref)
+            .on(ev::keydown, move |ev: web_sys::KeyboardEvent| kd(ev))
             .child(move || {
                 row_views(
-                    &ctx, &accrete, &tag, chosen, field, folded, multiple, open, false,
+                    &ctx, &accrete, &tag, chosen, field, folded, multiple, open, active,
+                    auto.clone(), false,
                 )
             })
             .child(layer)
@@ -1186,6 +1319,8 @@ fn row_views(
     folded: bool,
     multiple: bool,
     open: RwSignal<bool>,
+    active: RwSignal<Option<usize>>,
+    auto: Option<Autocomplete>,
     only_chosen: bool,
 ) -> Vec<AnyView> {
     let option = option_rows(ctx, accrete);
@@ -1204,6 +1339,9 @@ fn row_views(
         if selected {
             node.add_class("selected");
         }
+        if active.get() == Some(idx) {
+            node.add_class("active");
+        }
         if only_chosen {
             // The face of a folded select is a readout, not a menu: it does not choose anything.
             out.push(div().child(render_accrete(ctx, &node)).into_any());
@@ -1211,6 +1349,8 @@ fn row_views(
         }
         let ctx_row = ctx.clone();
         let tag_row = tag.clone();
+        let key_row = key.clone();
+        let auto_row = auto.clone();
         let _value = to_value(&key).unwrap_or_else(|_| Value::String(String::new()));
         let rendered = match layout.select(child.as_ref()) {
             Some(template) => match apply_row_template(&template, &node, RowHost::Picker) {
@@ -1221,6 +1361,13 @@ fn row_views(
         };
         out.push(
             div()
+                .class("picker-row")
+                .attr("data-row-index", idx.to_string())
+                .on(ev::mousedown, move |ev: web_sys::MouseEvent| {
+                    // ADR 0107: a click on a candidate must not move focus out of the field that
+                    // owns the menu (the editable control in a composite input, or the picker).
+                    ev.prevent_default();
+                })
                 .on(ev::click, move |ev| {
                     ev.stop_propagation();
                     // ADR 0090: chrome inside a row template can hold its own controls; a click
@@ -1239,27 +1386,24 @@ fn row_views(
                     {
                         return;
                     }
-                    // A spent loom (ADR 0032 §7) refuses the send; the row must not look like it landed.
-                    if locked(ctx_row.loom.as_ref()) {
-                        return;
-                    }
-                    let next = clicked(&chosen.get_untracked(), &key, multiple);
-                    chosen.set(next.clone());
-                    // A select with no tag keeps the choice to itself: a field has no exit (ADR 0032 §2), so a
-                    // loom is what sends a choice anywhere.
-                    if let Some(sig) = field {
-                        sig.set(pack(&next, multiple));
-                        // A click is already discreet: no window to wait for.
-                        field_changed(
-                            &ctx_row,
-                            ctx_row.loom.as_ref(),
-                            tag_row.as_deref().unwrap_or_default(),
-                            Some(accrete::Emit::IMMEDIATE),
-                        );
-                    }
-                    if folded && !multiple {
-                        open.set(false);
-                    }
+                    let label = ev
+                        .current_target()
+                        .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+                        .and_then(|el| el.text_content())
+                        .map(|text| text.trim().to_string())
+                        .filter(|text| !text.is_empty());
+                    choose_picker_row(
+                        &ctx_row,
+                        &tag_row,
+                        field,
+                        multiple,
+                        chosen,
+                        open,
+                        folded,
+                        &auto_row,
+                        &key_row,
+                        label.as_deref(),
+                    );
                 })
                 .child(render_accrete(ctx, &rendered))
                 .into_any(),
@@ -1269,6 +1413,92 @@ fn row_views(
         out.push(span().class("muted").child("—").into_any());
     }
     out
+}
+
+/// The option keys at this moment, from the same sources `row_views` draws (ADR 0050 §three).
+fn picker_keys(ctx: &Ctx, accrete: &Picker) -> Vec<String> {
+    option_rows(ctx, accrete)
+        .iter()
+        .enumerate()
+        .map(|(idx, child)| {
+            child
+                .get_id()
+                .clone()
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| idx.to_string())
+        })
+        .collect()
+}
+
+/// The next active row index under Tab/Shift+Tab, wrapping; `None` starts at the edge the move
+/// comes from (ADR 0107).
+pub(crate) fn next_active(current: Option<usize>, len: usize, delta: i32) -> Option<usize> {
+    if len == 0 {
+        return None;
+    }
+    let len = len as isize;
+    Some(match current {
+        Some(i) => ((i as isize + delta as isize).rem_euclid(len)) as usize,
+        None if delta > 0 => 0,
+        None => (len - 1) as usize,
+    })
+}
+
+/// The visible label of the option row at `idx`, read from the rendered row (ADR 0107: accepting a
+/// candidate writes its label into the input, not its key).
+fn row_label(root: &NodeRef<Div>, idx: usize) -> Option<String> {
+    let el = root.get_untracked()?;
+    let row = el
+        .query_selector(&format!(".picker-row[data-row-index='{idx}']"))
+        .ok()
+        .flatten()?;
+    let text = row.text_content()?.trim().to_string();
+    if text.is_empty() { None } else { Some(text) }
+}
+
+/// Choose one row: a template picker accepts its label into the owning input; any other picker
+/// packs the key into its loom field (ADR 0032) and closes a folded face.
+#[allow(clippy::too_many_arguments)]
+fn choose_picker_row(
+    ctx: &Ctx,
+    tag: &Option<String>,
+    field: Option<RwSignal<Value>>,
+    multiple: bool,
+    chosen: RwSignal<Vec<String>>,
+    open: RwSignal<bool>,
+    folded: bool,
+    auto: &Option<Autocomplete>,
+    key: &str,
+    label: Option<&str>,
+) {
+    if let Some(cell) = auto {
+        (cell.accept)(label.unwrap_or(key));
+        if folded {
+            open.set(false);
+        }
+        return;
+    }
+    // A spent loom (ADR 0032 §7) refuses the send; the row must not look like it landed.
+    if locked(ctx.loom.as_ref()) {
+        return;
+    }
+    let next = clicked(&chosen.get_untracked(), key, multiple);
+    chosen.set(next.clone());
+    // A select with no tag keeps the choice to itself: a field has no exit (ADR 0032 §2), so a
+    // loom is what sends a choice anywhere.
+    if let Some(sig) = field {
+        sig.set(pack(&next, multiple));
+        // A click is already discreet: no window to wait for.
+        field_changed(
+            ctx,
+            ctx.loom.as_ref(),
+            tag.as_deref().unwrap_or_default(),
+            Some(accrete::Emit::IMMEDIATE),
+        );
+    }
+    if folded && !multiple {
+        open.set(false);
+    }
 }
 
 /// The keys inside a value: one key, or a list of them. Anything else is "nothing chosen".
@@ -1310,8 +1540,20 @@ pub fn clicked(keys: &[String], key: &str, multiple: bool) -> Vec<String> {
 
 #[cfg(test)]
 mod picker_tests {
-    use super::{clicked, display_number, keys_of, pack};
+    use super::{clicked, display_number, keys_of, next_active, pack};
     use serde_json::{Value, json};
+
+    /// ADR 0107: Tab and Shift+Tab walk the rows and wrap; without an active row the first move
+    /// starts at the edge the move comes from.
+    #[test]
+    fn tab_walks_and_wraps_the_rows() {
+        assert_eq!(next_active(None, 3, 1), Some(0));
+        assert_eq!(next_active(None, 3, -1), Some(2));
+        assert_eq!(next_active(Some(0), 3, 1), Some(1));
+        assert_eq!(next_active(Some(2), 3, 1), Some(0));
+        assert_eq!(next_active(Some(0), 3, -1), Some(2));
+        assert_eq!(next_active(Some(1), 0, 1), None);
+    }
 
     /// A slider's readout is the number a person set, not the JSON spelling of the float that carries
     /// it: an interval of whole numbers would otherwise read `0`, `1.0`, `2.0`…

@@ -28,6 +28,7 @@ pub mod upload;
 pub use upload::upload_;
 pub mod picker;
 pub use picker::picker_;
+pub mod autocomplete;
 pub mod color;
 pub use color::color_;
 pub mod datetime;
