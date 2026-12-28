@@ -6,8 +6,8 @@ Status: **Accepted** (2026-12-25, implemented). No wire or schema change (protoc
 
 A loom draws a `div` with `display: flex` so its fields and buttons lay out in one row, but a loom is
 an interaction scope, not a layout container. Because it borrows `.flex`'s `flex: 1 0 auto`, it also
-grows whenever it is a flex item of a parent row — this is what made the two small action looms in a
-message footer absorb the row's free width and push the note around. The alternative of removing the
+grows whenever it is a flex item of a parent row — this is what made two small action looms inside
+a horizontal row absorb the row's free width and push their sibling text around. The alternative of removing the
 wrapper (or merging it into a child) was considered and rejected: the wrapper is the CSS marker
 (`--loom-- case`), the DOM grouping and the debug handle; behavior already lives in `Ctx.loom` and
 button/input listeners, so removing it saves one element and no reactive work — no meaningful
@@ -37,6 +37,6 @@ rules, id conflicts, layout semantics).
 
 - Existing layouts that relied on a loom absorbing free space must add `grow` explicitly (for
   example a single input loom in a horizontal frame).
-- The footer action looms in reSKILL need no `nogrow` class; the frame wrapping them keeps `nogrow`.
+- An action loom that needs content width needs no `nogrow` class; a layout frame wrapping it keeps `nogrow`.
 - CSS-only change: no `Accrete`, schema, SDK, protocol version or decoder change. Add a CSS unit test
   and browser check for default no-grow/opt-in grow; audit downstream looms when updating.

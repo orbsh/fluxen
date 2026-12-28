@@ -4,7 +4,7 @@ Status: **Accepted** (2026-12-28, implemented). Client-only change; no wire or s
 
 ## Context
 
-Two keyboard gaps sat behind the composer suggestions:
+Two keyboard gaps affect text fields with a candidate list:
 
 - An `input` handled only Enter (the loom's `enter` chord and its own `newline` chord). Tab moved the
   DOM focus out of the field.
@@ -12,7 +12,7 @@ Two keyboard gaps sat behind the composer suggestions:
   keyboard choice. A folded picker opened on click and closed on Escape only. Clicking a row also
   moved focus away from whatever held it (a textarea lost focus on `mousedown`).
 
-Several features want Tab to stay in the focused control: a composer suggestion list whose rows are
+Several features want Tab to stay in the focused control: a candidate list whose rows are
 candidates for the text being typed, and keyboard choice inside a picker without asking the person
 to tab out of and back into the control.
 
@@ -46,7 +46,7 @@ to tab out of and back into the control.
    - **Accepting writes the row's visible label** (trimmed text content of `.picker-row`), not its
      option key, as the input's value, replacing the current value. It goes through the normal
      input change path: draft/slot update, loom field signal and `field_changed` with
-     `Emit::IMMEDIATE`. A row for a long suggestion therefore needs only a short stable key (e.g.
+     `Emit::IMMEDIATE`. A row for a long candidate label therefore needs only a short stable key (e.g.
      `s0`), while the label is the full sentence.
 4. **The seam is template-local, not a reference.** A picker in a floating sibling panel anchored
    beside the input is an ordinary standalone picker: it has its own keyboard navigation but is not
