@@ -32,12 +32,12 @@
 
 ## 什么时候需要模板
 
-单值读取方（`text`、`image` 等）只要一个值，路径就够。模板是给**结构**读取方用的，当槽带的形状和它要的形状不同时——`loom.source` 从对象槽填字段正是这种场合，例如 `{a: "$.b", b: "$.a"}` 交换两个键。（现在 `loom.source` 只读 `Source.slot`，忽略 `scope`/`path`/`default`；重构时要让它认这个表达式。）
+单值读取方（`text`、`image` 等）只要一个值，路径就够。模板是给**结构**读取方用的，当槽带的形状和它要的形状不同时——`loom.source` 从对象槽填字段正是这种场合，例如 `{a: "$.b", b: "$.a"}` 交换两个键。`loom.source` 在按 tag 分发之前对槽值求值 `Source.path`（选择路径或模板，ADR 0106 §4）；`scope`/`default` 在那里仍不生效。
 
 ## 读侧 `$` 是什么
 
-- `vals`（`scope: local` / `both`）：`$` 是槽里存的 JSON 值；在它上面求值 `Source.path`（今天走 `hooks::extract`）。`$.data.chan` 取代 `/data/chan`。
-- data 槽节点（`scope: remote`）：`$` 是节点的 wire shape；现有的 payload 回退（ADR 0012：槽的值住在 `source.default`）仍是第二步。待定：两个输入是否保留（先 wire shape、后 payload 回退），还是合成一个。
+- `vals`（`scope: local` / `both`）：`$` 是槽里存的 JSON 值；在它上面求值 `Source.path`（单控件走 `hooks::extract`，loom 的对象槽走 `loom.source`）。`$.data.chan` 取代 `/data/chan`。
+- data 槽节点（`scope: remote`）：`$` 是节点的 wire shape；payload 回退（ADR 0012：槽的值住在 `source.default`）仍是第二步（ADR 0106 §4）。
 
 ## 错误
 
@@ -49,17 +49,17 @@
 - 浏览器里 eval JS：以后可能，现在用不上。表达式字符串搭在本来就要跨边界的 frame 里，传输开销可忽略；代价在求值面，不在体积。
 - 把 `path` 改名 `expr`：否决——它仍是路径表达式；有计算了 `expr` 才名实相符。
 
-## 要改的落点
+## 已改的落点
 
-- `crates/accrete`：路径表达式的解析与求值（新模块）；`Accrete::get_at` 改用新语法；`replace_at` / `append_at` / `with_pointer` 为 `patch` 保留 RFC 6901。
-- `crates/ui_core`：`hooks::extract` / `value_of`（读侧）。`Ctx::write_local_at` / `write_into` 属于写侧（暂缓）。
-- 示例：`00.main.yaml` 的 `path: /sketch` → `$.sketch`；`14.local_routing.yaml` 的 `/data/chan` → `$.data.chan`；`15.tabs.yaml` 的 `/data/page` → `$.data.page`。
-- reflux 的 `reflux/sdk/types.py` 里 `Source.path` 的描述（由 schema 生成）；ADR 0008 / 0031 / 0039 / 0066 中把 `Source.path` 称作 JSON Pointer 的措辞。
-- 测试：`crates/accrete/tests/pointer_grammar.rs`（`get_at` 部分迁到新语法；pointer 语法留给 `patch`）、`bind_routing.rs`、`crates/ui_core` 的 path 测试。
+- `crates/accrete`：`crates/accrete/src/path.rs`——路径表达式解析与求值（外加模板求值）；`Accrete::get_at` / `get_at_value` 用新语法；`replace_at` / `append_at` / `with_pointer` 为 `patch` 保留 RFC 6901。
+- `crates/ui_core`：`hooks::extract` / `value_of`（读侧）；`loom.rs` 在按 tag 分发前应用 `source_path`；`ctx.rs` 的 `emit` 本地半边走 `merge_local`，`write_local_at` / `write_into` / 本地指针行走已删除。
+- 示例：`00.main.yaml` `path: $.sketch`；`14.local_routing.yaml` `$.data.chan`；`15.tabs.yaml` `$.data.page`；`00.main.yaml` / `17.controls.yaml` sink `merge: true`。
+- reflux `reflux/sdk/types.py` 里 `Source.path` / `Sink` 的描述（由 schema 经 `sync_schema` + `gen_sdk` 生成）；ADR 0008 / 0031 / 0038 / 0039 / 0063 修订。
+- 测试：`crates/accrete/tests/pointer_grammar.rs`（只剩 `patch` 的指针语法）与 `tests/patch.rs` / `bind_routing.rs` / `tree.rs` 改新语法；`crates/ui_core` 的 path / merge 测试。
 
 ## 写侧（Sink）
 
-`Sink.path` 从来不是 `Source.path` 的镜像：它随共享类型进来（ADR 0039），`emit` 一直忽略它，直到 ADR 0038 的选项槽给了它唯一的本地用途（`write_local_at`）；ADR 0039 §5 记录它在远端 sink 上被忽略。它今天实际做的事：
+`Sink.path` 从来不是 `Source.path` 的镜像：它随共享类型进来（ADR 0039），`emit` 一直忽略它，直到 ADR 0038 的选项槽给了它唯一的本地用途（`write_local_at`）；ADR 0039 §5 记录它在远端 sink 上被忽略。ADR 0106 之前它实际做的事：
 
 - 只在 `scope: local` / `both` 的写上：把发射者的载荷按指针合并进 `vals` 槽；
 - 起开关作用的是它**在不在**，不是值：有 path = 值合并；无 path = `Outflow {dest, id?, data}` 事件包装（消息通道，用 `$.data…` 读回）；

@@ -32,12 +32,12 @@ The read path has no root (it must begin with `/`), spells "the whole value" as 
 
 ## When a template is useful
 
-A single-value reader (`text`, `image`, …) wants one value: a path is enough. A template is for a **structure** reader whose input shape differs from what the slot carries — `loom.source` filling its fields from an object slot is the case, e.g. `{a: "$.b", b: "$.a"}` swaps two keys. (Today `loom.source` reads only `Source.slot` and ignores its `scope`/`path`/`default`; the refactor must make it honour the expression.)
+A single-value reader (`text`, `image`, …) wants one value: a path is enough. A template is for a **structure** reader whose input shape differs from what the slot carries — `loom.source` filling its fields from an object slot is the case, e.g. `{a: "$.b", b: "$.a"}` swaps two keys. `loom.source` evaluates its `Source.path` (a select path or a template) on the slot value before tag distribution (ADR 0106 §4); `scope`/`default` are still ignored there.
 
 ## What `$` is on the read side
 
-- `vals` (`scope: local` / `both`): `$` is the stored JSON value; `Source.path` is evaluated on it (today `hooks::extract`). `$.data.chan` replaces `/data/chan`.
-- data slot node (`scope: remote`): `$` is the node's wire shape; the existing payload fallback (ADR 0012: a slot's value lives in `source.default`) stays the second step. Open: whether the two inputs stay (wire shape first, payload fallback) or become one.
+- `vals` (`scope: local` / `both`): `$` is the stored JSON value; `Source.path` is evaluated on it (`hooks::extract` for a single control; `loom.source` for a loom's object slot). `$.data.chan` replaces `/data/chan`.
+- data slot node (`scope: remote`): `$` is the node's wire shape; the payload fallback (ADR 0012: a slot's value lives in `source.default`) stays the second step (ADR 0106 §4).
 
 ## Errors
 
@@ -49,17 +49,17 @@ A miss (missing key, index out of range, walking into a scalar) yields no value,
 - Evaluating JS in the browser: possible later, not needed now. The expression string rides in the frame that already crosses the boundary, so transport cost is negligible; the cost would be evaluation surface, not size.
 - Renaming `path` to `expr`: rejected — it is still a path expression; `expr` only earns its name when computation exists.
 
-## Sites to change
+## Sites changed
 
-- `crates/accrete`: a path-expression parser and evaluator (new module); `Accrete::get_at` takes the new syntax; `replace_at` / `append_at` / `with_pointer` keep RFC 6901 for `patch`.
-- `crates/ui_core`: `hooks::extract` / `value_of` (read side). `Ctx::write_local_at` / `write_into` are the sink side (deferred).
-- Examples: `00.main.yaml` `path: /sketch` → `$.sketch`; `14.local_routing.yaml` `/data/chan` → `$.data.chan`; `15.tabs.yaml` `/data/page` → `$.data.page`.
-- reflux `reflux/sdk/types.py` `Source.path` description (generated from the schema); ADR 0008 / 0031 / 0039 / 0066 wording that calls `Source.path` a JSON Pointer.
-- Tests: `crates/accrete/tests/pointer_grammar.rs` (the `get_at` part moves to the new grammar; the pointer grammar stays for `patch`), `bind_routing.rs`, the `crates/ui_core` path tests.
+- `crates/accrete`: `crates/accrete/src/path.rs` — the path-expression parser and evaluator (plus template evaluation); `Accrete::get_at` / `get_at_value` use the new syntax; `replace_at` / `append_at` / `with_pointer` keep RFC 6901 for `patch`.
+- `crates/ui_core`: `hooks::extract` / `value_of` (read side); `loom.rs` applies `source_path` before tag distribution; `ctx.rs` `emit` local half goes through `merge_local`, and `write_local_at` / `write_into` / local pointer walking are gone.
+- Examples: `00.main.yaml` `path: $.sketch`; `14.local_routing.yaml` `$.data.chan`; `15.tabs.yaml` `$.data.page`; `00.main.yaml` / `17.controls.yaml` sink `merge: true`.
+- reflux `reflux/sdk/types.py` `Source.path` / `Sink` descriptions (generated from the schema via `sync_schema` + `gen_sdk`); ADR 0008 / 0031 / 0038 / 0039 / 0063 amendments.
+- Tests: `crates/accrete/tests/pointer_grammar.rs` (`patch` pointer grammar only) and `tests/patch.rs` / `bind_routing.rs` / `tree.rs` in the new grammar; `crates/ui_core` path / merge tests.
 
 ## Sink side
 
-`Sink.path` was never the mirror of `Source.path`: it came in with the shared type (ADR 0039), `emit` ignored it until ADR 0038's option slot gave it one local use (`write_local_at`), and ADR 0039 §5 records that it is ignored on remote sinks. What it does today:
+`Sink.path` was never the mirror of `Source.path`: it came in with the shared type (ADR 0039), `emit` ignored it until ADR 0038's option slot gave it one local use (`write_local_at`), and ADR 0039 §5 records that it is ignored on remote sinks. What it did before ADR 0106:
 
 - only on a `scope: local` / `both` write: merge the emitter's payload at the pointer into the `vals` slot;
 - its presence — not its value — is the switch between the two local write shapes: path present = value merge; path absent = the `Outflow {dest, id?, data}` event wrapper (a message channel, read back with `$.data…`);
