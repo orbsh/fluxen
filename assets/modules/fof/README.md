@@ -69,6 +69,7 @@ the `updates` list slot, and route interaction events to `sink: {dest: fof/selec
 `examples/yaml/37.fof.table.yaml` (table display mode with initial sort and pagination),
 `examples/yaml/38.fof.bar.addon.yaml` (bar chart with bar-top guide and controls),
 `examples/yaml/39.fof.polar.addon.yaml` (polar weighted donut with aggregate/percent transforms),
+`examples/yaml/40.fof.radar.addon.yaml` (polar closed line radar with radial guides),
 `examples/walkthrough.py` (the full fluxen walkthrough: FoF line chart grown by row deltas plus
 three polar radar charts), and the focused `examples/walkthrough_fof.py` (line, `top_n` bar,
 aggregated polar weighted donut and a table view, with built-in controls), all through the Addon
