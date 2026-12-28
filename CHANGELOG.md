@@ -2,6 +2,14 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.9.3 — 2026-12-28
+
+English:
+- Dependencies: `acc` follows v0.11.0 (wire 11: closed `enum` schema kind at 24, variable kinds renumbered with `variant` 25 and `ref` 26) and the DevTools decoder wasm is rebuilt from the new codec. No fluxen wire or schema change (protocol 19).
+
+中文：
+- 依赖：`acc` 跟到 v0.11.0（wire 11：闭集 `enum` schema kind 24，变长 kind 重排，`variant` 25、`ref` 26），DevTools 解码 wasm 用新编解码器重建。无 fluxen wire/schema 变化（协议 19）。
+
 ## v0.9.2 — 2026-12-28
 
 English:
