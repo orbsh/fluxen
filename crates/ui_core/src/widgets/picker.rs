@@ -1366,6 +1366,22 @@ fn row_views(
                 .on(ev::mousedown, move |ev: web_sys::MouseEvent| {
                     // ADR 0107: a click on a candidate must not move focus out of the field that
                     // owns the menu (the editable control in a composite input, or the picker).
+                    // Controls inside a row template keep the browser's default: an input would
+                    // otherwise never take focus from a click (rename forms live in picker rows).
+                    if ev
+                        .target()
+                        .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                        .and_then(|el| {
+                            el.closest(
+                                "button, a, input, select, textarea, [contenteditable='true']",
+                            )
+                            .ok()
+                            .flatten()
+                        })
+                        .is_some()
+                    {
+                        return;
+                    }
                     ev.prevent_default();
                 })
                 .on(ev::click, move |ev| {
