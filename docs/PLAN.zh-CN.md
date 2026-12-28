@@ -393,3 +393,12 @@
 - [x] `crates/ui_core`：`hooks::extract` / `value_of`、`area.rs` / `addon.rs` 的 path 类型；`Ctx::emit` 本地半边——`merge` → `merge_local` 根合并（`null` 删成员），否则 `Outflow` 包装；删掉 `write_local_at` / `write_into` / 本地 `pointer_segments`；`loom.source` 在按 tag 分发之前对槽值求值 `Source.path`（tree 的 check 路径改为 `$.source.default`）。
 - [x] `crates/stage`：`remote_merge` 在加载时拒绝只有远端 scope 却带 `merge` 的 sink。`crates/content` PROTOCOL_VERSION 18 → 19；DevTools 解码 wasm 重建，`decoder.test.mjs` 通过。
 - [x] 示例（`00.main.yaml` merge + `$.sketch`、`14.local_routing.yaml` `$.data.chan`、`15.tabs.yaml` `$.data.page`、`17.controls.yaml` merge）、文档（`README*`、`llms*`、`docs/loom*`、`docs/external-integration*`、`docs/why-not-json-render*`、ADR 0008/0031/0038/0039 修订）与设计笔记 `docs/data-path.*`。工作区全量测试通过；reflux schema + SDK 重新生成（`sync_schema` / `gen_sdk`），reflux 724 例通过；reSKILL `settings` 改 `merge=True`。
+
+## Tab 留在字段里；picker 键盘行与输入框自动补全 — 2026-12-28
+
+计划：ADR 0107（英 + 中）。**已实现；无 wire/schema 变化（协议 19）。**
+
+- [x] `crates/ui_core/src/widgets/autocomplete.rs`：线程本地 `Autocomplete` 单元（输入框侧 `accept` 回调 + driver 槽），RAII 作用域恢复；`input.rs` 在模板渲染期间安装它并处理 Tab/Shift+Tab/Enter（有行 → 交给 picker driver；无行 → 多行插入 `\t`、单行吞掉；Enter 只在有活动行时接受；接受后与键入时清活动行；`insert_text` 从换行推广而来）。
+- [x] `picker.rs`：根可聚焦（`tabindex="0"`、`data-picker`）、`.picker-row` + `data-row-index`、活动行信号加 `.active` 类、Tab/Shift+Tab 移动（循环；折叠首次 Tab 打开）、Enter 打开或选择、行 `mousedown` 阻止失焦；模板 picker 注册 driver 并把行的可见标签经输入框变更路径接受（无 loom 字段）；`next_active` 单测；`assets/component.css` 活动行样式。
+- [x] 文档：ADR 0107 英/中；`docs/forms{,.zh-CN}.md` 的 picker 键盘与输入模板候选列表；在 reflux 装入的 bundle 上用 Chromium 验证：Tab 把活动行从 alpha 移到 beta，Enter 填入 `beta`，点击填入 `gamma`，焦点留在输入框，零错误；独立折叠 picker 用 Enter 打开，Tab 移到 `y`，Enter 选择并关闭。reSKILL 扩展 gate 18/18 覆盖 composer 模板 picker。
+- [x] 下游：reflux vendor 从 `ad79521` 重新构建（reflux 无代码/schema 变化；协议不变）。
