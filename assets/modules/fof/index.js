@@ -268,8 +268,12 @@ function renderTable(state) {
       ? "var(--primary-soft, #e8eefc)"
       : row.hovered
         ? "var(--hover-soft, rgba(74, 111, 165, 0.08))"
-        : "transparent";
-    tr.style.cssText = `background:${rowBackground};cursor:pointer;`;
+        : row.focused
+          ? "var(--focus-soft, rgba(74, 111, 165, 0.12))"
+          : "transparent";
+    tr.style.cssText = `background:${rowBackground};cursor:pointer;${
+      row.focused ? "outline:1px solid var(--primary, #4a6fa5);outline-offset:-1px;" : ""
+    }`;
     tr.addEventListener("mouseenter", () => {
       if (!row.selected) tr.style.background = "var(--hover-soft, rgba(74, 111, 165, 0.08))";
       if (state.hover === row.id) return;
@@ -290,7 +294,9 @@ function renderTable(state) {
       const index = state.selection.indexOf(row.id);
       if (index >= 0) state.selection.splice(index, 1);
       else state.selection.push(row.id);
+      state.focus = row.id;
       if (state.host && typeof state.host.send === "function") {
+        state.host.send("table_focus", { row_id: row.id });
         state.host.send("table_select", { row_id: row.id, selected: index < 0 });
       }
       renderTable(state);

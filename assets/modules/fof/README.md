@@ -49,7 +49,7 @@ double-click cell editing emitting `table_edit`, a page-size selector, a cross-c
 (matching string columns by substring and numeric columns by parsed value) and column visibility
 checkboxes, a page-scope checkbox (`data-fof-table-page-scope`, emitting `table_view { page_scope }`
 to restrict a linked chart to the current page), row hover emitting `table_hover` plus immediate
-hover highlight, emits `table_select` and `table_view` through `host.send`, and updates from
+hover highlight, sets and emits `table_focus { row_id }` with `table_select` on row click, emits `table_view` through `host.send`, and updates from
 `update`/`apply` row deltas,
 `{ view }` deltas for projection/sort/page state or `{ state }` deltas for selection/shared filter). The wasm events are delivered after the context borrow is released (FoF ADR 0107),
 so callbacks may query `tooltip`/`legend_layout` synchronously without deferring.
