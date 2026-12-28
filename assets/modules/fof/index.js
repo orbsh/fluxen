@@ -1183,6 +1183,9 @@ export function apply(id, delta) {
   if (tableState && tableState.mode === "table") {
     if (delta && delta.view && typeof delta.view === "object") {
       tableState.view = Object.assign({}, tableState.view, delta.view);
+      if ("local_filter" in delta.view && !delta.view.local_filter) {
+        tableState.filterText = "";
+      }
     }
     if (delta && delta.state) {
       if (Array.isArray(delta.state.selection)) {
