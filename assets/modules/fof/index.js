@@ -1058,6 +1058,8 @@ function handleEvent(state, event, payload) {
     hideTooltip(state);
     refreshLegend(state);
     refreshControls(state);
+  } else if (event === "zoom") {
+    hideTooltip(state);
   }
 }
 

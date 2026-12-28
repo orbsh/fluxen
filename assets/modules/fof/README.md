@@ -22,8 +22,12 @@ the page (`--fg`, `--bg`, `--muted-fg`, `--primary`, `--error`, `--warn`, `--bor
 The Addon uses FoF v2's OKLCH Morandi `ColorScheme` as its only colour source; pass
 `options.style.color_scheme` to override/tune it (`lightness`, `chroma`, `hue_range`, `overrides`,
 `data`, `highlight`). Legacy `series_colors`/`sequential_colors` are no longer accepted.
-Host events (hover, leave, select, activate, focus, brush, legend_toggle, controls and table
-events) go up through `host.send(event, value)` and land in the Addon `sink` destination. The
+Host events (hover, leave, select, activate, focus, brush, legend_toggle, zoom, controls and
+table events) go up through `host.send(event, value)` and land in the Addon `sink` destination.
+Hovering a continuous cartesian axis highlights it; the wheel zooms that axis around the pointer
+position (cursor-anchored, marks clipped to the plot) and double-click resets that axis; the same
+`{axis, zoom}` payload is reported in a `zoom` event so linked hosts can keep `reader.zoom` in
+sync. The
 publication level is controlled by `options.events` (alias `options.event_level`):
 `off`/`none`/`0` sends none; `deterministic`/`default`/`1` (the default) sends discrete events
 (`select`, `activate`, `focus`, committed `brush`, `legend_toggle`, controls and table events)
