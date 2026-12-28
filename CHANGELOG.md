@@ -2,6 +2,16 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.9.1 — 2026-12-28
+
+English:
+- Tab stays in the focused field and picker menus gain keyboard navigation (ADR 0107). Tab / Shift+Tab move an `.active` picker row (wrap; a folded picker opens on first Tab), Enter opens a folded picker or chooses the active row, Escape still closes a folded picker; row `mousedown` prevents blur. A text-like input consumes Tab: with no candidates a multiline inserts a literal `\t` and a single-line swallows it. A menu picker in the input `children` template is the input's candidate list: Tab/Shift+Tab move its rows while DOM focus stays in the editable control, Enter (only when a row is active) or a click accepts it and writes the row's visible label through the normal change path; accepting or typing clears the active row.
+- Client-only; no wire or schema change (protocol 19). ADR 0107 (en + zh), `docs/forms` (en + zh), `assets/component.css` active-row style, `next_active` unit test; Chromium probe verified Tab/Enter/click and focus retention; reSKILL `tools/gate_extensions.py` 18/18.
+
+中文：
+- Tab 留在聚焦的输入控件内，picker 菜单支持键盘导航（ADR 0107）。Tab / Shift+Tab 移动 `.active` 行（首尾循环；折叠 picker 首次 Tab 打开），Enter 打开折叠 picker 或选择活动行，Escape 仍关闭折叠 picker；行 `mousedown` 阻止失焦。文本类输入框消费 Tab：无候选时多行输入插入字面量 `\t`，单行输入吞掉。输入框 `children` 模板里的菜单 picker 是候选列表：Tab/Shift+Tab 移动行而 DOM 焦点留在可编辑控件内，Enter（仅在有活动行时）或点击接受该行并按普通变更路径写入行可见标签；接受后或继续键入清除活动行。
+- 纯客户端；无 wire/schema 变化（协议 19）。ADR 0107（英 + 中）、`docs/forms`（英 + 中）、`assets/component.css` 活动行样式、`next_active` 单测；Chromium 探针验证 Tab/Enter/点击与焦点保持；reSKILL `tools/gate_extensions.py` 18/18。
+
 ## v0.9.0 — 2026-12-28
 
 English:
