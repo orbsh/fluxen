@@ -601,11 +601,13 @@ function showTooltip(state, layout) {
   const comparison = Array.isArray(layout.comparison) ? layout.comparison : [];
   const rows = comparison.length
     ? comparison.map((item) => ({
+        id: item.row_id,
         label: item.series ?? item.row_id,
         value: item.value,
         color: item.color ?? null,
       }))
     : (layout.entries || []).map((entry) => ({
+        id: null,
         label: entry.field,
         value: entry.value,
         color: null,
@@ -621,6 +623,7 @@ function showTooltip(state, layout) {
     }
     const text = node.ownerDocument.createElement("span");
     text.textContent = `${entry.label}: ${entry.value}`;
+    if (entry.id && entry.id === layout.row_id) text.style.fontWeight = "600";
     line.appendChild(text);
     node.appendChild(line);
   }
