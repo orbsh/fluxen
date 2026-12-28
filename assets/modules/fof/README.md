@@ -38,7 +38,10 @@ coordinate/mark/stack selects for the spec's offered presentation choices, OKLCH
 category colour pickers (with override clear), legend visibility checkboxes and a
 `data-fof-control="reset"` colour reset button restoring the mount-time scheme; controls are
 re-read from the wasm context after every `apply`/`update`, so external changes update the
-embedded controls too. Pass
+embedded controls too. Control edits are reported through `host.send("control", ...)`:
+select switches `{control, value}`, L/C slider changes `{control, value}`, category colours
+`{control, category, color}` (or `color: null` on clear), and reset `{control: "reset", value: null}`;
+legend checkbox changes keep emitting `legend_toggle`. Pass
 `options.table = true` to mount the same data as a DOM table instead of a canvas
 chart (the table uses FoF's `table_model` view model, supports sortable headers
 (click cycles asc/desc/off and emits `table_sort`), paging and row selection,

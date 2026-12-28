@@ -308,6 +308,7 @@ function renderTable(state) {
         input.value = formatCell(cell);
         input.style.cssText =
           "width:100%;font:inherit;font-size:11px;padding:0 2px;background:var(--bg, #ffffff);color:var(--fg, #141414);border:1px solid var(--primary, #4a6fa5);";
+        input.addEventListener("click", (event) => event.stopPropagation());
         td.replaceChildren(input);
         input.focus();
         input.select();
@@ -818,10 +819,17 @@ function refreshControls(state) {
       select.appendChild(node);
     }
     select.addEventListener("change", () => {
+      let value = null;
+      let applied = false;
       try {
-        setter(JSON.parse(select.value));
+        value = JSON.parse(select.value);
+        setter(value);
+        applied = true;
       } catch (_error) {
         // Ignore rejected presentation switches (the state stays valid).
+      }
+      if (applied && state.host && typeof state.host.send === "function") {
+        state.host.send("control", { control: name, value });
       }
       hideTooltip(state);
       refreshLegend(state);
@@ -869,7 +877,12 @@ function refreshControls(state) {
       hideTooltip(state);
       refreshLegend(state);
     });
-    input.addEventListener("change", () => refreshControls(state));
+    input.addEventListener("change", () => {
+      if (state.host && typeof state.host.send === "function") {
+        state.host.send("control", { control: name, value: Number(input.value) });
+      }
+      refreshControls(state);
+    });
     wrap.appendChild(caption);
     wrap.appendChild(input);
     wrap.appendChild(readout);
@@ -893,6 +906,13 @@ function refreshControls(state) {
       try {
         wasm.set_category_color(state.id, category.category, rgba);
         updateSchemeOverride(state, category.category, rgba);
+        if (state.host && typeof state.host.send === "function") {
+          state.host.send("control", {
+            control: "category_color",
+            category: category.category,
+            color: rgba,
+          });
+        }
       } catch (_error) {
         // Ignore invalid colours; the scheme stays unchanged.
       }
@@ -911,6 +931,13 @@ function refreshControls(state) {
         try {
           wasm.set_category_color(state.id, category.category, null);
           updateSchemeOverride(state, category.category, null);
+          if (state.host && typeof state.host.send === "function") {
+            state.host.send("control", {
+              control: "category_color",
+              category: category.category,
+              color: null,
+            });
+          }
         } catch (_error) {
           // Ignore clearing errors.
         }
@@ -933,6 +960,9 @@ function refreshControls(state) {
     state.style = { ...state.style, color_scheme: scheme };
     try {
       wasm.apply(state.id, { style: state.style });
+      if (state.host && typeof state.host.send === "function") {
+        state.host.send("control", { control: "reset", value: null });
+      }
     } catch (_error) {
       // Keep the current chart if reset rejects a style.
     }
