@@ -1,0 +1,53 @@
+# FoF polar weighted donut Addon example: bar mark + polar coordinate + weighted category bands
+# (`axis_layout.category_weights` + `unit_extent`), aggregate/percent transforms, donut hole and
+# concentric-ring tooltip guide. Hover a sector to inspect the polar ring guide. Usage: send
+# examples/yaml/00.main.yaml first, then this file.
+
+- action: append
+  slot: chat
+  data:
+    type: addon
+    url: /assets/fof/index.js
+    attrs:
+      class: addon-fof
+    data: {slot: fof_polar}
+    sink: {dest: fof/polar}
+    options:
+      controls: true
+      style:
+        donut_hole: 0.35
+
+- action: set
+  slot: fof_polar
+  data:
+    type: payload
+    value:
+      spec:
+        coordinate: polar
+        data:
+          rows:
+          - {id: rd, fields: {dept: R&D, score: 3.9}}
+          - {id: mkt, fields: {dept: Marketing, score: 4.1}}
+          - {id: ops, fields: {dept: Operations, score: 3.7}}
+        series: {field: dept}
+        presentation:
+          coordinates: [polar, cartesian]
+          marks: [bar]
+        interaction:
+          hover: true
+          select: single
+          tooltip:
+            title: dept
+            fields: [total, share]
+        mark: bar
+        axis_layout: {category_weights: share, unit_extent: true}
+        encoding:
+          x: {field: dept, scale: band}
+          y: {field: share, scale: linear}
+          color: {field: dept, scale: band}
+        transforms:
+        - type: aggregate
+          group_by: [dept]
+          ops:
+          - {op: sum, field: score, as: total}
+        - {type: percent, field: total, as: share}
