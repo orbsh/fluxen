@@ -1,4 +1,4 @@
-export def start [...files@path --dev] {
+export def start [...files: path, --dev] {
     do {
         cd crates/ui_leptos/
         if $dev {
