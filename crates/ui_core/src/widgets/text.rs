@@ -2,7 +2,7 @@ use crate::Ctx;
 use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::use_source;
 use crate::widgets::markdown::{MarkdownDelta, MarkdownDoc};
-use accrete::{Text, TextAttr};
+use accrete::{Text, TextAttr, TextTailPreset};
 use leptos::html::*;
 use leptos::prelude::*;
 use leptos::tachys::reactive_graph::OwnedView;
@@ -23,10 +23,11 @@ struct MarkdownView {
     keys: RwSignal<Vec<u64>>,
     signals: Arc<Mutex<HashMap<u64, RwSignal<Arc<str>>>>>,
     owner: Owner,
+    tail: Option<Arc<str>>,
 }
 
 impl MarkdownView {
-    fn new() -> Self {
+    fn new(tail: Option<Arc<str>>) -> Self {
         let owner = match Owner::current() {
             Some(owner) => owner,
             None => Owner::new(),
@@ -39,6 +40,7 @@ impl MarkdownView {
             keys,
             signals,
             owner,
+            tail,
         }
     }
 
@@ -74,10 +76,12 @@ impl MarkdownView {
         let keys = self.keys;
         let signals = Arc::clone(&self.signals);
         let owner = self.owner.clone();
+        let tail = self.tail.clone();
         (move || -> AnyView {
             let ks = keys.get();
             let signals = Arc::clone(&signals);
             let owner = owner.clone();
+            let tail = tail.clone();
             leptos::tachys::view::keyed::keyed(
                 ks,
                 |id: &u64| *id,
@@ -88,15 +92,20 @@ impl MarkdownView {
                         .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .get(&id)
                         .copied();
+                    let tail = tail.clone();
                     let view = item_owner.with(|| {
                         (move || -> AnyView {
                             let html = signal
                                 .map(|signal| signal.get())
                                 .unwrap_or_else(|| Arc::from(""));
-                            div()
-                                .class("text-block")
-                                .inner_html(html.to_string())
-                                .into_any()
+                            let html = if keys.with(|ks| ks.last() == Some(&id)) {
+                                tail.as_deref()
+                                    .map(|tail| inject_tail(&html, tail))
+                                    .unwrap_or_else(|| html.to_string())
+                            } else {
+                                html.to_string()
+                            };
+                            div().class("text-block").inner_html(html).into_any()
                         })
                         .into_any()
                     });
@@ -112,12 +121,32 @@ impl MarkdownView {
     }
 }
 
+/// The six typing-cursor presets' inner markup (icons2). The outer `.text-tail` wrapper is added
+/// by the caller; motion and layout live in `component.css` under `.text-tail`.
+fn tail_inner(preset: TextTailPreset) -> &'static str {
+    match preset {
+        TextTailPreset::dot => r#"<span class="tail-dot"></span>"#,
+        TextTailPreset::bar => r#"<span class="tail-bar"></span>"#,
+        TextTailPreset::sparkle => r#"<svg class="tail-sparkle" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>"#,
+        TextTailPreset::ring => r#"<svg class="tail-ring" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="5" fill="currentColor"/><circle class="tail-ring-outer" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2.5"/></svg>"#,
+        TextTailPreset::block => r#"<span class="tail-block"></span>"#,
+        TextTailPreset::dots => r#"<span class="tail-dots"><i></i><i></i><i></i></span>"#,
+    }
+}
+
+fn inject_tail(html: &str, tail: &str) -> String {
+    match html.rfind("</") {
+        Some(index) => format!("{}{}{}", &html[..index], tail, &html[index..]),
+        None => format!("{html}{tail}"),
+    }
+}
+
 /// Text: takes `source` (slot value or literal); renders GitHub-flavoured markdown by default,
-/// and plain text only when `attrs.format` is `plain`. `TextAttr.tail` adds a streaming indicator
-/// that follows the last character while the text changes: every change toggles `beat-a`/`beat-b`
-/// (two identical keyframe names) so the animation restarts its normal cycle from the first
-/// frame; 1 s of quiet stops it. The presets name the three glyphs and their effects:
-/// `block` blinks, `gear` turns, `ring` breathes.
+/// and plain text only when `attrs.format` is `plain`. `TextAttr.tail` adds a typing-cursor
+/// preset that follows the last character while the text changes: every change toggles
+/// `beat-a`/`beat-b` (two identical keyframe names) so the animation restarts its normal cycle
+/// from the first frame; 1 s of quiet stops it. The six presets are `dot`, `bar`, `sparkle`,
+/// `ring`, `block`, `dots` (ADR 0109).
 pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
     let ctx = ctx.clone();
     let plain = matches!(
@@ -128,16 +157,10 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
         }) if fmt == "plain"
     );
     let markdown = !plain;
-    let tail = accrete
-        .attrs
-        .as_ref()
-        .and_then(|a| a.tail.as_deref())
-        .filter(|name| !name.is_empty())
-        .map(|name| match name {
-            "gear" => "tail-gear",
-            "ring" => "tail-ring",
-            _ => "tail-block",
-        });
+    let tail = accrete.attrs.as_ref().and_then(|a| a.tail);
+    let tail_class = tail.map(|preset| format!("tail-{}", preset.as_str()));
+    let tail_html = tail.map(|preset| format!("<span class=\"text-tail\">{}</span>", tail_inner(preset)));
+    let tail_inner_owned = tail.map(|preset| tail_inner(preset).to_string());
     let live_only = accrete.attrs.as_ref().is_some_and(|a| a.live);
     let tracks_stream = tail.is_some() || live_only;
 
@@ -150,8 +173,8 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
     if markdown {
         own_base.push("markdown".into());
     }
-    if let Some(tail_class) = tail {
-        own_base.push(tail_class.into());
+    if let Some(tail_class) = tail_class {
+        own_base.push(tail_class);
     }
     let mut traits: Vec<String> = Vec::new();
     common_traits(&accrete, &mut traits);
@@ -232,7 +255,7 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
     };
 
     if markdown {
-        let blocks = MarkdownView::new();
+        let blocks = MarkdownView::new(tail_html.map(Arc::from));
         blocks.sync(&value.get_untracked());
         let reactive_blocks = Rc::new(blocks);
         let effect_blocks = Rc::clone(&reactive_blocks);
@@ -241,6 +264,12 @@ pub fn text_(accrete: Text, ctx: &Ctx) -> AnyView {
         });
         let body = reactive_blocks.body();
         div().class(class).child(body).into_any()
+    } else if let Some(inner) = tail_inner_owned {
+        div()
+            .class(class)
+            .child(move || value.get())
+            .child(span().class("text-tail").inner_html(inner))
+            .into_any()
     } else {
         div().class(class).child(move || value.get()).into_any()
     }

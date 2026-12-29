@@ -1,6 +1,8 @@
 # 0086 — A streaming tail on `text`: a declaration on the node, a cycle-restarting indicator
 
-Status: **Accepted** (2026-12-23, implemented). Verified: `cargo test --workspace --offline` green;
+Status: **Accepted** (2026-12-23, implemented); **amended by ADR 0109**: `tail` is now the closed
+six-preset enum `dot | bar | sparkle | ring | block | dots`, and the `::after` glyph is replaced by
+an injected `.text-tail` span. Original status: **Accepted** (2026-12-23, implemented). Verified: `cargo test --workspace --offline` green;
 Chromium probe on a markdown `text` node with `tail: block`: appending a word adds `live` and
 `beat-a`/`beat-b`, the `::after` glyph runs the alternating `tail-blink-a`/`tail-blink-b` from its
 first frame, a second delta 0.3 s later switches the beat class and restarts the cycle, 1.25 s of

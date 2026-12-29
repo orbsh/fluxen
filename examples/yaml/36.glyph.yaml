@@ -1,7 +1,5 @@
-# Generated glyphs (ADR 0104): ring, gear and block share three effects — breathe, blink, spin.
-# Geometry is parameters (size, stroke, fill, gradient, form, teeth, tooth, spores, spokes), never
-# a mask image; the renderer generates and caches the SVG path. Send the base layout first when
-# using this as a chat row, or post this file directly as a layout.
+# Preset animated glyphs (ADR 0109): fourteen inline SVG icons, each with its own CSS motion.
+# The wire only names `attrs.preset`; size is a CSS length. Send this file directly as a layout.
 - action: create
   slot: ""
   data:
@@ -12,21 +10,21 @@
     children:
     - type: text
       attrs: {format: md}
-      source: {default: "**Glyphs** — ring breathes, gear spins, block blinks; shape and effect are independent."}
+      source: {default: "**Glyphs** — fourteen preset animated icons; `attrs.preset` chooses the icon and its motion."}
     - type: frame
       attrs: {class: [flex, wrap, gap, ai-center]}
       children:
-      - type: glyph
-        attrs: {shape: ring, effect: breathe, size: "2rem"}
-      - type: glyph
-        attrs: {shape: ring, form: square, stroke: 3, size: "2rem"}
-      - type: glyph
-        attrs: {shape: block, size: "2rem"}
-      - type: glyph
-        attrs: {shape: gear, tooth: square, teeth: 12, spores: 5, size: "2rem"}
-      - type: glyph
-        attrs: {shape: gear, tooth: pointed, teeth: 10, spores: 5, spokes: 4, size: "2rem"}
-      - type: glyph
-        attrs: {shape: gear, gradient: true, fill: true, tooth: pointed, teeth: 12, spores: 0, size: "2rem"}
-      - type: glyph
-        attrs: {shape: ring, gradient: true, stroke: 3, size: "2rem"}
+      - {type: glyph, attrs: {preset: tool, size: "2rem"}}
+      - {type: glyph, attrs: {preset: workflow, size: "2rem"}}
+      - {type: glyph, attrs: {preset: search, size: "2rem"}}
+      - {type: glyph, attrs: {preset: thinking, size: "2rem"}}
+      - {type: glyph, attrs: {preset: streaming, size: "2rem"}}
+      - {type: glyph, attrs: {preset: document, size: "2rem"}}
+      - {type: glyph, attrs: {preset: code, size: "2rem"}}
+      - {type: glyph, attrs: {preset: database, size: "2rem"}}
+      - {type: glyph, attrs: {preset: voice, size: "2rem"}}
+      - {type: glyph, attrs: {preset: browser, size: "2rem"}}
+      - {type: glyph, attrs: {preset: image, size: "2rem"}}
+      - {type: glyph, attrs: {preset: inference, size: "2rem"}}
+      - {type: glyph, attrs: {preset: memory, size: "2rem"}}
+      - {type: glyph, attrs: {preset: done, size: "2rem"}}

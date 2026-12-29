@@ -1,6 +1,6 @@
 # 0104 — 生成的 glyph 节点：参数化 SVG，三种图标，三种效果
 
-状态：**Accepted**（2026-12-25，已实现）。验证：`cargo test --workspace` 全绿；Chromium 探针在
+状态：**已被 ADR 0109 取代**（预置动画 glyph，2026-12-29）；本文保留为历史记录。原状态：**Accepted**（2026-12-25，已实现）。验证：`cargo test --workspace` 全绿；Chromium 探针在
 经 reflux 渲染的 glyph 页面与 reSKILL 探针头部上：圆环呼吸、齿轮转动、方块闪烁；预览文本的
 `live` 消失后动画停止而图标仍可见；同一页两个渐变 glyph 有不同的 defs id；卡片贴合文字、没有
 行尾箭头。`36.glyph.yaml` 由 stage 示例解析测试覆盖。

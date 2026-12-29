@@ -409,3 +409,12 @@
 - [x] picker 行状态与圆角：hover 洗色、`.active` 与行圆角现在都落到 `.picker-row` 包装层（不是内部内容节点）；picker 默认活动样式指向 `.picker-row.active`，默认 hover/selected/行子节点圆角走 `--round`（`.picker-row > *` 与 `.selected` 圆角规则下沉到 `component.css`；ADR 0107 已修订）。产品直接给外层行表面上色，不再用 `:has(.active)` 加内部清零；reSKILL 的建议芯片也不再需要内部 hover 清零。
 - [x] 文本截断 trait：`.text.truncate` 在外层文本框和 markdown 行盒（`.text-block`、`.text-block > *`）上同时设置 ellipsis/nowrap/min-width 0/max-width 100%；reSKILL 的频道标题与 rank 评论改用 `classes=[..., "truncate"]`，删掉 `.text-block`/`p` 选择器。`type_variants.rs` 钉住该规则。
 - [x] 验证：`cargo test -p ui-core`（单测 + CSS 测试）通过；本地 vendor 重建后 reSKILL `tools/gate_extensions.py` 36/36 通过；`docs/PLAN.zh-CN.md` 同步本条目。
+
+## 预置 glyph 与打字光标 — 2026-12-29
+
+计划：ADR 0109（英 + 中）；content 协议保持 20（这版未发布线形同时承载两处改动）。
+
+- [x] `GlyphAttr` 收窄为 `{class, selector, preset: GlyphPreset, size}`，闭集 14 个预置（`tool … done`）；删除 `GlyphShape`/`GlyphForm`/`GlyphTooth`/`GlyphEffect`、几何缓存和渐变 defs id。`ui_core::components::glyph` 用 icons1 为每个预置构造静态内联 SVG 子元素；`component.css` 拥有预置动画和 `--glyph-play-state` 暂停钩子。
+- [x] `TextAttr.tail` 变成闭集 `TextTailPreset { dot, bar, sparkle, ring, block, dots }`（icons2）；`ui_core::widgets::text` 在最后一个 markdown 块内 / 纯文本后注入 `.text-tail` 标记，`component.css` 拥有六种光标动效、旧的 `live beat-a|beat-b` 周期重启与 reduced-motion 停止。旧 `::after` mask 与 `gear` 删除。
+- [x] 示例 `36.glyph.yaml`（全部 14 预置）与 `42.typing.yaml`（六个光标）；`crates/accrete/tests/glyph.rs` 钉住两套闭集词表；`motion_traits.rs` 钉住新 CSS；DevTools 解码 wasm 重建（`decoder.test.mjs` 通过）；`cargo test --workspace` 全绿；trunk release 重新构建。
+- [x] 文档：ADR 0109 双语（新增）；ADR 0104 标记取代；ADR 0086 标记修订；ADR 0093、`llms.txt` / `llms.zh-CN.md` 同步。

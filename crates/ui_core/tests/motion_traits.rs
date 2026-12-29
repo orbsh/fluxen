@@ -50,15 +50,15 @@ fn motion_tokens_and_traits_exist() {
         "@keyframes fx-shimmer {",
         "@keyframes fx-pulse {",
         ".glyph {",
-        "&.breathe {",
-        "&.blink {",
-        "&.spin {",
-        "@keyframes glyph-breathe {",
-        "@keyframes glyph-blink {",
+        "& .spin {",
+        "& .search {",
+        "& .node {",
         "@keyframes glyph-spin {",
-        "animation: glyph-breathe 1.6s ease-in-out infinite;",
-        "animation: glyph-blink 1s steps(1, end) infinite;",
-        "animation: glyph-spin 1.4s linear infinite;",
+        "@keyframes glyph-pulse {",
+        "@keyframes glyph-bounce {",
+        "animation: glyph-spin 3s linear infinite;",
+        "animation: glyph-pulse 1.8s ease-in-out infinite;",
+        "animation: glyph-bounce 1.4s ease-in-out infinite;",
     ] {
         assert!(in_sheets(needle), "trait.css and component.css lost `{needle}`");
     }

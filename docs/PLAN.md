@@ -409,3 +409,13 @@ Plan: ADR 0107 (en + zh). **implemented; no wire/schema change (protocol 19).**
 - [x] Picker row states and rounding: hover wash, `.active` and row rounding now land on the `.picker-row` wrapper (not the inner content node); picker default active style targets `.picker-row.active`, and default hover/selected/row-child radii use `--round` (flattening `.picker-row > *` and `.selected` rounding into `component.css`; ADR 0107 amended). Products style the outer row surface directly instead of using `:has(.active)` plus resetting inner washes; reSKILL's suggestion chip no longer needs an inner-hover reset.
 - [x] Text truncation trait: `.text.truncate` truncates the outer text box and the markdown line boxes (`.text-block`, `.text-block > *`) with ellipsis/nowrap/min-width 0/max-width 100%; reSKILL channel titles and rank comments use `classes=[..., "truncate"]` and drop their `.text-block`/`p` selectors. `type_variants.rs` pins the rule.
 - [x] Verification: `cargo test -p ui-core` (unit + CSS tests) green; reSKILL `tools/gate_extensions.py` 36/36 green after the local vendor rebuild; `docs/PLAN.zh-CN.md` mirrors this entry.
+
+## Preset glyphs and typing cursors — 2026-12-29
+
+Plan: ADR 0109 (en + zh); content protocol stays 20 (the unreleased wire revision carries both changes).
+
+- [x] `GlyphAttr` is now `{class, selector, preset: GlyphPreset, size}` with the closed 14-preset vocabulary (`tool … done`); removed `GlyphShape`/`GlyphForm`/`GlyphTooth`/`GlyphEffect`, the geometry cache and the gradient defs ids. `ui_core::components::glyph` builds static inline SVG children for each preset from icons1; `component.css` owns the preset animations and `--glyph-play-state` pause hook.
+- [x] `TextAttr.tail` is now the closed `TextTailPreset { dot, bar, sparkle, ring, block, dots }` from icons2; `ui_core::widgets::text` injects `.text-tail` markup inside the last markdown block / after plain text, and `component.css` owns the six cursor motions with the existing `live beat-a|beat-b` cycle restart and reduced-motion stop. Old `::after` masks and `gear` are gone.
+- [x] Examples `36.glyph.yaml` (all 14 presets) and `42.typing.yaml` (all six cursors); `crates/accrete/tests/glyph.rs` pins both closed vocabularies; `motion_traits.rs` pins the new CSS; DevTools decoder wasm rebuilt (`decoder.test.mjs` OK); `cargo test --workspace` green; trunk release build refreshed.
+- [x] Docs: ADR 0109 en/zh (new); ADR 0104 superseded; ADR 0086 amended; ADR 0093, `llms.txt` / `llms.zh-CN.md` synced.
+

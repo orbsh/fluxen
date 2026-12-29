@@ -1,6 +1,6 @@
 # 0104 — A generated glyph node: parametric SVG, three icons, three effects
 
-Status: **Accepted** (2026-12-25, implemented). Verified: `cargo test --workspace` green; Chromium
+Status: **Superseded by ADR 0109** (preset animated glyphs, 2026-12-29); kept as history. Original status: **Accepted** (2026-12-25, implemented). Verified: `cargo test --workspace` green; Chromium
 probe on a reflux-rendered glyph page and on reSKILL's probe heads: ring breathes, gear spins,
 block blinks; turning the preview text's `live` off removes the animation while the glyph stays
 visible; two gradient glyphs on one page carry distinct defs ids; the card hugs its text and has

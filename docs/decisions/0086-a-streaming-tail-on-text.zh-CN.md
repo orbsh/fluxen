@@ -1,6 +1,7 @@
 # 0086 — `text` 的流式尾标：节点上的声明，重起周期的指示器
 
-状态：**Accepted**（2026-12-23，已实现）。验证：`cargo test --workspace --offline` 通过；Chromium
+状态：**Accepted**（2026-12-23，已实现）；**已由 ADR 0109 修订**：`tail` 现在是闭集六预置枚举
+`dot | bar | sparkle | ring | block | dots`，`::after` 图形改为注入的 `.text-tail` span。原状态：**Accepted**（2026-12-23，已实现）。验证：`cargo test --workspace --offline` 通过；Chromium
 探针在带 `tail: block` 的 markdown `text` 节点上：追加一个词加上 `live` 与 `beat-a`/`beat-b`，
 `::after` 图形从第一帧开始运行交替的 `tail-blink-a`/`tail-blink-b`；0.3 秒后再来一个增量切换 beat
 类并重新起跳；安静 1.25 秒后 `live` 消失、opacity 为 0，之后的增量又能重新显示；控制台零错误。

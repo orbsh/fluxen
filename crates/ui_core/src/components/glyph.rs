@@ -1,371 +1,294 @@
-//! A generated SVG glyph (ADR 0104): ring, gear, block — drawn from parameters, not masks.
+//! Preset animated SVG glyphs (ADR 0109, replacing ADR 0104's generated geometry).
 //!
-//! Geometry is computed once per normalized parameter key and cached as path data; the DOM
-//! (`<svg>`, `<defs>`, `<path>`) is rebuilt per render, and the gradient id is per instance so
-//! two glyphs on one page never collide on a defs id. Motion is an orthogonal effect class in
-//! `component.css` (breathe / blink / spin), shared with the text-tail vocabulary.
+//! The artwork and motion are one fixed set of inline icons taken from the AI Agent task icon
+//! library. The wire only names a preset; the component builds its static SVG children and the
+//! product stylesheet owns the animation classes. No geometry is computed at runtime, no cache or
+//! per-instance defs id is needed, and every instance of a preset is identical except for the
+//! caller's size and external classes.
 
-use std::collections::HashMap;
-use std::f64::consts::{FRAC_PI_2, TAU};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
-
-use accrete::{Glyph, GlyphEffect, GlyphForm, GlyphShape, GlyphTooth};
+use accrete::{Glyph, GlyphPreset};
 use leptos::prelude::*;
 use leptos::svg;
 
 use crate::Ctx;
 use crate::class::{component_class, external_classes};
 
-const DEFAULT_STROKE: f64 = 1.6;
-const OUTER_R: f64 = 10.1;
-const ROOT_R: f64 = 6.9;
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct GearKey {
-    teeth: u32,
-    tooth: u8,
-    spores: u32,
-    spokes: u32,
-    fill: bool,
+fn path(d: &str) -> AnyView {
+    svg::path().attr("d", d).into_any()
 }
 
-struct GearGeom {
-    outline: String,
-    filled: String,
-    spores: Vec<(f64, f64, f64)>,
-    spokes: Vec<(f64, f64, f64, f64)>,
+fn path_cls(class: &str, d: &str) -> AnyView {
+    svg::path().class(class).attr("d", d).into_any()
 }
 
-fn gear_cache() -> &'static Mutex<HashMap<GearKey, Arc<GearGeom>>> {
-    static CACHE: OnceLock<Mutex<HashMap<GearKey, Arc<GearGeom>>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+fn circle(cx: &str, cy: &str, r: &str) -> AnyView {
+    svg::circle()
+        .attr("cx", cx)
+        .attr("cy", cy)
+        .attr("r", r)
+        .into_any()
 }
 
-fn nm(value: f64) -> String {
-    let mut s = format!("{value:.2}");
-    if s.contains('.') {
-        while s.ends_with('0') {
-            s.pop();
-        }
-        if s.ends_with('.') {
-            s.pop();
-        }
-    }
-    if s == "-0" { "0".into() } else { s }
+fn circle_cls(class: &str, cx: &str, cy: &str, r: &str) -> AnyView {
+    svg::circle()
+        .class(class)
+        .attr("cx", cx)
+        .attr("cy", cy)
+        .attr("r", r)
+        .into_any()
 }
 
-fn polar(radius: f64, angle: f64) -> (f64, f64) {
-    (12.0 + radius * angle.cos(), 12.0 + radius * angle.sin())
+fn circle_fill(class: &str, cx: &str, cy: &str, r: &str) -> AnyView {
+    svg::circle()
+        .class(class)
+        .attr("cx", cx)
+        .attr("cy", cy)
+        .attr("r", r)
+        .attr("fill", "currentColor")
+        .attr("stroke", "none")
+        .into_any()
 }
 
-fn circle_d(cx: f64, cy: f64, r: f64) -> String {
-    format!(
-        "M{} {}A{} {} 0 1 0 {} {}A{} {} 0 1 0 {} {}Z",
-        nm(cx + r),
-        nm(cy),
-        nm(r),
-        nm(r),
-        nm(cx - r),
-        nm(cy),
-        nm(r),
-        nm(r),
-        nm(cx + r),
-        nm(cy)
-    )
+fn line(x1: &str, y1: &str, x2: &str, y2: &str) -> AnyView {
+    svg::line()
+        .attr("x1", x1)
+        .attr("y1", y1)
+        .attr("x2", x2)
+        .attr("y2", y2)
+        .into_any()
 }
 
-fn gear_geometry(key: &GearKey) -> Arc<GearGeom> {
-    if let Ok(cache) = gear_cache().lock()
-        && let Some(hit) = cache.get(key)
-    {
-        return Arc::clone(hit);
-    }
-    let teeth = key.teeth;
-    let pitch = TAU / teeth as f64;
-    let tooth = if key.tooth == 0 {
-        GlyphTooth::square
-    } else {
-        GlyphTooth::pointed
-    };
-    let (root_half, outer_half) = match tooth {
-        // Narrow teeth with wide root valleys keep the gaps open at 1em (8-12 teeth) even
-        // with the fine outline; the old 0.34/0.29 ratios closed the valley under the stroke.
-        GlyphTooth::square => (pitch * 0.26, pitch * 0.20),
-        GlyphTooth::pointed => (pitch * 0.26, pitch * 0.07),
-    };
-    let mut outline = String::new();
-    for i in 0..teeth {
-        let a = -FRAC_PI_2 + i as f64 * pitch;
-        let pts = [
-            polar(ROOT_R, a - root_half),
-            polar(OUTER_R, a - outer_half),
-            polar(OUTER_R, a + outer_half),
-            polar(ROOT_R, a + root_half),
-        ];
-        if i == 0 {
-            outline.push_str(&format!("M{} {}", nm(pts[0].0), nm(pts[0].1)));
-        } else {
-            outline.push_str(&format!("L{} {}", nm(pts[0].0), nm(pts[0].1)));
-        }
-        for (x, y) in &pts[1..] {
-            outline.push_str(&format!("L{} {}", nm(*x), nm(*y)));
-        }
-    }
-    outline.push('Z');
-
-    let spore_r = 1.4;
-    let spore_ring = 4.1;
-    let spores: Vec<(f64, f64, f64)> = (0..key.spores.min(12))
-        .map(|i| {
-            let a = -FRAC_PI_2 + TAU * (i as f64 + 0.5) / key.spores.max(1) as f64;
-            let (x, y) = polar(spore_ring, a);
-            (x, y, spore_r)
-        })
-        .collect();
-
-    let spoke_r0 = 1.8;
-    let spoke_r1 = ROOT_R - 0.7;
-    let spokes: Vec<(f64, f64, f64, f64)> = (0..key.spokes.min(16))
-        .map(|i| {
-            let a = -FRAC_PI_2 + TAU * i as f64 / key.spokes.max(1) as f64;
-            let (x1, y1) = polar(spoke_r0, a);
-            let (x2, y2) = polar(spoke_r1, a);
-            (x1, y1, x2, y2)
-        })
-        .collect();
-
-    let mut filled = outline.clone();
-    for (x, y, r) in &spores {
-        filled.push_str(&circle_d(*x, *y, *r));
-    }
-    for i in 0..key.spokes.min(16) {
-        let a = -FRAC_PI_2 + TAU * i as f64 / key.spokes.max(1) as f64;
-        let half = 0.08;
-        let p0 = polar(spoke_r0, a - half);
-        let p1 = polar(spoke_r1, a - half);
-        let p2 = polar(spoke_r1, a + half);
-        let p3 = polar(spoke_r0, a + half);
-        filled.push_str(&format!(
-            "M{} {}L{} {}L{} {}L{} {}Z",
-            nm(p0.0),
-            nm(p0.1),
-            nm(p1.0),
-            nm(p1.1),
-            nm(p2.0),
-            nm(p2.1),
-            nm(p3.0),
-            nm(p3.1)
-        ));
-    }
-
-    let geom = Arc::new(GearGeom {
-        outline,
-        filled,
-        spores,
-        spokes,
-    });
-    if let Ok(mut cache) = gear_cache().lock() {
-        cache.insert(key.clone(), Arc::clone(&geom));
-    }
-    geom
+fn line_cls(class: &str, x1: &str, y1: &str, x2: &str, y2: &str) -> AnyView {
+    svg::line()
+        .class(class)
+        .attr("x1", x1)
+        .attr("y1", y1)
+        .attr("x2", x2)
+        .attr("y2", y2)
+        .into_any()
 }
 
-fn gradient_id() -> String {
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    format!("fx-glyph-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+fn line_soft(x1: &str, y1: &str, x2: &str, y2: &str) -> AnyView {
+    svg::line()
+        .attr("x1", x1)
+        .attr("y1", y1)
+        .attr("x2", x2)
+        .attr("y2", y2)
+        .attr("opacity", ".4")
+        .into_any()
 }
 
-fn shape_name(shape: GlyphShape) -> &'static str {
-    match shape {
-        GlyphShape::ring => "ring",
-        GlyphShape::gear => "gear",
-        GlyphShape::block => "block",
+fn polyline(points: &str) -> AnyView {
+    svg::polyline().attr("points", points).into_any()
+}
+
+fn rect(x: &str, y: &str, width: &str, height: &str, rx: &str) -> AnyView {
+    svg::rect()
+        .attr("x", x)
+        .attr("y", y)
+        .attr("width", width)
+        .attr("height", height)
+        .attr("rx", rx)
+        .into_any()
+}
+
+fn ellipse_cls(class: &str, cx: &str, cy: &str, rx: &str, ry: &str) -> AnyView {
+    svg::ellipse()
+        .class(class)
+        .attr("cx", cx)
+        .attr("cy", cy)
+        .attr("rx", rx)
+        .attr("ry", ry)
+        .into_any()
+}
+
+fn g(class: &str, children: Vec<AnyView>) -> AnyView {
+    svg::g()
+        .class(class)
+        .child(children.into_iter().collect_view())
+        .into_any()
+}
+
+fn preset_name(preset: GlyphPreset) -> &'static str {
+    match preset {
+        GlyphPreset::tool => "tool",
+        GlyphPreset::workflow => "workflow",
+        GlyphPreset::search => "search",
+        GlyphPreset::thinking => "thinking",
+        GlyphPreset::streaming => "streaming",
+        GlyphPreset::document => "document",
+        GlyphPreset::code => "code",
+        GlyphPreset::database => "database",
+        GlyphPreset::voice => "voice",
+        GlyphPreset::browser => "browser",
+        GlyphPreset::image => "image",
+        GlyphPreset::inference => "inference",
+        GlyphPreset::memory => "memory",
+        GlyphPreset::done => "done",
     }
 }
 
-fn effect_word(effect: GlyphEffect) -> &'static str {
-    match effect {
-        GlyphEffect::breathe => "breathe",
-        GlyphEffect::blink => "blink",
-        GlyphEffect::spin => "spin",
+fn stroke_width(preset: GlyphPreset) -> &'static str {
+    match preset {
+        GlyphPreset::workflow => "1.8",
+        GlyphPreset::done => "2.2",
+        _ => "2",
+    }
+}
+
+fn preset_children(preset: GlyphPreset) -> Vec<AnyView> {
+    match preset {
+        GlyphPreset::tool => vec![g(
+            "spin",
+            vec![
+                circle("12", "12", "3"),
+                path("M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"),
+            ],
+        )],
+        GlyphPreset::workflow => vec![
+            g(
+                "spin",
+                vec![
+                    circle("9", "9", "2"),
+                    circle("9", "9", "4.2"),
+                    path("M9 3v1.5M9 13.5V15M3 9h1.5M13.5 9H15M4.8 4.8l1.1 1.1M12.1 12.1l1.1 1.1M13.2 4.8l-1.1 1.1M5.9 12.1l-1.1 1.1"),
+                ],
+            ),
+            g(
+                "spin-ccw",
+                vec![
+                    circle("17.5", "16.5", "1.5"),
+                    circle("17.5", "16.5", "3"),
+                    path("M17.5 12v1.2M17.5 19.8V21M13 16.5h1.2M20.8 16.5H22M14.3 13.3l.9.9M19.8 18.8l.9.9M20.7 13.3l-.9.9M15.2 18.8l-.9.9"),
+                ],
+            ),
+        ],
+        GlyphPreset::search => vec![g(
+            "search",
+            vec![
+                circle("11", "11", "6.5"),
+                line("19.5", "19.5", "15.8", "15.8"),
+            ],
+        )],
+        GlyphPreset::thinking => vec![
+            path_cls("star1", "M11 4l1.8 4.9L17.5 10.5l-4.7 1.8L11 17l-1.8-4.7L4.5 10.5l4.7-1.6L11 4z"),
+            path_cls("star2", "M18.5 3v4M16.5 5h4"),
+        ],
+        GlyphPreset::streaming => vec![
+            path("M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"),
+            circle_fill("d1", "8", "10", "1.1"),
+            circle_fill("d2", "12", "10", "1.1"),
+            circle_fill("d3", "16", "10", "1.1"),
+        ],
+        GlyphPreset::document => vec![
+            path("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"),
+            polyline("14 2 14 8 20 8"),
+            line_cls("scan", "7", "14", "17", "14"),
+        ],
+        GlyphPreset::code => vec![
+            rect("2", "4", "20", "16", "2"),
+            polyline("7 10 10 13 7 16"),
+            line_cls("blink", "12", "16", "17", "16"),
+        ],
+        GlyphPreset::database => vec![
+            ellipse_cls("db1", "12", "5", "8", "3"),
+            path_cls("db2", "M4 5v7c0 1.66 3.58 3 8 3s8-1.34 8-3V5"),
+            path_cls("db3", "M4 12v7c0 1.66 3.58 3 8 3s8-1.34 8-3v-7"),
+        ],
+        GlyphPreset::voice => vec![
+            line_cls("w1", "4", "9", "4", "15"),
+            line_cls("w2", "8", "6", "8", "18"),
+            line_cls("w3", "12", "4", "12", "20"),
+            line_cls("w4", "16", "7", "16", "17"),
+            line_cls("w5", "20", "10", "20", "14"),
+        ],
+        GlyphPreset::browser => vec![
+            circle("12", "12", "9"),
+            path("M3.6 9h16.8M3.6 15h16.8"),
+            ellipse_cls("radar1", "12", "12", "4", "9"),
+            circle_fill("radar2", "12", "12", "1.5"),
+        ],
+        GlyphPreset::image => vec![
+            rect("3", "3", "18", "18", "2.5"),
+            circle_cls("float", "8.5", "8.5", "1.5"),
+            polyline("21 15 16 10 5 21"),
+        ],
+        GlyphPreset::inference => vec![
+            line_soft("6", "6", "18", "12"),
+            line_soft("6", "18", "18", "12"),
+            line_soft("6", "6", "6", "18"),
+            circle_cls("node n1", "6", "6", "2.5"),
+            circle_cls("node n2", "6", "18", "2.5"),
+            circle_cls("node n3", "18", "12", "3"),
+        ],
+        GlyphPreset::memory => vec![g(
+            "spin-ccw",
+            vec![
+                path("M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"),
+                path("M3 3v5h5"),
+                path("M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"),
+                path("M16 16h5v5"),
+            ],
+        )],
+        GlyphPreset::done => vec![g(
+            "pop",
+            vec![
+                path("M22 11.08V12a10 10 0 1 1-5.93-9.14"),
+                polyline("22 4 12 14.01 9 11.01"),
+            ],
+        )],
     }
 }
 
 pub fn glyph_(accrete: Glyph, _ctx: &Ctx) -> AnyView {
     let attrs = accrete.attrs.clone().unwrap_or_default();
-    let shape = attrs.shape.unwrap_or(GlyphShape::ring);
-    let effect = attrs.effect.unwrap_or(match shape {
-        GlyphShape::ring => GlyphEffect::breathe,
-        GlyphShape::gear => GlyphEffect::spin,
-        GlyphShape::block => GlyphEffect::blink,
-    });
+    let preset = attrs.preset.unwrap_or_default();
     let size = attrs.size.clone().unwrap_or_else(|| "1em".into());
-    let stroke = match attrs.stroke {
-        Some(v) if v.is_finite() => v.clamp(0.4, 8.0),
-        _ => DEFAULT_STROKE,
-    };
-    let fill = attrs.fill.unwrap_or(matches!(shape, GlyphShape::block));
-    let gradient = attrs.gradient.unwrap_or(false);
-    let form = attrs.form.unwrap_or(match shape {
-        GlyphShape::block => GlyphForm::square,
-        _ => GlyphForm::circle,
-    });
 
-    let mut own = vec!["glyph".to_string(), shape_name(shape).to_string(), effect_word(effect).to_string()];
-    if let Some(shape_id) = &accrete.id {
-        own.push(shape_id.clone());
+    let mut own = vec!["glyph".to_string(), format!("preset-{}", preset_name(preset))];
+    if let Some(id) = &accrete.id {
+        own.push(id.clone());
     }
     let css = component_class("glyph", &own.join(" "), "", &external_classes(&accrete));
-
-    let paint = if gradient {
-        let gid = gradient_id();
-        format!("url(#{gid})")
-    } else {
-        "currentColor".to_string()
-    };
-    let mut parts: Vec<AnyView> = Vec::new();
-    if gradient {
-        let gid = paint.trim_start_matches("url(#").trim_end_matches(')').to_string();
-        let defs = svg::defs().child(
-            svg::linearGradient()
-                .attr("id", gid)
-                .attr("x1", "2")
-                .attr("y1", "2")
-                .attr("x2", "22")
-                .attr("y2", "22")
-                .attr("gradientUnits", "userSpaceOnUse")
-                .child(
-                    svg::stop()
-                        .attr("offset", "0%")
-                        .attr("stop-color", "currentColor"),
-                )
-                .child(
-                    svg::stop()
-                        .attr("offset", "100%")
-                        .attr("stop-color", "currentColor")
-                        .attr("stop-opacity", "0"),
-                ),
-        );
-        parts.push(defs.into_any());
-    }
-
-    match shape {
-        GlyphShape::ring | GlyphShape::block => {
-            let paint_fill = if fill { paint.as_str() } else { "none" };
-            let stroke_paint = if fill { "none" } else { paint.as_str() };
-            match form {
-                GlyphForm::circle => {
-                    let el = svg::circle()
-                        .attr("cx", "12")
-                        .attr("cy", "12")
-                        .attr("r", "8.2")
-                        .attr("fill", paint_fill.to_string())
-                        .attr("stroke", stroke_paint.to_string())
-                        .attr("stroke-width", nm(stroke));
-                    parts.push(el.into_any());
-                }
-                GlyphForm::square => {
-                    let el = svg::rect()
-                        .attr("x", "5")
-                        .attr("y", "5")
-                        .attr("width", "14")
-                        .attr("height", "14")
-                        .attr("rx", "1.5")
-                        .attr("fill", paint_fill.to_string())
-                        .attr("stroke", stroke_paint.to_string())
-                        .attr("stroke-width", nm(stroke));
-                    parts.push(el.into_any());
-                }
-            }
-        }
-        GlyphShape::gear => {
-            let key = GearKey {
-                teeth: attrs.teeth.unwrap_or(8).clamp(3, 32),
-                tooth: match attrs.tooth.unwrap_or_default() {
-                    GlyphTooth::square => 0,
-                    GlyphTooth::pointed => 1,
-                },
-                spores: attrs.spores.unwrap_or(0).min(12),
-                spokes: attrs.spokes.unwrap_or(0).min(16),
-                fill,
-            };
-            let geom = gear_geometry(&key);
-            if fill {
-                let path = svg::path()
-                    .attr("d", geom.filled.clone())
-                    .attr("fill", paint.clone())
-                    .attr("fill-rule", "evenodd")
-                    .attr("stroke", "none");
-                parts.push(path.into_any());
-            } else {
-                let outline = svg::path()
-                    .attr("d", geom.outline.clone())
-                    .attr("fill", "none")
-                    .attr("stroke", paint.clone())
-                    .attr("stroke-width", nm(stroke))
-                    .attr("stroke-linejoin", "round");
-                parts.push(outline.into_any());
-                for (x, y, r) in &geom.spores {
-                    let hole = svg::circle()
-                        .attr("cx", nm(*x))
-                        .attr("cy", nm(*y))
-                        .attr("r", nm(*r))
-                        .attr("fill", "none")
-                        .attr("stroke", paint.clone())
-                        .attr("stroke-width", nm(stroke));
-                    parts.push(hole.into_any());
-                }
-                for (x1, y1, x2, y2) in &geom.spokes {
-                    let line = svg::line()
-                        .attr("x1", nm(*x1))
-                        .attr("y1", nm(*y1))
-                        .attr("x2", nm(*x2))
-                        .attr("y2", nm(*y2))
-                        .attr("stroke", paint.clone())
-                        .attr("stroke-width", nm(stroke))
-                        .attr("stroke-linecap", "round");
-                    parts.push(line.into_any());
-                }
-            }
-        }
-    }
-
     let style = format!("width:{};height:{};", size, size);
     svg::svg()
         .class(css)
         .attr("viewBox", "0 0 24 24")
         .attr("aria-hidden", "true")
+        .attr("fill", "none")
+        .attr("stroke", "currentColor")
+        .attr("stroke-width", stroke_width(preset))
+        .attr("stroke-linecap", "round")
+        .attr("stroke-linejoin", "round")
         .style(style)
-        .child(parts.into_iter().collect_view())
+        .child(preset_children(preset).into_iter().collect_view())
         .into_any()
 }
-
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn gear_geometry_is_cached_by_parameters() {
-        let key = GearKey {
-            teeth: 12,
-            tooth: 1,
-            spores: 5,
-            spokes: 0,
-            fill: true,
-        };
-        let a = gear_geometry(&key);
-        let b = gear_geometry(&key);
-        assert!(Arc::ptr_eq(&a, &b));
-        assert!(a.filled.contains("A"));
-        assert!(a.outline.ends_with('Z'));
-    }
-
-    #[test]
-    fn ring_and_square_geometry_differ_only_by_form() {
-        let circle = circle_d(12.0, 12.0, 8.2);
-        assert!(circle.starts_with("M20.2 12"));
-        assert!(circle.ends_with('Z'));
+    fn every_preset_has_static_children_and_a_name() {
+        for preset in [
+            GlyphPreset::tool,
+            GlyphPreset::workflow,
+            GlyphPreset::search,
+            GlyphPreset::thinking,
+            GlyphPreset::streaming,
+            GlyphPreset::document,
+            GlyphPreset::code,
+            GlyphPreset::database,
+            GlyphPreset::voice,
+            GlyphPreset::browser,
+            GlyphPreset::image,
+            GlyphPreset::inference,
+            GlyphPreset::memory,
+            GlyphPreset::done,
+        ] {
+            assert!(!preset_children(preset).is_empty());
+            assert!(!preset_name(preset).is_empty());
+        }
     }
 }

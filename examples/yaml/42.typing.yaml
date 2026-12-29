@@ -1,0 +1,30 @@
+# Typing-cursor presets for text tails (ADR 0109, icons2): live only while the text changes.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    id: typing-demo
+    attrs:
+      class: [box, col, gap, pad-x-lg, pad-y-lg]
+    children:
+    - type: text
+      attrs: {format: md}
+      source: {default: "**Typing cursors** — `attrs.tail` chooses one of six presets; the cursor follows the last character while the text changes."}
+    - type: text
+      attrs: {tail: dot}
+      source: {slot: typing}
+    - type: text
+      attrs: {tail: bar}
+      source: {slot: typing}
+    - type: text
+      attrs: {tail: sparkle}
+      source: {slot: typing}
+    - type: text
+      attrs: {tail: ring}
+      source: {slot: typing}
+    - type: text
+      attrs: {tail: block}
+      source: {slot: typing}
+    - type: text
+      attrs: {tail: dots}
+      source: {slot: typing}

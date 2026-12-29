@@ -898,55 +898,29 @@ pub struct Loom {
     pub children: Option<Vec<Accrete>>,
 }
 
-/// The three drawn shapes a `glyph` can be: a ring (circle or square outline/fill), a gear
-/// (teeth with optional inner spores and spokes), or a block (the filled square alias).
+/// The preset animated icons a `glyph` node can draw. The artwork and motion live in
+/// `ui_core::components::glyph` and `component.css`; the wire only names the preset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
 #[allow(non_camel_case_types)]
 #[derive(AccWire)]
-pub enum GlyphShape {
+pub enum GlyphPreset {
+    tool,
+    workflow,
+    search,
     #[default]
-    ring,
-    gear,
-    block,
-}
-
-/// A ring's geometry: a circle or a square. With `fill: true` the square is the text block.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "lowercase")]
-#[allow(non_camel_case_types)]
-#[derive(AccWire)]
-pub enum GlyphForm {
-    #[default]
-    circle,
-    square,
-}
-
-/// A gear tooth's profile: square (radial-sided) or pointed (the Rust-logo-like taper).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "lowercase")]
-#[allow(non_camel_case_types)]
-#[derive(AccWire)]
-pub enum GlyphTooth {
-    #[default]
-    square,
-    pointed,
-}
-
-/// The three motion effects a glyph (and a text tail) can run: breathe, blink, spin.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "lowercase")]
-#[allow(non_camel_case_types)]
-#[derive(AccWire)]
-pub enum GlyphEffect {
-    #[default]
-    breathe,
-    blink,
-    spin,
+    thinking,
+    streaming,
+    document,
+    code,
+    database,
+    voice,
+    browser,
+    image,
+    inference,
+    memory,
+    done,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -958,43 +932,15 @@ pub struct GlyphAttr {
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selector: Option<String>,
-    /// Shape: ring, gear, or block (a filled square alias). Absent = ring.
+    /// Preset icon; absent = `thinking`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub shape: Option<GlyphShape>,
+    pub preset: Option<GlyphPreset>,
     /// CSS length for both sides; absent = `1em`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<String>,
-    /// Stroke thickness on the 24-unit viewBox; absent = 1.6.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub stroke: Option<f64>,
-    /// Paint the closed shape; absent = false for ring/gear, true for block.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub fill: Option<bool>,
-    /// Use a `currentColor` → transparent gradient paint; absent = false.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub gradient: Option<bool>,
-    /// Ring geometry: circle or square; absent = circle (square for block).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub form: Option<GlyphForm>,
-    /// Gear tooth count; absent = 8.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub teeth: Option<u32>,
-    /// Gear tooth profile; absent = square.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tooth: Option<GlyphTooth>,
-    /// Gear inner circular cut-outs; absent = 0 (bare cog for small sizes); pass 5 for the Rust-logo spore ring.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub spores: Option<u32>,
-    /// Gear radial spokes; absent = 0.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub spokes: Option<u32>,
-    /// Motion effect; absent = shape's default (ring/breathe, gear/spin, block/blink).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub effect: Option<GlyphEffect>,
 }
 
-/// A generated SVG glyph: the geometry (and its cache key) is parameters, the motion is an
-/// orthogonal effect. See ADR 0104.
+/// A preset animated SVG glyph. See ADR 0109 (replacing ADR 0104's generated geometry).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
@@ -1868,6 +1814,35 @@ pub struct Entry {
     pub children: Option<Vec<Accrete>>,
 }
 
+/// The six typing-cursor presets for `TextAttr.tail` (icons2). The markup and motion live in
+/// `ui_core::widgets::text` and `component.css`; the wire only names the preset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+#[allow(non_camel_case_types)]
+#[derive(AccWire)]
+pub enum TextTailPreset {
+    dot,
+    bar,
+    sparkle,
+    ring,
+    block,
+    dots,
+}
+
+impl TextTailPreset {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::dot => "dot",
+            Self::bar => "bar",
+            Self::sparkle => "sparkle",
+            Self::ring => "ring",
+            Self::block => "block",
+            Self::dots => "dots",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
@@ -1879,9 +1854,10 @@ pub struct TextAttr {
     pub selector: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
-    /// Streaming tail indicator while text changes (block, gear, ring); omitted when absent.
+    /// Typing-cursor preset while text changes (`dot`, `bar`, `sparkle`, `ring`, `block`, `dots`);
+    /// omitted when absent.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tail: Option<String>,
+    pub tail: Option<TextTailPreset>,
     /// Report streaming liveness (`live beat-a|beat-b`) on changes without drawing a tail glyph;
     /// used when a sibling component (a `glyph`) shows the moving indicator. Absent = false.
     #[serde(default, skip_serializing_if = "is_false")]
