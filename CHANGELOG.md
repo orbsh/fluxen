@@ -2,6 +2,16 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.9.7 — 2026-12-29
+
+English:
+- FoF Addon pin moves to fof v0.3.0. FoF `Data` is now a schema-bearing `TypedRecords` batch on the acc carrier; JSON `Data` and `DataDelta` are columnar (`ids` + `columns`, optional `missing` indices, columnar delta `append`/`update`), the acc JSON bridge helpers are renamed `acc_json_spec*`, and the table Addon converts columnar data at its boundary. The Docker wasm build pin and tarball sha256 follow the new FoF commit.
+- No fluxen wire or schema change (protocol 20).
+
+中文：
+- FoF Addon 钉到 fof v0.3.0。FoF 的 `Data` 在 acc 载体上改为自带 schema 的 `TypedRecords` 批；JSON 的 `Data` 与 `DataDelta` 改为列式（`ids` + `columns`、可选 `missing` 行索引、增量的 `append`/`update` 列式），acc JSON 桥函数改名为 `acc_json_spec*`，表格 Addon 在边界处转换列式数据。Docker 的 wasm 构建 pin 与 tarball sha256 跟到新 FoF commit。
+- 无 fluxen wire/schema 变化（协议 20）。
+
 ## v0.9.6 — 2026-12-29
 
 English:
