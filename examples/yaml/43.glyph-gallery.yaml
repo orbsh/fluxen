@@ -1,5 +1,6 @@
-# Glyph preset gallery (ADR 0109): one table row per preset so the set can be reviewed and pruned.
-# `icon` renders the animated glyph; `name` is the wire value for `attrs.preset`; `family` is the source sheet.
+# Glyph preset gallery (ADR 0109): a one-dimensional card wall (`tiles` wall layout, no
+# `fields`), one card per preset so the set can be reviewed and pruned. Each card
+# shows the animated glyph and the wire value for `attrs.preset`; no sheet column.
 - action: create
   slot: ""
   data:
@@ -9,338 +10,281 @@
     children:
     - type: text
       attrs: {format: md}
-      source: {default: "**Glyph preset gallery** — all 54 presets in one table. Delete the rows you do not want from `GlyphPreset`; sizes use 1.5rem here so each mark reads clearly."}
+      source: {default: "**Glyph preset gallery** — all 54 presets in a card wall. Delete the presets you do not want from `GlyphPreset`; sizes use 1.5rem here so each mark reads clearly."}
     - type: tiles
-      id: glyph-gallery-table
+      id: glyph-gallery-wall
       attrs:
-        fields:
-        - {key: icon, title: Icon, width: 4rem}
-        - {key: name, title: Preset, width: 12rem}
-        - {key: family, title: Sheet, width: 7rem}
-        header: {selector: gallery-th}
-        rules: [inner-horizontal]
+        class: [gap-xl]
+        overflow: wrap
+        min_column: 9rem
       children:
-      - type: entry
-        id: row-tool
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: tool, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "tool"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-workflow
+        - {type: glyph, attrs: {preset: tool, size: "1.5rem"}}
+        - {type: text, source: {default: "tool"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: workflow, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "workflow"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-search
+        - {type: glyph, attrs: {preset: workflow, size: "1.5rem"}}
+        - {type: text, source: {default: "workflow"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: search, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "search"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-thinking
+        - {type: glyph, attrs: {preset: search, size: "1.5rem"}}
+        - {type: text, source: {default: "search"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: thinking, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "thinking"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-streaming
+        - {type: glyph, attrs: {preset: thinking, size: "1.5rem"}}
+        - {type: text, source: {default: "thinking"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: streaming, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "streaming"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-document
+        - {type: glyph, attrs: {preset: streaming, size: "1.5rem"}}
+        - {type: text, source: {default: "streaming"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: document, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "document"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-code
+        - {type: glyph, attrs: {preset: document, size: "1.5rem"}}
+        - {type: text, source: {default: "document"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: code, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "code"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-database
+        - {type: glyph, attrs: {preset: code, size: "1.5rem"}}
+        - {type: text, source: {default: "code"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: database, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "database"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-voice
+        - {type: glyph, attrs: {preset: database, size: "1.5rem"}}
+        - {type: text, source: {default: "database"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: voice, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "voice"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-browser
+        - {type: glyph, attrs: {preset: voice, size: "1.5rem"}}
+        - {type: text, source: {default: "voice"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: browser, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "browser"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-image
+        - {type: glyph, attrs: {preset: browser, size: "1.5rem"}}
+        - {type: text, source: {default: "browser"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: image, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "image"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-inference
+        - {type: glyph, attrs: {preset: image, size: "1.5rem"}}
+        - {type: text, source: {default: "image"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: inference, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "inference"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-memory
+        - {type: glyph, attrs: {preset: inference, size: "1.5rem"}}
+        - {type: text, source: {default: "inference"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: memory, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "memory"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-done
+        - {type: glyph, attrs: {preset: memory, size: "1.5rem"}}
+        - {type: text, source: {default: "memory"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: done, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "done"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
-      - type: entry
-        id: row-retry
+        - {type: glyph, attrs: {preset: done, size: "1.5rem"}}
+        - {type: text, source: {default: "done"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: retry, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "retry"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
-      - type: entry
-        id: row-retry_warn
+        - {type: glyph, attrs: {preset: retry, size: "1.5rem"}}
+        - {type: text, source: {default: "retry"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: retry_warn, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "retry_warn"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
-      - type: entry
-        id: row-rate_limit
+        - {type: glyph, attrs: {preset: retry_warn, size: "1.5rem"}}
+        - {type: text, source: {default: "retry_warn"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: rate_limit, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "rate_limit"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
-      - type: entry
-        id: row-upload
+        - {type: glyph, attrs: {preset: rate_limit, size: "1.5rem"}}
+        - {type: text, source: {default: "rate_limit"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: upload, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "upload"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
-      - type: entry
-        id: row-download
+        - {type: glyph, attrs: {preset: upload, size: "1.5rem"}}
+        - {type: text, source: {default: "upload"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: download, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "download"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
-      - type: entry
-        id: row-cloud_sync
+        - {type: glyph, attrs: {preset: download, size: "1.5rem"}}
+        - {type: text, source: {default: "download"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: cloud_sync, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "cloud_sync"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
-      - type: entry
-        id: row-save
+        - {type: glyph, attrs: {preset: cloud_sync, size: "1.5rem"}}
+        - {type: text, source: {default: "cloud_sync"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: save, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "save"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
-      - type: entry
-        id: row-verify
+        - {type: glyph, attrs: {preset: save, size: "1.5rem"}}
+        - {type: text, source: {default: "save"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: verify, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "verify"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
-      - type: entry
-        id: row-send
+        - {type: glyph, attrs: {preset: verify, size: "1.5rem"}}
+        - {type: text, source: {default: "verify"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: send, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "send"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
-      - type: entry
-        id: row-export
+        - {type: glyph, attrs: {preset: send, size: "1.5rem"}}
+        - {type: text, source: {default: "send"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: export, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "export"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
-      - type: entry
-        id: row-reconnect
+        - {type: glyph, attrs: {preset: export, size: "1.5rem"}}
+        - {type: text, source: {default: "export"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: reconnect, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "reconnect"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
-      - type: entry
-        id: row-live
+        - {type: glyph, attrs: {preset: reconnect, size: "1.5rem"}}
+        - {type: text, source: {default: "reconnect"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: live, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "live"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
-      - type: entry
-        id: row-record_mic
+        - {type: glyph, attrs: {preset: live, size: "1.5rem"}}
+        - {type: text, source: {default: "live"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: record_mic, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "record_mic"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
-      - type: entry
-        id: row-record_video
+        - {type: glyph, attrs: {preset: record_mic, size: "1.5rem"}}
+        - {type: text, source: {default: "record_mic"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: record_video, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "record_video"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
-      - type: entry
-        id: row-notify
+        - {type: glyph, attrs: {preset: record_video, size: "1.5rem"}}
+        - {type: text, source: {default: "record_video"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: notify, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "notify"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
-      - type: entry
-        id: row-locate
+        - {type: glyph, attrs: {preset: notify, size: "1.5rem"}}
+        - {type: text, source: {default: "notify"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: locate, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "locate"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
-      - type: entry
-        id: row-delete
+        - {type: glyph, attrs: {preset: locate, size: "1.5rem"}}
+        - {type: text, source: {default: "locate"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: delete, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "delete"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
-      - type: entry
-        id: row-connect
+        - {type: glyph, attrs: {preset: delete, size: "1.5rem"}}
+        - {type: text, source: {default: "delete"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: connect, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "connect"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
-      - type: entry
-        id: row-boost
+        - {type: glyph, attrs: {preset: connect, size: "1.5rem"}}
+        - {type: text, source: {default: "connect"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: boost, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "boost"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
-      - type: entry
-        id: row-pairing
+        - {type: glyph, attrs: {preset: boost, size: "1.5rem"}}
+        - {type: text, source: {default: "boost"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: pairing, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "pairing"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
-      - type: entry
-        id: row-pay
+        - {type: glyph, attrs: {preset: pairing, size: "1.5rem"}}
+        - {type: text, source: {default: "pairing"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: pay, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "pay"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
-      - type: entry
-        id: row-bill
+        - {type: glyph, attrs: {preset: pay, size: "1.5rem"}}
+        - {type: text, source: {default: "pay"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: bill, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "bill"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
-      - type: entry
-        id: row-analytics
+        - {type: glyph, attrs: {preset: bill, size: "1.5rem"}}
+        - {type: text, source: {default: "bill"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: analytics, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "analytics"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
-      - type: entry
-        id: row-metrics
+        - {type: glyph, attrs: {preset: analytics, size: "1.5rem"}}
+        - {type: text, source: {default: "analytics"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: metrics, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "metrics"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
-      - type: entry
-        id: row-write
+        - {type: glyph, attrs: {preset: metrics, size: "1.5rem"}}
+        - {type: text, source: {default: "metrics"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: write, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "write"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
-      - type: entry
-        id: row-sort
+        - {type: glyph, attrs: {preset: write, size: "1.5rem"}}
+        - {type: text, source: {default: "write"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: sort, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "sort"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
-      - type: entry
-        id: row-translate
+        - {type: glyph, attrs: {preset: sort, size: "1.5rem"}}
+        - {type: text, source: {default: "sort"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: translate, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "translate"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
-      - type: entry
-        id: row-archive
+        - {type: glyph, attrs: {preset: translate, size: "1.5rem"}}
+        - {type: text, source: {default: "translate"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: archive, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "archive"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
-      - type: entry
-        id: row-approve
+        - {type: glyph, attrs: {preset: archive, size: "1.5rem"}}
+        - {type: text, source: {default: "archive"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: approve, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "approve"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
-      - type: entry
-        id: row-delivery
+        - {type: glyph, attrs: {preset: approve, size: "1.5rem"}}
+        - {type: text, source: {default: "approve"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: delivery, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "delivery"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
-      - type: entry
-        id: row-deploy
+        - {type: glyph, attrs: {preset: delivery, size: "1.5rem"}}
+        - {type: text, source: {default: "delivery"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: deploy, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "deploy"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
-      - type: entry
-        id: row-security
+        - {type: glyph, attrs: {preset: deploy, size: "1.5rem"}}
+        - {type: text, source: {default: "deploy"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: security, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "security"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
-      - type: entry
-        id: row-biometric
+        - {type: glyph, attrs: {preset: security, size: "1.5rem"}}
+        - {type: text, source: {default: "security"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: biometric, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "biometric"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
-      - type: entry
-        id: row-alert
+        - {type: glyph, attrs: {preset: biometric, size: "1.5rem"}}
+        - {type: text, source: {default: "biometric"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: alert, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "alert"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
-      - type: entry
-        id: row-merge
+        - {type: glyph, attrs: {preset: alert, size: "1.5rem"}}
+        - {type: text, source: {default: "alert"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: merge, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "merge"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
-      - type: entry
-        id: row-container
+        - {type: glyph, attrs: {preset: merge, size: "1.5rem"}}
+        - {type: text, source: {default: "merge"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: container, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "container"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
-      - type: entry
-        id: row-key
+        - {type: glyph, attrs: {preset: container, size: "1.5rem"}}
+        - {type: text, source: {default: "container"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: key, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "key"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
-      - type: entry
-        id: row-polish
+        - {type: glyph, attrs: {preset: key, size: "1.5rem"}}
+        - {type: text, source: {default: "key"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: polish, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "polish"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
-      - type: entry
-        id: row-swipe
+        - {type: glyph, attrs: {preset: polish, size: "1.5rem"}}
+        - {type: text, source: {default: "polish"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: swipe, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "swipe"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
-      - type: entry
-        id: row-maintenance
+        - {type: glyph, attrs: {preset: swipe, size: "1.5rem"}}
+        - {type: text, source: {default: "swipe"}}
+      - type: frame
+        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {selector: icon, preset: maintenance, size: "1.5rem"}}
-        - {type: text, attrs: {selector: name}, source: {default: "maintenance"}}
-        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
+        - {type: glyph, attrs: {preset: maintenance, size: "1.5rem"}}
+        - {type: text, source: {default: "maintenance"}}
