@@ -911,232 +911,191 @@
       spec:
         coordinate: cartesian
         data:
-          rows: &id001
-          - id: trend-1-0
-            fields:
-              day: '2026-12-01'
-              avg: 3.78
-              dept: R&D
-          - id: trend-1-1
-            fields:
-              day: '2026-12-01'
-              avg: 3.85
-              dept: Marketing
-          - id: trend-1-2
-            fields:
-              day: '2026-12-01'
-              avg: 3.85
-              dept: Operations
-          - id: trend-2-0
-            fields:
-              day: '2026-12-02'
-              avg: 3.82
-              dept: R&D
-          - id: trend-2-1
-            fields:
-              day: '2026-12-02'
-              avg: 3.83
-              dept: Marketing
-          - id: trend-2-2
-            fields:
-              day: '2026-12-02'
-              avg: 3.78
-              dept: Operations
-          - id: trend-3-0
-            fields:
-              day: '2026-12-03'
-              avg: 3.8
-              dept: R&D
-          - id: trend-3-1
-            fields:
-              day: '2026-12-03'
-              avg: 3.76
-              dept: Marketing
-          - id: trend-3-2
-            fields:
-              day: '2026-12-03'
-              avg: 3.7
-              dept: Operations
-          - id: trend-4-0
-            fields:
-              day: '2026-12-04'
-              avg: 3.74
-              dept: R&D
-          - id: trend-4-1
-            fields:
-              day: '2026-12-04'
-              avg: 3.68
-              dept: Marketing
-          - id: trend-4-2
-            fields:
-              day: '2026-12-04'
-              avg: 3.65
-              dept: Operations
-          - id: trend-5-0
-            fields:
-              day: '2026-12-05'
-              avg: 3.66
-              dept: R&D
-          - id: trend-5-1
-            fields:
-              day: '2026-12-05'
-              avg: 3.62
-              dept: Marketing
-          - id: trend-5-2
-            fields:
-              day: '2026-12-05'
-              avg: 3.65
-              dept: Operations
-          - id: trend-6-0
-            fields:
-              day: '2026-12-06'
-              avg: 3.6
-              dept: R&D
-          - id: trend-6-1
-            fields:
-              day: '2026-12-06'
-              avg: 3.61
-              dept: Marketing
-          - id: trend-6-2
-            fields:
-              day: '2026-12-06'
-              avg: 3.7
-              dept: Operations
-          - id: trend-7-0
-            fields:
-              day: '2026-12-07'
-              avg: 3.58
-              dept: R&D
-          - id: trend-7-1
-            fields:
-              day: '2026-12-07'
-              avg: 3.66
-              dept: Marketing
-          - id: trend-7-2
-            fields:
-              day: '2026-12-07'
-              avg: 3.79
-              dept: Operations
-          - id: trend-8-0
-            fields:
-              day: '2026-12-08'
-              avg: 3.62
-              dept: R&D
-          - id: trend-8-1
-            fields:
-              day: '2026-12-08'
-              avg: 3.74
-              dept: Marketing
-          - id: trend-8-2
-            fields:
-              day: '2026-12-08'
-              avg: 3.86
-              dept: Operations
-          - id: trend-9-0
-            fields:
-              day: '2026-12-09'
-              avg: 3.7
-              dept: R&D
-          - id: trend-9-1
-            fields:
-              day: '2026-12-09'
-              avg: 3.82
-              dept: Marketing
-          - id: trend-9-2
-            fields:
-              day: '2026-12-09'
-              avg: 3.88
-              dept: Operations
-          - id: trend-10-0
-            fields:
-              day: '2026-12-10'
-              avg: 3.78
-              dept: R&D
-          - id: trend-10-1
-            fields:
-              day: '2026-12-10'
-              avg: 3.85
-              dept: Marketing
-          - id: trend-10-2
-            fields:
-              day: '2026-12-10'
-              avg: 3.85
-              dept: Operations
-          - id: trend-11-0
-            fields:
-              day: '2026-12-11'
-              avg: 3.82
-              dept: R&D
-          - id: trend-11-1
-            fields:
-              day: '2026-12-11'
-              avg: 3.83
-              dept: Marketing
-          - id: trend-11-2
-            fields:
-              day: '2026-12-11'
-              avg: 3.77
-              dept: Operations
-          - id: trend-12-0
-            fields:
-              day: '2026-12-12'
-              avg: 3.8
-              dept: R&D
-          - id: trend-12-1
-            fields:
-              day: '2026-12-12'
-              avg: 3.76
-              dept: Marketing
-          - id: trend-12-2
-            fields:
-              day: '2026-12-12'
-              avg: 3.69
-              dept: Operations
-          - id: trend-13-0
-            fields:
-              day: '2026-12-13'
-              avg: 3.74
-              dept: R&D
-          - id: trend-13-1
-            fields:
-              day: '2026-12-13'
-              avg: 3.68
-              dept: Marketing
-          - id: trend-13-2
-            fields:
-              day: '2026-12-13'
-              avg: 3.65
-              dept: Operations
-          - id: trend-14-0
-            fields:
-              day: '2026-12-14'
-              avg: 3.66
-              dept: R&D
-          - id: trend-14-1
-            fields:
-              day: '2026-12-14'
-              avg: 3.62
-              dept: Marketing
-          - id: trend-14-2
-            fields:
-              day: '2026-12-14'
-              avg: 3.65
-              dept: Operations
-          - id: trend-15-0
-            fields:
-              day: '2026-12-15'
-              avg: 3.59
-              dept: R&D
-          - id: trend-15-1
-            fields:
-              day: '2026-12-15'
-              avg: 3.62
-              dept: Marketing
-          - id: trend-15-2
-            fields:
-              day: '2026-12-15'
-              avg: 3.71
-              dept: Operations
+          ids:
+          - trend-1-0
+          - trend-1-1
+          - trend-1-2
+          - trend-2-0
+          - trend-2-1
+          - trend-2-2
+          - trend-3-0
+          - trend-3-1
+          - trend-3-2
+          - trend-4-0
+          - trend-4-1
+          - trend-4-2
+          - trend-5-0
+          - trend-5-1
+          - trend-5-2
+          - trend-6-0
+          - trend-6-1
+          - trend-6-2
+          - trend-7-0
+          - trend-7-1
+          - trend-7-2
+          - trend-8-0
+          - trend-8-1
+          - trend-8-2
+          - trend-9-0
+          - trend-9-1
+          - trend-9-2
+          - trend-10-0
+          - trend-10-1
+          - trend-10-2
+          - trend-11-0
+          - trend-11-1
+          - trend-11-2
+          - trend-12-0
+          - trend-12-1
+          - trend-12-2
+          - trend-13-0
+          - trend-13-1
+          - trend-13-2
+          - trend-14-0
+          - trend-14-1
+          - trend-14-2
+          - trend-15-0
+          - trend-15-1
+          - trend-15-2
+          columns:
+            day:
+            - '2026-12-01'
+            - '2026-12-01'
+            - '2026-12-01'
+            - '2026-12-02'
+            - '2026-12-02'
+            - '2026-12-02'
+            - '2026-12-03'
+            - '2026-12-03'
+            - '2026-12-03'
+            - '2026-12-04'
+            - '2026-12-04'
+            - '2026-12-04'
+            - '2026-12-05'
+            - '2026-12-05'
+            - '2026-12-05'
+            - '2026-12-06'
+            - '2026-12-06'
+            - '2026-12-06'
+            - '2026-12-07'
+            - '2026-12-07'
+            - '2026-12-07'
+            - '2026-12-08'
+            - '2026-12-08'
+            - '2026-12-08'
+            - '2026-12-09'
+            - '2026-12-09'
+            - '2026-12-09'
+            - '2026-12-10'
+            - '2026-12-10'
+            - '2026-12-10'
+            - '2026-12-11'
+            - '2026-12-11'
+            - '2026-12-11'
+            - '2026-12-12'
+            - '2026-12-12'
+            - '2026-12-12'
+            - '2026-12-13'
+            - '2026-12-13'
+            - '2026-12-13'
+            - '2026-12-14'
+            - '2026-12-14'
+            - '2026-12-14'
+            - '2026-12-15'
+            - '2026-12-15'
+            - '2026-12-15'
+            avg:
+            - 3.78
+            - 3.85
+            - 3.85
+            - 3.82
+            - 3.83
+            - 3.78
+            - 3.8
+            - 3.76
+            - 3.7
+            - 3.74
+            - 3.68
+            - 3.65
+            - 3.66
+            - 3.62
+            - 3.65
+            - 3.6
+            - 3.61
+            - 3.7
+            - 3.58
+            - 3.66
+            - 3.79
+            - 3.62
+            - 3.74
+            - 3.86
+            - 3.7
+            - 3.82
+            - 3.88
+            - 3.78
+            - 3.85
+            - 3.85
+            - 3.82
+            - 3.83
+            - 3.77
+            - 3.8
+            - 3.76
+            - 3.69
+            - 3.74
+            - 3.68
+            - 3.65
+            - 3.66
+            - 3.62
+            - 3.65
+            - 3.59
+            - 3.62
+            - 3.71
+            dept:
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
         series:
           field: dept
         presentation:
@@ -1176,47 +1135,43 @@
       spec:
         coordinate: cartesian
         data:
-          rows:
-          - id: hw-1
-            fields:
-              category: Hardware
-              product: Router
-              sales: 42
-          - id: hw-2
-            fields:
-              category: Hardware
-              product: Switch
-              sales: 36
-          - id: hw-3
-            fields:
-              category: Hardware
-              product: Sensor
-              sales: 18
-          - id: hw-4
-            fields:
-              category: Hardware
-              product: Gateway
-              sales: 27
-          - id: sw-1
-            fields:
-              category: Software
-              product: Monitor
-              sales: 31
-          - id: sw-2
-            fields:
-              category: Software
-              product: Library
-              sales: 47
-          - id: sw-3
-            fields:
-              category: Software
-              product: SDK
-              sales: 39
-          - id: sw-4
-            fields:
-              category: Software
-              product: CLI
-              sales: 22
+          ids:
+          - hw-1
+          - hw-2
+          - hw-3
+          - hw-4
+          - sw-1
+          - sw-2
+          - sw-3
+          - sw-4
+          columns:
+            category:
+            - Hardware
+            - Hardware
+            - Hardware
+            - Hardware
+            - Software
+            - Software
+            - Software
+            - Software
+            product:
+            - Router
+            - Switch
+            - Sensor
+            - Gateway
+            - Monitor
+            - Library
+            - SDK
+            - CLI
+            sales:
+            - 42
+            - 36
+            - 18
+            - 27
+            - 31
+            - 47
+            - 39
+            - 22
         series:
           field: category
         presentation:
@@ -1260,19 +1215,19 @@
       spec:
         coordinate: polar
         data:
-          rows:
-          - id: rd
-            fields:
-              dept: R&D
-              score: 3.9
-          - id: mkt
-            fields:
-              dept: Marketing
-              score: 4.1
-          - id: ops
-            fields:
-              dept: Operations
-              score: 3.7
+          ids:
+          - rd
+          - mkt
+          - ops
+          columns:
+            dept:
+            - R&D
+            - Marketing
+            - Operations
+            score:
+            - 3.9
+            - 4.1
+            - 3.7
         series:
           field: dept
         presentation:
@@ -1322,7 +1277,191 @@
       spec:
         coordinate: cartesian
         data:
-          rows: *id001
+          ids:
+          - trend-1-0
+          - trend-1-1
+          - trend-1-2
+          - trend-2-0
+          - trend-2-1
+          - trend-2-2
+          - trend-3-0
+          - trend-3-1
+          - trend-3-2
+          - trend-4-0
+          - trend-4-1
+          - trend-4-2
+          - trend-5-0
+          - trend-5-1
+          - trend-5-2
+          - trend-6-0
+          - trend-6-1
+          - trend-6-2
+          - trend-7-0
+          - trend-7-1
+          - trend-7-2
+          - trend-8-0
+          - trend-8-1
+          - trend-8-2
+          - trend-9-0
+          - trend-9-1
+          - trend-9-2
+          - trend-10-0
+          - trend-10-1
+          - trend-10-2
+          - trend-11-0
+          - trend-11-1
+          - trend-11-2
+          - trend-12-0
+          - trend-12-1
+          - trend-12-2
+          - trend-13-0
+          - trend-13-1
+          - trend-13-2
+          - trend-14-0
+          - trend-14-1
+          - trend-14-2
+          - trend-15-0
+          - trend-15-1
+          - trend-15-2
+          columns:
+            day:
+            - '2026-12-01'
+            - '2026-12-01'
+            - '2026-12-01'
+            - '2026-12-02'
+            - '2026-12-02'
+            - '2026-12-02'
+            - '2026-12-03'
+            - '2026-12-03'
+            - '2026-12-03'
+            - '2026-12-04'
+            - '2026-12-04'
+            - '2026-12-04'
+            - '2026-12-05'
+            - '2026-12-05'
+            - '2026-12-05'
+            - '2026-12-06'
+            - '2026-12-06'
+            - '2026-12-06'
+            - '2026-12-07'
+            - '2026-12-07'
+            - '2026-12-07'
+            - '2026-12-08'
+            - '2026-12-08'
+            - '2026-12-08'
+            - '2026-12-09'
+            - '2026-12-09'
+            - '2026-12-09'
+            - '2026-12-10'
+            - '2026-12-10'
+            - '2026-12-10'
+            - '2026-12-11'
+            - '2026-12-11'
+            - '2026-12-11'
+            - '2026-12-12'
+            - '2026-12-12'
+            - '2026-12-12'
+            - '2026-12-13'
+            - '2026-12-13'
+            - '2026-12-13'
+            - '2026-12-14'
+            - '2026-12-14'
+            - '2026-12-14'
+            - '2026-12-15'
+            - '2026-12-15'
+            - '2026-12-15'
+            avg:
+            - 3.78
+            - 3.85
+            - 3.85
+            - 3.82
+            - 3.83
+            - 3.78
+            - 3.8
+            - 3.76
+            - 3.7
+            - 3.74
+            - 3.68
+            - 3.65
+            - 3.66
+            - 3.62
+            - 3.65
+            - 3.6
+            - 3.61
+            - 3.7
+            - 3.58
+            - 3.66
+            - 3.79
+            - 3.62
+            - 3.74
+            - 3.86
+            - 3.7
+            - 3.82
+            - 3.88
+            - 3.78
+            - 3.85
+            - 3.85
+            - 3.82
+            - 3.83
+            - 3.77
+            - 3.8
+            - 3.76
+            - 3.69
+            - 3.74
+            - 3.68
+            - 3.65
+            - 3.66
+            - 3.62
+            - 3.65
+            - 3.59
+            - 3.62
+            - 3.71
+            dept:
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
+            - R&D
+            - Marketing
+            - Operations
         transforms:
         - type: aggregate
           group_by:

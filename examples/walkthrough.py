@@ -748,6 +748,19 @@ def _chart_slots():
     return {key: [dict(row) for row in rows] for key, rows in SLOTS.items()}
 
 
+def _columnar(rows):
+    """FoF JSON Data columnar shape: row ids once plus one array per field."""
+    keys = []
+    for row in rows:
+        for key in row["fields"]:
+            if key not in keys:
+                keys.append(key)
+    return {
+        "ids": [row["id"] for row in rows],
+        "columns": {key: [row["fields"].get(key) for row in rows] for key in keys},
+    }
+
+
 def _trend_payload(raw_rows):
     rows = [
         {
@@ -763,7 +776,7 @@ def _trend_payload(raw_rows):
     return {
         "spec": {
             "coordinate": "cartesian",
-            "data": {"rows": rows},
+            "data": _columnar(rows),
             "series": {"field": "dept"},
             "presentation": {"marks": ["line", "point"], "stack": ["y", "off"]},
             "interaction": {
@@ -818,7 +831,7 @@ def _radar_payload(raw_rows):
     return {
         "spec": {
             "coordinate": "polar",
-            "data": {"rows": rows},
+            "data": _columnar(rows),
             "series": {"field": "name"},
             "presentation": {
                 "coordinates": ["polar", "cartesian"],
@@ -854,7 +867,7 @@ def _top_payload():
     return {
         "spec": {
             "coordinate": "cartesian",
-            "data": {"rows": rows},
+            "data": _columnar(rows),
             "series": {"field": "category"},
             "presentation": {"marks": ["bar", "point"], "stack": ["y", "off"]},
             "interaction": {
@@ -885,7 +898,7 @@ def _donut_payload():
         "style": {"donut_hole": 0.35},
         "spec": {
             "coordinate": "polar",
-            "data": {"rows": rows},
+            "data": _columnar(rows),
             "series": {"field": "dept"},
             "presentation": {
                 "coordinates": ["polar", "cartesian"],
@@ -927,7 +940,7 @@ def _dept_payload(raw_rows):
     return {
         "spec": {
             "coordinate": "cartesian",
-            "data": {"rows": rows},
+            "data": _columnar(rows),
             "transforms": [
                 {
                     "type": "aggregate",
