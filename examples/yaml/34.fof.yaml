@@ -1,7 +1,6 @@
 # Rich native FoF example (fluxen ADR 0112): FoF's trend-table dataset — 15 days × 3
-# departments (45 rows). It draws a trend line, a top-2 bar,
-# a polar weighted donut and a department-mean bar, with the same 45 rows as a table below.
-# Self-contained page: send this file alone (or after the blank 00.main.yaml).
+# departments (45 rows). Three charts (trend line, top-2 bar, department-mean bar) and
+# the same rows as a dense linked table, arranged in four equal blocks.
 - action: create
   slot: ''
   data:
@@ -23,13 +22,13 @@
         format: plain
       source:
         default: 'Native FoF example: 15 days × 3 departments (45 rows) as a trend
-          line, top-2 products per category, a polar weighted donut, a department-mean
-          bar, and the same rows as a table below.'
+          line, top-2 products per category, a department-mean bar, and the same rows
+          as a table beside the trend.'
     - type: frame
       attrs:
         grid:
           grid-template-columns: repeat(2, minmax(0, 1fr))
-          grid-template-rows: repeat(3, 240px)
+          grid-template-rows: repeat(2, 240px)
           gap: 0.8rem
       children:
       - type: chart
@@ -47,7 +46,6 @@
         attrs:
           class:
           - --table
-          - fof-table-panel
           fields:
           - key: day
             title: Day
@@ -67,7 +65,7 @@
               sort:
               - field: avg
                 order: desc
-              page_size: 10
+              page_size: 5
         children:
         - type: entry
           id: trend-1-0
@@ -892,14 +890,6 @@
           class:
           - chart-fill
         data:
-          slot: fof_donut
-        sink:
-          dest: fof/select
-      - type: chart
-        attrs:
-          class:
-          - chart-fill
-        data:
           slot: fof_dept
         sink:
           dest: fof/select
@@ -1206,70 +1196,6 @@
           field: sales
           count: 2
 - action: set
-  slot: fof_donut
-  data:
-    type: payload
-    value:
-      style:
-        donut_hole: 0.35
-      spec:
-        coordinate: polar
-        data:
-          ids:
-          - rd
-          - mkt
-          - ops
-          columns:
-            dept:
-            - R&D
-            - Marketing
-            - Operations
-            score:
-            - 3.9
-            - 4.1
-            - 3.7
-        series:
-          field: dept
-        presentation:
-          coordinates:
-          - polar
-          - cartesian
-          marks:
-          - bar
-        interaction:
-          hover: true
-          select: single
-          tooltip:
-            title: dept
-            fields:
-            - total
-            - share
-        mark: bar
-        axis_layout:
-          category_weights: share
-          unit_extent: true
-        encoding:
-          x:
-            field: dept
-            scale: band
-          y:
-            field: share
-            scale: linear
-          color:
-            field: dept
-            scale: band
-        transforms:
-        - type: aggregate
-          group_by:
-          - dept
-          ops:
-          - op: sum
-            field: score
-            as: total
-        - type: percent
-          field: total
-          as: share
-- action: set
   slot: fof_dept
   data:
     type: payload
@@ -1481,3 +1407,10 @@
           color:
             field: dept
             scale: band
+        interaction:
+          hover: true
+          select: single
+          tooltip:
+            title: dept
+            fields:
+            - avg

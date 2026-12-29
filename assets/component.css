@@ -2151,23 +2151,22 @@
         flex: 0 0 auto;
     }
 
+    /* Table density: smaller type and tighter rows than the default page type scale.
+       A page can retune density with these custom properties or its own class. */
+    .tiles.d2.--table {
+        --tile-cell-pad-block: 0.15em;
+        --tile-gap: 0.35em;
+        font-size: var(--size-sm);
+    }
+
     .tiles-toolbar {
-        position: sticky;
-        top: 0;
-        z-index: 2;
         grid-column: 1 / -1;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.35rem;
-        padding: 0.2rem 0;
-        background: var(--bg);
-        font-size: 12px;
-    }
-
-    .tiles.fof-table-panel {
-        max-height: 240px;
-        overflow-y: auto;
+        gap: 0.25rem;
+        padding: 0.1rem 0;
+        font-size: 11px;
     }
 
     .tiles-row.selected {
@@ -2179,9 +2178,9 @@
     }
 
     .tiles-filter {
-        flex: 1 1 10rem;
-        min-width: 6rem;
-        padding: 0.2rem 0.45rem;
+        flex: 1 1 4rem;
+        min-width: 4rem;
+        padding: 0.1rem 0.35rem;
         border: 1px solid var(--border-color);
         border-radius: var(--round);
         background: transparent;
@@ -2191,7 +2190,7 @@
 
     .tiles-page-btn,
     .tiles-page-size {
-        padding: 0.15rem 0.35rem;
+        padding: 0.1rem 0.3rem;
         border: 1px solid var(--border-color);
         border-radius: var(--round);
         background: transparent;
@@ -2404,6 +2403,7 @@
         /* Field spacing on the track axis. A rule drawn between two fields sits in the middle of
            this gap (ADR 0094), so the line and the gap share one number. */
         --tile-gap: 0.5em;
+        --tile-cell-pad-block: 0.4em;
         --tile-rule-width: 0.05em;
         --tile-rule-strong-width: calc(var(--tile-rule-width) * 2);
         /* One colour for every table rule (ADR 0094): the foreground is the readable stroke; the
@@ -2517,7 +2517,7 @@
         }
 
         & > .tiles-head > .tiles-hlayer > .tiles-hcell {
-            padding: 0.4em 0;
+            padding: var(--tile-cell-pad-block) 0;
             text-align: start;
             position: relative;
             display: flex;
@@ -2567,7 +2567,7 @@
         & > .tiles-row > .tiles-cell {
             position: relative;
             min-width: 0;
-            padding: 0.4em 0;
+            padding: var(--tile-cell-pad-block) 0;
             display: flex;
             flex-direction: column;
             justify-content: center;
