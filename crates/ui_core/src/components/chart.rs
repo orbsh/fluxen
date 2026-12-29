@@ -7,9 +7,11 @@ use crate::hooks::value_of;
 use accrete::Chart;
 use accrete::AccreteOps;
 use fof::{
-    Color, Data, DataDelta, Datum, Event, EventRow, Key as FofKey, LayoutAxis, LegendOrientation,
-    Margin, Oklch, PointerEvent, ReaderState, Scene, Spec, Style, View, axis_at_pixel, build_scene_with,
-    events as fof_events, key_event, toggle_legend, tooltip_layout, zoom_axis_at_pixel,
+    ChartControls, Color, ColorScheme, Coordinate, Data, DataDelta, Datum, Event, EventRow,
+    GuideShape, Key as FofKey, LayoutAxis, LegendOrientation, Margin, Mark, Oklch, PointerEvent,
+    ReaderState, Scene, Spec, StackMode, Style, TooltipComparison, TooltipGuide, View,
+    axis_at_pixel, build_scene_with, events as fof_events, key_event, toggle_legend,
+    tooltip_layout, zoom_axis_at_pixel,
 };
 use leptos::html::*;
 use leptos::prelude::*;
@@ -47,6 +49,8 @@ struct ChartDoc {
 struct TooltipView {
     title: Option<(String, String)>,
     entries: Vec<(String, String)>,
+    comparison: Vec<TooltipComparison>,
+    guide: Option<TooltipGuide>,
     x: f64,
     y: f64,
     width: f64,
@@ -479,6 +483,57 @@ fn paint(doc: &ChartDoc, canvas: &HtmlCanvasElement) {
         }
         ctx.set_global_alpha(1.0);
     }
+    // Hover guide line/circle and mark intersections from FoF's tooltip layout.
+    if let Some(tooltip) = &doc.tooltip
+        && let Some(guide) = &tooltip.guide
+    {
+        let guide_color = doc.style.axis_color;
+        ctx.set_stroke_style_str(&fof_web::css_color(guide_color));
+        ctx.set_line_width(1.0);
+        ctx.set_global_alpha(0.55);
+        match &guide.shape {
+            GuideShape::Vertical { x, y0, y1 } => {
+                ctx.begin_path();
+                ctx.move_to(*x, *y0);
+                ctx.line_to(*x, *y1);
+                ctx.stroke();
+            }
+            GuideShape::Horizontal { y, x0, x1 } => {
+                ctx.begin_path();
+                ctx.move_to(*x0, *y);
+                ctx.line_to(*x1, *y);
+                ctx.stroke();
+            }
+            GuideShape::Radial { cx, cy, x, y } => {
+                ctx.begin_path();
+                ctx.move_to(*cx, *cy);
+                ctx.line_to(*x, *y);
+                ctx.stroke();
+            }
+            GuideShape::Ring { cx, cy, r } => {
+                ctx.begin_path();
+                let _ = ctx.arc(*cx, *cy, *r, 0.0, std::f64::consts::TAU);
+                ctx.stroke();
+            }
+        }
+        ctx.set_global_alpha(1.0);
+        let background = doc.style.background.unwrap_or(Color::rgb(255, 255, 255));
+        for point in &guide.points {
+            let color = point.color.unwrap_or(guide_color);
+            ctx.begin_path();
+            let _ = ctx.arc(point.x, point.y, 4.0, 0.0, std::f64::consts::TAU);
+            if point.hollow {
+                ctx.set_fill_style_str(&fof_web::css_color(background));
+                ctx.fill();
+                ctx.set_stroke_style_str(&fof_web::css_color(color));
+                ctx.set_line_width(1.5);
+                ctx.stroke();
+            } else {
+                ctx.set_fill_style_str(&fof_web::css_color(color));
+                ctx.fill();
+            }
+        }
+    }
     // Tooltip: box and text computed by FoF's tooltip_layout.
     if let Some(tooltip) = &doc.tooltip {
         let fill = doc.style.background.unwrap_or(Color::rgb(255, 255, 255));
@@ -500,6 +555,19 @@ fn paint(doc: &ChartDoc, canvas: &HtmlCanvasElement) {
         for (field, value) in &tooltip.entries {
             ctx.set_fill_style_str(&fof_web::css_color(doc.style.text_color));
             let _ = ctx.fill_text(&format!("{field}: {value}"), tooltip.x + 8.0, cursor);
+            cursor += line_height;
+        }
+        for row in &tooltip.comparison {
+            if let Some(color) = row.color {
+                ctx.set_fill_style_str(&fof_web::css_color(color));
+                ctx.fill_rect(tooltip.x + 8.0, cursor - doc.style.font_size * 0.45, doc.style.font_size * 0.6, doc.style.font_size * 0.6);
+            }
+            ctx.set_fill_style_str(&fof_web::css_color(doc.style.text_color));
+            let label = match &row.series {
+                Some(series) => format!("{series} · {}: {}", row.field, row.value),
+                None => format!("{}: {}", row.field, row.value),
+            };
+            let _ = ctx.fill_text(&label, tooltip.x + 8.0 + if row.color.is_some() { doc.style.font_size * 1.1 } else { 0.0 }, cursor);
             cursor += line_height;
         }
     }
@@ -566,6 +634,8 @@ fn handle_pointer(
         tooltip_layout(&scene, &doc.style, &row_id, (x, y)).map(|layout| TooltipView {
             title: layout.title.map(|entry| (entry.field, entry.value)),
             entries: layout.entries.into_iter().map(|entry| (entry.field, entry.value)).collect(),
+            comparison: layout.comparison,
+            guide: layout.guide,
             x: layout.x,
             y: layout.y,
             width: layout.width,
@@ -651,6 +721,286 @@ fn handle_key(
         }
     }
     repaint.update(|version| *version = version.wrapping_add(1));
+}
+
+
+fn select_row<T: Copy + 'static>(
+    label: &str,
+    options: Vec<(T, String, bool)>,
+    on_pick: impl Fn(T) + 'static,
+) -> AnyView {
+    let on_pick = Rc::new(on_pick);
+    let mut group: Vec<AnyView> = Vec::new();
+    for (value, text, selected) in options {
+        let on = Rc::clone(&on_pick);
+        let class = if selected {
+            "chart-pill selected"
+        } else {
+            "chart-pill"
+        };
+        group.push(
+            button()
+                .attr("type", "button")
+                .class(class)
+                .on(leptos::ev::click, move |_| on(value))
+                .child(text)
+                .into_any(),
+        );
+    }
+    div()
+        .class("chart-panel-row")
+        .child(vec![
+            span().class("chart-panel-label").child(label.to_string()).into_any(),
+            div().class("chart-panel-pills").child(group).into_any(),
+        ])
+        .into_any()
+}
+
+fn slider_row(
+    label: &str,
+    value: f64,
+    min: f64,
+    max: f64,
+    step: f64,
+    on_input: impl Fn(f64) + 'static,
+) -> AnyView {
+    let on_input = Rc::new(on_input);
+    let slider = input()
+        .attr("type", "range")
+        .attr("min", min.to_string())
+        .attr("max", max.to_string())
+        .attr("step", step.to_string())
+        .attr("value", format!("{value:.3}"))
+        .class("chart-slider")
+        .on(leptos::ev::input, move |ev| {
+            let Some(target) = ev.target() else {
+                return;
+            };
+            let Ok(target) = target.dyn_into::<web_sys::HtmlInputElement>() else {
+                return;
+            };
+            if let Ok(parsed) = target.value().parse::<f64>()
+                && parsed.is_finite()
+            {
+                on_input(parsed);
+            }
+        })
+        .into_any();
+    div()
+        .class("chart-panel-row")
+        .child(vec![
+            span().class("chart-panel-label").child(label.to_string()).into_any(),
+            slider,
+            span()
+                .class("chart-panel-readout")
+                .child(format!("{value:.2}"))
+                .into_any(),
+        ])
+        .into_any()
+}
+
+fn checkbox_row(
+    text: &str,
+    checked: bool,
+    on_change: impl Fn(bool) + 'static,
+) -> AnyView {
+    let on_change = Rc::new(on_change);
+    let box_input = input()
+        .attr("type", "checkbox")
+        .prop("checked", checked)
+        .class("chart-check")
+        .on(leptos::ev::change, move |ev| {
+            let Some(target) = ev.target() else {
+                return;
+            };
+            let Ok(target) = target.dyn_into::<web_sys::HtmlInputElement>() else {
+                return;
+            };
+            on_change(target.checked());
+        })
+        .into_any();
+    label()
+        .class("chart-panel-check")
+        .child(vec![box_input, span().child(text.to_string()).into_any()])
+        .into_any()
+}
+
+fn panel_view(
+    doc: Rc<RefCell<Option<ChartDoc>>>,
+    repaint: RwSignal<u64>,
+    panel_rev: RwSignal<u64>,
+) -> AnyView {
+    let controls = {
+        let borrow = doc.borrow();
+        let Some(doc) = borrow.as_ref() else {
+            return ().into_any();
+        };
+        let Ok(controls) = ChartControls::for_spec(
+            &doc.spec,
+            &doc.state,
+            &doc.style.color_scheme,
+        ) else {
+            return ().into_any();
+        };
+        controls
+    };
+    let mut rows: Vec<AnyView> = vec![
+        div().class("chart-panel-title").child("Chart settings").into_any(),
+    ];
+    let coordinate_doc = Rc::clone(&doc);
+    rows.push(select_row(
+        "Coordinate",
+        controls
+            .coordinate
+            .options
+            .iter()
+            .map(|option| (option.value, option.label.clone(), option.selected))
+            .collect(),
+        move |value: Coordinate| {
+            if let Some(doc) = coordinate_doc.borrow_mut().as_mut() {
+                doc.state.coordinate = Some(value);
+            }
+            repaint.update(|version| *version = version.wrapping_add(1));
+            panel_rev.update(|version| *version = version.wrapping_add(1));
+        },
+    ));
+    let mark_doc = Rc::clone(&doc);
+    rows.push(select_row(
+        "Mark",
+        controls
+            .mark
+            .options
+            .iter()
+            .map(|option| (option.value, option.label.clone(), option.selected))
+            .collect(),
+        move |value: Mark| {
+            if let Some(doc) = mark_doc.borrow_mut().as_mut() {
+                doc.state.mark = Some(value);
+            }
+            repaint.update(|version| *version = version.wrapping_add(1));
+            panel_rev.update(|version| *version = version.wrapping_add(1));
+        },
+    ));
+    let stack_doc = Rc::clone(&doc);
+    rows.push(select_row(
+        "Stack",
+        controls
+            .stack
+            .options
+            .iter()
+            .map(|option| (option.value, option.label.clone(), option.selected))
+            .collect(),
+        move |value: StackMode| {
+            if let Some(doc) = stack_doc.borrow_mut().as_mut() {
+                doc.state.stack = Some(value);
+            }
+            repaint.update(|version| *version = version.wrapping_add(1));
+            panel_rev.update(|version| *version = version.wrapping_add(1));
+        },
+    ));
+    if let Some(fill) = &controls.fill {
+        let fill_doc = Rc::clone(&doc);
+        rows.push(checkbox_row("Fill", fill.value, move |checked| {
+            if let Some(doc) = fill_doc.borrow_mut().as_mut() {
+                doc.state.fill = Some(checked);
+            }
+            repaint.update(|version| *version = version.wrapping_add(1));
+            panel_rev.update(|version| *version = version.wrapping_add(1));
+        }));
+    }
+    if let Some(stroke) = &controls.stroke {
+        let stroke_doc = Rc::clone(&doc);
+        rows.push(checkbox_row("Stroke", stroke.value, move |checked| {
+            if let Some(doc) = stroke_doc.borrow_mut().as_mut() {
+                doc.state.stroke = Some(checked);
+            }
+            repaint.update(|version| *version = version.wrapping_add(1));
+            panel_rev.update(|version| *version = version.wrapping_add(1));
+        }));
+    }
+    let light_doc = Rc::clone(&doc);
+    rows.push(slider_row(
+        "Lightness",
+        controls.lightness.value,
+        controls.lightness.min,
+        controls.lightness.max,
+        controls.lightness.step,
+        move |value| {
+            if let Some(doc) = light_doc.borrow_mut().as_mut() {
+                doc.style.color_scheme.lightness = value;
+            }
+            repaint.update(|version| *version = version.wrapping_add(1));
+        },
+    ));
+    let chroma_doc = Rc::clone(&doc);
+    rows.push(slider_row(
+        "Chroma",
+        controls.chroma.value,
+        controls.chroma.min,
+        controls.chroma.max,
+        controls.chroma.step,
+        move |value| {
+            if let Some(doc) = chroma_doc.borrow_mut().as_mut() {
+                doc.style.color_scheme.chroma = value;
+            }
+            repaint.update(|version| *version = version.wrapping_add(1));
+        },
+    ));
+    if !controls.categories.is_empty() {
+        let mut swatches: Vec<AnyView> = vec![
+            span().class("chart-panel-label").child("Colors").into_any(),
+        ];
+        let mut colors: Vec<AnyView> = Vec::new();
+        for category in &controls.categories {
+            colors.push(
+                span()
+                    .class("chart-panel-swatch")
+                    .style(format!(
+                        "background:{}",
+                        fof_web::css_color(category.color)
+                    ))
+                    .attr("title", category.category.clone())
+                    .into_any(),
+            );
+        }
+        swatches.push(div().class("chart-panel-swatches").child(colors).into_any());
+        rows.push(div().class("chart-panel-row").child(swatches).into_any());
+    }
+    if !controls.legend.is_empty() {
+        rows.push(div().class("chart-panel-subtitle").child("Legend").into_any());
+        for entry in &controls.legend {
+            let label = entry.series.clone();
+            let series = entry.series.clone();
+            let doc = Rc::clone(&doc);
+            rows.push(checkbox_row(&label, !entry.hidden, move |visible| {
+                if let Some(doc) = doc.borrow_mut().as_mut() {
+                    doc.state.hidden_series.retain(|name| name != &series);
+                    if !visible {
+                        doc.state.hidden_series.push(series.clone());
+                    }
+                }
+                repaint.update(|version| *version = version.wrapping_add(1));
+                panel_rev.update(|version| *version = version.wrapping_add(1));
+            }));
+        }
+    }
+    let reset_doc = Rc::clone(&doc);
+    rows.push(
+        button()
+            .attr("type", "button")
+            .class("chart-reset")
+            .on(leptos::ev::click, move |_| {
+                if let Some(doc) = reset_doc.borrow_mut().as_mut() {
+                    doc.state = ReaderState::default();
+                    doc.style.color_scheme = ColorScheme::morandi();
+                }
+                repaint.update(|version| *version = version.wrapping_add(1));
+                panel_rev.update(|version| *version = version.wrapping_add(1));
+            })
+            .child("Reset")
+            .into_any(),
+    );
+    div().class("chart-panel").child(rows).into_any()
 }
 
 pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
@@ -1029,18 +1379,47 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
         }
     };
 
-    canvas()
-        .node_ref(canvas_ref)
+    let panel_open = RwSignal::new(false);
+    let panel_rev = RwSignal::new(0u64);
+    let panel_doc = Rc::clone(&doc);
+    let panel_fn = SendWrapper::new(move || -> AnyView {
+        if !panel_open.get() {
+            return ().into_any();
+        }
+        let _ = panel_rev.get();
+        panel_view(Rc::clone(&panel_doc), repaint, panel_rev)
+    });
+    let panel = move || panel_fn();
+    let gear = button()
+        .attr("type", "button")
+        .class("chart-gear")
+        .attr("aria-label", "Chart settings")
+        .attr("title", "Chart settings")
+        .on(leptos::ev::click, move |_| {
+            panel_open.update(|open| *open = !*open);
+        })
+        .child("⚙")
+        .into_any();
+    let root = div()
         .class(css)
-        .style("width: 100%; height: 100%; display: block;")
-        .attr("data-fof-canvas", "")
-        .attr("tabindex", "0")
-        .on(leptos::ev::pointermove, on_move)
-        .on(leptos::ev::pointerdown, on_down)
-        .on(leptos::ev::pointerup, on_up)
-        .on(leptos::ev::pointerleave, on_leave)
-        .on(leptos::ev::click, on_click)
-        .on(leptos::ev::wheel, on_wheel)
-        .on(leptos::ev::keydown, on_key)
-        .into_any()
+        .child(
+            canvas()
+                .node_ref(canvas_ref)
+                .class("chart-canvas")
+                .style("width: 100%; height: 100%; display: block;")
+                .attr("data-fof-canvas", "")
+                .attr("tabindex", "0")
+                .on(leptos::ev::pointermove, on_move)
+                .on(leptos::ev::pointerdown, on_down)
+                .on(leptos::ev::pointerup, on_up)
+                .on(leptos::ev::pointerleave, on_leave)
+                .on(leptos::ev::click, on_click)
+                .on(leptos::ev::wheel, on_wheel)
+                .on(leptos::ev::keydown, on_key)
+                .into_any(),
+        )
+        .child(gear)
+        .child(panel)
+        .into_any();
+    root
 }

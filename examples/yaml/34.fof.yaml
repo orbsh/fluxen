@@ -15,6 +15,45 @@
       - gap-lg
       - scrolly
     children:
+    - type: frame
+      attrs:
+        grid:
+          grid-template-columns: repeat(2, minmax(0, 1fr))
+          grid-template-rows: repeat(2, 240px)
+          gap: 0.8rem
+      children:
+      - type: chart
+        attrs:
+          class:
+          - chart-fill
+        data:
+          slot: fof_trend
+        sink:
+          dest: fof/select
+      - type: chart
+        attrs:
+          class:
+          - chart-fill
+        data:
+          slot: fof_top
+        sink:
+          dest: fof/select
+      - type: chart
+        attrs:
+          class:
+          - chart-fill
+        data:
+          slot: fof_donut
+        sink:
+          dest: fof/select
+      - type: chart
+        attrs:
+          class:
+          - chart-fill
+        data:
+          slot: fof_dept
+        sink:
+          dest: fof/select
     - type: text
       attrs:
         class:
@@ -25,38 +64,6 @@
         default: 'Native FoF example: 15 days × 3 departments (45 rows) as a trend
           line, top-2 products per category, a polar weighted donut, a department-mean
           bar, and the same rows as a table below.'
-    - type: chart
-      attrs:
-        class:
-        - chart
-      data:
-        slot: fof_trend
-      sink:
-        dest: fof/select
-    - type: chart
-      attrs:
-        class:
-        - chart
-      data:
-        slot: fof_top
-      sink:
-        dest: fof/select
-    - type: chart
-      attrs:
-        class:
-        - chart
-      data:
-        slot: fof_donut
-      sink:
-        dest: fof/select
-    - type: chart
-      attrs:
-        class:
-        - chart
-      data:
-        slot: fof_dept
-      sink:
-        dest: fof/select
     - type: tiles
       id: fof-table
       attrs:

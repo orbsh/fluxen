@@ -5,9 +5,148 @@
 
 @layer components {
     :where(.chart) {
+        position: relative;
         display: block;
         width: 100%;
         height: 360px;
+    }
+
+    :where(.chart).chart-fill {
+        height: 100%;
+    }
+
+    :where(.chart) > canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+    }
+
+    :where(.chart) > .chart-gear {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        z-index: 5;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 1px solid var(--border-color);
+        border-radius: 50%;
+        background: var(--surface);
+        color: var(--fg);
+        font-size: 16px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    :where(.chart) > .chart-panel {
+        position: absolute;
+        top: 42px;
+        right: 8px;
+        z-index: 4;
+        width: 220px;
+        max-height: calc(100% - 50px);
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.6rem;
+        border: 1px solid var(--border-color);
+        border-radius: var(--round);
+        background: var(--surface);
+        box-shadow: 0 4px 12px var(--shadow-ink);
+        color: var(--fg);
+        font-size: 12px;
+    }
+
+    :where(.chart) .chart-panel-title {
+        font-weight: 600;
+        font-size: 12px;
+    }
+
+    :where(.chart) .chart-panel-subtitle {
+        color: var(--muted-fg);
+        font-size: 11px;
+        margin-top: 0.2rem;
+    }
+
+    :where(.chart) .chart-panel-row {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-width: 0;
+    }
+
+    :where(.chart) .chart-panel-label {
+        flex: 0 0 58px;
+        color: var(--muted-fg);
+        font-size: 11px;
+    }
+
+    :where(.chart) .chart-panel-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.2rem;
+        min-width: 0;
+    }
+
+    :where(.chart) .chart-pill {
+        padding: 0.15rem 0.35rem;
+        border: 1px solid var(--border-color);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--fg);
+        font-size: 11px;
+        cursor: pointer;
+    }
+
+    :where(.chart) .chart-pill.selected {
+        background: var(--fg);
+        color: var(--bg);
+    }
+
+    :where(.chart) .chart-slider {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    :where(.chart) .chart-panel-readout {
+        flex: 0 0 32px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: var(--muted-fg);
+        font-size: 11px;
+    }
+
+    :where(.chart) .chart-panel-check {
+        display: flex;
+        align-items: center;
+        gap: 0.3rem;
+        cursor: pointer;
+    }
+
+    :where(.chart) .chart-panel-swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+    }
+
+    :where(.chart) .chart-panel-swatch {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        border: 1px solid var(--border-color);
+    }
+
+    :where(.chart) .chart-reset {
+        align-self: flex-start;
+        padding: 0.15rem 0.5rem;
+        border: 1px solid var(--border-color);
+        border-radius: var(--round);
+        background: transparent;
+        color: var(--fg);
+        font-size: 11px;
+        cursor: pointer;
     }
 
     /* A loom is an interaction scope, not a layout box: it sits in its parent at content size
@@ -1980,6 +2119,12 @@
            the field tracks. */
         min-width: 0;
         min-height: 0;
+    }
+
+    /* A table inside a scrolling column keeps its content height instead of being
+       shrunk to zero by the column flex layout. */
+    .tiles.--table {
+        flex: 0 0 auto;
     }
 
     /* A tiles viewport scrolls along the axis its items flow on. `overflow` decides which
