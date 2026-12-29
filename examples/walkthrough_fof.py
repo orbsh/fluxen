@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""FoF walkthrough demo: one chat box whose charts are FoF Addon modules.
+"""FoF walkthrough demo: one chat box whose charts are native fluxen `chart` components.
 
-FoF (Form of Figures, ~/world/fof) is the grammar-driven chart engine whose wasm
-chart runs in-process through the native fluxen `chart` component (ADR 0112). The
-charts below are ordinary `addon` nodes; each one mounts from a `data` slot and
-takes later updates through a normal list slot.
+FoF (Form of Figures, ~/world/fof) is the grammar-driven chart engine whose core
+runs in-process through the native fluxen `chart` component (ADR 0112). The charts
+below are ordinary `chart` nodes; each one mounts from a `data` slot and takes
+later updates through a normal list slot.
 
 Steps (each waits for one Enter; --auto [SECONDS] runs unattended):
 
   1  send 00.main.yaml      the two-column shell (left graph, right stream)
-  2  append the message row  paragraphs + three FoF addon hosts; the chart areas
+  2  append the message row  paragraphs + FoF chart hosts; the chart areas
                              open only when their payload lands (ADR 0012)
   3  type the intro
   4  mount the trend chart  a line with three series, `presentation` marks
@@ -19,18 +19,18 @@ Steps (each waits for one Enter; --auto [SECONDS] runs unattended):
                              two best products per category
   7  mount the polar donut  `aggregate` + `percent` transforms plus weighted
                              polar categories, drawn as a donut (`donut_hole` option)
-  8  mount the table view   the same trend rows through `options.table`: sortable
-                             headers, filter, pagination, column visibility and
-                             double-click cell editing over FoF's `table_model`
+  8  mount the fourth chart  department mean bars from the same trend rows; fluxen's
+                             table surface is `tiles` (see examples/yaml/37.fof.table.yaml,
+                             which carries FoF's trend-table dataset)
   9  type the summary
 
-The charts also carry FoF v2's built-in settings panel (gear at the bottom-right):
+The charts carry FoF v2's control surface (settings panel behind the gear):
 coordinate/mark/stack switches, OKLCH lightness/chroma sliders, category colours
 and legend toggles. Interaction: hover a mark for the FoF tooltip and guide
 (vertical guide with cross-series comparison on the line chart, bar-top guide on
 the bar chart, radial/ring guide on the polar chart), click the legend to toggle
 a series, click a mark to select, drag on the y axis to brush; every FoF event
-goes up through the Addon sink `fof/select` and appears in the stage console
+goes up through the chart sink `fof/select` and appears in the stage console
 (`<- fof/select`).
 
 Usage:
@@ -53,7 +53,6 @@ from walkthrough import (
     append_update,
     frame_seed_text,
     send_json,
-    set_addon_payload,
     text_node,
     type_out,
 )
@@ -79,9 +78,18 @@ TOP_TEXT = """The second chart is a bar chart whose spec declares `series` and a
 
 DONUT_TEXT = """The third chart changes the coordinate, not the mark: `coordinate: polar` with weighted category bands (`axis_layout.category_weights`) and `unit_extent` turns the same bar mark into a pie ring. Two transforms prepare the rows — `aggregate` sums each department and `percent` turns that total into a share — and the `donut_hole` style option opens the ring."""
 
-TABLE_TEXT = """The fourth is not a new data shape but another display mode: the fourth chart aggregates the same id-keyed trend rows by department and draws the result as bars; fluxen tables are `tiles` over the same data (ADR 0108)."""
+TABLE_TEXT = """The fourth chart reuses the same id-keyed trend rows but adds an `aggregate` transform grouping them by department, then draws the mean as bars. Fluxen's table surface is `tiles` over the same data (ADR 0108; see examples/yaml/37.fof.table.yaml, built from FoF's trend-table case)."""
 
-SUMMARY_TEXT = """**Summary:** the line grew from five to fifteen days through `row_delta.append` updates without resending history; the top-N bar kept two products per category by declaration; the polar weighted bar turned aggregated shares into a ring; and the table view exposed the same rows with sorting, filtering, paging and editing. Hover, click, y-brush and table events land in the Addon sink `fof/select` (watch the `<-` lines in the stage console)."""
+SUMMARY_TEXT = """**Summary:** the line grew from five to fifteen days through `row_delta.append` updates without resending history; the top-N bar kept two products per category by declaration; the polar weighted bar turned aggregated shares into a ring; and the fourth chart aggregated the same rows by department. Hover, click and y-brush events land in the chart sink `fof/select` (watch the `<-` lines in the stage console)."""
+
+
+def set_chart_payload(slot, payload):
+    """Set a native chart slot to a payload envelope."""
+    return {
+        "action": "set",
+        "slot": slot,
+        "data": {"type": "payload", "value": payload},
+    }
 
 
 def fof_node(slot):
@@ -229,7 +237,7 @@ def table_payload(rows):
 
 
 def frame_message():
-    """One message row: paragraphs and FoF addon hosts (three charts + table), all slot-bound."""
+    """One message row: paragraphs and FoF chart hosts, all slot-bound."""
     return {
         "action": "append",
         "slot": "chat",
@@ -285,7 +293,7 @@ def main():
     step.wait("send 00.main.yaml")
     print(f"    send → {push_file('00.main.yaml')}")
 
-    step.wait("the message row arrives (three FoF chart hosts, all slot-bound; charts open when payloads land)")
+    step.wait("the message row arrives (four FoF chart hosts, all slot-bound; charts open when payloads land)")
     print(f"    append row → {send_json(mirror, frame_message())}")
     for slot in (INTRO, TOP_TEXT, DONUT_TEXT, TABLE_TEXT, SUMMARY):
         print(f"    seed slot  → {send_json(mirror, frame_seed_text(slot))}")
@@ -295,7 +303,7 @@ def main():
 
     step.wait("mount the trend chart (line + three series + hover/select/brush)")
     initial = trend_day_rows(1) + trend_day_rows(2) + trend_day_rows(3) + trend_day_rows(4) + trend_day_rows(5)
-    print(f"    trend payload → {send_json(mirror, set_addon_payload(TREND_SLOT, trend_spec(initial)))}")
+    print(f"    trend payload → {send_json(mirror, set_chart_payload(TREND_SLOT, trend_spec(initial)))}")
 
     step.wait(f"one update per day, {len(list(TAIL_DAYS))} days (row_delta.append grows the line)")
     for day_index in TAIL_DAYS:
@@ -308,20 +316,20 @@ def main():
     type_out(mirror, TOP_TEXT, TOP_TEXT, delay, "top text")
 
     step.wait("mount the top-N bar chart (series + top_n count 2 per category)")
-    print(f"    top payload → {send_json(mirror, set_addon_payload(TOP_SLOT, top_spec()))}")
+    print(f"    top payload → {send_json(mirror, set_chart_payload(TOP_SLOT, top_spec()))}")
 
     step.wait("typewriter: the polar donut explanation")
     type_out(mirror, DONUT_TEXT, DONUT_TEXT, delay, "donut text")
 
     step.wait("mount the polar donut (aggregate + percent + weighted categories, donut_hole 0.35)")
-    print(f"    donut payload → {send_json(mirror, set_addon_payload(DONUT_SLOT, {"spec": donut_spec(), "style": {"donut_hole": 0.35}}))}")
+    print(f"    donut payload → {send_json(mirror, set_chart_payload(DONUT_SLOT, {"spec": donut_spec(), "style": {"donut_hole": 0.35}}))}")
 
-    step.wait("typewriter: the table view explanation")
+    step.wait("typewriter: the fourth chart explanation")
     type_out(mirror, TABLE_TEXT, TABLE_TEXT, delay, "table text")
 
-    step.wait("mount the table view (same trend rows, sort/filter/paging/edit via table_model)")
+    step.wait("mount the fourth chart (department mean bars from the trend rows)")
     table_rows = [row for day in range(1, 16) for row in trend_day_rows(day)]
-    print(f"    table payload → {send_json(mirror, set_addon_payload(TABLE_SLOT, table_payload(table_rows)))}")
+    print(f"    fourth chart payload → {send_json(mirror, set_chart_payload(TABLE_SLOT, table_payload(table_rows)))}")
 
     step.wait("typewriter: the summary")
     type_out(mirror, SUMMARY, SUMMARY_TEXT, delay, "summary")
@@ -330,7 +338,7 @@ def main():
 
     print(
         "\nDone. In the box: a 15-day line grown by row deltas, a top-2 product bar,"
-        " an aggregated polar donut, and a table view of the trend rows — all FoF v2,"
+        " an aggregated polar donut, and a department-mean bar — all FoF v2,"
         " all in-process through FoF core."
     )
 

@@ -1,0 +1,186 @@
+# Native FoF chart examples (fluxen ADR 0112): all charts use the native `chart` component,
+# in-process via the FoF core. One file carries four figures:
+#   fof_chart  line with hover/select/brush + streaming row_delta updates
+#   fof_bar    bar chart with bar-top hover guide
+#   fof_polar  polar weighted donut (aggregate + percent + donut_hole)
+#   fof_radar  closed filled polar line (radar)
+# Usage: send examples/yaml/00.main.yaml first, then this file. The charts mount from
+# payload slots and the trend chart appends one FoF delta row to the fof_updates list slot.
+
+- action: append
+  slot: chat
+  data:
+    type: chart
+    attrs:
+      class: [chart-fof]
+    data: {slot: fof_chart}
+    updates: {slot: fof_updates}
+    sink: {dest: fof/select}
+
+- action: set
+  slot: fof_chart
+  data:
+    type: payload
+    value:
+      spec:
+        coordinate: cartesian
+        data:
+          rows:
+          - {id: r1, fields: {month: Jan, sales: 10, region: east}}
+          - {id: r2, fields: {month: Jan, sales: 14, region: west}}
+          - {id: r3, fields: {month: Feb, sales: 12, region: east}}
+          - {id: r4, fields: {month: Feb, sales: 16, region: west}}
+        series: {field: region}
+        presentation:
+          marks: [line, point]
+          stack: [y, off]
+        interaction:
+          hover: true
+          select: multi
+          brush: y
+          tooltip:
+            title: month
+            fields: [sales]
+        mark: line
+        line: {smooth: true, fill: true}
+        encoding:
+          x: {field: month, scale: band}
+          y: {field: sales, scale: linear}
+          color: {field: region, scale: band}
+
+- action: append
+  slot: fof_updates
+  data:
+    type: payload
+    value:
+      row_delta:
+        append:
+        - {id: r5, fields: {month: Mar, sales: 18, region: east}}
+        - {id: r6, fields: {month: Mar, sales: 22, region: west}}
+
+- action: append
+  slot: chat
+  data:
+    type: chart
+    attrs:
+      class: [chart-fof]
+    data: {slot: fof_bar}
+    sink: {dest: fof/bar}
+
+- action: set
+  slot: fof_bar
+  data:
+    type: payload
+    value:
+      spec:
+        coordinate: cartesian
+        data:
+          rows:
+          - {id: r1, fields: {quarter: Q1, sales: 12, region: east}}
+          - {id: r2, fields: {quarter: Q1, sales: 16, region: west}}
+          - {id: r3, fields: {quarter: Q2, sales: 18, region: east}}
+          - {id: r4, fields: {quarter: Q2, sales: 22, region: west}}
+          - {id: r5, fields: {quarter: Q3, sales: 21, region: east}}
+          - {id: r6, fields: {quarter: Q3, sales: 26, region: west}}
+        series: {field: region}
+        presentation:
+          marks: [bar, line, point]
+          stack: [off, y]
+        interaction:
+          hover: true
+          select: multi
+          tooltip:
+            title: quarter
+            fields: [sales]
+        mark: bar
+        encoding:
+          x: {field: quarter, scale: band}
+          y: {field: sales, scale: linear}
+          color: {field: region, scale: band}
+
+- action: append
+  slot: chat
+  data:
+    type: chart
+    attrs:
+      class: [chart-fof]
+    data: {slot: fof_polar}
+    sink: {dest: fof/polar}
+
+- action: set
+  slot: fof_polar
+  data:
+    type: payload
+    value:
+      style:
+        donut_hole: 0.35
+      spec:
+        coordinate: polar
+        data:
+          rows:
+          - {id: rd, fields: {dept: R&D, score: 3.9}}
+          - {id: mkt, fields: {dept: Marketing, score: 4.1}}
+          - {id: ops, fields: {dept: Operations, score: 3.7}}
+        series: {field: dept}
+        presentation:
+          coordinates: [polar, cartesian]
+          marks: [bar]
+        interaction:
+          hover: true
+          select: single
+          tooltip:
+            title: dept
+            fields: [total, share]
+        mark: bar
+        axis_layout: {category_weights: share, unit_extent: true}
+        encoding:
+          x: {field: dept, scale: band}
+          y: {field: share, scale: linear}
+          color: {field: dept, scale: band}
+        transforms:
+        - type: aggregate
+          group_by: [dept]
+          ops:
+          - {op: sum, field: score, as: total}
+        - {type: percent, field: total, as: share}
+
+- action: append
+  slot: chat
+  data:
+    type: chart
+    attrs:
+      class: [chart-fof]
+    data: {slot: fof_radar}
+    sink: {dest: fof/radar}
+
+- action: set
+  slot: fof_radar
+  data:
+    type: payload
+    value:
+      spec:
+        coordinate: polar
+        data:
+          rows:
+          - {id: e1, fields: {metric: Speed, score: 82, region: east}}
+          - {id: e2, fields: {metric: Quality, score: 74, region: east}}
+          - {id: e3, fields: {metric: Cost, score: 58, region: east}}
+          - {id: w1, fields: {metric: Speed, score: 68, region: west}}
+          - {id: w2, fields: {metric: Quality, score: 88, region: west}}
+          - {id: w3, fields: {metric: Cost, score: 72, region: west}}
+        series: {field: region}
+        presentation:
+          coordinates: [polar, cartesian]
+          marks: [line, point]
+        interaction:
+          hover: true
+          select: multi
+          tooltip:
+            title: metric
+            fields: [score]
+        mark: line
+        line: {closed: true, fill: true}
+        encoding:
+          x: {field: metric, scale: band}
+          y: {field: score, scale: linear}
+          color: {field: region, scale: band}
