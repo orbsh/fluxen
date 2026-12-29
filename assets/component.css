@@ -378,7 +378,7 @@
 
         & * {
             transform-box: fill-box;
-            animation-play-state: var(--glyph-play-state, running);
+            animation-play-state: var(--glyph-play-state, running) !important;
         }
 
         & .spin {
