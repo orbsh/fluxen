@@ -97,9 +97,9 @@ RUN cd assets/modules/forcegraph \
 # commit rather than shipped as an artifact. FoF pins its wasm-bindgen crate to 0.2.130
 # while this image's shared CLI above is 0.2.131, so the matching CLI is fetched beside it;
 # the commit tarball is sha256-checked like every other upstream input here.
-ARG FOF_COMMIT=552dd02c43fb71085d9e174a9312c81ce1323622
+ARG FOF_COMMIT=f73643595cd5ab26614c38b99f20948778569157
 ENV FOF_WASM_BINDGEN_VERSION=0.2.130
-ENV FOF_TARBALL_SHA256=23a8cb1d806498dc1217099938b32346b3459da817c26a6881c58a1d03075f26
+ENV FOF_TARBALL_SHA256=ba03af9afea6e68900f92b56cc360903710fbf3d079491701d6d6556c3e86943
 RUN mkdir -p /tmp/fof /opt/fof-wasm-bindgen \
     && curl -fsSL \
       "https://github.com/rustwasm/wasm-bindgen/releases/download/${FOF_WASM_BINDGEN_VERSION}/wasm-bindgen-${FOF_WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
