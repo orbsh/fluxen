@@ -2,13 +2,35 @@
 //!
 //! `stage serve` starts the WS mirror and immediately drops into this REPL on
 //! the same terminal — one process, one window. The console connects to the
-//! mirror as a /cli peer, so /send frames go through the same routing as
-//! external CLI clients.
+//! mirror as a /cli peer to monitor events, and `/send` posts the YAML to the
+//! mirror's HTTP `/send` broadcast so every UI peer gets its own codec (acc),
+//! rather than forwarding table-less JSON text to an acc socket.
 
 use futures::{SinkExt, StreamExt};
+use hyper_util::client::legacy::Client;
+use hyper_util::rt::TokioExecutor;
 use rustyline::DefaultEditor;
-use stage::proto::parse_yaml_to_frame;
 use tokio_tungstenite::tungstenite::Message;
+
+async fn post_send(port: u16, body: String) -> anyhow::Result<Option<String>> {
+    use axum::body::Body;
+    use axum::http::Request;
+    use http_body_util::BodyExt;
+
+    let client = Client::builder(TokioExecutor::new()).build_http();
+    let req = Request::builder()
+        .method("POST")
+        .uri(format!("http://127.0.0.1:{port}/send?ui_only=1"))
+        .body(Body::from(body))?;
+    let resp = client.request(req).await?;
+    let status = resp.status();
+    let bytes = resp.into_body().collect().await?.to_bytes();
+    if status.is_success() {
+        Ok(None)
+    } else {
+        Ok(Some(String::from_utf8_lossy(&bytes).trim().to_string()))
+    }
+}
 
 pub async fn run(port: u16) -> anyhow::Result<()> {
     let url = format!("ws://127.0.0.1:{port}/cli");
@@ -102,30 +124,27 @@ pub async fn run(port: u16) -> anyhow::Result<()> {
         if line.is_empty() {
             continue;
         }
-        let text = if let Some(file) = line.strip_prefix("/send ") {
+        if let Some(file) = line.strip_prefix("/send ") {
             let file = file.trim();
-            match std::fs::read_to_string(file)
-                .map_err(|e| e.to_string())
-                .and_then(|src| parse_yaml_to_frame(&src).map_err(|e| e.msg))
-                .and_then(|frame| {
-                    // What goes on the wire is the action list itself (ADR 0021 decision 6)
-                    serde_json::to_string(&frame).map_err(|e| e.to_string())
-                }) {
-                Ok(text) => text,
-                Err(e) => {
-                    println!("! {e}");
-                    continue;
-                }
+            match std::fs::read_to_string(file) {
+                Ok(src) => match post_send(port, src).await {
+                    Err(e) => println!("! {e}"),
+                    Ok(Some(err)) => println!("! {err}"),
+                    Ok(None) => {}
+                },
+                Err(e) => println!("! {e}"),
             }
+            continue;
         } else if let Some(raw) = line.strip_prefix("/raw ") {
-            raw.to_string()
+            let text = raw.to_string();
+            sink.send(Message::Text(text.into())).await?;
+            continue;
         } else if line == "/quit" || line == "/q" {
             break;
         } else {
             println!("! unknown command (try /send <file>, /raw <text>, /quit)");
             continue;
         };
-        sink.send(Message::Text(text.into())).await?;
     }
     printer.abort();
     Ok(())

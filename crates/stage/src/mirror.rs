@@ -11,8 +11,9 @@
 //! socket is that frame's action list — the renderer decodes nothing else
 //! (ADR 0021 decision 6). Each UI peer gets that action list in its own codec:
 //! `acc` (binary, ADR 0080) unless the socket says `?codec=json`; CLI peers
-//! default to JSON text because the console prints it. The renderer's receive
-//! side auto-detects either format, so the query only pins the send format.
+//! default to JSON text because the console prints it. The renderer decodes
+//! using the codec fixed for its connection (ADR 0084), so the send path must
+//! encode per peer rather than broadcast one raw text form.
 
 use axum::extract::ws::Message;
 use axum::extract::ws::{WebSocket, WebSocketUpgrade};
@@ -123,51 +124,71 @@ async fn ws_cli(
 
 /// POST /send: body is YAML (Content item or array), converted to a
 /// Message<Accrete> frame and broadcast. Returns the wire JSON so `curl -fsS`
-/// output is inspectable.
-async fn http_send(State(ctx): State<Ctx>, body: String) -> impl IntoResponse {
+/// output is inspectable. `?ui_only=1` skips CLI peers (console uses this so
+/// its own event monitor does not echo the file it just sent).
+async fn http_send(
+    State(ctx): State<Ctx>,
+    Query(q): Query<HashMap<String, String>>,
+    body: String,
+) -> impl IntoResponse {
     let frame = crate::proto::parse_yaml_to_frame(&body);
     match frame {
         Ok(frame) => {
             // The renderer only takes an action list (ADR 0021 decision 6) — this is that one,
             // encoded per peer in that peer's codec (ADR 0080).
-            let mut ui = ctx.ui.lock().await;
-            let mut cli = ctx.cli.lock().await;
-            let all = ui.iter_mut().chain(cli.iter_mut());
+            let ui_only = q.get("ui_only").is_some_and(|v| v == "1" || v == "true");
             let mut sent = 0;
-            for p in all {
-                let msg = match p.codec {
-                    ActiveCodec::Acc => match p.codec.encode(&frame) {
-                        Ok(bytes) => Message::binary(bytes),
-                        Err(e) => {
-                            return (
-                                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                                format!("error: {e}\n"),
-                            )
-                                .into_response();
-                        }
-                    },
-                    ActiveCodec::Json => match p.codec.encode(&frame) {
-                        Ok(bytes) => match String::from_utf8(bytes) {
-                            Ok(text) => Message::text(text),
-                            Err(e) => {
-                                return (
-                                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                                    format!("error: {e}\n"),
-                                )
-                                    .into_response();
-                            }
-                        },
-                        Err(e) => {
-                            return (
-                                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                                format!("error: {e}\n"),
-                            )
-                                .into_response();
-                        }
-                    },
+            let encode =
+                |codec: &ActiveCodec| -> Result<Message, String> {
+                    match codec {
+                        ActiveCodec::Acc => codec
+                            .encode(&frame)
+                            .map(Message::binary)
+                            .map_err(|e| e.to_string()),
+                        ActiveCodec::Json => codec
+                            .encode(&frame)
+                            .map_err(|e| e.to_string())
+                            .and_then(|bytes| {
+                                String::from_utf8(bytes)
+                                    .map(Message::text)
+                                    .map_err(|e| e.to_string())
+                            }),
+                    }
                 };
-                if p.tx.send(msg).is_ok() {
-                    sent += 1;
+            {
+                let mut ui = ctx.ui.lock().await;
+                for p in ui.iter_mut() {
+                    let msg = match encode(&p.codec) {
+                        Ok(msg) => msg,
+                        Err(e) => {
+                            return (
+                                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                                format!("error: {e}\n"),
+                            )
+                                .into_response();
+                        }
+                    };
+                    if p.tx.send(msg).is_ok() {
+                        sent += 1;
+                    }
+                }
+            }
+            if !ui_only {
+                let mut cli = ctx.cli.lock().await;
+                for p in cli.iter_mut() {
+                    let msg = match encode(&p.codec) {
+                        Ok(msg) => msg,
+                        Err(e) => {
+                            return (
+                                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                                format!("error: {e}\n"),
+                            )
+                                .into_response();
+                        }
+                    };
+                    if p.tx.send(msg).is_ok() {
+                        sent += 1;
+                    }
                 }
             }
             format!("ok, delivered to {sent} peer(s)\n").into_response()

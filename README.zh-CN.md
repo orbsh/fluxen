@@ -131,7 +131,7 @@ loom 可以嵌在 loom 里：内层按自己的时机打包（比如自动补全
 
 启动后的端点（默认端口 3002）：
 
-- `GET /channel` —— UI 渲染端连接此处（宿主会话的 socket 路径，例如 `fluxen-host.js` 的 `sessionTransport`）；下行缺省 `acc` 二进制，`?codec=json` 固定文本（渲染端两种都自适应）
+- `GET /channel` —— UI 渲染端连接此处（宿主会话的 socket 路径，例如 `fluxen-host.js` 的 `sessionTransport`）；下行缺省 `acc` 二进制，`?codec=json` 固定文本（渲染端按连接固定的 codec 解码）
 - `GET /cli` —— 程序化 peer（console、curl-ws、你自己的工具）；缺省 JSON 文本，`?codec=acc` 固定二进制；未知 codec 返回 400
 - `POST /send` —— 请求体为 YAML（或 JSON）；解析成动作列表后逐 peer 按各自 codec 广播
 - 其余路径 —— UI 本体：启动时若 trunk 端口（默认 8281）可达则反向代理过去，
