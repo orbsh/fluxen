@@ -456,3 +456,10 @@
 fluxen 的 chart 改动正在进行，本轮不改 fluxen，先将条目记在这里。
 
 - [ ] 离散 `picker` 区间（`kind: number` + 内联 SVG `unit`）：刻度尺寸与 skiff 的 rank fuse 对齐——13px 图标、居中 8px 粗体数值、数值用 `var(--bg)` 并在外圈加 `var(--tint)` 光晕（`text-shadow: 0 0 1px/2px`）。当前 `.notch b` 为 `0.55em`（13px 刻度上约 7px）且用 `var(--surface)`，`.notch` 为 `1.7em`；应标准化或暴露刻度/数值尺寸，避免产品在本地覆写 `.notch`。reSKILL 在落地前保留 `.rx-task-rank` 的临时覆写。
+
+
+## 可调整尺寸的 frame — 待办
+
+fluxen 的 chart 改动正在进行，本轮不改 fluxen，先将条目记在这里。
+
+- [ ] 在 `frame` 上增加客户端边缘拖拽调整尺寸，而不是新增组合组件：`FrameAttr.resize`（例如 `{axis: "y", edge: "top" | "bottom", min, max}`）。调整尺寸是 frame 自身行为——frame 持有一个绝对定位的边缘命中区，拖拽时本地调整自身盒子（不走服务端往返），并可通过 sink/attr 上报尺寸。首个消费方：reSKILL 任务详情对话区，默认 `aspect-ratio: 2 / 1`，需要拖拽上沿改变高度占比。

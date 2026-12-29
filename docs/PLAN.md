@@ -458,3 +458,10 @@ Plan: fluxen ADR 0112 (en + zh), FoF ADR 0113 (core / browser binding split). Pr
 Blocked by the in-flight chart work; recorded here instead of changing fluxen now.
 
 - [ ] Discrete `picker` interval (`kind: number` with inline-SVG `unit`): align notch metrics with skiff's rank fuse — 13px icon mark, 8px bold value centered inside, value ink `var(--bg)` with a `var(--tint)` halo (`text-shadow: 0 0 1px/2px`). Today `.notch b` is `0.55em` (~7px on a 13px mark) in `var(--surface)` and `.notch` is `1.7em`; standardize or expose the mark/value sizes so products do not override `.notch` locally. reSKILL carries a temporary `.rx-task-rank` override until this lands.
+
+
+## Resizable frame — pending
+
+Blocked by the in-flight chart work; recorded here instead of changing fluxen now.
+
+- [ ] Add client-side edge resize to `frame` instead of a new component: `FrameAttr.resize` (e.g. `{axis: "y", edge: "top" | "bottom", min, max}`). Resizing is frame behavior — the frame owns a small absolutely positioned edge hit zone, adjusts its own box locally while dragging (no server round-trip), and optionally reports the size through a sink/attr. First consumer: reSKILL task-detail chat box, which starts at `aspect-ratio: 2 / 1` and wants a top-edge drag to change the height share.
