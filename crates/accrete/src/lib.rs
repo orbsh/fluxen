@@ -1440,6 +1440,52 @@ pub struct TreeAttr {
     pub collapsed: Option<Vec<String>>,
 }
 
+/// A tag's attrs: the displayed path capsule and the lazy option menu it opens.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[serde(deny_unknown_fields)]
+#[derive(AccWire)]
+pub struct TagAttr {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub class: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selector: Option<String>,
+    /// Text shown when the path is empty (default `＋`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<String>,
+    /// Show only the leaf name in the capsule instead of the whole path (default false).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub leaf_only: Option<bool>,
+    /// Draw the clear/delete control when a path is set (default true).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clearable: Option<bool>,
+}
+
+/// A path-valued tag (ADR 0111): the value is a path of `(id, name)` pairs, the menu is fed by the
+/// producer through the `options` slot, and add/delete gestures leave through `sink`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "ops", derive(AccreteOps))]
+#[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[serde(deny_unknown_fields)]
+#[derive(AccWire)]
+#[cfg_attr(feature = "ops", ui_acrete(default_col = "false"))]
+pub struct Tag {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attrs: Option<TagAttr>,
+    /// Current value: `[[id, name], ...]`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<Source>,
+    /// Producer-written menu channel: `["option", level, [[id, name], ...]]`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub options: Option<Source>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sink: Option<Sink>,
+}
+
 /// One field of a grid (ADR 0031 §4). `key` names the entry field this field projects — the
 /// `attrs.selector` of one of the entry's children — and it is also what a two-row header derives
 /// its group from: split on `/`, everything before the last one is the group and the rest is the leaf
@@ -2087,6 +2133,9 @@ pub enum Accrete {
     /// A registered template by name (ADR 0006), spelled `stamp` since ADR 0034.
     stamp(Stamp),
     glyph(Glyph),
+    /// A path-valued tag with a producer-fed multi-level option menu (ADR 0111).
+    #[ui_acrete(has_id = "true")]
+    tag(Tag),
 }
 
 #[cfg(feature = "ops")]

@@ -15,6 +15,8 @@ pub mod tiles;
 pub use tiles::tiles_;
 pub mod tree;
 pub use tree::tree_;
+pub mod tag;
+pub use tag::tag_;
 pub mod entry;
 pub use entry::entry_;
 pub mod render;

@@ -428,3 +428,11 @@
 - [x] `TextAttr.tail` 变成闭集 `TextTailPreset { dot, bar, sparkle, ring, block, dots }`（icons2）；`ui_core::widgets::text` 在最后一个 markdown 块内 / 纯文本后注入 `.text-tail` 标记，`component.css` 拥有六种光标动效、旧的 `live beat-a|beat-b` 周期重启与 reduced-motion 停止。旧 `::after` mask 与 `gear` 删除。
 - [x] 示例 `36.glyph.yaml`（全部 51 预置）、`43.glyph-gallery.yaml`（供筛选的卡片墙画廊）与 `42.typing.yaml`（六个光标）；`crates/accrete/tests/glyph.rs` 钉住两套闭集词表；`motion_traits.rs` 钉住新 CSS；DevTools 解码 wasm 重建（`decoder.test.mjs` 通过）；`cargo test --workspace` 全绿；trunk release 重新构建。
 - [x] 文档：ADR 0109 双语（新增）；ADR 0104 标记取代；ADR 0086 标记修订；ADR 0093、`llms.txt` / `llms.zh-CN.md` 同步。
+
+## Tag 组件 — 2026-12-29
+
+方案：ADR 0111（英 + 中）；协议 20 → 21（新增节点类型）。
+
+- [x] `accrete`：`Tag` / `TagAttr`，含 `id`、`attrs: {class, selector, placeholder, leaf_only, clearable}`、`source`、`options`、`sink`；新增 `Accrete::tag` 分支；`crates/accrete/tests/tag.rs` 覆盖线形往返、最小形状、patch 和未知键拒绝。
+- [x] `ui_core`：原生 `components/tag.rs` 胶囊、清除按钮、惰性级联菜单；在 `sink` 上发 `["add", []]`、`["add", [ids...]]`、`["delete", [ids...]]`，跟随生产方 `source`/`options` 槽；`assets/component.css` 的 `.tag*` 规则；`stage` writer 表加入 `tag`。
+- [x] 文档/示例：独立说明 `docs/tag.md` / `tag.zh-CN.md`；ADR 0111 英/中；`docs/decisions/0017` 的边界条款已经覆盖原生节点；`examples/yaml/44.tag.yaml`；可运行后端 handler `examples/tag_backend.py`；`llms.txt` / `llms.zh-CN.md` 同步；`content::PROTOCOL_VERSION` 20 → 21 且重建 DevTools 解码器。

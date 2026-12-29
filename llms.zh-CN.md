@@ -168,6 +168,13 @@ items:                   # 行模板（ADR 0020/0090）：每个 attrs.selector 
 
 **`tree`** —— 列表槽上的节点编辑器；行的 `id` 是它的路径（`a/b`），嵌套由路径前缀表达，结构性手势通过 `sink` 发出 `{op: "move" | "delete" | "check", ...}`。Attrs：`class`、`selector`、`indent`、`guides`、`draggable`、`deletable`、`check`（指向行的 JSON Pointer）、`collapsed`（初始关闭的路径）。`source` / `children` / `items` 形状与 `tiles` 相同。
 
+**`tag`** —— 带生产方级联菜单的路径值标签（ADR 0111；`docs/tag.zh-CN.md`）。
+`{type: tag, id, attrs: {class, selector, placeholder, leaf_only, clearable}, source, options, sink}`。
+`source` 是当前路径 `[[id, name], ...]`；`options` 是生产方菜单通道，承载
+`["option", level, [[id, name], ...]]`（level 从 1 开始；空列表关闭）；`sink` 接收
+`["add", []]`、`["add", [id, ...]]`、`["delete", [id, ...]]`，上行 id 是节点 id。
+生产方按 id 找到行并回写 value/options 槽；组件从不写 `source`。`examples/yaml/44.tag.yaml`
+和 `examples/tag_backend.py` 是可视化与后端示例。
 **`entry`** —— 带 `fields` 的 `tiles` 的一个 item：它的子节点就是字段，由各自的 `attrs.selector` 命名。
 
 **`addon`** —— 原地挂载外部 ES 模块。`url` **必填**。`tag` 选占位元素（默认 `div`；canvas 用 `canvas`）。`attrs` 是原样应用的自由属性表（`class`、`style`）；`options` 是挂载时一次性的对象，核心从不解释它。`data` 读一个数据槽，里面是 `{type: payload, value: ...}` 节点（或 `source.default`）；`updates` 是列表槽，追加的行是增量 delta；`sink` 接收模块的上行。不画 children。

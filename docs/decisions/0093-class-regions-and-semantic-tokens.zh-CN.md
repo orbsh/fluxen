@@ -9,7 +9,7 @@ Status: **Accepted**（2026-12-24，已实现）。验证：`cargo test --worksp
 ADR 0091 把组件标记 `--<wire 名>--` 放在每个组件根的最前，并用 `__` 隔开组件类与消费方类（`attrs.class`）。`__` 之前那一区没有分层，里面同时住着两套归属不同的词：
 
 - **trait**——`.flex` / `.grid` / `.box`、轴向与布局词 `.col` / `.rev` / `.wrap` / `.gap-*`、修饰 trait `.round` / `.bold`、状态与效果 `.is-*`、`.hide`。`trait.css` 定义它们，任何页面 HTML 都可以直接写；这是 `trait.css`「CSS without a framework」的由来。
-- **组件词**——`tiles` 的 `cols` / `window` / `rot` / `dir-*`、`tree` 的 `tree-row` / `tree-twisty`、`picker` 的 `is-pill` / `interval`、`input` 的 `rough-host` / `input-box` / `is-checkbox`、`text` 的 `markdown` / `tail-*`、`frame` 的 `open` / `popup` / `layer`。只有某一个组件的 DOM 带它们，也只有这个组件的样式表会给它们画样式。
+- **组件词**——`tiles` 的 `cols` / `window` / `rot` / `dir-*`、`tree` 的 `tree-row` / `tree-twisty`、`tag` 的 `tag-trigger` / `tag-menu` / `tag-option`、`picker` 的 `is-pill` / `interval`、`input` 的 `rough-host` / `input-box` / `is-checkbox`、`text` 的 `markdown` / `tail-*`、`frame` 的 `open` / `popup` / `layer`。只有某一个组件的 DOM 带它们，也只有这个组件的样式表会给它们画样式。
 
 `trait.css` 同时是两张表：trait 词表加上组件规则（今天有 73 行选择器提到组件类）。组件的专属样式没有别处可放，就堆在这里。而一个多模式组件光看 `--tiles--` 读不出来：决定行为的状态（一维还是二维、items 往哪个方向流、是哪个 picker 子组件）在 class 列表里没有可读的位置。
 

@@ -1,0 +1,30 @@
+# Tag component (ADR 0111): a path-valued capsule whose option menu is fed by the producer.
+# A click emits ["add", []] on sink; the producer writes ["option", level, [[id, name], ...]]
+# into the options slot. `examples/tag_backend.py` is the runnable handler for this example's
+# dest/id/slot names.
+# Prerequisites: send 00.main.yaml first.
+- action: append
+  slot: chat
+  data:
+    type: frame
+    attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap]}
+    children:
+    - type: text
+      source: {default: "Tag — 胶囊显示一条路径（团队 / 设计）；点 ＋ 向上发 add []，后端写 options 槽返回下一级选项。"}
+    - type: frame
+      attrs: {horizontal: true, class: [flex, ac, gap-md]}
+      children:
+      - type: tag
+        id: task:t1:tag:tree1
+        attrs: {placeholder: "＋", leaf_only: false, clearable: true}
+        source: {slot: tag.value, default: [[1, 团队], [4, 设计]]}
+        options: {slot: tag.options}
+        sink: {dest: jobs.ops}
+      - type: tag
+        id: task:t2:tag:tree1
+        attrs: {placeholder: "＋", leaf_only: true, clearable: true}
+        source: {default: []}
+        sink: {dest: jobs.ops}
+    - type: text
+      attrs: {class: [muted, text-sm]}
+      source: {default: "示例数据：运行 python3 examples/tag_backend.py 查看 add/delete 协议的请求和回复帧。"}

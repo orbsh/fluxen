@@ -431,3 +431,10 @@ Plan: ADR 0109 (en + zh); content protocol stays 20 (the unreleased wire revisio
 - [x] Examples `36.glyph.yaml` (all 51 presets), `43.glyph-gallery.yaml` (card wall gallery for review) and `42.typing.yaml` (all six cursors); `crates/accrete/tests/glyph.rs` pins both closed vocabularies; `motion_traits.rs` pins the new CSS; DevTools decoder wasm rebuilt (`decoder.test.mjs` OK); `cargo test --workspace` green; trunk release build refreshed.
 - [x] Docs: ADR 0109 en/zh (new); ADR 0104 superseded; ADR 0086 amended; ADR 0093, `llms.txt` / `llms.zh-CN.md` synced.
 
+## Tag component — 2026-12-29
+
+Plan: ADR 0111 (en + zh); protocol 20 → 21 (new node type).
+
+- [x] `accrete`: `Tag` / `TagAttr` with `id`, `attrs: {class, selector, placeholder, leaf_only, clearable}`, `source`, `options`, `sink`; `Accrete::tag` arm; `crates/accrete/tests/tag.rs` wire round-trip/minimal/patch/unknown-key tests.
+- [x] `ui_core`: native `components/tag.rs` capsule + clear button + lazy cascade menu; emits `["add", []]`, `["add", [ids...]]`, `["delete", [ids...]]` on `sink`, follows producer `source`/`options` slots; `assets/component.css` `.tag*` rules; `stage` writer table includes `tag`.
+- [x] Docs/examples: independent guide `docs/tag.md` / `tag.zh-CN.md`; ADR 0111 en/zh; `docs/decisions/0017` consequence boundary note already covers native nodes; `examples/yaml/44.tag.yaml`; runnable backend handler `examples/tag_backend.py`; `llms.txt` / `llms.zh-CN.md` synced; `content::PROTOCOL_VERSION` 20 → 21 and DevTools decoder rebuilt.
