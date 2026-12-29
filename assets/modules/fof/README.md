@@ -10,8 +10,9 @@ mount(el, data, host, options) -> ctx
 update(ctx, data) / apply(ctx, delta) / resize(ctx, w, h) / unmount(ctx)
 ```
 
-Payload `data`: `{ spec, data?, state? }` — a FoF spec (JSON object), an optional data table and
-an optional reader state. The fluxen `data` slot is the initial snapshot only; `updates` is an
+Payload `data`: `{ spec, data?, state? }` — a FoF spec (JSON object), an optional data table
+and an optional reader state; FoF data on the JSON carrier is columnar (`ids` plus `columns` arrays;
+the decoder also accepts the legacy row shape). The fluxen `data` slot is the initial snapshot only; `updates` is an
 ordinary list slot whose rows are FoF deltas, each forwarded once to `apply`. A delta is any
 subset of `{ spec?, data?, row_delta?, state?, style?, color_scheme? }`; `color_scheme` tunes
 the shared OKLCH scheme (omitted/`null` resets to the default Morandi scheme; the legacy
@@ -44,7 +45,7 @@ overlays inside a `data-fof-root` wrapper: a guide-layer SVG (`[data-fof-guides]
 declares `interaction.tooltip`); guide shapes are vertical x guides for cartesian lines (with
 hollow intersection dots and a cross-series comparison), horizontal bar-top guides for cartesian
 bars, radial guides for polar lines and concentric rings for polar bars, a series legend
-(`[data-fof-legend-item]`) laid out at the bottom of the plot through `legend_layout_wrapped`;
+(`[data-fof-legend-item]`) laid out at the top-left of the plot through `legend_layout_wrapped`;
 clicking a legend entry calls `legend_click_wrapped`, and a continuous colour legend
 (`[data-fof-color-legend]`) painted from `wasm.color_legend` (gradient stops plus tick labels).
 Pass `options.legend = false` to disable the series legend overlay, or

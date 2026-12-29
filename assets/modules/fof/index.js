@@ -160,6 +160,23 @@ function formatCell(value) {
   return String(value);
 }
 
+function rowsFromData(data) {
+  if (!data || typeof data !== "object") return [];
+  if (Array.isArray(data.rows)) return data.rows;
+  if (Array.isArray(data.ids) && data.columns && typeof data.columns === "object") {
+    const names = Object.keys(data.columns);
+    return data.ids.map((id, index) => {
+      const fields = {};
+      for (const name of names) {
+        const column = data.columns[name];
+        fields[name] = Array.isArray(column) && index < column.length ? column[index] : null;
+      }
+      return { id, fields };
+    });
+  }
+  return [];
+}
+
 function tableFilterPredicate(text, columns) {
   const clauses = columns.map((field) => ({
     op: "like",
@@ -1558,7 +1575,7 @@ export async function mount(el, data, host, options) {
       table,
       controls,
       host: makeEventPublisher(host, options),
-      rows: Array.isArray(source.rows) ? source.rows : [],
+      rows: rowsFromData(source),
       selection: data && data.state && Array.isArray(data.state.selection) ? data.state.selection.slice() : [],
       shared_filter: data && data.state && data.state.shared_filter ? data.state.shared_filter : null,
       hover: data && data.state && data.state.hover ? data.state.hover : null,
@@ -1728,7 +1745,7 @@ export function update(id, data) {
   const tableState = mounts.get(id);
   if (tableState && tableState.mode === "table") {
     const source = data && data.data ? data.data : data && data.spec && data.spec.data ? data.spec.data : { rows: [] };
-    tableState.rows = Array.isArray(source.rows) ? source.rows : [];
+    tableState.rows = rowsFromData(source);
     if (data && data.state) {
       if (Array.isArray(data.state.selection)) tableState.selection = data.state.selection.slice();
       if ("shared_filter" in data.state) tableState.shared_filter = data.state.shared_filter;
@@ -1771,8 +1788,8 @@ export function apply(id, delta) {
       if ("page_scope" in delta.state) tableState.page_scope = Boolean(delta.state.page_scope);
       if ("table_page_scope" in delta.state) tableState.page_scope = Boolean(delta.state.table_page_scope);
     }
-    if (delta && delta.data && Array.isArray(delta.data.rows)) {
-      tableState.rows = delta.data.rows;
+    if (delta && delta.data && (Array.isArray(delta.data.rows) || Array.isArray(delta.data.ids))) {
+      tableState.rows = rowsFromData(delta.data);
     } else if (delta && delta.row_delta) {
       const rowDelta = delta.row_delta;
       if (Array.isArray(rowDelta.append)) tableState.rows.push(...rowDelta.append);
