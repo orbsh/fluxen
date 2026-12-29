@@ -2154,9 +2154,16 @@
     /* Table density: smaller type and tighter rows than the default page type scale.
        A page can retune density with these custom properties or its own class. */
     .tiles.d2.--table {
-        --tile-cell-pad-block: 0.15em;
+        --tile-cell-pad-block: 0.1em;
         --tile-gap: 0.35em;
-        font-size: var(--size-sm);
+        font-size: 0.5rem;
+    }
+
+    /* Dense table cells drop the markdown paragraph margins that would otherwise add
+       an extra line-box worth of height per row. */
+    .tiles.d2.--table > .tiles-row > .tiles-cell p,
+    .tiles.d2.--table > .tiles-head > .tiles-hlayer > .tiles-hcell p {
+        margin: 0;
     }
 
     .tiles-toolbar {
@@ -2166,7 +2173,7 @@
         align-items: center;
         gap: 0.25rem;
         padding: 0.1rem 0;
-        font-size: 11px;
+        font-size: 10px;
     }
 
     .tiles-row.selected {

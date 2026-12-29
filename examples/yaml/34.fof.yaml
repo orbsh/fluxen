@@ -65,7 +65,7 @@
               sort:
               - field: avg
                 order: desc
-              page_size: 5
+              page_size: 10
         children:
         - type: entry
           id: trend-1-0
