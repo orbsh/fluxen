@@ -28,3 +28,42 @@
       - {type: glyph, attrs: {preset: inference, size: "2rem"}}
       - {type: glyph, attrs: {preset: memory, size: "2rem"}}
       - {type: glyph, attrs: {preset: done, size: "2rem"}}
+    - type: frame
+      attrs: {class: [flex, wrap, gap, ai-center]}
+      children:
+      - {type: glyph, attrs: {preset: retry, size: "2rem"}}
+      - {type: glyph, attrs: {preset: retry_warn, size: "2rem"}}
+      - {type: glyph, attrs: {preset: rate_limit, size: "2rem"}}
+      - {type: glyph, attrs: {preset: upload, size: "2rem"}}
+      - {type: glyph, attrs: {preset: download, size: "2rem"}}
+      - {type: glyph, attrs: {preset: cloud_sync, size: "2rem"}}
+      - {type: glyph, attrs: {preset: save, size: "2rem"}}
+      - {type: glyph, attrs: {preset: verify, size: "2rem"}}
+      - {type: glyph, attrs: {preset: send, size: "2rem"}}
+      - {type: glyph, attrs: {preset: export, size: "2rem"}}
+    - type: frame
+      attrs: {class: [flex, wrap, gap, ai-center]}
+      children:
+      - {type: glyph, attrs: {preset: reconnect, size: "2rem"}}
+      - {type: glyph, attrs: {preset: live, size: "2rem"}}
+      - {type: glyph, attrs: {preset: record_mic, size: "2rem"}}
+      - {type: glyph, attrs: {preset: record_video, size: "2rem"}}
+      - {type: glyph, attrs: {preset: notify, size: "2rem"}}
+      - {type: glyph, attrs: {preset: locate, size: "2rem"}}
+      - {type: glyph, attrs: {preset: delete, size: "2rem"}}
+      - {type: glyph, attrs: {preset: connect, size: "2rem"}}
+      - {type: glyph, attrs: {preset: boost, size: "2rem"}}
+      - {type: glyph, attrs: {preset: pairing, size: "2rem"}}
+    - type: frame
+      attrs: {class: [flex, wrap, gap, ai-center]}
+      children:
+      - {type: glyph, attrs: {preset: pay, size: "2rem"}}
+      - {type: glyph, attrs: {preset: bill, size: "2rem"}}
+      - {type: glyph, attrs: {preset: analytics, size: "2rem"}}
+      - {type: glyph, attrs: {preset: metrics, size: "2rem"}}
+      - {type: glyph, attrs: {preset: write, size: "2rem"}}
+      - {type: glyph, attrs: {preset: sort, size: "2rem"}}
+      - {type: glyph, attrs: {preset: translate, size: "2rem"}}
+      - {type: glyph, attrs: {preset: archive, size: "2rem"}}
+      - {type: glyph, attrs: {preset: approve, size: "2rem"}}
+      - {type: glyph, attrs: {preset: delivery, size: "2rem"}}

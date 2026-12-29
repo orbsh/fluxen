@@ -82,8 +82,37 @@ fn polyline(points: &str) -> AnyView {
     svg::polyline().attr("points", points).into_any()
 }
 
+fn polyline_cls(class: &str, points: &str) -> AnyView {
+    svg::polyline()
+        .class(class)
+        .attr("points", points)
+        .into_any()
+}
+
+fn polygon(points: &str) -> AnyView {
+    svg::polygon().attr("points", points).into_any()
+}
+
+fn polygon_cls(class: &str, points: &str) -> AnyView {
+    svg::polygon()
+        .class(class)
+        .attr("points", points)
+        .into_any()
+}
+
 fn rect(x: &str, y: &str, width: &str, height: &str, rx: &str) -> AnyView {
     svg::rect()
+        .attr("x", x)
+        .attr("y", y)
+        .attr("width", width)
+        .attr("height", height)
+        .attr("rx", rx)
+        .into_any()
+}
+
+fn rect_cls(class: &str, x: &str, y: &str, width: &str, height: &str, rx: &str) -> AnyView {
+    svg::rect()
+        .class(class)
         .attr("x", x)
         .attr("y", y)
         .attr("width", width)
@@ -125,6 +154,36 @@ fn preset_name(preset: GlyphPreset) -> &'static str {
         GlyphPreset::inference => "inference",
         GlyphPreset::memory => "memory",
         GlyphPreset::done => "done",
+        GlyphPreset::retry => "retry",
+        GlyphPreset::retry_warn => "retry_warn",
+        GlyphPreset::rate_limit => "rate_limit",
+        GlyphPreset::upload => "upload",
+        GlyphPreset::download => "download",
+        GlyphPreset::cloud_sync => "cloud_sync",
+        GlyphPreset::save => "save",
+        GlyphPreset::verify => "verify",
+        GlyphPreset::send => "send",
+        GlyphPreset::export => "export",
+        GlyphPreset::reconnect => "reconnect",
+        GlyphPreset::live => "live",
+        GlyphPreset::record_mic => "record_mic",
+        GlyphPreset::record_video => "record_video",
+        GlyphPreset::notify => "notify",
+        GlyphPreset::locate => "locate",
+        GlyphPreset::delete => "delete",
+        GlyphPreset::connect => "connect",
+        GlyphPreset::boost => "boost",
+        GlyphPreset::pairing => "pairing",
+        GlyphPreset::pay => "pay",
+        GlyphPreset::bill => "bill",
+        GlyphPreset::analytics => "analytics",
+        GlyphPreset::metrics => "metrics",
+        GlyphPreset::write => "write",
+        GlyphPreset::sort => "sort",
+        GlyphPreset::translate => "translate",
+        GlyphPreset::archive => "archive",
+        GlyphPreset::approve => "approve",
+        GlyphPreset::delivery => "delivery",
     }
 }
 
@@ -132,6 +191,7 @@ fn stroke_width(preset: GlyphPreset) -> &'static str {
     match preset {
         GlyphPreset::workflow => "1.8",
         GlyphPreset::done => "2.2",
+        GlyphPreset::analytics => "2.2",
         _ => "2",
     }
 }
@@ -237,6 +297,212 @@ fn preset_children(preset: GlyphPreset) -> Vec<AnyView> {
                 polyline("22 4 12 14.01 9 11.01"),
             ],
         )],
+        GlyphPreset::retry => vec![g(
+            "retry-spin",
+            vec![
+                path("M21 12a9 9 0 1 1-3-6.7L21 8"),
+                polyline("21 3 21 8 16 8"),
+            ],
+        )],
+        GlyphPreset::retry_warn => vec![
+            path_cls("retry-spin", "M21 12a9 9 0 1 1-3-6.7L21 8"),
+            polyline_cls("retry-spin", "21 3 21 8 16 8"),
+            g(
+                "warn-shake",
+                vec![line("12", "8", "12", "12"), line("12", "16", "12.01", "16")],
+            ),
+        ],
+        GlyphPreset::rate_limit => vec![g(
+            "hourglass",
+            vec![
+                path("M5 22h14"),
+                path("M5 2h14"),
+                path("M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"),
+                path("M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"),
+            ],
+        )],
+        GlyphPreset::upload => vec![
+            path("M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"),
+            g(
+                "up-arrow",
+                vec![
+                    polyline("17 8 12 3 7 8"),
+                    line("12", "3", "12", "15"),
+                ],
+            ),
+        ],
+        GlyphPreset::download => vec![
+            path("M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"),
+            g(
+                "down-arrow",
+                vec![
+                    polyline("7 10 12 15 17 10"),
+                    line("12", "15", "12", "3"),
+                ],
+            ),
+        ],
+        GlyphPreset::cloud_sync => vec![
+            path("M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"),
+            path_cls("cloud-sync", "M12 13v4m-2-2h4"),
+        ],
+        GlyphPreset::save => vec![
+            path("M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"),
+            circle_fill("save-dot", "12", "14", "2.5"),
+        ],
+        GlyphPreset::verify => vec![
+            rect("3", "11", "18", "11", "2"),
+            path_cls("lock-shackle", "M7 11V7a5 5 0 0 1 10 0v4"),
+        ],
+        GlyphPreset::send => vec![g(
+            "send-plane",
+            vec![
+                line("22", "2", "11", "13"),
+                polygon("22 2 15 22 11 13 2 9 22 2"),
+            ],
+        )],
+        GlyphPreset::export => vec![g(
+            "box-pack",
+            vec![
+                path("M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"),
+                polyline("3.27 6.96 12 12.01 20.73 6.96"),
+                line("12", "22.08", "12", "12"),
+            ],
+        )],
+        GlyphPreset::reconnect => vec![
+            path_cls("wf3", "M5 12.55a11 11 0 0 1 14.08 0"),
+            path_cls("wf2", "M1.42 9a16 16 0 0 1 21.16 0"),
+            path_cls("wf1", "M8.53 16.11a6 6 0 0 1 6.95 0"),
+            line("12", "20", "12.01", "20"),
+        ],
+        GlyphPreset::live => vec![
+            circle_cls("live-ring", "12", "12", "7"),
+            circle_fill("live-dot", "12", "12", "4.5"),
+        ],
+        GlyphPreset::record_mic => vec![
+            rect_cls("mic-pulse", "9", "2", "6", "11", "3"),
+            path("M19 10v2a7 7 0 0 1-14 0v-2"),
+            line("12", "19", "12", "22"),
+        ],
+        GlyphPreset::record_video => vec![
+            path("M23 7l-7 5 7 5V7z"),
+            rect("1", "5", "15", "14", "2"),
+            circle_fill("rec-dot", "6", "9.5", "1.5"),
+        ],
+        GlyphPreset::notify => vec![g(
+            "bell-ring",
+            vec![
+                path("M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"),
+                path("M13.73 21a2 2 0 0 1-3.46 0"),
+            ],
+        )],
+        GlyphPreset::locate => vec![g(
+            "pin-bounce",
+            vec![
+                path("M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"),
+                circle("12", "10", "3"),
+            ],
+        )],
+        GlyphPreset::delete => vec![
+            g(
+                "lid-open",
+                vec![
+                    polyline("3 6 5 6 21 6"),
+                    path("M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"),
+                ],
+            ),
+            path("M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"),
+        ],
+        GlyphPreset::connect => vec![g(
+            "plug-l",
+            vec![
+                path("M12 22v-5"),
+                path("M9 8V2"),
+                path("M15 8V2"),
+                path("M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"),
+            ],
+        )],
+        GlyphPreset::boost => vec![polygon_cls("bolt-flash", "13 2 3 14 12 14 11 22 21 10 12 10 13 2")],
+        GlyphPreset::pairing => vec![g(
+            "bt-pulse",
+            vec![polyline("6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5")],
+        )],
+        GlyphPreset::pay => vec![
+            rect_cls("card-swipe", "2", "5", "20", "14", "2"),
+            line("2", "10", "22", "10"),
+        ],
+        GlyphPreset::bill => vec![g(
+            "bill-pulse",
+            vec![
+                path("M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"),
+                line("8", "8", "16", "8"),
+                line("8", "12", "16", "12"),
+                line("8", "16", "12", "16"),
+            ],
+        )],
+        GlyphPreset::analytics => vec![
+            line("3", "20", "21", "20"),
+            line_cls("bar1", "7", "16", "7", "10"),
+            line_cls("bar2", "12", "16", "12", "6"),
+            line_cls("bar3", "17", "16", "17", "12"),
+        ],
+        GlyphPreset::metrics => vec![
+            polyline("22 7 13.5 15.5 8.5 10.5 2 17"),
+            circle_fill("trend-dot", "22", "7", "2"),
+        ],
+        GlyphPreset::write => vec![
+            path("M12 20h9"),
+            path_cls("pen-write", "M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"),
+        ],
+        GlyphPreset::sort => vec![
+            g(
+                "sort-up",
+                vec![
+                    polyline("7 8 10 5 13 8"),
+                    line("10", "5", "10", "15"),
+                ],
+            ),
+            g(
+                "sort-dn",
+                vec![
+                    polyline("17 16 14 19 11 16"),
+                    line("14", "19", "14", "9"),
+                ],
+            ),
+        ],
+        GlyphPreset::translate => vec![g(
+            "lang-swap",
+            vec![
+                path("m5 8 6 6"),
+                path("m4 14 6-6 2-3"),
+                path("M2 5h12"),
+                path("M7 2h1"),
+                path("m22 22-5-10-5 10"),
+                path("M14 18h6"),
+            ],
+        )],
+        GlyphPreset::archive => vec![
+            path("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"),
+            line_cls("zip1", "10", "10", "12", "10"),
+            line_cls("zip2", "12", "13", "14", "13"),
+            line_cls("zip1", "10", "16", "12", "16"),
+        ],
+        GlyphPreset::approve => vec![g(
+            "stamp-press",
+            vec![
+                path("M5 17h14v4H5z"),
+                path("M10 17v-4a2 2 0 0 1-1.5-1.9V7a3.5 3.5 0 0 1 7 0v4.1A2 2 0 0 1 14 13v4"),
+            ],
+        )],
+        GlyphPreset::delivery => vec![g(
+            "truck-move",
+            vec![
+                path("M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"),
+                path("M15 18H9"),
+                path("M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"),
+                circle("17", "18", "2"),
+                circle("7", "18", "2"),
+            ],
+        )],
     }
 }
 
@@ -286,6 +552,36 @@ mod tests {
             GlyphPreset::inference,
             GlyphPreset::memory,
             GlyphPreset::done,
+            GlyphPreset::retry,
+            GlyphPreset::retry_warn,
+            GlyphPreset::rate_limit,
+            GlyphPreset::upload,
+            GlyphPreset::download,
+            GlyphPreset::cloud_sync,
+            GlyphPreset::save,
+            GlyphPreset::verify,
+            GlyphPreset::send,
+            GlyphPreset::export,
+            GlyphPreset::reconnect,
+            GlyphPreset::live,
+            GlyphPreset::record_mic,
+            GlyphPreset::record_video,
+            GlyphPreset::notify,
+            GlyphPreset::locate,
+            GlyphPreset::delete,
+            GlyphPreset::connect,
+            GlyphPreset::boost,
+            GlyphPreset::pairing,
+            GlyphPreset::pay,
+            GlyphPreset::bill,
+            GlyphPreset::analytics,
+            GlyphPreset::metrics,
+            GlyphPreset::write,
+            GlyphPreset::sort,
+            GlyphPreset::translate,
+            GlyphPreset::archive,
+            GlyphPreset::approve,
+            GlyphPreset::delivery,
         ] {
             assert!(!preset_children(preset).is_empty());
             assert!(!preset_name(preset).is_empty());

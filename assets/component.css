@@ -493,6 +493,168 @@
             transform-origin: center;
             animation: glyph-pop 2s ease-in-out infinite;
         }
+
+        & .retry-spin {
+            transform-origin: center;
+            animation: glyph-spin 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+
+        & .warn-shake {
+            transform-origin: center;
+            animation: glyph-shake 1.8s ease-in-out infinite;
+        }
+
+        & .hourglass {
+            transform-origin: center;
+            animation: glyph-flip 2.4s ease-in-out infinite;
+        }
+
+        & .up-arrow {
+            animation: glyph-up 1.3s ease-in-out infinite;
+        }
+
+        & .down-arrow {
+            animation: glyph-down 1.3s ease-in-out infinite;
+        }
+
+        & .cloud-sync {
+            transform-origin: center;
+            animation: glyph-spin 2.5s linear infinite;
+        }
+
+        & .save-dot {
+            transform-origin: center;
+            animation: glyph-pulse 1.5s ease-in-out infinite;
+        }
+
+        & .lock-shackle {
+            animation: glyph-lock 1.6s ease-in-out infinite;
+        }
+
+        & .send-plane {
+            animation: glyph-fly 1.5s ease-in-out infinite;
+        }
+
+        & .box-pack {
+            transform-origin: bottom;
+            animation: glyph-squash 1.4s ease-in-out infinite;
+        }
+
+        & .wf1 {
+            animation: glyph-wf 1.5s infinite;
+        }
+
+        & .wf2 {
+            animation: glyph-wf 1.5s infinite 0.3s;
+        }
+
+        & .wf3 {
+            animation: glyph-wf 1.5s infinite 0.6s;
+        }
+
+        & .live-ring {
+            transform-origin: center;
+            animation: glyph-ripple-live 1.8s ease-out infinite;
+        }
+
+        & .mic-pulse {
+            transform-origin: center;
+            animation: glyph-mic 1.2s ease-in-out infinite alternate;
+        }
+
+        & .rec-dot {
+            animation: glyph-rec 1.2s ease-in-out infinite;
+        }
+
+        & .bell-ring {
+            transform-origin: top center;
+            animation: glyph-bell 1.8s ease-in-out infinite;
+        }
+
+        & .pin-bounce {
+            animation: glyph-pin 1.4s ease-in-out infinite;
+        }
+
+        & .lid-open {
+            transform-origin: right center;
+            animation: glyph-lid 1.8s ease-in-out infinite;
+        }
+
+        & .bt-pulse {
+            animation: glyph-wf 1.4s ease-in-out infinite alternate;
+        }
+
+        & .bolt-flash {
+            transform-origin: center;
+            animation: glyph-bolt 1.3s ease-in-out infinite;
+        }
+
+        & .plug-l {
+            animation: glyph-plug-l 1.6s ease-in-out infinite alternate;
+        }
+
+        & .card-swipe {
+            animation: glyph-swipe 1.8s ease-in-out infinite;
+        }
+
+        & .bill-pulse {
+            transform-origin: center;
+            animation: glyph-bill 1.6s ease-in-out infinite;
+        }
+
+        & .bar1 {
+            transform-origin: bottom;
+            animation: glyph-bar 1.2s ease-in-out infinite;
+        }
+
+        & .bar2 {
+            transform-origin: bottom;
+            animation: glyph-bar 1.2s ease-in-out 0.2s infinite;
+        }
+
+        & .bar3 {
+            transform-origin: bottom;
+            animation: glyph-bar 1.2s ease-in-out 0.4s infinite;
+        }
+
+        & .trend-dot {
+            transform-origin: center;
+            animation: glyph-ping 1.4s ease-out infinite;
+        }
+
+        & .pen-write {
+            transform-origin: bottom left;
+            animation: glyph-write 1.2s ease-in-out infinite;
+        }
+
+        & .sort-up {
+            animation: glyph-sort-up 1.4s ease-in-out infinite;
+        }
+
+        & .sort-dn {
+            animation: glyph-sort-dn 1.4s ease-in-out infinite;
+        }
+
+        & .lang-swap {
+            transform-origin: center;
+            animation: glyph-bill 1.8s ease-in-out infinite;
+        }
+
+        & .zip1 {
+            animation: glyph-zip 1s infinite;
+        }
+
+        & .zip2 {
+            animation: glyph-zip 1s infinite 0.5s;
+        }
+
+        & .stamp-press {
+            animation: glyph-press 1.6s ease-in-out infinite;
+        }
+
+        & .truck-move {
+            animation: glyph-drive 1.2s ease-in-out infinite;
+        }
     }
 
     @keyframes glyph-spin {
@@ -632,6 +794,342 @@
 
         50% {
             transform: scale(1.12);
+        }
+    }
+
+    @keyframes glyph-shake {
+        0%,
+        70%,
+        100% {
+            transform: rotate(0);
+        }
+
+        75% {
+            transform: rotate(-10deg);
+        }
+
+        85% {
+            transform: rotate(10deg);
+        }
+
+        95% {
+            transform: rotate(-5deg);
+        }
+    }
+
+    @keyframes glyph-flip {
+        0%,
+        40% {
+            transform: rotate(0);
+        }
+
+        50%,
+        90% {
+            transform: rotate(180deg);
+        }
+
+        100% {
+            transform: rotate(360deg);
+        }
+    }
+
+    @keyframes glyph-up {
+        0% {
+            transform: translateY(2px);
+            opacity: 0.3;
+        }
+
+        50% {
+            transform: translateY(-1px);
+            opacity: 1;
+        }
+
+        100% {
+            transform: translateY(-3px);
+            opacity: 0;
+        }
+    }
+
+    @keyframes glyph-down {
+        0% {
+            transform: translateY(-3px);
+            opacity: 0;
+        }
+
+        50% {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        100% {
+            transform: translateY(3px);
+            opacity: 0.3;
+        }
+    }
+
+    @keyframes glyph-lock {
+        0%,
+        100% {
+            transform: translateY(0);
+        }
+
+        50% {
+            transform: translateY(-2px);
+        }
+    }
+
+    @keyframes glyph-fly {
+        0%,
+        100% {
+            transform: translate(0, 0);
+        }
+
+        50% {
+            transform: translate(2.5px, -2.5px);
+        }
+    }
+
+    @keyframes glyph-squash {
+        0%,
+        100% {
+            transform: scaleY(1);
+        }
+
+        50% {
+            transform: scaleY(0.88) translateY(1px);
+        }
+    }
+
+    @keyframes glyph-wf {
+        0%,
+        100% {
+            opacity: 0.25;
+        }
+
+        50% {
+            opacity: 1;
+        }
+    }
+
+    @keyframes glyph-ripple-live {
+        0% {
+            transform: scale(0.6);
+            opacity: 0.9;
+        }
+
+        100% {
+            transform: scale(1.6);
+            opacity: 0;
+        }
+    }
+
+    @keyframes glyph-mic {
+        from {
+            transform: scaleY(0.9);
+        }
+
+        to {
+            transform: scaleY(1.08);
+        }
+    }
+
+    @keyframes glyph-rec {
+        0%,
+        100% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: 0.2;
+        }
+    }
+
+    @keyframes glyph-bell {
+        0%,
+        60%,
+        100% {
+            transform: rotate(0);
+        }
+
+        68% {
+            transform: rotate(14deg);
+        }
+
+        76% {
+            transform: rotate(-12deg);
+        }
+
+        84% {
+            transform: rotate(8deg);
+        }
+
+        92% {
+            transform: rotate(-6deg);
+        }
+    }
+
+    @keyframes glyph-pin {
+        0%,
+        100% {
+            transform: translateY(0);
+        }
+
+        50% {
+            transform: translateY(-3px);
+        }
+    }
+
+    @keyframes glyph-lid {
+        0%,
+        100% {
+            transform: rotate(0);
+        }
+
+        40%,
+        60% {
+            transform: rotate(18deg) translateY(-1px);
+        }
+    }
+
+    @keyframes glyph-bolt {
+        0%,
+        100% {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        50% {
+            transform: scale(0.82);
+            opacity: 0.45;
+        }
+    }
+
+    @keyframes glyph-plug-l {
+        from {
+            transform: translate(-1.5px, 1.5px);
+        }
+
+        to {
+            transform: translate(0.5px, -0.5px);
+        }
+    }
+
+    @keyframes glyph-swipe {
+        0%,
+        100% {
+            transform: translateX(0);
+        }
+
+        50% {
+            transform: translateX(2.5px);
+        }
+    }
+
+    @keyframes glyph-bill {
+        0%,
+        100% {
+            transform: scale(1);
+        }
+
+        50% {
+            transform: scale(1.08);
+        }
+    }
+
+    @keyframes glyph-bar {
+        0%,
+        100% {
+            transform: scaleY(1);
+        }
+
+        50% {
+            transform: scaleY(0.55);
+        }
+    }
+
+    @keyframes glyph-ping {
+        0% {
+            transform: scale(0.8);
+            opacity: 1;
+        }
+
+        100% {
+            transform: scale(2);
+            opacity: 0;
+        }
+    }
+
+    @keyframes glyph-write {
+        0%,
+        100% {
+            transform: rotate(0) translate(0, 0);
+        }
+
+        50% {
+            transform: rotate(-8deg) translate(1.5px, -1px);
+        }
+    }
+
+    @keyframes glyph-sort-up {
+        0%,
+        100% {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        50% {
+            transform: translateY(-2px);
+            opacity: 0.4;
+        }
+    }
+
+    @keyframes glyph-sort-dn {
+        0%,
+        100% {
+            transform: translateY(0);
+            opacity: 0.4;
+        }
+
+        50% {
+            transform: translateY(2px);
+            opacity: 1;
+        }
+    }
+
+    @keyframes glyph-zip {
+        0%,
+        100% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: 0.25;
+        }
+    }
+
+    @keyframes glyph-press {
+        0%,
+        100% {
+            transform: translateY(0);
+        }
+
+        40% {
+            transform: translateY(2px);
+        }
+
+        70% {
+            transform: translateY(-1px);
+        }
+    }
+
+    @keyframes glyph-drive {
+        0%,
+        100% {
+            transform: translate(0, 0);
+        }
+
+        50% {
+            transform: translate(1.5px, -1px);
         }
     }
 
