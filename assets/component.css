@@ -39,6 +39,11 @@
         cursor: pointer;
     }
 
+    :where(.chart) > .chart-gear.hidden {
+        opacity: 0;
+        pointer-events: none;
+    }
+
     :where(.chart) > .chart-panel {
         position: absolute;
         top: 0;

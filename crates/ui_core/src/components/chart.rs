@@ -14,6 +14,7 @@ use fof::{
     tooltip_layout, zoom_axis_at_pixel,
 };
 use leptos::html::*;
+use leptos::leptos_dom::helpers::window_event_listener;
 use leptos::prelude::*;
 use send_wrapper::SendWrapper;
 use serde::Deserialize;
@@ -549,10 +550,10 @@ fn paint(doc: &ChartDoc, canvas: &HtmlCanvasElement) {
         ctx.stroke_rect(tooltip.x, tooltip.y, tooltip.width, tooltip.height);
         let line_height = doc.style.font_size * 1.4;
         let mut cursor = tooltip.y + 8.0 + doc.style.font_size * 0.5;
-        if let Some((field, value)) = &tooltip.title {
+        if let Some((_, value)) = &tooltip.title {
             ctx.set_font(&format!("600 {}px {}", doc.style.font_size, doc.style.font_family));
             ctx.set_fill_style_str(&fof_web::css_color(doc.style.text_color));
-            let _ = ctx.fill_text(&format!("{field}: {value}"), tooltip.x + 8.0, cursor);
+            let _ = ctx.fill_text(value, tooltip.x + 8.0, cursor);
             cursor += line_height;
         }
         ctx.set_font(&format!("{}px {}", doc.style.font_size, doc.style.font_family));
@@ -1289,6 +1290,7 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
     let on_down = {
         let doc = Rc::clone(&doc);
         move |ev: web_sys::PointerEvent| {
+            panel_open.set(false);
             let Some(canvas) = ev
                 .current_target()
                 .and_then(|target| target.dyn_into::<HtmlCanvasElement>().ok())
@@ -1452,7 +1454,13 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
         .into_any();
     let gear = button()
         .attr("type", "button")
-        .class("chart-gear")
+        .class(move || {
+            if panel_open.get() {
+                "chart-gear hidden"
+            } else {
+                "chart-gear"
+            }
+        })
         .attr("aria-label", "Chart settings")
         .attr("title", "Chart settings")
         .on(leptos::ev::click, move |_| {
@@ -1461,11 +1469,15 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
         .child("⚙")
         .into_any();
     let on_focusout = move |ev: web_sys::FocusEvent| {
+        // Pointer clicks are judged by the window pointerdown listener: a click on a
+        // non-focusable area inside the panel also reports `related_target = None` here.
+        let Some(related) = ev.related_target() else {
+            return;
+        };
         let inside = root_ref
             .get_untracked()
-            .zip(ev.related_target())
-            .is_some_and(|(root, target)| {
-                target
+            .is_some_and(|root| {
+                related
                     .dyn_into::<web_sys::Node>()
                     .ok()
                     .is_some_and(|node| root.contains(Some(&node)))
@@ -1474,6 +1486,22 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
             panel_open.set(false);
         }
     };
+    let outside_pointer = window_event_listener(leptos::ev::pointerdown, move |ev| {
+        if !panel_open.get_untracked() {
+            return;
+        }
+        let Some(root) = root_ref.get_untracked() else {
+            return;
+        };
+        let inside = ev
+            .target()
+            .and_then(|target| target.dyn_into::<web_sys::Node>().ok())
+            .is_some_and(|node| root.contains(Some(&node)));
+        if !inside {
+            panel_open.set(false);
+        }
+    });
+    on_cleanup(move || outside_pointer.remove());
     let root = div()
         .node_ref(root_ref)
         .class(css)
