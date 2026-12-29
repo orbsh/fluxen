@@ -67,3 +67,16 @@
       - {type: glyph, attrs: {preset: archive, size: "2rem"}}
       - {type: glyph, attrs: {preset: approve, size: "2rem"}}
       - {type: glyph, attrs: {preset: delivery, size: "2rem"}}
+    - type: frame
+      attrs: {class: [flex, wrap, gap, ai-center]}
+      children:
+      - {type: glyph, attrs: {preset: deploy, size: "2rem"}}
+      - {type: glyph, attrs: {preset: security, size: "2rem"}}
+      - {type: glyph, attrs: {preset: biometric, size: "2rem"}}
+      - {type: glyph, attrs: {preset: alert, size: "2rem"}}
+      - {type: glyph, attrs: {preset: merge, size: "2rem"}}
+      - {type: glyph, attrs: {preset: container, size: "2rem"}}
+      - {type: glyph, attrs: {preset: key, size: "2rem"}}
+      - {type: glyph, attrs: {preset: polish, size: "2rem"}}
+      - {type: glyph, attrs: {preset: swipe, size: "2rem"}}
+      - {type: glyph, attrs: {preset: maintenance, size: "2rem"}}

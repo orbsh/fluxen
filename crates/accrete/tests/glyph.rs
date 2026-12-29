@@ -111,6 +111,16 @@ fn glyph_presets_are_a_closed_vocabulary() {
         ("archive", GlyphPreset::archive),
         ("approve", GlyphPreset::approve),
         ("delivery", GlyphPreset::delivery),
+        ("deploy", GlyphPreset::deploy),
+        ("security", GlyphPreset::security),
+        ("biometric", GlyphPreset::biometric),
+        ("alert", GlyphPreset::alert),
+        ("merge", GlyphPreset::merge),
+        ("container", GlyphPreset::container),
+        ("key", GlyphPreset::key),
+        ("polish", GlyphPreset::polish),
+        ("swipe", GlyphPreset::swipe),
+        ("maintenance", GlyphPreset::maintenance),
     ] {
         let raw = serde_json::json!({"type": "glyph", "attrs": {"preset": word}});
         let node: Accrete = serde_json::from_value(raw).unwrap();

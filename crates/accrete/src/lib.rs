@@ -951,6 +951,16 @@ pub enum GlyphPreset {
     archive,
     approve,
     delivery,
+    deploy,
+    security,
+    biometric,
+    alert,
+    merge,
+    container,
+    key,
+    polish,
+    swipe,
+    maintenance,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

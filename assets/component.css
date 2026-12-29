@@ -655,6 +655,52 @@
         & .truck-move {
             animation: glyph-drive 1.2s ease-in-out infinite;
         }
+
+        & .rocket-fly {
+            animation: glyph-rocket 1.2s ease-in-out infinite;
+        }
+
+        & .shield-pulse {
+            transform-origin: center;
+            animation: glyph-shield 1.6s ease-in-out infinite;
+        }
+
+        & .bio-scan {
+            animation: glyph-scan-line 1.5s ease-in-out infinite alternate;
+        }
+
+        & .alert-blink {
+            animation: glyph-alert 1.1s ease-in-out infinite;
+        }
+
+        & .git-node {
+            transform-origin: center;
+            animation: glyph-git-ping 1.5s ease-out infinite;
+        }
+
+        & .cube-spin {
+            transform-origin: center;
+            animation: glyph-spin 3.5s linear infinite;
+        }
+
+        & .key-turn {
+            transform-origin: 7px 17px;
+            animation: glyph-turn 1.8s ease-in-out infinite;
+        }
+
+        & .wand-spark {
+            transform-origin: center;
+            animation: glyph-spark 1.4s ease-in-out infinite;
+        }
+
+        & .swipe-hand {
+            animation: glyph-slide-x 1.6s ease-in-out infinite;
+        }
+
+        & .wrench-fix {
+            transform-origin: bottom left;
+            animation: glyph-wrench 1.5s ease-in-out infinite;
+        }
     }
 
     @keyframes glyph-spin {
@@ -1130,6 +1176,109 @@
 
         50% {
             transform: translate(1.5px, -1px);
+        }
+    }
+
+    @keyframes glyph-rocket {
+        0%,
+        100% {
+            transform: translate(0, 0);
+        }
+
+        50% {
+            transform: translate(1.5px, -1.5px);
+        }
+    }
+
+    @keyframes glyph-shield {
+        0%,
+        100% {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        50% {
+            transform: scale(0.85);
+            opacity: 0.5;
+        }
+    }
+
+    @keyframes glyph-scan-line {
+        from {
+            transform: translateY(-4px);
+        }
+
+        to {
+            transform: translateY(4px);
+        }
+    }
+
+    @keyframes glyph-alert {
+        0%,
+        100% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: 0.25;
+        }
+    }
+
+    @keyframes glyph-git-ping {
+        0% {
+            transform: scale(0.8);
+            opacity: 1;
+        }
+
+        100% {
+            transform: scale(1.8);
+            opacity: 0;
+        }
+    }
+
+    @keyframes glyph-turn {
+        0%,
+        100% {
+            transform: rotate(0);
+        }
+
+        50% {
+            transform: rotate(-20deg);
+        }
+    }
+
+    @keyframes glyph-spark {
+        0%,
+        100% {
+            transform: scale(1) rotate(0);
+            opacity: 1;
+        }
+
+        50% {
+            transform: scale(0.5) rotate(45deg);
+            opacity: 0.3;
+        }
+    }
+
+    @keyframes glyph-slide-x {
+        0%,
+        100% {
+            transform: translateX(-2px);
+        }
+
+        50% {
+            transform: translateX(3px);
+        }
+    }
+
+    @keyframes glyph-wrench {
+        0%,
+        100% {
+            transform: rotate(0);
+        }
+
+        50% {
+            transform: rotate(-18deg);
         }
     }
 

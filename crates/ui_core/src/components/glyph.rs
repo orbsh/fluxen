@@ -184,6 +184,16 @@ fn preset_name(preset: GlyphPreset) -> &'static str {
         GlyphPreset::archive => "archive",
         GlyphPreset::approve => "approve",
         GlyphPreset::delivery => "delivery",
+        GlyphPreset::deploy => "deploy",
+        GlyphPreset::security => "security",
+        GlyphPreset::biometric => "biometric",
+        GlyphPreset::alert => "alert",
+        GlyphPreset::merge => "merge",
+        GlyphPreset::container => "container",
+        GlyphPreset::key => "key",
+        GlyphPreset::polish => "polish",
+        GlyphPreset::swipe => "swipe",
+        GlyphPreset::maintenance => "maintenance",
     }
 }
 
@@ -503,6 +513,73 @@ fn preset_children(preset: GlyphPreset) -> Vec<AnyView> {
                 circle("7", "18", "2"),
             ],
         )],
+        GlyphPreset::deploy => vec![g(
+            "rocket-fly",
+            vec![
+                path("M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"),
+                path("m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"),
+                path("M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"),
+                path("M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"),
+            ],
+        )],
+        GlyphPreset::security => vec![
+            path("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"),
+            polyline_cls("shield-pulse", "9 12 11 14 15 10"),
+        ],
+        GlyphPreset::biometric => vec![
+            path("M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"),
+            path("M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"),
+            path("M17.29 21.02c.12-.6.43-2.3.5-3.02"),
+            path("M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"),
+            line_cls("bio-scan", "4", "12", "20", "12"),
+        ],
+        GlyphPreset::alert => vec![
+            path("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"),
+            g(
+                "alert-blink",
+                vec![line("12", "9", "12", "13"), line("12", "17", "12.01", "17")],
+            ),
+        ],
+        GlyphPreset::merge => vec![
+            circle("18", "18", "3"),
+            circle("6", "6", "3"),
+            path("M6 21V9a9 9 0 0 0 9 9"),
+            circle_fill("git-node", "18", "18", "3"),
+        ],
+        GlyphPreset::container => vec![g(
+            "cube-spin",
+            vec![
+                path("M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"),
+                circle("12", "12", "2"),
+            ],
+        )],
+        GlyphPreset::key => vec![g(
+            "key-turn",
+            vec![
+                circle("7.5", "15.5", "5.5"),
+                path("m21 2-9.6 9.6"),
+                path("m15.5 7.5 3 3L22 7l-3-3"),
+            ],
+        )],
+        GlyphPreset::polish => vec![
+            path("m15 4-1 1"),
+            path_cls("wand-spark", "m20 9-1 1"),
+            path("m17.5 6.5 1-1"),
+            path("M3 21 14 10"),
+            path("m11.5 7.5 5 5"),
+        ],
+        GlyphPreset::swipe => vec![g(
+            "swipe-hand",
+            vec![
+                path("M18 8L22 12L18 16"),
+                path("M2 12H22"),
+                path("M6 8L2 12L6 16"),
+            ],
+        )],
+        GlyphPreset::maintenance => vec![g(
+            "wrench-fix",
+            vec![path("M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z")],
+        )],
     }
 }
 
@@ -582,6 +659,16 @@ mod tests {
             GlyphPreset::archive,
             GlyphPreset::approve,
             GlyphPreset::delivery,
+            GlyphPreset::deploy,
+            GlyphPreset::security,
+            GlyphPreset::biometric,
+            GlyphPreset::alert,
+            GlyphPreset::merge,
+            GlyphPreset::container,
+            GlyphPreset::key,
+            GlyphPreset::polish,
+            GlyphPreset::swipe,
+            GlyphPreset::maintenance,
         ] {
             assert!(!preset_children(preset).is_empty());
             assert!(!preset_name(preset).is_empty());

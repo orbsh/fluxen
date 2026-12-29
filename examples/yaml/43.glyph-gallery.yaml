@@ -1,0 +1,346 @@
+# Glyph preset gallery (ADR 0109): one table row per preset so the set can be reviewed and pruned.
+# `icon` renders the animated glyph; `name` is the wire value for `attrs.preset`; `family` is the source sheet.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    id: glyph-gallery-demo
+    attrs: {class: [box, gap-lg, pad-x-lg, pad-y-lg]}
+    children:
+    - type: text
+      attrs: {format: md}
+      source: {default: "**Glyph preset gallery** — all 54 presets in one table. Delete the rows you do not want from `GlyphPreset`; sizes use 1.5rem here so each mark reads clearly."}
+    - type: tiles
+      id: glyph-gallery-table
+      attrs:
+        fields:
+        - {key: icon, title: Icon, width: 4rem}
+        - {key: name, title: Preset, width: 12rem}
+        - {key: family, title: Sheet, width: 7rem}
+        header: {selector: gallery-th}
+        rules: [inner-horizontal]
+      children:
+      - type: entry
+        id: row-tool
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: tool, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "tool"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-workflow
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: workflow, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "workflow"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-search
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: search, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "search"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-thinking
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: thinking, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "thinking"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-streaming
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: streaming, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "streaming"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-document
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: document, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "document"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-code
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: code, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "code"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-database
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: database, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "database"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-voice
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: voice, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "voice"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-browser
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: browser, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "browser"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-image
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: image, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "image"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-inference
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: inference, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "inference"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-memory
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: memory, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "memory"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-done
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: done, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "done"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons1"}}
+      - type: entry
+        id: row-retry
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: retry, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "retry"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
+      - type: entry
+        id: row-retry_warn
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: retry_warn, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "retry_warn"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
+      - type: entry
+        id: row-rate_limit
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: rate_limit, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "rate_limit"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
+      - type: entry
+        id: row-upload
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: upload, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "upload"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
+      - type: entry
+        id: row-download
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: download, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "download"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
+      - type: entry
+        id: row-cloud_sync
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: cloud_sync, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "cloud_sync"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
+      - type: entry
+        id: row-save
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: save, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "save"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
+      - type: entry
+        id: row-verify
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: verify, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "verify"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
+      - type: entry
+        id: row-send
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: send, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "send"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
+      - type: entry
+        id: row-export
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: export, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "export"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons3"}}
+      - type: entry
+        id: row-reconnect
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: reconnect, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "reconnect"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
+      - type: entry
+        id: row-live
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: live, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "live"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
+      - type: entry
+        id: row-record_mic
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: record_mic, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "record_mic"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
+      - type: entry
+        id: row-record_video
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: record_video, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "record_video"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
+      - type: entry
+        id: row-notify
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: notify, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "notify"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
+      - type: entry
+        id: row-locate
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: locate, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "locate"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
+      - type: entry
+        id: row-delete
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: delete, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "delete"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
+      - type: entry
+        id: row-connect
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: connect, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "connect"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
+      - type: entry
+        id: row-boost
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: boost, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "boost"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
+      - type: entry
+        id: row-pairing
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: pairing, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "pairing"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons4"}}
+      - type: entry
+        id: row-pay
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: pay, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "pay"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
+      - type: entry
+        id: row-bill
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: bill, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "bill"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
+      - type: entry
+        id: row-analytics
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: analytics, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "analytics"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
+      - type: entry
+        id: row-metrics
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: metrics, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "metrics"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
+      - type: entry
+        id: row-write
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: write, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "write"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
+      - type: entry
+        id: row-sort
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: sort, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "sort"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
+      - type: entry
+        id: row-translate
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: translate, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "translate"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
+      - type: entry
+        id: row-archive
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: archive, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "archive"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
+      - type: entry
+        id: row-approve
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: approve, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "approve"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
+      - type: entry
+        id: row-delivery
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: delivery, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "delivery"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons5"}}
+      - type: entry
+        id: row-deploy
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: deploy, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "deploy"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
+      - type: entry
+        id: row-security
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: security, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "security"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
+      - type: entry
+        id: row-biometric
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: biometric, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "biometric"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
+      - type: entry
+        id: row-alert
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: alert, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "alert"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
+      - type: entry
+        id: row-merge
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: merge, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "merge"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
+      - type: entry
+        id: row-container
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: container, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "container"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
+      - type: entry
+        id: row-key
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: key, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "key"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
+      - type: entry
+        id: row-polish
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: polish, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "polish"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
+      - type: entry
+        id: row-swipe
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: swipe, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "swipe"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
+      - type: entry
+        id: row-maintenance
+        children:
+        - {type: glyph, attrs: {selector: icon, preset: maintenance, size: "1.5rem"}}
+        - {type: text, attrs: {selector: name}, source: {default: "maintenance"}}
+        - {type: text, attrs: {selector: family}, source: {default: "icons6"}}
