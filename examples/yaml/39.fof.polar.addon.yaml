@@ -6,21 +6,19 @@
 - action: append
   slot: chat
   data:
-    type: addon
-    url: /assets/fof/index.js
+    type: chart
     attrs:
-      class: addon-fof
+      class: [chart-fof]
     data: {slot: fof_polar}
     sink: {dest: fof/polar}
-    options:
-      style:
-        donut_hole: 0.35
 
 - action: set
   slot: fof_polar
   data:
     type: payload
     value:
+      style:
+        donut_hole: 0.35
       spec:
         coordinate: polar
         data:

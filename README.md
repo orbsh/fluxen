@@ -41,7 +41,8 @@ The engine is four pieces:
 - `accrete` / `accrete_macro`: the closed typed node vocabulary (`#[serde(tag = "type")]`) with schema validation for generated UI. A node is data; the renderer is the only thing that knows how to draw it.
 - The Leptos renderer: Rust compiled to WebAssembly, fine-grained reactivity with no virtual DOM; the release wasm is about 3 MB.
 - `codec`: `acc` (the schema-driven binary encoding, ADR 0080) and JSON codecs selected per frame from the first byte of each incoming frame, so a gateway may mix encodings; `codec` also carries the page's own send format.
-- `assets/modules/*`: the Addon renderers (g2chart, editor, diagram, 3dbrowser, splatviewer, forcegraph, fof). They are loaded on demand and only when their payload is non-empty; they are not compiled into the core bundle.
+- `chart`: native FoF chart (ADR 0112). Its payload comes from `data` slots (`{spec, data?, state?, style?}`), `updates` list rows apply FoF deltas, and interactions emit to `sink`. No FoF Addon or g2chart module remains.
+- `assets/modules/*`: the Addon renderers (editor, diagram, 3dbrowser, splatviewer, forcegraph). They are loaded on demand and only when their payload is non-empty; they are not compiled into the core bundle.
 
 A frame **is** the action list — a JSON array or an `acc` binary frame, with no envelope around it. There are eight actions:
 
@@ -279,7 +280,7 @@ path goes to `init({ module_or_path })` — the glue's default `ui_leptos_bg.was
 trunk's hashed names (PLAN §24).
 
 Not included: `assets/3dbrowser`, `assets/splatviewer`, `assets/monaco`, `assets/mermaid.min.js`,
-`assets/g2chart`. Those are module media, fetched only when a frame names them and assembled per
+`assets/editor` and `assets/mermaid.min.js`. Those are module media, fetched only when a frame names them and assembled per
 deployment (see the Dockerfile).
 
 ### Taking over the host's seams

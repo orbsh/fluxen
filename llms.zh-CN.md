@@ -335,3 +335,5 @@ class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin�
 - `cargo run -p stage -- tojson examples/yaml/00.main.yaml` —— 校验一个 YAML 帧载体。
 - `cargo run -p stage -- serve` —— 开发镜像/服务器；把帧列表 POST 到 `/send`。
 - `examples/yaml/` —— 每个特性一个可运行示例（主壳、tiles、forms、frame、compose、addon、……）。
+
+原生 `chart`（ADR 0112）：载荷来自 `data` 槽（`{spec, data?, state?, style?}`）；`updates` 列表行是 FoF 增量；交互事件发到 `sink`。fluxen 直接依赖 `fof` core + `fof-web`；FoF Addon 与 g2chart 模块已移除；协议为 22。

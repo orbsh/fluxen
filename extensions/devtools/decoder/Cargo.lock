@@ -34,7 +34,7 @@ dependencies = [
 
 [[package]]
 name = "accrete"
-version = "0.9.7"
+version = "0.9.8"
 dependencies = [
  "acc",
  "acc_derive",
@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "accrete_macro"
-version = "0.9.7"
+version = "0.9.8"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -54,7 +54,7 @@ dependencies = [
 
 [[package]]
 name = "content"
-version = "0.9.7"
+version = "0.9.8"
 dependencies = [
  "acc",
  "serde",

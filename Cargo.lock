@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "acc"
 version = "0.11.0"
-source = "git+https://github.com/orbsh/acc?branch=main#aa1594bc5848ba26ba78ea82175d304237a7b5f9"
+source = "git+https://github.com/orbsh/acc?branch=main#d1e6221d074f32f6e6b4a14a4ee615e5122b4d03"
 dependencies = [
  "ryu",
  "serde",
@@ -15,7 +15,7 @@ dependencies = [
 [[package]]
 name = "acc_derive"
 version = "0.11.0"
-source = "git+https://github.com/orbsh/acc?branch=main#aa1594bc5848ba26ba78ea82175d304237a7b5f9"
+source = "git+https://github.com/orbsh/acc?branch=main#d1e6221d074f32f6e6b4a14a4ee615e5122b4d03"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -24,7 +24,7 @@ dependencies = [
 
 [[package]]
 name = "accrete"
-version = "0.9.8"
+version = "0.10.0"
 dependencies = [
  "acc",
  "acc_derive",
@@ -37,7 +37,7 @@ dependencies = [
 
 [[package]]
 name = "accrete_macro"
-version = "0.9.8"
+version = "0.10.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -523,7 +523,7 @@ checksum = "f67855af358fcb20fac58f9d714c94e2b228fe5694c1c9b4ead4a366343eda1b"
 
 [[package]]
 name = "content"
-version = "0.9.8"
+version = "0.10.0"
 dependencies = [
  "acc",
  "serde",
@@ -805,7 +805,7 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "fluxen"
-version = "0.9.8"
+version = "0.10.0"
 dependencies = [
  "ui-core",
 ]
@@ -818,8 +818,8 @@ checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
 name = "fof"
-version = "0.3.0"
-source = "git+https://github.com/orbsh/fof?branch=main#1f8da907e42f13542172e2044a58ccfe1285f800"
+version = "0.4.0"
+source = "git+https://github.com/orbsh/fof?branch=main#cd146f5aacdaad745b03d123bb98f7e149c888d1"
 dependencies = [
  "acc",
  "acc_derive",
@@ -828,8 +828,8 @@ dependencies = [
 
 [[package]]
 name = "fof-web"
-version = "0.3.0"
-source = "git+https://github.com/orbsh/fof?branch=main#1f8da907e42f13542172e2044a58ccfe1285f800"
+version = "0.4.0"
+source = "git+https://github.com/orbsh/fof?branch=main#cd146f5aacdaad745b03d123bb98f7e149c888d1"
 dependencies = [
  "fof",
  "web-sys",
@@ -837,7 +837,7 @@ dependencies = [
 
 [[package]]
 name = "forcegraph"
-version = "0.9.8"
+version = "0.10.0"
 dependencies = [
  "js-sys",
  "serde",
@@ -2552,7 +2552,7 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
 name = "stage"
-version = "0.9.8"
+version = "0.10.0"
 dependencies = [
  "accrete",
  "anyhow",
@@ -2951,7 +2951,7 @@ dependencies = [
 
 [[package]]
 name = "transport"
-version = "0.9.8"
+version = "0.10.0"
 dependencies = [
  "futures",
 ]
@@ -3022,7 +3022,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "ui-core"
-version = "0.9.8"
+version = "0.10.0"
 dependencies = [
  "accrete",
  "brookmd-core",
@@ -3048,7 +3048,7 @@ dependencies = [
 
 [[package]]
 name = "ui_leptos"
-version = "0.9.8"
+version = "0.10.0"
 dependencies = [
  "accrete",
  "console_error_panic_hook",
@@ -3070,7 +3070,7 @@ dependencies = [
 
 [[package]]
 name = "ui_leptos_macro"
-version = "0.9.8"
+version = "0.10.0"
 dependencies = [
  "proc-macro2",
  "quote",

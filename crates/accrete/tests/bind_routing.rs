@@ -159,7 +159,7 @@ fn a_module_url_is_the_only_way_to_name_a_renderer() {
     // The old default urls for chart/editor are removed — those were exactly the traces of "kinds are built in".
     let c: Accrete = serde_json::from_value(json!({
         "type": "addon",
-        "url": "/assets/g2chart/index.js",
+        "url": "/assets/example/index.js",
         "data": {"default": {"type": "line"}}
     }))
     .unwrap();

@@ -438,14 +438,14 @@
 - [x] 文档/示例：独立说明 `docs/tag.md` / `tag.zh-CN.md`；ADR 0111 英/中；`docs/decisions/0017` 的边界条款已经覆盖原生节点；`examples/yaml/44.tag.yaml`；可运行后端 handler `examples/tag_backend.py`；`llms.txt` / `llms.zh-CN.md` 同步；`content::PROTOCOL_VERSION` 20 → 21 且重建 DevTools 解码器。
 
 
-## 原生 Chart 组件（FoF core）— 提案 2026-12-29
+## 原生 Chart 组件（FoF core）— 已实现 2026-12-29
 
-计划：fluxen ADR 0112（英 + 中）、FoF ADR 0113（核心 / 浏览器绑定拆分）。**提案；尚未开始实现。** 计划协议 21 → 22（新增 `Accrete::chart` 节点）。
+计划：fluxen ADR 0112（英 + 中）、FoF ADR 0113（核心 / 浏览器绑定拆分）。协议 21 → 22（新增 `Accrete::chart` 节点）。
 
-- [ ] FoF：把 `crates/fof`（平台无关核心）与共享浏览器层 `fof-web`（Canvas2D 绘制、文字测量、DPR/resize、指针/键盘/滚轮映射、事件 helper）拆开；以当前 `fof-wasm` Addon 行为作为一致性基线，随后退役/删除 `crates/fof-wasm` 及其 JS/Addon 导出；保持独立 gallery/测试在 core/web 上通过。
-- [ ] fluxen 依赖：直接依赖 `fof` core，`default-features = false`、features `["acc-carrier"]`（浏览器 bundle 不开启 `json`/`schema`/`png`，除非有具体消费方需要），并依赖 `fof-web`；固定到已发布的 FoF 修订/tag；原生组件不依赖 `fof-wasm`。
-- [ ] `crates/accrete`：新增封闭 `Chart` / `ChartAttr { class, selector }` 节点，字段 `id`、`attrs`、`data: Source`、`updates: Source`、`sink: Sink`；追加 `Accrete::chart`；没有 `url`/`tag`/不透明 `options`；`Accrete` id 只追加；协议 21 → 22；重建 DevTools 解码器和 schema。
-- [ ] `crates/ui_core`：原生 `components/chart.rs`，类标记 `--chart--`；响应式 `ReaderState`/`WorkspaceState`；槽 `data`/`updates` 直接转 FoF 类型化状态，不经 JS 桥；调用 `fof::build_scene_with`/workspace reducer；复用共享 Canvas2D 绘制/测量/输入层；ResizeObserver/DPR；fluxen 样式 token → `fof::Style`；主题更新。
-- [ ] 交互：指针 hover/leave/select/activate/brush/zoom/wheel 和键盘焦点在进程内处理；`ctx.emit(sink, id, payload)` 沿用当前 FoF 事件名和载荷形状；原生图表控件/tooltip/图例描述符可供 fluxen DOM 使用；行 id 选择/悬停/焦点和 `tiles` 共享（ADR 0108）；键盘焦点纳入 fluxen 焦点系统。
-- [ ] 迁移/一致性：把 `examples/yaml/34.fof.addon.yaml`、`37`–`40`、`examples/walkthrough_fof.py` 和 `walkthrough.py` 的 FoF 图迁到 `chart`；在 Chromium 中对照 Addon 基线验证画布像素、槽更新/增量、事件、resize、hover/select/brush/zoom/键盘；删除 FoF Addon，不再保留给独立/其他宿主。
-- [ ] 一致后清理：删除 FoF Addon（`assets/modules/fof/`、`crates/ui_leptos/assets/fof/`、Docker FoF 构建/pin、`.dockerignore` 条目、文档/示例引用），但通用 `Addon` 组件/契约对其他模块保持不变（3dbrowser、splatviewer、forcegraph、editor、diagram）；把 `00.radar.yaml`、`08.chart.yaml`、`08.g2chart*.yaml` 迁到 `chart`，并移除 g2chart wrapper、`g2.min.js` Docker 步骤及 `tokens.rs`/`bind_routing.rs` 中相应引用；同步文档/llms/README；测量最终 core wasm 和部署资源大小。
+- [x] FoF：把 `crates/fof`（平台无关核心）与共享浏览器层 `fof-web`（Canvas2D 绘制、文字测量、DPR/resize、指针/键盘/滚轮映射、事件 helper）拆开；以当前 `fof-wasm` Addon 行为作为一致性基线，随后退役/删除 `crates/fof-wasm` 及其 JS/Addon 导出；保持独立 gallery/测试在 core/web 上通过。
+- [x] fluxen 依赖：直接依赖 `fof` core，`default-features = false`、features `["acc-carrier"]`（浏览器 bundle 不开启 `json`/`schema`/`png`，除非有具体消费方需要），并依赖 `fof-web`；固定到已发布的 FoF 修订/tag；原生组件不依赖 `fof-wasm`。
+- [x] `crates/accrete`：新增封闭 `Chart` / `ChartAttr { class, selector }` 节点，字段 `id`、`attrs`、`data: Source`、`updates: Source`、`sink: Sink`；追加 `Accrete::chart`；没有 `url`/`tag`/不透明 `options`；`Accrete` id 只追加；协议 21 → 22；重建 DevTools 解码器和 schema。
+- [x] `crates/ui_core`：原生 `components/chart.rs`，类标记 `--chart--`；响应式 `ReaderState`/`WorkspaceState`；槽 `data`/`updates` 直接转 FoF 类型化状态，不经 JS 桥；调用 `fof::build_scene_with`/workspace reducer；复用共享 Canvas2D 绘制/测量/输入层；ResizeObserver/DPR；fluxen 样式 token → `fof::Style`；主题更新。
+- [x] 交互：指针 hover/leave/select/activate/brush/zoom/wheel 和键盘焦点在进程内处理；`ctx.emit(sink, id, payload)` 沿用当前 FoF 事件名和载荷形状；原生图表控件/tooltip/图例描述符可供 fluxen DOM 使用；行 id 选择/悬停/焦点和 `tiles` 共享（ADR 0108）；键盘焦点纳入 fluxen 焦点系统。
+- [x] 迁移/一致性：把 `examples/yaml/34.fof.addon.yaml`、`37`–`40`、`examples/walkthrough_fof.py` 和 `walkthrough.py` 的 FoF 图迁到 `chart`；在 Chromium 中对照 Addon 基线验证画布像素、槽更新/增量、事件、resize、hover/select/brush/zoom/键盘；删除 FoF Addon，不再保留给独立/其他宿主。
+- [x] 一致后清理：删除 FoF Addon（`assets/modules/fof/`、`crates/ui_leptos/assets/fof/`、Docker FoF 构建/pin、`.dockerignore` 条目、文档/示例引用），但通用 `Addon` 组件/契约对其他模块保持不变（3dbrowser、splatviewer、forcegraph、editor、diagram）；把 `00.radar.yaml`、`08.chart.yaml`、`08.g2chart*.yaml` 迁到 `chart`，并移除 g2chart wrapper、`g2.min.js` Docker 步骤及 `tokens.rs`/`bind_routing.rs` 中相应引用；同步文档/llms/README；测量最终 core wasm 和部署资源大小。

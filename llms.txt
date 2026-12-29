@@ -381,3 +381,5 @@ Drag and drop: a `frame` with `attrs.draggable: {tag}` is the source; a `frame` 
 - `cargo run -p stage -- tojson examples/yaml/00.main.yaml` — validate a YAML frame carrier.
 - `cargo run -p stage -- serve` — dev mirror/server; POST a frame list to `/send`.
 - `examples/yaml/` — one runnable example per feature (main shell, tiles, forms, frame, compose, addon, …).
+
+Native `chart` (ADR 0112): payload is a `data` slot with `{spec, data?, state?, style?}`; `updates` list rows are FoF deltas; `sink` receives interaction events. Fluxen depends on `fof` core + `fof-web`; the FoF Addon and g2chart module are removed; protocol is 22.

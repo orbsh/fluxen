@@ -19,11 +19,9 @@ README*.md
 # The renderer crate moved under `crates/ui_leptos`, and its deployed media sits
 # beside its sources now — same six recipes, new addresses.
 crates/ui_leptos/assets/3dbrowser/
-crates/ui_leptos/assets/g2chart/
 crates/ui_leptos/assets/editor/
 crates/ui_leptos/assets/monaco/
 crates/ui_leptos/assets/forcegraph/
-crates/ui_leptos/assets/fof/
 # mermaid is fetched by the Dockerfile (version + sha256 pinned), so a developer's
 # copy in the serving dir is not build context.
 crates/ui_leptos/assets/mermaid.min.js

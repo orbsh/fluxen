@@ -272,36 +272,3 @@ fn the_framework_sheet_paints_only_tokens() {
     );
 }
 
-#[test]
-fn the_chart_module_paints_only_tokens() {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../assets/modules/g2chart/index.js"
-    );
-    let Ok(source) = std::fs::read_to_string(path) else {
-        panic!("the chart module is not where this test looks for it: {path}");
-    };
-    // Line comments are prose here (and hold measured colour values from the ADRs); the block stripper in
-    // `literals_in` only knows `/* … */`.
-    let source: String = source
-        .lines()
-        .filter(|line| !line.trim_start().starts_with("//"))
-        .collect::<Vec<_>>()
-        .join("\n");
-    // `oklchCss(…)` and the helpers build colours from numbers the reader chose — that is not chrome, it is the
-    // value. Only the styles the module *writes* are guarded, and those are the ones with a colour function in
-    // them; the builder's own uses are calls, not CSS text.
-    let mut found: Vec<String> = literals_in(&source)
-        .into_iter()
-        .filter(|literal| {
-            literal.starts_with("rgba") || literal.starts_with("rgb(") || literal.starts_with('#')
-        })
-        .collect();
-    found.sort();
-    found.dedup();
-    assert!(
-        found.is_empty(),
-        "colour literals in the chart module: {found:?}\n\
-         A module is not an exception: read var(--ring), var(--wash), var(--surface)."
-    );
-}

@@ -36,7 +36,7 @@ COPY assets ./assets
 # sources are what `trunk build` compiles below. Their deployed media is excluded by `.dockerignore`
 # and refetched by the steps that follow.
 
-# Eight build inputs the repo does not carry — all gitignored (media addresses in
+# Seven build inputs the repo does not carry — all gitignored (media addresses in
 # assets/modules/*/README.md, module recipes in the Cargo.toml / module headers):
 #
 #  * the glTF models the examples point at (`/assets/3dbrowser/*.glb`), taken
@@ -44,7 +44,6 @@ COPY assets ./assets
 #    moved upstream file fails the build instead of shipping silently;
 #  * the 3dbrowser module (wasm + bindgen glue + index.js), built here rather
 #    than shipped as an artifact;
-#  * the g2chart module's deployed copy plus its runtime library g2.min.js;
 #  * the editor module's deployed copy plus Monaco's AMD subset (npm tarball,
 #    version + sha1 pinned);
 #  * the truck splat scene, served from this repo's own `assets` release — the
@@ -92,44 +91,6 @@ RUN cd assets/modules/forcegraph \
     && mkdir -p /app/crates/ui_leptos/assets/forcegraph \
     && cp pkg/forcegraph_module.js pkg/forcegraph_module_bg.wasm index.js \
          /app/crates/ui_leptos/assets/forcegraph/
-
-# The FoF Addon module (ADR 0034 in FoF): built from the published FoF repo at a pinned
-# commit rather than shipped as an artifact. FoF pins its wasm-bindgen crate to 0.2.130
-# while this image's shared CLI above is 0.2.131, so the matching CLI is fetched beside it;
-# the commit tarball is sha256-checked like every other upstream input here.
-ARG FOF_COMMIT=f73643595cd5ab26614c38b99f20948778569157
-ENV FOF_WASM_BINDGEN_VERSION=0.2.130
-ENV FOF_TARBALL_SHA256=ba03af9afea6e68900f92b56cc360903710fbf3d079491701d6d6556c3e86943
-RUN mkdir -p /tmp/fof /opt/fof-wasm-bindgen \
-    && curl -fsSL \
-      "https://github.com/rustwasm/wasm-bindgen/releases/download/${FOF_WASM_BINDGEN_VERSION}/wasm-bindgen-${FOF_WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
-      | tar -xz --strip-components=1 -C /opt/fof-wasm-bindgen \
-          "wasm-bindgen-${FOF_WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl/wasm-bindgen" \
-    && curl -fsSL "https://github.com/orbsh/fof/archive/${FOF_COMMIT}.tar.gz" \
-         -o /tmp/fof.tar.gz \
-    && echo "${FOF_TARBALL_SHA256}  /tmp/fof.tar.gz" | sha256sum -c - \
-    && tar -xzf /tmp/fof.tar.gz -C /tmp/fof --strip-components=1 \
-    && (cd /tmp/fof \
-        && cargo build --release --target wasm32-unknown-unknown --locked -p fof-wasm \
-        && /opt/fof-wasm-bindgen/wasm-bindgen --target web --out-dir pkg \
-             target/wasm32-unknown-unknown/release/fof_wasm.wasm) \
-    && mkdir -p crates/ui_leptos/assets/fof \
-    && cp assets/modules/fof/index.js /tmp/fof/pkg/fof_wasm.js \
-          /tmp/fof/pkg/fof_wasm_bg.wasm crates/ui_leptos/assets/fof/ \
-    && rm -rf /tmp/fof /tmp/fof.tar.gz
-
-# The chart module's runtime (ADR 0009): G2 is UMD, loaded by a <script> tag the
-# wrapper injects, so it ships beside the wrapper. The wrapper itself is tracked
-# source (assets/modules/g2chart/) — only its deployed copy is
-# gitignored. The pinned version is recorded in that module header; it was
-# recovered from the local file's sha256 (the repo had not recorded it).
-ENV G2_VERSION=5.4.8
-RUN mkdir -p crates/ui_leptos/assets/g2chart \
-    && cp assets/modules/g2chart/index.js \
-          crates/ui_leptos/assets/g2chart/ \
-    && curl -fsSL "https://unpkg.com/@antv/g2@${G2_VERSION}/dist/g2.min.js" \
-         -o crates/ui_leptos/assets/g2chart/g2.min.js \
-    && echo "7e7d346cab68c002a889dc6145bfc1f9ae1391be82ce8d514fb106ef3a6e6412  crates/ui_leptos/assets/g2chart/g2.min.js" | sha256sum -c -
 
 # The diagram module's runtime (ADR 0025): the wrapper is tracked source
 # (assets/modules/diagram/) and mermaid is fetched here — 11.6.0 still ships a UMD

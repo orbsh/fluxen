@@ -12,7 +12,7 @@ each step — 1 s by default, or e.g. `--auto 3` for 3 s; --delay paces the text
   4  drag the bubble's pin tile to the rail at the window's right edge — the
                             stage console shows the `pin` drop, `{id, tag}` (ADR 0034)
   5  send the chart data    the two charts draw into their bands (FoF line chart +
-                            three FoF polar radars built from 00.radar.yaml's data)
+                            three FoF polar radars built from the walkthrough chart data)
   6  one update per day     the line chart grows to 30 days
   7  TYPE the summary
   8  append the review table + form into the row's review slot -> the form appears
@@ -56,16 +56,16 @@ Implementation choices worth naming:
   cargo can land; anything else is refused silently, which is the pairing rule
   working, not a failure. The source adds no style and no size of its own — what you
   see is the `text` child.
-- The charts are addon hosts pointed at the FoF module (`assets/modules/fof`, FoF
+- The charts are native fluxen `chart` nodes (ADR 0112) over FoF core/fof-web;
   ADR 0011 / 0097) and carry no size of their own, so the size comes from the
   container (ADR 0009): each one sits in a borderless band whose definite size
-  comes from `attrs.grid`, the same shape `00.radar.yaml` uses. The band is part
+  comes from `attrs.grid`, the same shape the old radar example used. The band is part
   of the row from the start — unlike the model addon hosts below (where the size
   is on the node and ADR 0012 can collapse it), nothing here can be derived from
   an empty data area, so it reads as an empty band until the spec lands and draws
   into it.
 - The charts are slot-bound (`trend` / `radar_rd` / `radar_mkt` / `radar_ops`).
-  `examples/yaml/00.radar.yaml` stays the single source of that chart data: the
+  `examples/walkthrough_chart_data.py` holds that chart data: the
   demo reads its data lists (a tiny line parser, no YAML dependency), builds FoF
   specs and posts them as payloads; the tail days arrive as FoF `row_delta`
   appends on the `trend_updates` list slot. `examples/walkthrough_fof.py` is a
@@ -91,7 +91,7 @@ Implementation choices worth naming:
   final update is a `focus` directive — the equivalent of "a search landed".
 
 Prerequisites: crates/ui_leptos/assets/3dbrowser/ (with MaterialsVariantsShoe.glb),
-crates/ui_leptos/assets/splatviewer/ (with truck.ksplat), crates/ui_leptos/assets/fof/ (the FoF
+crates/ui_leptos/assets/splatviewer/ (with truck.ksplat) (the FoF
 wasm carrier + glue), and crates/ui_leptos/assets/editor/ + crates/ui_leptos/assets/monaco/ (the
 editor wrapper + Monaco's AMD subset). Build recipes for all of them are in the Dockerfile. The
 graph needs no assets: its renderer is compiled into the wasm bundle.
@@ -131,13 +131,11 @@ SAY_GRAPH = "say_graph"        # data slot: the relationship-graph paragraph
 GRAPH_UPDATES_SLOT = "graph_updates"  # list slot: one forcegraph delta per beat
 
 TEXT_VALUE = "/source/default"          # pointer into a text slot node
-RADAR_FILE = "examples/yaml/00.radar.yaml"  # the single source of the chart data
 
 THREED_URL = "/assets/3dbrowser/index.js"
 # The unified viewer entry routes both meshes and splats: the car .ksplat is detected there and
 # delegated to the splat backend, the shoe .glb goes to the mesh worker.
 SPLAT_URL = THREED_URL
-FOF_URL = "/assets/fof/index.js"
 EDITOR_URL = "/assets/editor/index.js"
 SHOE_URL = "/assets/3dbrowser/MaterialsVariantsShoe.glb"
 TRUCK_URL = "/assets/splatviewer/truck.ksplat"
@@ -293,7 +291,7 @@ TRUCK_CAMERA = {
     "lookAt": [-1.72477, 0.05395, -0.00147],
 }
 
-# Days 16..30 of the simulated series — 00.radar.yaml ships days 1..15
+# Days 16..30 of the simulated series — the walkthrough data ships days 1..15
 # (09-03..09-17); these are the values the line chart grows with, one day per
 # frame.
 TAIL_DAYS = [
@@ -389,14 +387,12 @@ def pin_tile(slot, title):
 
 
 def chart_node(node_id, slot):
-    """A FoF addon host (FoF ADR 0011 / 0097). `flex` mirrors 00.radar.yaml: it is
-    a grid item of the band container, and the container's track supplies the
-    height. `updates` is a normal list slot for post-mount FoF deltas; interaction
-    events go up the `fof/select` sink."""
+    """A native FoF chart (ADR 0112). `flex` makes it a grid item of the band
+    container; `updates` is a normal list slot for post-mount FoF deltas and
+    interaction events go up the `fof/select` sink."""
     return {
-        "type": "addon",
-        "url": FOF_URL,
-        "attrs": {"class": "flex"},
+        "type": "chart",
+        "attrs": {"class": ["flex"]},
         "data": {"slot": slot},
         "updates": {"slot": f"{slot}_updates"},
         "sink": {"dest": "fof/select"},
@@ -737,46 +733,11 @@ def frame_controls():
 
 
 def _chart_slots():
-    """Read the trend and radar data lists from 00.radar.yaml with a small
-    indentation scanner (no YAML dependency, so this runs on a bare `python3`)."""
-    wanted = (TREND, *RADARS)
-    slots = {}
-    current_slot = None
-    current_row = None
-    in_data = False
-    for line in open(RADAR_FILE, encoding="utf-8"):
-        if line.startswith("  slot: "):
-            current_slot = line.split(":", 1)[1].strip()
-            current_row = None
-            in_data = False
-            continue
-        if current_slot not in wanted:
-            continue
-        if line.rstrip() == "      data:":
-            in_data = True
-            current_row = None
-            continue
-        if not in_data:
-            continue
-        stripped = line.strip()
-        indent = len(line) - len(line.lstrip(" "))
-        if stripped.startswith("- ") and indent == 6:
-            key, _, value = stripped[2:].partition(":")
-            current_row = {key.strip(): value.strip()}
-            slots.setdefault(current_slot, []).append(current_row)
-        elif (
-            current_row is not None
-            and indent >= 8
-            and stripped
-            and not stripped.startswith("- ")
-            and ":" in stripped
-        ):
-            key, _, value = stripped.partition(":")
-            current_row[key.strip()] = value.strip()
-        elif indent <= 6:
-            in_data = False
-            current_row = None
-    return slots
+    """The trend and radar rows used by the walkthrough charts (generated from the
+    retired 00.radar.yaml data file and stored in walkthrough_chart_data.py)."""
+    from walkthrough_chart_data import SLOTS
+
+    return {key: [dict(row) for row in rows] for key, rows in SLOTS.items()}
 
 
 def _trend_payload(raw_rows):
@@ -871,7 +832,7 @@ def _radar_payload(raw_rows):
 
 
 def chart_data():
-    """FoF chart payloads built from 00.radar.yaml's data (trend line + three
+    """FoF chart payloads built from the walkthrough chart data (trend line + three
     polar radars), sent as one JSON array of set frames."""
     slots = _chart_slots()
     frames = [set_addon_payload(TREND, _trend_payload(slots[TREND]))]
@@ -1029,7 +990,7 @@ def main():
         "nothing (that rail only takes snippets)"
     )
 
-    step.wait("the four FoF chart payloads land (trend line + three polar radars, data from 00.radar.yaml)")
+    step.wait("the four FoF chart payloads land (trend line + three polar radars, data from walkthrough_chart_data.py)")
     print(f"    send chart data → {mirror.send(chart_data())}")
     grow("charts land")
 

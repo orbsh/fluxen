@@ -2,7 +2,7 @@
 """FoF walkthrough demo: one chat box whose charts are FoF Addon modules.
 
 FoF (Form of Figures, ~/world/fof) is the grammar-driven chart engine whose wasm
-carrier crosses the fluxen Addon boundary (`assets/modules/fof/index.js`). The
+chart runs in-process through the native fluxen `chart` component (ADR 0112). The
 charts below are ordinary `addon` nodes; each one mounts from a `data` slot and
 takes later updates through a normal list slot.
 
@@ -37,8 +37,8 @@ Usage:
   python3 examples/walkthrough_fof.py [--host 127.0.0.1] [--port 3002]
                                       [--auto [SECONDS]] [--delay SECONDS]
 
-Needs FoF built and copied next to `assets/modules/fof/index.js` (see
-assets/modules/fof/README.md). Run from the repo root; Ctrl-C quits.
+Needs a running `stage serve` and the current release dist (trunk build). Run from
+the repo root; Ctrl-C quits.
 """
 
 import argparse
@@ -58,7 +58,6 @@ from walkthrough import (
     type_out,
 )
 
-FOF_URL = "/assets/fof/index.js"
 FOF_SINK = "fof/select"
 
 TREND_SLOT = "trend"
@@ -74,30 +73,26 @@ SUMMARY = "fof_summary"
 DEPTS = ("R&D", "Marketing", "Operations")
 TAIL_DAYS = range(6, 16)  # days 6..15 arrive one frame at a time
 
-INTRO_TEXT = """**Four small figures, one grammar.** Every chart in this box is a FoF Addon module: the spec is plain JSON, the data table is rows with ids, and the engine derives scales, axes, geometry and hit testing. The handle that produced this row only had to send payloads and row deltas — no chart options, no library-specific dataset shape. The built-in settings panel shows FoF v2's readable/writable surface: coordinate, mark and stack choices, OKLCH lightness/chroma, category colours and legend visibility."""
+INTRO_TEXT = """**Four small figures, one grammar.** Every chart in this box is a native FoF `chart` component: the spec is plain JSON, the data table is rows with ids, and the engine derives scales, axes, geometry and hit testing. The handle that produced this row only had to send payloads and row deltas — no chart options, no library-specific dataset shape. The built-in settings panel shows FoF v2's readable/writable surface: coordinate, mark and stack choices, OKLCH lightness/chroma, category colours and legend visibility."""
 
 TOP_TEXT = """The second chart is a bar chart whose spec declares `series` and a `top_n` transform (`count: 2`). FoF evaluates transforms on the rows before drawing: each category keeps only its two best products, and the result is still an ordinary bar chart with band x, linear y, and a colour band for the category."""
 
 DONUT_TEXT = """The third chart changes the coordinate, not the mark: `coordinate: polar` with weighted category bands (`axis_layout.category_weights`) and `unit_extent` turns the same bar mark into a pie ring. Two transforms prepare the rows — `aggregate` sums each department and `percent` turns that total into a share — and the `donut_hole` style option opens the ring."""
 
-TABLE_TEXT = """The fourth is not a new data shape but another display mode: `options.table` hands the same id-keyed rows to FoF's table view model. Click a header to cycle sort, type in the filter box (string columns match substring, numeric columns match parsed value), page through rows, toggle column visibility, and double-click a cell to edit it (commits emit `table_edit`)."""
+TABLE_TEXT = """The fourth is not a new data shape but another display mode: the fourth chart aggregates the same id-keyed trend rows by department and draws the result as bars; fluxen tables are `tiles` over the same data (ADR 0108)."""
 
 SUMMARY_TEXT = """**Summary:** the line grew from five to fifteen days through `row_delta.append` updates without resending history; the top-N bar kept two products per category by declaration; the polar weighted bar turned aggregated shares into a ring; and the table view exposed the same rows with sorting, filtering, paging and editing. Hover, click, y-brush and table events land in the Addon sink `fof/select` (watch the `<-` lines in the stage console)."""
 
 
-def fof_node(slot, options=None):
-    """An Addon host pointed at FoF; data is a payload slot, updates a list slot."""
-    node = {
-        "type": "addon",
-        "url": FOF_URL,
-        "attrs": {"class": "addon-fof"},
+def fof_node(slot):
+    """A native FoF chart (ADR 0112); data is a payload slot, updates a list slot."""
+    return {
+        "type": "chart",
+        "attrs": {"class": ["chart-fof"]},
         "data": {"slot": slot},
         "updates": {"slot": f"{slot}_updates"},
         "sink": {"dest": FOF_SINK},
     }
-    if options is not None:
-        node["options"] = options
-    return node
 
 
 def trend_day_rows(day_index):
@@ -216,7 +211,21 @@ def donut_spec():
 
 
 def table_payload(rows):
-    return {"data": {"rows": rows}, "state": {"selection": [rows[0]["id"]]}}
+    return {
+        "spec": {
+            "coordinate": "cartesian",
+            "data": {"rows": rows},
+            "transforms": [
+                {"type": "aggregate", "group_by": ["dept"], "ops": [{"op": "mean", "field": "avg", "as": "avg"}]}
+            ],
+            "mark": "bar",
+            "encoding": {
+                "x": {"field": "dept", "scale": "band"},
+                "y": {"field": "avg", "scale": "linear"},
+                "color": {"field": "dept", "scale": "band"},
+            },
+        }
+    }
 
 
 def frame_message():
@@ -232,12 +241,9 @@ def frame_message():
                 text_node(TOP_TEXT, "gear"),
                 fof_node(TOP_SLOT),
                 text_node(DONUT_TEXT, "ring"),
-                fof_node(DONUT_SLOT, {"style": {"donut_hole": 0.35}}),
+                fof_node(DONUT_SLOT),
                 text_node(TABLE_TEXT, "block"),
-                fof_node(
-                    TABLE_SLOT,
-                    {"table": True, "view": {"page_size": 5, "sort": [{"field": "avg", "order": "desc"}]}},
-                ),
+                fof_node(TABLE_SLOT),
                 text_node(SUMMARY, "block"),
             ],
         },
@@ -308,7 +314,7 @@ def main():
     type_out(mirror, DONUT_TEXT, DONUT_TEXT, delay, "donut text")
 
     step.wait("mount the polar donut (aggregate + percent + weighted categories, donut_hole 0.35)")
-    print(f"    donut payload → {send_json(mirror, set_addon_payload(DONUT_SLOT, donut_spec()))}")
+    print(f"    donut payload → {send_json(mirror, set_addon_payload(DONUT_SLOT, {"spec": donut_spec(), "style": {"donut_hole": 0.35}}))}")
 
     step.wait("typewriter: the table view explanation")
     type_out(mirror, TABLE_TEXT, TABLE_TEXT, delay, "table text")
@@ -325,7 +331,7 @@ def main():
     print(
         "\nDone. In the box: a 15-day line grown by row deltas, a top-2 product bar,"
         " an aggregated polar donut, and a table view of the trend rows — all FoF v2,"
-        " all via the Addon boundary."
+        " all in-process through FoF core."
     )
 
 

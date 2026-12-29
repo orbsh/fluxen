@@ -6,10 +6,9 @@
 - action: append
   slot: chat
   data:
-    type: addon
-    url: /assets/fof/index.js
+    type: chart
     attrs:
-      class: addon-fof
+      class: [chart-fof]
     data: {slot: fof_bar}
     sink: {dest: fof/bar}
 

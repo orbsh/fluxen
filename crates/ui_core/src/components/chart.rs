@@ -7,7 +7,7 @@ use crate::hooks::value_of;
 use accrete::Chart;
 use accrete::AccreteOps;
 use fof::{
-    Data, DataDelta, Datum, Event, EventRow, LayoutAxis, Margin, PointerEvent, ReaderState,
+    Color, Data, DataDelta, Datum, Event, EventRow, LayoutAxis, Margin, PointerEvent, ReaderState,
     Scene, Spec, Style, View, build_scene_with, events as fof_events,
 };
 use leptos::html::*;
@@ -48,7 +48,7 @@ struct MountPayload {
     #[serde(default)]
     state: ReaderState,
     #[serde(default)]
-    style: Option<Style>,
+    style: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize, Default)]
@@ -63,11 +63,145 @@ struct Delta {
     #[serde(default)]
     state: Option<ReaderState>,
     #[serde(default)]
-    style: Option<Style>,
+    style: Option<serde_json::Value>,
 }
 
 fn default_style() -> Option<Style> {
     serde_json::from_str(DEFAULT_STYLE).ok()
+}
+
+fn merge_json(base: &mut serde_json::Value, patch: &serde_json::Value) {
+    if patch.is_null() {
+        return;
+    }
+    match (base, patch) {
+        (serde_json::Value::Object(base_map), serde_json::Value::Object(patch_map)) => {
+            for (key, value) in patch_map {
+                match base_map.get_mut(key) {
+                    Some(existing) => merge_json(existing, value),
+                    None => {
+                        base_map.insert(key.clone(), value.clone());
+                    }
+                }
+            }
+        }
+        (base, patch) => *base = patch.clone(),
+    }
+}
+
+fn merge_style(base: &Option<serde_json::Value>, patch: &serde_json::Value) -> Option<Style> {
+    let mut merged = base
+        .clone()
+        .or_else(|| serde_json::from_str::<serde_json::Value>(DEFAULT_STYLE).ok())?;
+    merge_json(&mut merged, patch);
+    serde_json::from_value(merged).ok()
+}
+
+fn parse_hex_byte(text: &str) -> Option<u8> {
+    u8::from_str_radix(text, 16).ok()
+}
+
+fn parse_css_color(raw: &str) -> Option<Color> {
+    let text = raw.trim();
+    if let Some(hex) = text.strip_prefix('#') {
+        let bytes: Vec<u8> = (0..hex.len())
+            .step_by(2)
+            .map(|index| parse_hex_byte(hex.get(index..index + 2)?))
+            .collect::<Option<Vec<_>>>()?;
+        return match bytes.as_slice() {
+            [r, g, b] => Some(Color::rgb(*r, *g, *b)),
+            [r, g, b, a] => Some(Color::rgba(*r, *g, *b, *a)),
+            _ => None,
+        };
+    }
+    let open = text.find('(')?;
+    let close = text.rfind(')')?;
+    let parts: Vec<&str> = text[open + 1..close]
+        .split([',', '/', ' '])
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect();
+    if parts.len() < 3 {
+        return None;
+    }
+    let parse_channel = |part: &str| -> Option<u8> {
+        if let Some(percent) = part.strip_suffix('%') {
+            percent
+                .parse::<f64>()
+                .ok()
+                .map(|value| (value * 2.55).round().clamp(0.0, 255.0) as u8)
+        } else {
+            part.parse::<f64>()
+                .ok()
+                .map(|value| value.round().clamp(0.0, 255.0) as u8)
+        }
+    };
+    let r = parse_channel(parts[0])?;
+    let g = parse_channel(parts[1])?;
+    let b = parse_channel(parts[2])?;
+    let a = if let Some(part) = parts.get(3) {
+        if let Some(percent) = part.strip_suffix('%') {
+            percent
+                .parse::<f64>()
+                .ok()
+                .map(|value| (value * 2.55).round().clamp(0.0, 255.0) as u8)
+        } else {
+            part.parse::<f64>()
+                .ok()
+                .map(|value| (value * 255.0).round().clamp(0.0, 255.0) as u8)
+        }
+        .unwrap_or(255)
+    } else {
+        255
+    };
+    Some(Color::rgba(r, g, b, a))
+}
+
+fn token_color(anchor: &HtmlCanvasElement, token: &str) -> Option<Color> {
+    let window = web_sys::window()?;
+    let document = window.document()?;
+    let span = document.create_element("span").ok()?.dyn_into::<web_sys::HtmlElement>().ok()?;
+    let style = span.style();
+    let _ = style.set_property("color", &format!("var({token})"));
+    let _ = style.set_property("display", "none");
+    anchor.append_child(&span).ok()?;
+    let raw = window
+        .get_computed_style(&span)
+        .ok()
+        .flatten()
+        .map(|computed| computed.get_property_value("color").unwrap_or_default());
+    span.remove();
+    parse_css_color(&raw?)
+}
+
+fn apply_page_tokens(canvas: &HtmlCanvasElement, style: &mut Style) {
+    if let Some(window) = web_sys::window()
+        && let Ok(Some(computed)) = window.get_computed_style(canvas)
+    {
+        let family = computed.get_property_value("font-family").unwrap_or_default();
+        if !family.trim().is_empty() {
+            style.font_family = family.trim().to_string();
+        }
+        let size = computed.get_property_value("font-size").unwrap_or_default();
+        if let Some(px) = size.strip_suffix("px").and_then(|n| n.parse::<f64>().ok())
+            && px.is_finite()
+            && px > 0.0
+        {
+            style.font_size = px;
+        }
+    }
+    if let Some(color) = token_color(canvas, "--fg") {
+        style.text_color = color;
+    }
+    if let Some(color) = token_color(canvas, "--muted-fg") {
+        style.axis_color = color;
+    }
+    if let Some(color) = token_color(canvas, "--bg") {
+        style.background = Some(color);
+    }
+    if let Some(color) = token_color(canvas, "--border-color") {
+        style.grid_color = Some(color);
+    }
 }
 
 fn apply_delta(doc: &mut ChartDoc, delta: &Delta) -> Result<(), String> {
@@ -89,8 +223,10 @@ fn apply_delta(doc: &mut ChartDoc, delta: &Delta) -> Result<(), String> {
     if let Some(state) = &delta.state {
         doc.state = state.clone();
     }
-    if let Some(style) = &delta.style {
-        doc.style = style.clone();
+    if let Some(style_patch) = &delta.style
+        && let Some(style) = merge_style(&serde_json::to_value(&doc.style).ok(), style_patch)
+    {
+        doc.style = style;
     }
     Ok(())
 }
@@ -312,7 +448,7 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
     let doc: Rc<RefCell<Option<ChartDoc>>> = Rc::new(RefCell::new(None));
     if let Some(value) = initial
         && let Ok(payload) = serde_json::from_value::<MountPayload>(value)
-        && let Some(style) = payload.style.or_else(default_style)
+        && let Some(style) = merge_style(&None, &payload.style.unwrap_or(serde_json::Value::Null)).or_else(default_style)
     {
         let data = payload.data.unwrap_or_else(|| payload.spec.data.clone());
         *doc.borrow_mut() = Some(ChartDoc {
@@ -343,7 +479,9 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
             let Ok(payload) = serde_json::from_value::<MountPayload>(value) else {
                 return;
             };
-            let Some(style) = payload.style.or_else(default_style) else {
+            let Some(style) = merge_style(&None, &payload.style.unwrap_or(serde_json::Value::Null))
+                .or_else(default_style)
+            else {
                 return;
             };
             let previous = doc.borrow().clone();
@@ -427,6 +565,7 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
             let size = size;
             let repaint = repaint;
             let canvas_for_obs = canvas.clone();
+            let canvas_for_tokens = canvas_for_obs.clone();
             let callback = wasm_bindgen::closure::Closure::<dyn FnMut(js_sys::Array, wasm_bindgen::JsValue)>::new(
                 move |entries: js_sys::Array, _observer: wasm_bindgen::JsValue| {
                     let Some(entry) = entries.get(0).dyn_into::<web_sys::ResizeObserverEntry>().ok()
@@ -440,6 +579,7 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
                     if let Some(doc) = doc.borrow_mut().as_mut() {
                         doc.width = width;
                         doc.height = height;
+                        apply_page_tokens(&canvas_for_tokens, &mut doc.style);
                     }
                     repaint.update(|version| *version = version.wrapping_add(1));
                 },
@@ -458,11 +598,12 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
         Effect::new(move |_| {
             let _ = repaint.get();
             let (width, height) = size.get();
-            if let Some(doc) = doc.borrow_mut().as_mut() {
-                if width > 0.0 && height > 0.0 {
-                    doc.width = width;
-                    doc.height = height;
-                }
+            if let Some(doc) = doc.borrow_mut().as_mut()
+                && width > 0.0
+                && height > 0.0
+            {
+                doc.width = width;
+                doc.height = height;
             }
             if let Some(canvas) = canvas_ref.get_untracked()
                 && let Some(doc) = doc.borrow().as_ref()
