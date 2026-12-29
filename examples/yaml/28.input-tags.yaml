@@ -10,7 +10,7 @@
 # paints its own surface (ADR 0082), so the list covers what is behind it instead of letting the
 # page show through — the text under the menu is there to see it. The last frame opens the menu by
 # writing its `shown` slot.
-# Prerequisites: send 00.main.yaml first.
+# Prerequisites: send 00.forcegraph.yaml first.
 - action: append
   slot: chat
   data:

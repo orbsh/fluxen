@@ -143,7 +143,7 @@ loom 可以嵌在 loom 里：内层按自己的时机打包（比如自动补全
 
 ```
 cargo run -p stage -- serve            # 镜像 + UI + console，单进程
-cargo run -p stage -- serve examples/yaml/00.main.yaml examples/yaml/34.fof.yaml examples/yaml/37.fof.table.yaml  # 启动时按顺序为每个 UI 连接预加载示例
+cargo run -p stage -- serve examples/yaml/00.main.yaml examples/yaml/34.fof.yaml  # 启动时按顺序为每个 UI 连接预加载示例
 cargo run -p stage -- serve --trunk 8281 --dist crates/ui_leptos/dist   # 显式指定
 ```
 
@@ -156,7 +156,7 @@ console REPL 把每一帧回显成 YAML——单独一行 `<-`，其后是缩进
 推送任意帧批次（YAML 文件 = 一个 Content 项或其数组；action 头被保留：create/set/append/move/remove/drop/patch/tmpl/empty，见 docs/decisions/0005-operation-layer-value-patch.md。KDL 载体已于 2026-10-02 退役，只维护 YAML/JSON）：
 
 ```
-curl -X POST --data-binary @examples/yaml/00.main.yaml http://localhost:3002/send
+curl -X POST --data-binary @examples/yaml/00.forcegraph.yaml http://localhost:3002/send
 ```
 
 `x.nu`（仓库根）是该载体的 nushell 封装（`send <file> [-p <patch>]` 按扩展名
@@ -190,7 +190,7 @@ UI 开发要热重建时，在 `stage serve` **之前**起 `trunk serve`（:8281
 离线助手（不需要起服务）：
 
 ```
-cargo run -p stage -- tojson examples/kdl/chat_layout.kdl   # KDL -> Accrete JSON
+cargo run -p stage -- tojson examples/yaml/00.forcegraph.yaml   # YAML -> wire JSON (validate)
 cargo run -p stage -- schema                                # Accrete 线上形状 JSON Schema
 ```
 

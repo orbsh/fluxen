@@ -11,7 +11,7 @@
 # when `seq` changes the same target can be flown to once more; a repeated write that
 # does not raise `seq` leaves the camera alone.
 #
-# Prerequisites: the layout side sends 00.main.yaml first. The module assets are built
+# Prerequisites: the layout side sends 00.forcegraph.yaml first. The module assets are built
 # by the Dockerfile (see assets/modules/forcegraph/README.md).
 
 # ---- frame 1: skeleton (an empty data area takes up no space, ADR 0012) -------

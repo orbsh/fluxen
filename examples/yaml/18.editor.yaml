@@ -3,7 +3,7 @@
 # Prerequisites: the wrapper module is in crates/ui_leptos/assets/editor/ (plain JS, no build; recipe in the
 # header comment of assets/modules/editor/index.js), and Monaco's AMD subset is in
 # crates/ui_leptos/assets/monaco/vs/ (same story — both are gitignored build artifacts);
-# the layout side sends 00.main.yaml first.
+# the layout side sends 00.forcegraph.yaml first.
 #
 # One of each of the two shapes, showing two data sources for the same contract:
 #   1. inline payload ("code as an argument") — the data area is literally {code, lang}, and the node carries only a size;

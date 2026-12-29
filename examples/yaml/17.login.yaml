@@ -6,7 +6,7 @@
 #    portal is gone: slots are global, whoever reads one shows it, there is no need to carry the subtree elsewhere.
 #    Clicking the blurred area outside the card closes it = clears that slot; once the slot has been empty, enter reopens it
 #    (the next write is bound to be a new value, so "don't write equal values" cannot block it by mistake).
-# Prerequisites: send 00.main.yaml first.
+# Prerequisites: send 00.forcegraph.yaml first.
 - action: patch
   slot: ""
   path: /children

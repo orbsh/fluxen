@@ -1,74 +1,1163 @@
-# Native FoF chart examples (fluxen ADR 0112): all charts use the native `chart` component,
-# in-process via the FoF core. One file carries four figures:
-#   fof_chart  line with hover/select/brush + streaming row_delta updates
-#   fof_bar    bar chart with bar-top hover guide
-#   fof_polar  polar weighted donut (aggregate + percent + donut_hole)
-#   fof_radar  closed filled polar line (radar)
-# Usage: send examples/yaml/00.main.yaml first, then this file. The charts mount from
-# payload slots and the trend chart appends one FoF delta row to the fof_updates list slot.
-
-- action: append
-  slot: chat
+# Rich native FoF example (fluxen ADR 0112): FoF's trend-table dataset — 15 days × 3
+# departments (45 rows). It draws a trend line, a top-2 bar,
+# a polar weighted donut and a department-mean bar, with the same 45 rows as a table below.
+# Self-contained page: send this file alone (or after the blank 00.main.yaml).
+- action: create
+  slot: ''
   data:
-    type: chart
+    type: frame
     attrs:
-      class: [chart-fof]
-    data: {slot: fof_chart}
-    updates: {slot: fof_updates}
-    sink: {dest: fof/select}
-
+      class:
+      - maximize
+      - box
+      - pad-x-lg
+      - pad-y-lg
+      - gap-lg
+      - scrolly
+    children:
+    - type: text
+      attrs:
+        class:
+        - muted
+        - text-sm
+        format: plain
+      source:
+        default: 'Native FoF example: 15 days × 3 departments (45 rows) as a trend
+          line, top-2 products per category, a polar weighted donut, a department-mean
+          bar, and the same rows as a table below.'
+    - type: chart
+      attrs:
+        class:
+        - chart
+      data:
+        slot: fof_trend
+      sink:
+        dest: fof/select
+    - type: chart
+      attrs:
+        class:
+        - chart
+      data:
+        slot: fof_top
+      sink:
+        dest: fof/select
+    - type: chart
+      attrs:
+        class:
+        - chart
+      data:
+        slot: fof_donut
+      sink:
+        dest: fof/select
+    - type: chart
+      attrs:
+        class:
+        - chart
+      data:
+        slot: fof_dept
+      sink:
+        dest: fof/select
+    - type: tiles
+      id: fof-table
+      attrs:
+        class:
+        - --table
+        fields:
+        - key: day
+          title: Day
+          width: 8rem
+        - key: dept
+          title: Dept
+        - key: avg
+          title: Avg
+          width: 5rem
+          align: end
+        header:
+          selector: --table-head
+        view:
+          default:
+            sort:
+            - field: avg
+              order: desc
+            page_size: 10
+      children:
+      - type: entry
+        id: trend-1-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-01'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.78'
+      - type: entry
+        id: trend-1-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-01'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.85'
+      - type: entry
+        id: trend-1-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-01'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.85'
+      - type: entry
+        id: trend-2-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-02'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.82'
+      - type: entry
+        id: trend-2-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-02'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.83'
+      - type: entry
+        id: trend-2-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-02'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.78'
+      - type: entry
+        id: trend-3-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-03'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.8'
+      - type: entry
+        id: trend-3-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-03'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.76'
+      - type: entry
+        id: trend-3-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-03'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.7'
+      - type: entry
+        id: trend-4-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-04'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.74'
+      - type: entry
+        id: trend-4-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-04'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.68'
+      - type: entry
+        id: trend-4-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-04'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.65'
+      - type: entry
+        id: trend-5-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-05'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.66'
+      - type: entry
+        id: trend-5-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-05'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.62'
+      - type: entry
+        id: trend-5-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-05'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.65'
+      - type: entry
+        id: trend-6-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-06'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.6'
+      - type: entry
+        id: trend-6-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-06'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.61'
+      - type: entry
+        id: trend-6-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-06'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.7'
+      - type: entry
+        id: trend-7-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-07'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.58'
+      - type: entry
+        id: trend-7-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-07'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.66'
+      - type: entry
+        id: trend-7-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-07'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.79'
+      - type: entry
+        id: trend-8-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-08'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.62'
+      - type: entry
+        id: trend-8-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-08'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.74'
+      - type: entry
+        id: trend-8-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-08'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.86'
+      - type: entry
+        id: trend-9-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-09'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.7'
+      - type: entry
+        id: trend-9-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-09'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.82'
+      - type: entry
+        id: trend-9-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-09'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.88'
+      - type: entry
+        id: trend-10-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-10'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.78'
+      - type: entry
+        id: trend-10-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-10'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.85'
+      - type: entry
+        id: trend-10-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-10'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.85'
+      - type: entry
+        id: trend-11-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-11'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.82'
+      - type: entry
+        id: trend-11-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-11'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.83'
+      - type: entry
+        id: trend-11-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-11'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.77'
+      - type: entry
+        id: trend-12-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-12'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.8'
+      - type: entry
+        id: trend-12-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-12'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.76'
+      - type: entry
+        id: trend-12-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-12'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.69'
+      - type: entry
+        id: trend-13-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-13'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.74'
+      - type: entry
+        id: trend-13-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-13'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.68'
+      - type: entry
+        id: trend-13-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-13'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.65'
+      - type: entry
+        id: trend-14-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-14'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.66'
+      - type: entry
+        id: trend-14-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-14'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.62'
+      - type: entry
+        id: trend-14-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-14'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.65'
+      - type: entry
+        id: trend-15-0
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-15'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: R&D
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.59'
+      - type: entry
+        id: trend-15-1
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-15'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Marketing
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.62'
+      - type: entry
+        id: trend-15-2
+        children:
+        - type: text
+          attrs:
+            selector: day
+          source:
+            default: '2026-12-15'
+        - type: text
+          attrs:
+            selector: dept
+          source:
+            default: Operations
+        - type: text
+          attrs:
+            selector: avg
+          source:
+            default: '3.71'
 - action: set
-  slot: fof_chart
+  slot: fof_trend
   data:
     type: payload
     value:
       spec:
         coordinate: cartesian
         data:
-          rows:
-          - {id: r1, fields: {month: Jan, sales: 10, region: east}}
-          - {id: r2, fields: {month: Jan, sales: 14, region: west}}
-          - {id: r3, fields: {month: Feb, sales: 12, region: east}}
-          - {id: r4, fields: {month: Feb, sales: 16, region: west}}
-        series: {field: region}
+          rows: &id001
+          - id: trend-1-0
+            fields:
+              day: '2026-12-01'
+              avg: 3.78
+              dept: R&D
+          - id: trend-1-1
+            fields:
+              day: '2026-12-01'
+              avg: 3.85
+              dept: Marketing
+          - id: trend-1-2
+            fields:
+              day: '2026-12-01'
+              avg: 3.85
+              dept: Operations
+          - id: trend-2-0
+            fields:
+              day: '2026-12-02'
+              avg: 3.82
+              dept: R&D
+          - id: trend-2-1
+            fields:
+              day: '2026-12-02'
+              avg: 3.83
+              dept: Marketing
+          - id: trend-2-2
+            fields:
+              day: '2026-12-02'
+              avg: 3.78
+              dept: Operations
+          - id: trend-3-0
+            fields:
+              day: '2026-12-03'
+              avg: 3.8
+              dept: R&D
+          - id: trend-3-1
+            fields:
+              day: '2026-12-03'
+              avg: 3.76
+              dept: Marketing
+          - id: trend-3-2
+            fields:
+              day: '2026-12-03'
+              avg: 3.7
+              dept: Operations
+          - id: trend-4-0
+            fields:
+              day: '2026-12-04'
+              avg: 3.74
+              dept: R&D
+          - id: trend-4-1
+            fields:
+              day: '2026-12-04'
+              avg: 3.68
+              dept: Marketing
+          - id: trend-4-2
+            fields:
+              day: '2026-12-04'
+              avg: 3.65
+              dept: Operations
+          - id: trend-5-0
+            fields:
+              day: '2026-12-05'
+              avg: 3.66
+              dept: R&D
+          - id: trend-5-1
+            fields:
+              day: '2026-12-05'
+              avg: 3.62
+              dept: Marketing
+          - id: trend-5-2
+            fields:
+              day: '2026-12-05'
+              avg: 3.65
+              dept: Operations
+          - id: trend-6-0
+            fields:
+              day: '2026-12-06'
+              avg: 3.6
+              dept: R&D
+          - id: trend-6-1
+            fields:
+              day: '2026-12-06'
+              avg: 3.61
+              dept: Marketing
+          - id: trend-6-2
+            fields:
+              day: '2026-12-06'
+              avg: 3.7
+              dept: Operations
+          - id: trend-7-0
+            fields:
+              day: '2026-12-07'
+              avg: 3.58
+              dept: R&D
+          - id: trend-7-1
+            fields:
+              day: '2026-12-07'
+              avg: 3.66
+              dept: Marketing
+          - id: trend-7-2
+            fields:
+              day: '2026-12-07'
+              avg: 3.79
+              dept: Operations
+          - id: trend-8-0
+            fields:
+              day: '2026-12-08'
+              avg: 3.62
+              dept: R&D
+          - id: trend-8-1
+            fields:
+              day: '2026-12-08'
+              avg: 3.74
+              dept: Marketing
+          - id: trend-8-2
+            fields:
+              day: '2026-12-08'
+              avg: 3.86
+              dept: Operations
+          - id: trend-9-0
+            fields:
+              day: '2026-12-09'
+              avg: 3.7
+              dept: R&D
+          - id: trend-9-1
+            fields:
+              day: '2026-12-09'
+              avg: 3.82
+              dept: Marketing
+          - id: trend-9-2
+            fields:
+              day: '2026-12-09'
+              avg: 3.88
+              dept: Operations
+          - id: trend-10-0
+            fields:
+              day: '2026-12-10'
+              avg: 3.78
+              dept: R&D
+          - id: trend-10-1
+            fields:
+              day: '2026-12-10'
+              avg: 3.85
+              dept: Marketing
+          - id: trend-10-2
+            fields:
+              day: '2026-12-10'
+              avg: 3.85
+              dept: Operations
+          - id: trend-11-0
+            fields:
+              day: '2026-12-11'
+              avg: 3.82
+              dept: R&D
+          - id: trend-11-1
+            fields:
+              day: '2026-12-11'
+              avg: 3.83
+              dept: Marketing
+          - id: trend-11-2
+            fields:
+              day: '2026-12-11'
+              avg: 3.77
+              dept: Operations
+          - id: trend-12-0
+            fields:
+              day: '2026-12-12'
+              avg: 3.8
+              dept: R&D
+          - id: trend-12-1
+            fields:
+              day: '2026-12-12'
+              avg: 3.76
+              dept: Marketing
+          - id: trend-12-2
+            fields:
+              day: '2026-12-12'
+              avg: 3.69
+              dept: Operations
+          - id: trend-13-0
+            fields:
+              day: '2026-12-13'
+              avg: 3.74
+              dept: R&D
+          - id: trend-13-1
+            fields:
+              day: '2026-12-13'
+              avg: 3.68
+              dept: Marketing
+          - id: trend-13-2
+            fields:
+              day: '2026-12-13'
+              avg: 3.65
+              dept: Operations
+          - id: trend-14-0
+            fields:
+              day: '2026-12-14'
+              avg: 3.66
+              dept: R&D
+          - id: trend-14-1
+            fields:
+              day: '2026-12-14'
+              avg: 3.62
+              dept: Marketing
+          - id: trend-14-2
+            fields:
+              day: '2026-12-14'
+              avg: 3.65
+              dept: Operations
+          - id: trend-15-0
+            fields:
+              day: '2026-12-15'
+              avg: 3.59
+              dept: R&D
+          - id: trend-15-1
+            fields:
+              day: '2026-12-15'
+              avg: 3.62
+              dept: Marketing
+          - id: trend-15-2
+            fields:
+              day: '2026-12-15'
+              avg: 3.71
+              dept: Operations
+        series:
+          field: dept
         presentation:
-          marks: [line, point]
-          stack: [y, off]
+          marks:
+          - line
+          - point
+          stack:
+          - y
+          - 'off'
         interaction:
           hover: true
           select: multi
           brush: y
           tooltip:
-            title: month
-            fields: [sales]
+            title: day
+            fields:
+            - dept
+            - avg
         mark: line
-        line: {smooth: true, fill: true}
+        line:
+          smooth: true
         encoding:
-          x: {field: month, scale: band}
-          y: {field: sales, scale: linear}
-          color: {field: region, scale: band}
-
-- action: append
-  slot: fof_updates
-  data:
-    type: payload
-    value:
-      row_delta:
-        append:
-        - {id: r5, fields: {month: Mar, sales: 18, region: east}}
-        - {id: r6, fields: {month: Mar, sales: 22, region: west}}
-
-- action: append
-  slot: chat
-  data:
-    type: chart
-    attrs:
-      class: [chart-fof]
-    data: {slot: fof_bar}
-    sink: {dest: fof/bar}
-
+          x:
+            field: day
+            scale: time
+          y:
+            field: avg
+            scale: linear
+          color:
+            field: dept
+            scale: band
 - action: set
-  slot: fof_bar
+  slot: fof_top
   data:
     type: payload
     value:
@@ -76,39 +1165,81 @@
         coordinate: cartesian
         data:
           rows:
-          - {id: r1, fields: {quarter: Q1, sales: 12, region: east}}
-          - {id: r2, fields: {quarter: Q1, sales: 16, region: west}}
-          - {id: r3, fields: {quarter: Q2, sales: 18, region: east}}
-          - {id: r4, fields: {quarter: Q2, sales: 22, region: west}}
-          - {id: r5, fields: {quarter: Q3, sales: 21, region: east}}
-          - {id: r6, fields: {quarter: Q3, sales: 26, region: west}}
-        series: {field: region}
+          - id: hw-1
+            fields:
+              category: Hardware
+              product: Router
+              sales: 42
+          - id: hw-2
+            fields:
+              category: Hardware
+              product: Switch
+              sales: 36
+          - id: hw-3
+            fields:
+              category: Hardware
+              product: Sensor
+              sales: 18
+          - id: hw-4
+            fields:
+              category: Hardware
+              product: Gateway
+              sales: 27
+          - id: sw-1
+            fields:
+              category: Software
+              product: Monitor
+              sales: 31
+          - id: sw-2
+            fields:
+              category: Software
+              product: Library
+              sales: 47
+          - id: sw-3
+            fields:
+              category: Software
+              product: SDK
+              sales: 39
+          - id: sw-4
+            fields:
+              category: Software
+              product: CLI
+              sales: 22
+        series:
+          field: category
         presentation:
-          marks: [bar, line, point]
-          stack: [off, y]
+          marks:
+          - bar
+          - point
+          stack:
+          - y
+          - 'off'
         interaction:
           hover: true
           select: multi
+          brush: y
           tooltip:
-            title: quarter
-            fields: [sales]
+            title: product
+            fields:
+            - category
+            - sales
         mark: bar
         encoding:
-          x: {field: quarter, scale: band}
-          y: {field: sales, scale: linear}
-          color: {field: region, scale: band}
-
-- action: append
-  slot: chat
-  data:
-    type: chart
-    attrs:
-      class: [chart-fof]
-    data: {slot: fof_polar}
-    sink: {dest: fof/polar}
-
+          x:
+            field: product
+            scale: band
+          y:
+            field: sales
+            scale: linear
+          color:
+            field: category
+            scale: band
+        transforms:
+        - type: top_n
+          field: sales
+          count: 2
 - action: set
-  slot: fof_polar
+  slot: fof_donut
   data:
     type: payload
     value:
@@ -118,69 +1249,84 @@
         coordinate: polar
         data:
           rows:
-          - {id: rd, fields: {dept: R&D, score: 3.9}}
-          - {id: mkt, fields: {dept: Marketing, score: 4.1}}
-          - {id: ops, fields: {dept: Operations, score: 3.7}}
-        series: {field: dept}
+          - id: rd
+            fields:
+              dept: R&D
+              score: 3.9
+          - id: mkt
+            fields:
+              dept: Marketing
+              score: 4.1
+          - id: ops
+            fields:
+              dept: Operations
+              score: 3.7
+        series:
+          field: dept
         presentation:
-          coordinates: [polar, cartesian]
-          marks: [bar]
+          coordinates:
+          - polar
+          - cartesian
+          marks:
+          - bar
         interaction:
           hover: true
           select: single
           tooltip:
             title: dept
-            fields: [total, share]
+            fields:
+            - total
+            - share
         mark: bar
-        axis_layout: {category_weights: share, unit_extent: true}
+        axis_layout:
+          category_weights: share
+          unit_extent: true
         encoding:
-          x: {field: dept, scale: band}
-          y: {field: share, scale: linear}
-          color: {field: dept, scale: band}
+          x:
+            field: dept
+            scale: band
+          y:
+            field: share
+            scale: linear
+          color:
+            field: dept
+            scale: band
         transforms:
         - type: aggregate
-          group_by: [dept]
+          group_by:
+          - dept
           ops:
-          - {op: sum, field: score, as: total}
-        - {type: percent, field: total, as: share}
-
-- action: append
-  slot: chat
-  data:
-    type: chart
-    attrs:
-      class: [chart-fof]
-    data: {slot: fof_radar}
-    sink: {dest: fof/radar}
-
+          - op: sum
+            field: score
+            as: total
+        - type: percent
+          field: total
+          as: share
 - action: set
-  slot: fof_radar
+  slot: fof_dept
   data:
     type: payload
     value:
       spec:
-        coordinate: polar
+        coordinate: cartesian
         data:
-          rows:
-          - {id: e1, fields: {metric: Speed, score: 82, region: east}}
-          - {id: e2, fields: {metric: Quality, score: 74, region: east}}
-          - {id: e3, fields: {metric: Cost, score: 58, region: east}}
-          - {id: w1, fields: {metric: Speed, score: 68, region: west}}
-          - {id: w2, fields: {metric: Quality, score: 88, region: west}}
-          - {id: w3, fields: {metric: Cost, score: 72, region: west}}
-        series: {field: region}
-        presentation:
-          coordinates: [polar, cartesian]
-          marks: [line, point]
-        interaction:
-          hover: true
-          select: multi
-          tooltip:
-            title: metric
-            fields: [score]
-        mark: line
-        line: {closed: true, fill: true}
+          rows: *id001
+        transforms:
+        - type: aggregate
+          group_by:
+          - dept
+          ops:
+          - op: mean
+            field: avg
+            as: avg
+        mark: bar
         encoding:
-          x: {field: metric, scale: band}
-          y: {field: score, scale: linear}
-          color: {field: region, scale: band}
+          x:
+            field: dept
+            scale: band
+          y:
+            field: avg
+            scale: linear
+          color:
+            field: dept
+            scale: band

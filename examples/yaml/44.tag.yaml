@@ -2,7 +2,7 @@
 # A click emits ["add", []] on sink; the producer writes ["option", level, [[id, name], ...]]
 # into the options slot. `examples/tag_backend.py` is the runnable handler for this example's
 # dest/id/slot names.
-# Prerequisites: send 00.main.yaml first.
+# Prerequisites: send 00.forcegraph.yaml first.
 - action: append
   slot: chat
   data:

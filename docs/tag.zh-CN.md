@@ -55,7 +55,7 @@
 python3 examples/tag_backend.py
 ```
 
-它会打印后端在一次示例点击序列中应发送的帧。随仓可视化示例是 `examples/yaml/44.tag.yaml`（在 stage shell 中先发 `00.main.yaml`）。
+它会打印后端在一次示例点击序列中应发送的帧。随仓可视化示例是 `examples/yaml/44.tag.yaml`（在 stage shell 中先发 `00.forcegraph.yaml`）。
 
 ## 样式
 

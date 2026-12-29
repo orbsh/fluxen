@@ -66,7 +66,7 @@ python3 examples/tag_backend.py
 ```
 
 It prints the frames a backend would send for a sample click sequence. The shipped visual example
-is `examples/yaml/44.tag.yaml` (requires `00.main.yaml` first in the stage shell).
+is `examples/yaml/44.tag.yaml` (requires `00.forcegraph.yaml` first in the stage shell).
 
 ## Styling
 

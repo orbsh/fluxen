@@ -3,7 +3,7 @@
 
 Steps (each waits for one Enter; --auto [SECONDS] runs unattended and pauses at
 each step — 1 s by default, or e.g. `--auto 3` for 3 s; --delay paces the text):
-  1  send 00.main.yaml      the two-column shell (left graph, right stream), with the
+  1  send 00.forcegraph.yaml  the two-column shell (left graph, right stream), with the
                             page's `sketch` option set first: every border in the
                             walkthrough is hand-drawn (ADR 0038)
   2  append the ONE message row (15 children, every child bound to a slot) and
@@ -11,8 +11,8 @@ each step — 1 s by default, or e.g. `--auto 3` for 3 s; --delay paces the text
   3  TYPE the analytics intro
   4  drag the bubble's pin tile to the rail at the window's right edge — the
                             stage console shows the `pin` drop, `{id, tag}` (ADR 0034)
-  5  send the chart data    the two charts draw into their bands (FoF line chart +
-                            three FoF polar radars built from the walkthrough chart data)
+  5  send the chart data    the charts draw into their bands (FoF line chart, three FoF
+                            polar radars, top-N bar, polar donut and department-mean bar)
   6  one update per day     the line chart grows to 30 days
   7  TYPE the summary
   8  append the review table + form into the row's review slot -> the form appears
@@ -68,8 +68,7 @@ Implementation choices worth naming:
   `examples/walkthrough_chart_data.py` holds that chart data: the
   demo reads its data lists (a tiny line parser, no YAML dependency), builds FoF
   specs and posts them as payloads; the tail days arrive as FoF `row_delta`
-  appends on the `trend_updates` list slot. `examples/walkthrough_fof.py` is a
-  smaller FoF-only walkthrough.
+  appends on the `trend_updates` list slot.
 - The review table + form is static layout, not a module host, so it cannot be
   payload-gated: it rides a `tiles` (slot `review`) and is appended when its turn
   comes — an empty slot renders nothing and takes no space. The table inside it is
@@ -113,6 +112,9 @@ import urllib.request
 
 TREND = "trend"                # data slot: the line chart's spec
 RADARS = ("radar_rd", "radar_mkt", "radar_ops")   # data slots: the three radars
+TOP = "top"                    # data slot: top-N bar chart
+DONUT = "donut"                # data slot: polar weighted donut
+DEPT = "dept_bar"              # data slot: department mean bar
 SUMMARY = "summary"            # data slot: the summary paragraph
 REVIEW = "review_form"         # data slot: the tiles the review form is appended to
 REVIEW_ROWS = "review_rows"    # data slot: the review table's rows (entries)
@@ -280,6 +282,9 @@ def graph_payload(revealed):
 # — the same mechanism 00.radar.yaml uses.
 TREND_BAND = {"grid-template-rows": "260px"}
 RADAR_BAND = {"grid-template-columns": "repeat(3, minmax(0, 1fr))", "grid-template-rows": "340px"}
+BAR_BAND = {"grid-template-rows": "300px"}
+DONUT_BAND = {"grid-template-rows": "340px"}
+DEPT_BAND = {"grid-template-rows": "300px"}
 
 # 3DGS scenes carry their own coordinate convention; the camera triple is the one
 # from GaussianSplats3D's own demo page for this scene (demo/truck.html),
@@ -368,7 +373,7 @@ def pin_tile(slot, title):
     the cargo IS the subtree it owns — read from the node at dragstart, so there is
     no payload bag to keep in step with anything. The chip is just a `text` child
     with classes; the source adds no style and no size of its own, so what you see
-    is the child. The rail's `accept: {tag: snippet}` in 00.main.yaml is what
+    is the child. The rail's `accept: {tag: snippet}` in 00.forcegraph.yaml is what
     matches this tag — nothing else can land there, and the drop reports
     `{id, tag}` (this frame's id plus the tag).
     """
@@ -453,6 +458,9 @@ def frame_message():
                     RADAR_BAND,
                     ["gap"],
                 ),
+                chart_band([chart_node("top-bar", TOP)], BAR_BAND),
+                chart_band([chart_node("polar-donut", DONUT)], DONUT_BAND),
+                chart_band([chart_node("dept-bar", DEPT)], DEPT_BAND),
                 text_node(SUMMARY, "gear"),
                 # the review form is static layout, not a module host: it rides a
                 # tiles so it can be appended when its turn comes (empty = nothing)
@@ -831,13 +839,123 @@ def _radar_payload(raw_rows):
     }
 
 
+def _top_payload():
+    """Top-2 products per category (series + top_n transform)."""
+    rows = [
+        {"id": "hw-1", "fields": {"category": "Hardware", "product": "Router", "sales": 42}},
+        {"id": "hw-2", "fields": {"category": "Hardware", "product": "Switch", "sales": 36}},
+        {"id": "hw-3", "fields": {"category": "Hardware", "product": "Sensor", "sales": 18}},
+        {"id": "hw-4", "fields": {"category": "Hardware", "product": "Gateway", "sales": 27}},
+        {"id": "sw-1", "fields": {"category": "Software", "product": "Monitor", "sales": 31}},
+        {"id": "sw-2", "fields": {"category": "Software", "product": "Library", "sales": 47}},
+        {"id": "sw-3", "fields": {"category": "Software", "product": "SDK", "sales": 39}},
+        {"id": "sw-4", "fields": {"category": "Software", "product": "CLI", "sales": 22}},
+    ]
+    return {
+        "spec": {
+            "coordinate": "cartesian",
+            "data": {"rows": rows},
+            "series": {"field": "category"},
+            "presentation": {"marks": ["bar", "point"], "stack": ["y", "off"]},
+            "interaction": {
+                "hover": True,
+                "select": "multi",
+                "brush": "y",
+                "tooltip": {"title": "product", "fields": ["category", "sales"]},
+            },
+            "mark": "bar",
+            "encoding": {
+                "x": {"field": "product", "scale": "band"},
+                "y": {"field": "sales", "scale": "linear"},
+                "color": {"field": "category", "scale": "band"},
+            },
+            "transforms": [{"type": "top_n", "field": "sales", "count": 2}],
+        }
+    }
+
+
+def _donut_payload():
+    """Polar weighted donut: aggregate + percent + donut_hole."""
+    rows = [
+        {"id": "rd", "fields": {"dept": "R&D", "score": 3.9}},
+        {"id": "mkt", "fields": {"dept": "Marketing", "score": 4.1}},
+        {"id": "ops", "fields": {"dept": "Operations", "score": 3.7}},
+    ]
+    return {
+        "style": {"donut_hole": 0.35},
+        "spec": {
+            "coordinate": "polar",
+            "data": {"rows": rows},
+            "series": {"field": "dept"},
+            "presentation": {
+                "coordinates": ["polar", "cartesian"],
+                "marks": ["bar"],
+            },
+            "interaction": {
+                "hover": True,
+                "select": "single",
+                "tooltip": {"title": "dept", "fields": ["total", "share"]},
+            },
+            "mark": "bar",
+            "axis_layout": {"category_weights": "share", "unit_extent": True},
+            "encoding": {
+                "x": {"field": "dept", "scale": "band"},
+                "y": {"field": "share", "scale": "linear"},
+                "color": {"field": "dept", "scale": "band"},
+            },
+            "transforms": [
+                {
+                    "type": "aggregate",
+                    "group_by": ["dept"],
+                    "ops": [{"op": "sum", "field": "score", "as": "total"}],
+                },
+                {"type": "percent", "field": "total", "as": "share"},
+            ],
+        },
+    }
+
+
+def _dept_payload(raw_rows):
+    """Department mean bars from the same trend rows."""
+    rows = [
+        {
+            "id": f"trend-{index}",
+            "fields": {"day": row["day"], "avg": float(row["avg"]), "dept": row["dept"]},
+        }
+        for index, row in enumerate(raw_rows)
+    ]
+    return {
+        "spec": {
+            "coordinate": "cartesian",
+            "data": {"rows": rows},
+            "transforms": [
+                {
+                    "type": "aggregate",
+                    "group_by": ["dept"],
+                    "ops": [{"op": "mean", "field": "avg", "as": "avg"}],
+                }
+            ],
+            "mark": "bar",
+            "encoding": {
+                "x": {"field": "dept", "scale": "band"},
+                "y": {"field": "avg", "scale": "linear"},
+                "color": {"field": "dept", "scale": "band"},
+            },
+        }
+    }
+
+
 def chart_data():
     """FoF chart payloads built from the walkthrough chart data (trend line + three
-    polar radars), sent as one JSON array of set frames."""
+    polar radars + top-N bar + polar donut + department-mean bar), sent as one JSON
+    array of set frames."""
     slots = _chart_slots()
     frames = [set_addon_payload(TREND, _trend_payload(slots[TREND]))]
     for slot in RADARS:
         frames.append(set_addon_payload(slot, _radar_payload(slots[slot])))
+    frames.append(set_addon_payload(TOP, _top_payload()))
+    frames.append(set_addon_payload(DONUT, _donut_payload()))
+    frames.append(set_addon_payload(DEPT, _dept_payload(slots[TREND])))
     return json.dumps(frames, ensure_ascii=False)
 
 
@@ -926,7 +1044,7 @@ def main():
 
     # The graph grows with the stream: every beat that makes something appear on
     # the right also adds its node on the left, so the reader watches the two
-    # halves tell the same story instead of a reveal at the end. `00.main.yaml`
+    # halves tell the same story instead of a reveal at the end. `00.forcegraph.yaml`
     # seeds the crate layer as the Addon's initial `data`; every later beat is one
     # delta row in `graph_updates`, never a full snapshot.
     revealed = set(GRAPH_SEED)
@@ -964,14 +1082,14 @@ def main():
             f"{send_json(mirror, append_update(GRAPH_UPDATES_SLOT, row_id, delta))}"
         )
 
-    step.wait("send 00.main.yaml")
+    step.wait("send 00.forcegraph.yaml")
     # Hand-drawn borders (ADR 0038 §3): this demo starts sketched. `sketch` is one member of the object
     # that lives in the page's option slot, sent with the page — a value like any other, so a page that
     # wants a switch owns the same member from its side (a bool field whose sink names the path).
     print(
         f"    sketch → {mirror.send('- action: set\n  slot: __CONFIG__\n  data:\n    type: frame\n    source:\n      default: {sketch: true}\n')}"
     )
-    print(f"    send → {push_file('00.main.yaml')}")
+    print(f"    send → {push_file('00.forcegraph.yaml')}")
 
     step.wait("the whole message arrives (one box: intro / line / radar / summary / review table / car / shoe / editor / graph, every child bound to a slot)")
     print(f"    append row → {send_json(mirror, frame_message())}")
@@ -990,7 +1108,7 @@ def main():
         "nothing (that rail only takes snippets)"
     )
 
-    step.wait("the four FoF chart payloads land (trend line + three polar radars, data from walkthrough_chart_data.py)")
+    step.wait("the FoF chart payloads land (trend line + three polar radars + top-N bar + polar donut + department-mean bar)")
     print(f"    send chart data → {mirror.send(chart_data())}")
     grow("charts land")
 

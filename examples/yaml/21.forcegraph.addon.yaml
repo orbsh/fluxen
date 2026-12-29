@@ -1,5 +1,5 @@
 # ForceGraph as an Addon (ADR 0061). The standalone carrier for the renderer;
-# `00.main.yaml` and `20.forcegraph.yaml` use the same node in their layouts.
+# `00.forcegraph.yaml` and `20.forcegraph.yaml` use the same node in their layouts.
 #
 # The renderer is still the Rust/wasm forcegraph core, but it crosses the
 # Addon boundary: `url` points at the module entry, `options` carries the style

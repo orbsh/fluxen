@@ -29,6 +29,6 @@ The user decision is:
 ## Consequences
 
 - fluxen `tiles` examples and `docs/data-areas.md` gain sort/filter/page behavior for both `d1` and `d2`; existing static `tiles` without a view query are unchanged.
-- The FoF Addon table mode remains for the FoF gallery and standalone hosts; fluxen examples (`37.fof.table.yaml`, `walkthrough_fof.py`) move their table surface to fluxen `tiles`, and FoF stops rendering a table in fluxen.
+- The FoF Addon table mode remains for the FoF gallery and standalone hosts; fluxen examples (`34.fof.yaml`) move their table surface to fluxen `tiles`, and FoF stops rendering a table in fluxen.
 - FoF and fluxen each keep their own implementation of the shared query semantics; parity tests must cover sort order (including null/missing and mixed types), every predicate operator, `like` wildcard/case behavior, page clamping, and `page_size: 0`.
 - Implementation will extend the accrete tiles schema/wire with the view query representation and view-state binding; no new component name is introduced.

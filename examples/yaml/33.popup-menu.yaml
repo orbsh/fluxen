@@ -4,7 +4,7 @@
 # `{h: left, v: bottom}` (below, start-aligned). `{h: left, v: top}` opens above and flips the
 # trigger arrow. A menu whose body is arbitrary content is a `frame(place: anchor)` around a head
 # trigger plus the body; the same spot places the body, and the body stays in the browser top layer.
-# Prerequisites: send 00.main.yaml first.
+# Prerequisites: send 00.forcegraph.yaml first.
 - action: append
   slot: chat
   data:

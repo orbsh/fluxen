@@ -5,7 +5,7 @@
 # regression samples for "normalisation must compose with node transforms, not overwrite them" (see the comments in the module's src/lib.rs).
 # Prerequisites: the module artifacts are in crates/ui_leptos/assets/3dbrowser/ (recipe in the
 # header comment of assets/modules/3dbrowser/Cargo.toml; stage serve brings its own static serving);
-# the layout side sends 00.main.yaml first (this file appends two rows to the chat rack).
+# the layout side sends 00.forcegraph.yaml first (this file appends two rows to the chat rack).
 #
 # One separate message per model: each canvas is its own frame appended to chat, stacked
 # vertically in the chat stream. The two messages each hang on their own data slot (m3d_shoe / m3d_car) — data slots are single-valued,

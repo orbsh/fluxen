@@ -2,7 +2,7 @@
 # The value is RFC 3339 text: one string for a point, a `[start, end]` pair for a range. `lang`
 # picks the calendar's words (zh / en), `precision` is one of date / hour / minute / second
 # (coarsest date, finest second), and `range: true` draws two panels side by side.
-# Prerequisites: send 00.main.yaml first.
+# Prerequisites: send 00.forcegraph.yaml first.
 - action: append
   slot: chat
   data:

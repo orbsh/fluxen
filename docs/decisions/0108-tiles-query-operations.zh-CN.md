@@ -29,6 +29,6 @@ FoF 的 v2 `TableModel`/`TableViewState` 目前是唯一带 UI 的表格集成�
 ## 后果
 
 - fluxen `tiles` 示例和 `docs/data-areas.md` 增加 `d1`/`d2` 的排序过滤分页行为；没有视图查询的现有静态 `tiles` 不变。
-- FoF Addon 表格模式留给 FoF gallery 和独立宿主；fluxen 示例（`37.fof.table.yaml`、`walkthrough_fof.py`）的表格面迁移到 fluxen `tiles`，FoF 在 fluxen 中不再渲染表格。
+- FoF Addon 表格模式留给 FoF gallery 和独立宿主；fluxen 示例（`34.fof.yaml`）的表格面迁移到 fluxen `tiles`，FoF 在 fluxen 中不再渲染表格。
 - FoF 和 fluxen 各自保留共享查询语义的实现；parity 测试必须覆盖排序顺序（含 null/缺失和混合类型）、所有 predicate 操作符、`like` 通配与大小写行为、页夹取以及 `page_size: 0`。
 - 实现会在 accrete tiles schema/wire 上扩展视图查询表示与视图状态绑定；不引入新组件名。

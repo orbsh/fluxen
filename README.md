@@ -179,7 +179,7 @@ Start and open <http://localhost:3002/>:
 
 ```
 cargo run -p stage -- serve            # mirror + UI + console, one process
-cargo run -p stage -- serve examples/yaml/00.main.yaml examples/yaml/34.fof.yaml examples/yaml/37.fof.table.yaml  # preload test files in order for each UI connection
+cargo run -p stage -- serve examples/yaml/00.main.yaml examples/yaml/34.fof.yaml  # preload test files in order for each UI connection
 cargo run -p stage -- serve --trunk 8281 --dist crates/ui_leptos/dist   # override
 ```
 
@@ -203,7 +203,7 @@ tmpl/empty; see docs/decisions/0005-operation-layer-value-patch.md). The KDL
 carrier was retired 2026-10-02 (maintained as YAML/JSON only):
 
 ```
-curl -X POST --data-binary @examples/yaml/00.main.yaml http://localhost:3002/send
+curl -X POST --data-binary @examples/yaml/00.forcegraph.yaml http://localhost:3002/send
 ```
 
 `x.nu` (repo root) wraps the carrier for nushell (`send <file> [-p <patch>]`
@@ -243,7 +243,7 @@ from disk. `trunk` is an optional dev tool, not a runtime dependency.
 Offline helper (no server needed):
 
 ```
-cargo run -p stage -- tojson examples/yaml/00.main.yaml   # YAML -> wire JSON (validate)
+cargo run -p stage -- tojson examples/yaml/00.forcegraph.yaml   # YAML -> wire JSON (validate)
 cargo run -p stage -- schema                                # Accrete wire-shape JSON Schema
 ```
 

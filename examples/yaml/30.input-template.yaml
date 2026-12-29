@@ -7,7 +7,7 @@
 # (the input / textarea, or the stepper wrapper for number fields). The template can nest frames.
 # The root carries the `stack` trait and the trailing frame carries `stack-actions` (ADR 0101):
 # wide boxes keep content and actions in one row, boxes under 24rem stack content above actions.
-# Prerequisites: send 00.main.yaml first.
+# Prerequisites: send 00.forcegraph.yaml first.
 - action: append
   slot: chat
   data:
