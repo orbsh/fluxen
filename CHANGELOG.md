@@ -2,6 +2,16 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.9.8 — 2026-12-29
+
+English:
+- New native `tag` component (ADR 0111): a path-valued tag whose value is `[[id, name], ...]` with a producer-fed multi-level option menu. `Tag`/`TagAttr` (`id`, `attrs: {class, selector, placeholder, leaf_only, clearable}`, `source`, `options`, `sink`); gestures leave on `sink` as `["add", []]`, `["add", [ids...]]`, `["delete", [ids...]]`; the producer answers with `["option", level, [[id, name], ...]]` in `options` and writes the current path in `source`. Rendering is one 18px outer pill with 14px connected path segments (dividers, tinted leaf), self-drawn SVG `+` and hover/focus-revealed SVG `×`; size is tunable via `--tag-height`/`--tag-inner`/`--tag-font`/`--tag-mark`. The menu and its scrim are top-layer popovers (`popover="manual"` + CSS anchor positioning); Escape/scrim close. Docs: `docs/tag.md` (+ zh-CN), runnable backend `examples/tag_backend.py`, example `examples/yaml/44.tag.yaml`.
+- `PROTOCOL_VERSION` 20 → 21; DevTools decoder wasm rebuilt.
+
+中文：
+- 新增原生 `tag` 组件（ADR 0111）：路径值标签，值为 `[[id, name], ...]`，菜单由生产方逐级供给。`Tag`/`TagAttr`（`id`、`attrs: {class, selector, placeholder, leaf_only, clearable}`、`source`、`options`、`sink`）；手势通过 `sink` 发出 `["add", []]`、`["add", [ids...]]`、`["delete", [ids...]]`；生产方在 `options` 回复 `["option", level, [[id, name], ...]]` 并在 `source` 写当前路径。渲染为一个 18px 外层胶囊，内含 14px 相连路径分段（分隔线、末级底色）、自绘 SVG `+` 与悬停/focus 才显示的 SVG `×`；尺寸可用 `--tag-height`/`--tag-inner`/`--tag-font`/`--tag-mark` 调整。菜单与遮罩为 top-layer popover（`popover="manual"` + CSS anchor positioning），Escape/点遮罩关闭。文档：`docs/tag.md`（+ zh-CN）、可运行后端 `examples/tag_backend.py`、示例 `examples/yaml/44.tag.yaml`。
+- `PROTOCOL_VERSION` 20 → 21；重建 DevTools 解码 wasm。
+
 ## v0.9.7 — 2026-12-29
 
 English:
