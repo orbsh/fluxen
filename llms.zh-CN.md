@@ -265,6 +265,7 @@ class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin�
 - 表面与效果：`is-card`、`is-squircle`、`is-border`（+ `round`）、`is-borderless`、`is-shadow`、`is-glass`、`is-highlight`、`is-pointer`、`is-ease`、`is-hover-wash`、`is-hover-line`、`is-hover-fade`、`is-hover-lift`、`is-press`、`is-pulse`、`is-shimmer`、`is-filter-gray`、`is-fade-in-and-out`
 - `is-fade-in-and-out` 是容器直接子节点的一次性变化提示（槽绑定 frame 自动加）：闪动颜色按 `--bg` 亮度算中性灰（浅底→浅灰，深底→稍亮的深灰），不带强调色色偏。
 - `.is-*` 是状态/效果，从不是结构。`.round` 是 `.is-border`（或 `.is-card`）旁边的修饰词。
+- **tiles 滚动**：`tiles` 按自身流向自动成为滚动视口（ADR 0110）：col/wall → `overflow-y: auto`，row → `overflow-x: auto`；不需要 `.scrolly` 类。普通 frame 仍用 `scrolly` / `scrollx`。
 - **组件类三段区域（ADR 0091、ADR 0093）：** 每个组件根的 class 串是 `--<wire 名>-- <组件词> _ <trait> __ <外部类>`。标记（`--frame--`、`--tiles--`、`--tree--`、`--entry--`、`--loom--`、`--text--`、`--glyph--`、`--button--`、`--link--`、`--image--`、`--input--`、`--upload--`、`--picker--`、`--svg--`、`--path--`、`--addon--`；picker 各 kind 仍是 `--picker--`）命名组件。`_` 左边是组件自己的词：基础名词、节点 id 和语义状态 token（`tiles d1|d2`、一维 `min_column` 墙的 `wall`、`stack`（一维换轴溢出）、`head-end`（d2 表头侧 end）、`d2` 时的 `dir-*`、`window`、`rot`；`picker menu|pill|slider|interval|switch|color|datetime`、`folded`、`multiple`；`text markdown tail-dot|tail-bar|tail-sparkle|tail-ring|tail-block|tail-dots live beat-a|beat-b`；`glyph preset-tool|preset-workflow|preset-search|preset-thinking|preset-streaming|preset-document|preset-code|preset-database|preset-voice|preset-browser|preset-image|preset-inference|preset-memory|preset-done|preset-retry|preset-retry_warn|preset-rate_limit|preset-upload|preset-download|preset-cloud_sync|preset-save|preset-verify|preset-send|preset-export|preset-reconnect|preset-live|preset-record_mic|preset-record_video|preset-notify|preset-locate|preset-delete|preset-connect|preset-boost|preset-pairing|preset-pay|preset-bill|preset-analytics|preset-metrics|preset-write|preset-sort|preset-archive|preset-approve|preset-delivery|preset-deploy|preset-security|preset-alert|preset-merge|preset-container|preset-key|preset-swipe|preset-maintenance`；`frame open|popup|layer|panel`；`input boxed|checkbox|multiline`、`rough-host`、`stepper`、`input-box`；`loom` 基础名 `case`；`upload`、`entry`、`svg`、`path`、`addon`、`image`）。`_` 与 `__` 之间是页面自己也能写的公共 trait 词（`flex`、`grid`、`col`、`rev`、`wrap`、`gap-*`、`round`、`is-*`）——`trait.css` 那层脱离框架的词表。`__` 之后是消费方类（`attrs.class`、addon attrs 里的 class、行/input 洞类）。`_` 与 `__` 在区域为空时也总是发出；接受外部类的内部元素用 `组件词 _ trait __ 外部类`，没有标记。样式归属：`trait.css` 只放 trait（选择器不出现组件词），`component.css` 放组件专属规则（在 `trait.css` 之后、`overlay.css` 之前加载）；语义 token 要么钩住一条 `component.css` 规则，要么在 trait 已经说全时做纯占位（`tiles` 的 `d1` 就是 `flex` 加方向 trait `col`/`rev`，`wall` 排布例外：它是 `grid` 加 `wall`）。
 
 ## 6. 模式
@@ -273,7 +274,7 @@ class 可组合；布局默认 flex/grid。组件加 padding，从不开 margin�
 
 ```yaml
 # 布局声明槽和行模板
-- {type: tiles, attrs: {class: [box, gap, scrolly], dir: col}, source: {slot: chat},
+- {type: tiles, attrs: {class: [box, gap], dir: col}, source: {slot: chat},
    items: [{type: frame, attrs: {selector: ask, class: [as-end, box, is-card]}},
            {type: frame, attrs: {class: [as-stretch, box, is-card]}}]}
 # 生产方追加行

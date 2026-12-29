@@ -410,6 +410,16 @@ Plan: ADR 0107 (en + zh). **implemented; no wire/schema change (protocol 19).**
 - [x] Text truncation trait: `.text.truncate` truncates the outer text box and the markdown line boxes (`.text-block`, `.text-block > *`) with ellipsis/nowrap/min-width 0/max-width 100%; reSKILL channel titles and rank comments use `classes=[..., "truncate"]` and drop their `.text-block`/`p` selectors. `type_variants.rs` pins the rule.
 - [x] Verification: `cargo test -p ui-core` (unit + CSS tests) green; reSKILL `tools/gate_extensions.py` 36/36 green after the local vendor rebuild; `docs/PLAN.zh-CN.md` mirrors this entry.
 
+
+## Tiles auto-scroll and selector-bearing entries — 2026-12-29
+
+Plan: ADR 0110 (en + zh); no wire/schema change (protocol stays 20).
+
+- [x] `assets/component.css`: `tiles` is its own viewport on its flow axis (`d1 col`/wall → `overflow-y: auto`, `d1 row` → `overflow-x: auto`, `d2` follows `dir-*`, wrap/stack covered), with `min-width: 0` / `min-height: 0`; `examples/yaml/43.glyph-gallery.yaml` drops `.scrolly` and scrolls via `maximize` + `overflow: wrap` alone.
+- [x] `ui_core::components::entry`: an entry's `attrs.selector` is emitted as `data-selector` on the entry element; `frame` does not render selector. Verified Chromium: tiles wall scrolls with `scrollHeight=1212`, `clientHeight=653`, `overflow-y: auto`; `#messages` tiles rows are entries with `data-selector` user/assistant and no template shells.
+- [x] Docs: ADR 0110 en/zh; ADR 0099 amended; `docs/data-areas{,.zh-CN}.md` and `llms{,.zh-CN}.md` synced.
+
+
 ## Preset glyphs and typing cursors — 2026-12-29
 
 Plan: ADR 0109 (en + zh); content protocol stays 20 (the unreleased wire revision carries both changes).

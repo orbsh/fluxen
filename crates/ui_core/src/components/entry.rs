@@ -21,5 +21,12 @@ pub fn entry_(accrete: Entry, ctx: &Ctx) -> AnyView {
         .as_deref()
         .map(|s| render_children(ctx, s))
         .unwrap_or_default();
-    div().class(class).child(children).into_any()
+    div()
+        .class(class)
+        .attr(
+            "data-selector",
+            accrete.attrs.as_ref().and_then(|a| a.selector.clone()),
+        )
+        .child(children)
+        .into_any()
 }

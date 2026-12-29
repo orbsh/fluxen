@@ -1972,6 +1972,38 @@
         /* The item axis is not restated here (ADR 0093): in the list mode (`d1`) it is the shared
            flex traits (`col` / `rev`); in the grid mode (`d2`) the `dir-*` own tokens below swap
            the field tracks. */
+        min-width: 0;
+        min-height: 0;
+    }
+
+    /* A tiles viewport scrolls along the axis its items flow on. `overflow` decides which
+       geometry spills (wrap/grow/stack); the scroll axis follows `dir` and the wall's rows.
+       No `.scrolly` / `.scrollx` class is needed on the node. */
+    .tiles.d1.col:not(.wall):not(.stack):not(.wrap):not(.wrap-reverse),
+    .tiles.d1.wall,
+    .tiles.d2.dir-col,
+    .tiles.d2.dir-col-reverse {
+        overflow-y: auto;
+    }
+
+    .tiles.d1:not(.col):not(.wall):not(.stack):not(.wrap):not(.wrap-reverse),
+    .tiles.d2.dir-row,
+    .tiles.d2.dir-row-reverse {
+        overflow-x: auto;
+    }
+
+    .tiles.d1.col.wrap,
+    .tiles.d1.col.wrap-reverse {
+        overflow-x: auto;
+    }
+
+    .tiles.d1.wrap:not(.col),
+    .tiles.d1.wrap-reverse:not(.col) {
+        overflow-y: auto;
+    }
+
+    .tiles.d1.stack {
+        overflow: auto;
     }
 
     /* A one-dimensional card wall (ADR 0096): `min_column` gives the list the equal columns of

@@ -1,7 +1,7 @@
 # 0099 — Tiles wire axes: overflow, header side, follow
 
 Status: **Accepted** (2026-12-24). Implements ADR 0098's model in concrete fields. Amended by
-ADR 0100 (built-in window indicator). Protocol 17: this ADR first landed as protocol 15 with the
+ADR 0100 (built-in window indicator) and ADR 0110 (tiles scrolls automatically on its flow axis). Protocol 17: this ADR first landed as protocol 15 with the
 axis-switch value named `rotate`; the value was renamed to `stack` before release (protocol 16 was
 the indicator round, 17 is the rename), with no `rotate` alias kept.
 
@@ -61,9 +61,10 @@ what they mean.
    presentation token for `window = 1` in a 1D list, not a separate overflow value.
 
 6. **State display stays outside the wire in this round.** `tiles` adds no scrollbar or
-   indicator/arrow field: scrollbars belong to CSS scrolling traits and page/host UI, and no
-   current tiles feature paints a pager indicator. The classification keeps that surface separate
-   for a later ADR rather than inventing unused fields.
+   indicator/arrow field: scrollbars belong to CSS and page/host UI, and no current tiles feature
+   paints a pager indicator. Amended by ADR 0110: `tiles` owns its scroll viewport automatically
+   on its flow axis, so no extra `.scrolly` / `.scrollx` class is needed; `overflow` still names
+   only geometry.
 
    **Amended (2026-12-24, ADR 0100):** a windowed `tiles` now adds the optional `indicator:
    top|bottom|left|right` field and paints built-in pager dots; scroll viewports still use the

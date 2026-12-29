@@ -410,6 +410,16 @@
 - [x] 文本截断 trait：`.text.truncate` 在外层文本框和 markdown 行盒（`.text-block`、`.text-block > *`）上同时设置 ellipsis/nowrap/min-width 0/max-width 100%；reSKILL 的频道标题与 rank 评论改用 `classes=[..., "truncate"]`，删掉 `.text-block`/`p` 选择器。`type_variants.rs` 钉住该规则。
 - [x] 验证：`cargo test -p ui-core`（单测 + CSS 测试）通过；本地 vendor 重建后 reSKILL `tools/gate_extensions.py` 36/36 通过；`docs/PLAN.zh-CN.md` 同步本条目。
 
+
+## tiles 自动滚动与带 selector 的 entry — 2026-12-29
+
+计划：ADR 0110（英 + 中）；不改线上/ schema（协议保持 20）。
+
+- [x] `assets/component.css`：`tiles` 按自身流向成为滚动视口（`d1 col`/wall → `overflow-y: auto`，`d1 row` → `overflow-x: auto`，`d2` 跟 `dir-*`，覆盖 wrap/stack），并带 `min-width: 0` / `min-height: 0`；`examples/yaml/43.glyph-gallery.yaml` 去掉 `.scrolly`，只靠 `maximize` + `overflow: wrap` 滚动。
+- [x] `ui_core::components::entry`：entry 的 `attrs.selector` 渲染为元素上的 `data-selector`；`frame` 不渲染 selector。Chromium 实测：tiles 墙滚动 `scrollHeight=1212`、`clientHeight=653`、`overflow-y: auto`；`#messages` 的 tiles 行是带 `data-selector` user/assistant 的 entry，没有模板壳。
+- [x] 文档：ADR 0110 双语；ADR 0099 修订；`docs/data-areas{,.zh-CN}.md` 与 `llms{,.zh-CN}.md` 同步。
+
+
 ## 预置 glyph 与打字光标 — 2026-12-29
 
 计划：ADR 0109（英 + 中）；content 协议保持 20（这版未发布线形同时承载两处改动）。
