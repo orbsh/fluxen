@@ -449,3 +449,10 @@
 - [x] 交互：指针 hover/leave/select/activate/brush/zoom/wheel 和键盘焦点在进程内处理；`ctx.emit(sink, id, payload)` 沿用当前 FoF 事件名和载荷形状；原生图表控件/tooltip/图例描述符可供 fluxen DOM 使用；行 id 选择/悬停/焦点和 `tiles` 共享（ADR 0108）；键盘焦点纳入 fluxen 焦点系统。
 - [x] 迁移/一致性：把 `examples/yaml/34.fof.addon.yaml`、`37`–`40`、`examples/walkthrough_fof.py` 和 `walkthrough.py` 的 FoF 图迁到 `chart`；在 Chromium 中对照 Addon 基线验证画布像素、槽更新/增量、事件、resize、hover/select/brush/zoom/键盘；删除 FoF Addon，不再保留给独立/其他宿主。
 - [x] 一致后清理：删除 FoF Addon（`assets/modules/fof/`、`crates/ui_leptos/assets/fof/`、Docker FoF 构建/pin、`.dockerignore` 条目、文档/示例引用），但通用 `Addon` 组件/契约对其他模块保持不变（3dbrowser、splatviewer、forcegraph、editor、diagram）；把 `00.radar.yaml`、`08.chart.yaml`、`08.g2chart*.yaml` 迁到 `chart`，并移除 g2chart wrapper、`g2.min.js` Docker 步骤及 `tokens.rs`/`bind_routing.rs` 中相应引用；同步文档/llms/README；测量最终 core wasm 和部署资源大小。
+
+
+## picker 区间刻度排版 — 待办
+
+fluxen 的 chart 改动正在进行，本轮不改 fluxen，先将条目记在这里。
+
+- [ ] 离散 `picker` 区间（`kind: number` + 内联 SVG `unit`）：刻度尺寸与 skiff 的 rank fuse 对齐——13px 图标、居中 8px 粗体数值、数值用 `var(--bg)` 并在外圈加 `var(--tint)` 光晕（`text-shadow: 0 0 1px/2px`）。当前 `.notch b` 为 `0.55em`（13px 刻度上约 7px）且用 `var(--surface)`，`.notch` 为 `1.7em`；应标准化或暴露刻度/数值尺寸，避免产品在本地覆写 `.notch`。reSKILL 在落地前保留 `.rx-task-rank` 的临时覆写。
