@@ -16,15 +16,15 @@ are known-good because they were drawn and animated together as one set.
 ## Decision
 
 1. **The glyph node names a preset, not geometry.** `GlyphAttr` is reduced to `class`, `selector`,
-   `preset: GlyphPreset`, `size`. `GlyphPreset` is the closed 54-name vocabulary:
+   `preset: GlyphPreset`, `size`. `GlyphPreset` is the closed 51-name vocabulary:
    `tool`, `workflow`, `search`, `thinking` (default), `streaming`, `document`, `code`, `database`,
    `voice`, `browser`, `image`, `inference`, `memory`, `done` (icons1 agent marks),
    `retry`, `retry_warn`, `rate_limit`, `upload`, `download`, `cloud_sync`, `save`, `verify`,
    `send`, `export` (icons3 application task marks), `reconnect`, `live`, `record_mic`,
    `record_video`, `notify`, `locate`, `delete`, `connect`, `boost`, `pairing` (icons4 connection,
    hardware and system-status marks), `pay`, `bill`, `analytics`, `metrics`, `write`, `sort`,
-   `translate`, `archive`, `approve`, `delivery` (icons5 commerce, analysis and editing marks), and
-   `deploy`, `security`, `biometric`, `alert`, `merge`, `container`, `key`, `polish`, `swipe`,
+   `archive`, `approve`, `delivery` (icons5 commerce, analysis and editing marks), and
+   `deploy`, `security`, `alert`, `merge`, `container`, `key`, `swipe`,
    `maintenance` (icons6 devops, security and interaction marks).
    `shape`, `effect`, `form`, `stroke`, `fill`,
    `gradient`, `teeth`, `tooth`, `spores` and `spokes` are removed.

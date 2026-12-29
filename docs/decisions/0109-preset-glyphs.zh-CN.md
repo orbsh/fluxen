@@ -15,15 +15,15 @@ ADR 0104 让 `glyph` 在运行时生成参数化 SVG 几何（`ring` / `gear` / 
 ## 决策
 
 1. **glyph 节点只指定预置名，不再参数化几何。** `GlyphAttr` 收窄为 `class`、`selector`、
-   `preset: GlyphPreset`、`size`。`GlyphPreset` 是闭集 54 个名字：`tool`、`workflow`、`search`、
+   `preset: GlyphPreset`、`size`。`GlyphPreset` 是闭集 51 个名字：`tool`、`workflow`、`search`、
    `thinking`（默认）、`streaming`、`document`、`code`、`database`、`voice`、`browser`、`image`、
    `inference`、`memory`、`done`（icons1 的 agent 图标），`retry`、`retry_warn`、`rate_limit`、
    `upload`、`download`、`cloud_sync`、`save`、`verify`、`send`、`export`（icons3 的应用任务图标），
    `reconnect`、`live`、`record_mic`、`record_video`、`notify`、`locate`、`delete`、`connect`、
    `boost`、`pairing`（icons4 的连接、硬件与系统状态图标），`pay`、`bill`、`analytics`、
-   `metrics`、`write`、`sort`、`translate`、`archive`、`approve`、`delivery`（icons5 的商业、分析与
-   编辑状态图标），以及 `deploy`、`security`、`biometric`、`alert`、`merge`、`container`、`key`、
-   `polish`、`swipe`、`maintenance`（icons6 的部署运维、安全与交互状态图标）。
+   `metrics`、`write`、`sort`、`archive`、`approve`、`delivery`（icons5 的商业、分析与
+   编辑状态图标），以及 `deploy`、`security`、`alert`、`merge`、`container`、`key`、
+   `swipe`、`maintenance`（icons6 的部署运维、安全与交互状态图标）。
    删除 `shape`、`effect`、`form`、`stroke`、`fill`、`gradient`、`teeth`、`tooth`、`spores`、`spokes`。
 2. **尾标预置也是固定打字光标（icons2）。** `TextAttr.tail` 变成闭集枚举
    `TextTailPreset { dot, bar, sparkle, ring, block, dots }`；没有字符串回退，也没有旧 `gear`。

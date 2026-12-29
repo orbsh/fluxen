@@ -63,7 +63,6 @@
       - {type: glyph, attrs: {preset: metrics, size: "2rem"}}
       - {type: glyph, attrs: {preset: write, size: "2rem"}}
       - {type: glyph, attrs: {preset: sort, size: "2rem"}}
-      - {type: glyph, attrs: {preset: translate, size: "2rem"}}
       - {type: glyph, attrs: {preset: archive, size: "2rem"}}
       - {type: glyph, attrs: {preset: approve, size: "2rem"}}
       - {type: glyph, attrs: {preset: delivery, size: "2rem"}}
@@ -72,11 +71,9 @@
       children:
       - {type: glyph, attrs: {preset: deploy, size: "2rem"}}
       - {type: glyph, attrs: {preset: security, size: "2rem"}}
-      - {type: glyph, attrs: {preset: biometric, size: "2rem"}}
       - {type: glyph, attrs: {preset: alert, size: "2rem"}}
       - {type: glyph, attrs: {preset: merge, size: "2rem"}}
       - {type: glyph, attrs: {preset: container, size: "2rem"}}
       - {type: glyph, attrs: {preset: key, size: "2rem"}}
-      - {type: glyph, attrs: {preset: polish, size: "2rem"}}
       - {type: glyph, attrs: {preset: swipe, size: "2rem"}}
       - {type: glyph, attrs: {preset: maintenance, size: "2rem"}}

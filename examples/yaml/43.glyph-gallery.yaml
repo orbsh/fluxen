@@ -13,7 +13,7 @@
     children:
     - type: text
       attrs: {format: md}
-      source: {default: "**Glyph preset gallery** — all 54 presets in a card wall. Delete the presets you do not want from `GlyphPreset`; sizes use 1.5rem here so each mark reads clearly."}
+      source: {default: "**Glyph preset gallery** — all 51 presets in a card wall. Delete the presets you do not want from `GlyphPreset`; sizes use 1.5rem here so each mark reads clearly."}
     - type: tiles
       id: glyph-gallery-wall
       attrs:
@@ -224,11 +224,6 @@
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {preset: translate, size: "1.5rem"}}
-        - {type: text, source: {default: "translate"}}
-      - type: frame
-        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
-        children:
         - {type: glyph, attrs: {preset: archive, size: "1.5rem"}}
         - {type: text, source: {default: "archive"}}
       - type: frame
@@ -254,11 +249,6 @@
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
-        - {type: glyph, attrs: {preset: biometric, size: "1.5rem"}}
-        - {type: text, source: {default: "biometric"}}
-      - type: frame
-        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
-        children:
         - {type: glyph, attrs: {preset: alert, size: "1.5rem"}}
         - {type: text, source: {default: "alert"}}
       - type: frame
@@ -276,11 +266,6 @@
         children:
         - {type: glyph, attrs: {preset: key, size: "1.5rem"}}
         - {type: text, source: {default: "key"}}
-      - type: frame
-        attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
-        children:
-        - {type: glyph, attrs: {preset: polish, size: "1.5rem"}}
-        - {type: text, source: {default: "polish"}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:

@@ -414,7 +414,7 @@
 
 计划：ADR 0109（英 + 中）；content 协议保持 20（这版未发布线形同时承载两处改动）。
 
-- [x] `GlyphAttr` 收窄为 `{class, selector, preset: GlyphPreset, size}`，闭集 54 个预置（`tool … done`，加 icons3 的十个应用任务预置 `retry … export`、icons4 的十个连接/系统预置 `reconnect … pairing`、icons5 的十个商业/编辑预置 `pay … delivery` 和 icons6 的十个部署运维/安全/交互预置 `deploy … maintenance`）；删除 `GlyphShape`/`GlyphForm`/`GlyphTooth`/`GlyphEffect`、几何缓存和渐变 defs id。`ui_core::components::glyph` 用 icons1 为每个预置构造静态内联 SVG 子元素；`component.css` 拥有预置动画和 `--glyph-play-state` 暂停钩子。
+- [x] `GlyphAttr` 收窄为 `{class, selector, preset: GlyphPreset, size}`，闭集 51 个预置（`tool … done`，加 icons3 的十个应用任务预置 `retry … export`、icons4 的十个连接/系统预置 `reconnect … pairing`、icons5 的九个商业/编辑预置 `pay … delivery` 和 icons6 的八个部署运维/安全/交互预置 `deploy … maintenance`）；删除 `GlyphShape`/`GlyphForm`/`GlyphTooth`/`GlyphEffect`、几何缓存和渐变 defs id。`ui_core::components::glyph` 用 icons1 为每个预置构造静态内联 SVG 子元素；`component.css` 拥有预置动画和 `--glyph-play-state` 暂停钩子。
 - [x] `TextAttr.tail` 变成闭集 `TextTailPreset { dot, bar, sparkle, ring, block, dots }`（icons2）；`ui_core::widgets::text` 在最后一个 markdown 块内 / 纯文本后注入 `.text-tail` 标记，`component.css` 拥有六种光标动效、旧的 `live beat-a|beat-b` 周期重启与 reduced-motion 停止。旧 `::after` mask 与 `gear` 删除。
-- [x] 示例 `36.glyph.yaml`（全部 54 预置）、`43.glyph-gallery.yaml`（供筛选的卡片墙画廊）与 `42.typing.yaml`（六个光标）；`crates/accrete/tests/glyph.rs` 钉住两套闭集词表；`motion_traits.rs` 钉住新 CSS；DevTools 解码 wasm 重建（`decoder.test.mjs` 通过）；`cargo test --workspace` 全绿；trunk release 重新构建。
+- [x] 示例 `36.glyph.yaml`（全部 51 预置）、`43.glyph-gallery.yaml`（供筛选的卡片墙画廊）与 `42.typing.yaml`（六个光标）；`crates/accrete/tests/glyph.rs` 钉住两套闭集词表；`motion_traits.rs` 钉住新 CSS；DevTools 解码 wasm 重建（`decoder.test.mjs` 通过）；`cargo test --workspace` 全绿；trunk release 重新构建。
 - [x] 文档：ADR 0109 双语（新增）；ADR 0104 标记取代；ADR 0086 标记修订；ADR 0093、`llms.txt` / `llms.zh-CN.md` 同步。

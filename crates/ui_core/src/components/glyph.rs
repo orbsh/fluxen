@@ -180,18 +180,15 @@ fn preset_name(preset: GlyphPreset) -> &'static str {
         GlyphPreset::metrics => "metrics",
         GlyphPreset::write => "write",
         GlyphPreset::sort => "sort",
-        GlyphPreset::translate => "translate",
         GlyphPreset::archive => "archive",
         GlyphPreset::approve => "approve",
         GlyphPreset::delivery => "delivery",
         GlyphPreset::deploy => "deploy",
         GlyphPreset::security => "security",
-        GlyphPreset::biometric => "biometric",
         GlyphPreset::alert => "alert",
         GlyphPreset::merge => "merge",
         GlyphPreset::container => "container",
         GlyphPreset::key => "key",
-        GlyphPreset::polish => "polish",
         GlyphPreset::swipe => "swipe",
         GlyphPreset::maintenance => "maintenance",
     }
@@ -315,8 +312,13 @@ fn preset_children(preset: GlyphPreset) -> Vec<AnyView> {
             ],
         )],
         GlyphPreset::retry_warn => vec![
-            path_cls("retry-spin", "M21 12a9 9 0 1 1-3-6.7L21 8"),
-            polyline_cls("retry-spin", "21 3 21 8 16 8"),
+            g(
+                "retry-spin",
+                vec![
+                    path("M21 12a9 9 0 1 1-3-6.7L21 8"),
+                    polyline("21 3 21 8 16 8"),
+                ],
+            ),
             g(
                 "warn-shake",
                 vec![line("12", "8", "12", "12"), line("12", "16", "12.01", "16")],
@@ -479,17 +481,6 @@ fn preset_children(preset: GlyphPreset) -> Vec<AnyView> {
                 ],
             ),
         ],
-        GlyphPreset::translate => vec![g(
-            "lang-swap",
-            vec![
-                path("m5 8 6 6"),
-                path("m4 14 6-6 2-3"),
-                path("M2 5h12"),
-                path("M7 2h1"),
-                path("m22 22-5-10-5 10"),
-                path("M14 18h6"),
-            ],
-        )],
         GlyphPreset::archive => vec![
             path("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"),
             line_cls("zip1", "10", "10", "12", "10"),
@@ -526,13 +517,6 @@ fn preset_children(preset: GlyphPreset) -> Vec<AnyView> {
             path("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"),
             polyline_cls("shield-pulse", "9 12 11 14 15 10"),
         ],
-        GlyphPreset::biometric => vec![
-            path("M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"),
-            path("M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"),
-            path("M17.29 21.02c.12-.6.43-2.3.5-3.02"),
-            path("M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"),
-            line_cls("bio-scan", "4", "12", "20", "12"),
-        ],
         GlyphPreset::alert => vec![
             path("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"),
             g(
@@ -561,13 +545,6 @@ fn preset_children(preset: GlyphPreset) -> Vec<AnyView> {
                 path("m15.5 7.5 3 3L22 7l-3-3"),
             ],
         )],
-        GlyphPreset::polish => vec![
-            path("m15 4-1 1"),
-            path_cls("wand-spark", "m20 9-1 1"),
-            path("m17.5 6.5 1-1"),
-            path("M3 21 14 10"),
-            path("m11.5 7.5 5 5"),
-        ],
         GlyphPreset::swipe => vec![g(
             "swipe-hand",
             vec![
@@ -655,18 +632,15 @@ mod tests {
             GlyphPreset::metrics,
             GlyphPreset::write,
             GlyphPreset::sort,
-            GlyphPreset::translate,
             GlyphPreset::archive,
             GlyphPreset::approve,
             GlyphPreset::delivery,
             GlyphPreset::deploy,
             GlyphPreset::security,
-            GlyphPreset::biometric,
             GlyphPreset::alert,
             GlyphPreset::merge,
             GlyphPreset::container,
             GlyphPreset::key,
-            GlyphPreset::polish,
             GlyphPreset::swipe,
             GlyphPreset::maintenance,
         ] {
