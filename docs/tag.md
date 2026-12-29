@@ -13,7 +13,7 @@ module URL, no asset directory.
 - type: tag
   id: "task:t1:tag:tree1"        # uplink id: the producer uses it to find the row/tree
   attrs:
-    placeholder: "＋"             # empty-value label (default ＋)
+    placeholder: "＋"             # aria-label/title on the drawn add mark (not rendered as text)
     leaf_only: false             # true: capsule shows only the leaf name
     clearable: true              # draw the × clear control when a path is set
   source: { slot: tag.value, default: [[1, "团队"], [2, "设计"]] }
@@ -70,6 +70,14 @@ is `examples/yaml/44.tag.yaml` (requires `00.main.yaml` first in the stage shell
 
 ## Styling
 
-`assets/component.css` owns `.tag`, `.tag-trigger`, `.tag-label`, `.tag-placeholder`, `.tag-clear`,
-`.tag-menu`, `.tag-menu-level`, `.tag-option`, `.tag-option.is-selected`, `.tag-empty`. The root
-class is `--tag-- tag [<id>] _ __ <external>`.
+`assets/component.css` owns `.tag`, `.tag-trigger`, `.tag-seg`, `.tag-seg.is-leaf`, `.tag-add`,
+`.tag-clear`, `.tag-mark`, `.tag-pop`, `.tag-scrim`, `.tag-menu`, `.tag-menu-level`,
+`.tag-option`, `.tag-option.is-selected`, `.tag-empty`. The outer `.tag` is one bordered pill
+(18px high by default) holding unboxed, connected path segments (14px inner height, 10.5px text,
+1px dividers between segments, tinted leaf) and a drawn `+`; the drawn `×` floats over the left edge
+and is hidden until hover or focus-within. Its size is tunable through `--tag-height`,
+`--tag-inner`, `--tag-font` and `--tag-mark`. The menu and a transparent click-catching scrim are
+top-layer popovers (`popover="manual"` + CSS anchor positioning, the same mechanism as
+`.picker-pop`), so a tag inside a transformed or clipped ancestor is never cut off or painted over
+by following rows; Escape or clicking the scrim closes the menu. The root class is
+`--tag-- tag [<id>] _ __ <external>`.

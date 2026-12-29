@@ -23,8 +23,10 @@ the same route: it is a native DOM component in `ui_core`, not an external modul
    `{class, selector, placeholder, leaf_only, clearable}`; unknown keys are refused. `picker` keeps
    its scalar/flat-list semantics; sharing its popover styling is a CSS detail, not a node merge.
 2. **Value shape is an array of pairs.** `source` carries `[[id, name], ...]` (ids are JSON values,
-   names strings), in `source.default` or a slot. The capsule shows `name / name ...`, or just the
-   last name when `leaf_only: true`; the empty value shows `placeholder` (default `＋`).
+   names strings), in `source.default` or a slot. The control is one outer pill; the path is drawn
+   as connected, unboxed segments with 1px dividers (no `/` text), or just the leaf name when
+   `leaf_only: true`. The empty value shows a drawn `+` (not a text character; `placeholder` is
+   its aria-label/title).
 3. **One options channel per component instance.** The producer writes
    `["option", level, [[id, name], ...]]` into the `options` slot (1-based level). A non-empty list
    opens that level; an empty list closes the menu. The component keeps only browser-local menu
@@ -39,9 +41,15 @@ the same route: it is a native DOM component in `ui_core`, not an external modul
    - the clear × emits `delete`.
    The producer finds the row/component from the uplink's `id` and answers by writing the options
    and/or value slots. Payload ids keep their JSON kind (number or string).
-5. **Rendering and styles.** `ui_core::components::tag` renders a capsule trigger, a clear button,
-   and a cascading menu of level columns; `assets/component.css` owns `.tag*` rules (native DOM,
-   no module asset). Class marker: `--tag-- tag [<id>] _ __ <external>`.
+5. **Rendering and styles.** `ui_core::components::tag` renders one bordered outer pill (18px high
+   by default, matching the picker capsule's 18px control height), inner path segments (14px high,
+   10.5px text, dividers between segments, tinted leaf), a self-drawn SVG `+`, and a self-drawn SVG
+   `×` that floats over the left edge and appears only on hover/focus-within. Size is tunable via
+   the `--tag-height`, `--tag-inner`, `--tag-font` and `--tag-mark` custom properties. The menu and
+   a transparent click scrim are top-layer popovers (`popover="manual"`, CSS anchor positioning
+   against the capsule, same mechanism as `.picker-pop`); Escape closes the menu.
+   `assets/component.css` owns `.tag*` rules (native DOM, no module asset). Class marker:
+   `--tag-- tag [<id>] _ __ <external>`.
 6. **Docs and example.** The standalone component guide is `docs/tag.md` (+ zh-CN), the runnable
    producer handler is `examples/tag_backend.py`, and the shipped frame example is
    `examples/yaml/44.tag.yaml`. `llms.txt` / `llms.zh-CN.md` list the node and its wire shape.

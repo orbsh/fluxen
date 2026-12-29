@@ -11,7 +11,7 @@
 - type: tag
   id: "task:t1:tag:tree1"        # 上行 id：生产方用它找到行/标签树
   attrs:
-    placeholder: "＋"             # 空值标签（默认 ＋）
+    placeholder: "＋"             # 自绘加号的 aria-label/title（不渲染为文字）
     leaf_only: false             # true：胶囊只显示末级名字
     clearable: true              # 有路径时显示 × 清除控件
   source: { slot: tag.value, default: [[1, "团队"], [2, "设计"]] }
@@ -59,4 +59,4 @@ python3 examples/tag_backend.py
 
 ## 样式
 
-`assets/component.css` 拥有 `.tag`、`.tag-trigger`、`.tag-label`、`.tag-placeholder`、`.tag-clear`、`.tag-menu`、`.tag-menu-level`、`.tag-option`、`.tag-option.is-selected`、`.tag-empty`。根类名是 `--tag-- tag [<id>] _ __ <external>`。
+`assets/component.css` 拥有 `.tag`、`.tag-trigger`、`.tag-seg`、`.tag-seg.is-leaf`、`.tag-add`、`.tag-clear`、`.tag-mark`、`.tag-pop`、`.tag-scrim`、`.tag-menu`、`.tag-menu-level`、`.tag-option`、`.tag-option.is-selected`、`.tag-empty`。外层 `.tag` 是一个带边框的胶囊（默认 18px 高），里面是无边框、相连的路径分段（内高 14px、10.5px 字、段间 1px 分隔线、末级有底色）和自绘 `+`；自绘 `×` 浮在左边缘，只在悬停或 focus-within 时显示。尺寸可用 `--tag-height`、`--tag-inner`、`--tag-font`、`--tag-mark` 调整。菜单和透明点击遮罩是 top-layer popover（`popover="manual"` + CSS anchor positioning，与 `.picker-pop` 同机制），因此放在带 transform 或被裁剪祖先里的 tag 不会被裁掉，也不会被后面的行盖住；Escape 或点遮罩关闭菜单。根类名是 `--tag-- tag [<id>] _ __ <external>`。

@@ -3075,7 +3075,7 @@
        sizing) is for a different widget. These top-layer hosts are positioned and painted by the
        component's own inline geometry and classes, so the neutral values go back here — in
        `reset`, the weakest layer, so `.box` / `.primary` / utilities still win over them. */
-    :is(.layer, .panel-viewport, .popup > .body, .picker-pop)[popover] {
+    :is(.layer, .panel-viewport, .popup > .body, .picker-pop, .tag-pop, .tag-scrim)[popover] {
         margin: 0;
         border: 0;
         padding: 0;
@@ -3100,66 +3100,150 @@
     }
 }
 
-    /* `tag` (ADR 0111): a path capsule and a producer-fed cascade menu. */
+    /* `tag` (ADR 0111): one outer pill (the shared frame), unboxed connected path segments, a
+       drawn + and a hover-revealed drawn ×. Metrics match skiff's row tag control (18px pill,
+       14px inner capsule, 10.5px text); the --tag-* custom properties let a host tune it. */
     .tag {
+        --tag-height: 18px;
+        --tag-inner: 14px;
+        --tag-font: 10.5px;
+        --tag-mark: 8px;
         position: relative;
         display: inline-flex;
         align-items: center;
-        gap: 4px;
+        gap: 1px;
+        height: var(--tag-height);
+        box-sizing: border-box;
+        padding: 1px;
         max-width: 100%;
         min-width: 0;
+        border: 1px solid var(--border-color);
+        border-radius: calc(var(--tag-height) / 2);
     }
 
     .tag-trigger {
         display: inline-flex;
-        align-items: center;
+        align-items: stretch;
+        height: 100%;
         min-width: 0;
         max-width: 100%;
         padding: 0;
         border: 0;
+        border-radius: calc(var(--tag-inner) / 2);
+        background: var(--wash);
+        color: var(--fg);
+        font: inherit;
+        font-size: var(--tag-font);
+        line-height: 1;
+        cursor: pointer;
+        overflow: hidden;
+    }
+
+    .tag-seg {
+        display: flex;
+        align-items: center;
+        padding: 0 6px;
+        white-space: nowrap;
+    }
+
+    .tag-seg + .tag-seg {
+        border-left: 1px solid var(--border-color);
+    }
+
+    .tag-seg.is-leaf {
+        background: color-mix(in oklab, var(--primary) 12%, transparent);
+    }
+
+    .tag-add {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--tag-inner);
+        height: var(--tag-inner);
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
         background: transparent;
-        color: inherit;
+        color: var(--muted-fg);
         font: inherit;
         cursor: pointer;
     }
 
-    .tag-label {
-        display: inline-block;
-        min-width: 0;
-        max-width: 100%;
-        padding: 1px 8px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        border: 1px solid var(--border-color);
-        border-radius: 999px;
-        background: var(--wash);
+    .tag-add:hover {
         color: var(--fg);
+        background: var(--wash);
     }
 
-    .tag-placeholder {
-        color: var(--muted-fg);
+    .tag-mark {
+        display: block;
+        width: var(--tag-mark);
+        height: var(--tag-mark);
     }
 
+    /* The × floats over the left edge (no reserved cell) and is hidden until the capsule is
+       hovered or focused — at rest the control reads as a plain tag name. */
     .tag-clear {
-        flex: 0 0 auto;
-        padding: 0 4px;
+        position: absolute;
+        left: 1px;
+        top: 50%;
+        z-index: 2;
+        transform: translateY(-50%);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 12px;
+        height: 12px;
+        padding: 0;
         border: 0;
-        background: transparent;
-        color: var(--muted-fg);
+        border-radius: 50%;
+        background: var(--bg);
+        color: var(--error);
         cursor: pointer;
-        line-height: 1;
+        opacity: 0;
+    }
+
+    .tag-clear .tag-mark {
+        width: 8px;
+        height: 8px;
+    }
+
+    .tag:hover .tag-clear,
+    .tag:focus-within .tag-clear {
+        opacity: 1;
     }
 
     .tag-clear:hover {
-        color: var(--fg);
+        background: var(--wash);
+    }
+
+    /* The menu is a top-layer popover anchored to the capsule (same mechanism as `.picker-pop`):
+       a tag inside a `tiles` translate or a scroll/clip container stays visible, and no following
+       row paints over the cascade. */
+    .tag-pop {
+        position: fixed;
+        inset: auto;
+        position-area: bottom span-right;
+        margin: 4px 0 0 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        overflow: visible;
+    }
+
+    .tag-scrim {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        overflow: visible;
     }
 
     .tag-menu {
-        position: absolute;
-        top: calc(100% + 4px);
-        left: 0;
-        z-index: 30;
         display: flex;
         gap: 4px;
         padding: 4px;
