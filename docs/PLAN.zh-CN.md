@@ -451,15 +451,12 @@
 - [x] 一致后清理：删除 FoF Addon（`assets/modules/fof/`、`crates/ui_leptos/assets/fof/`、Docker FoF 构建/pin、`.dockerignore` 条目、文档/示例引用），但通用 `Addon` 组件/契约对其他模块保持不变（3dbrowser、splatviewer、forcegraph、editor、diagram）；把 `00.radar.yaml`、`08.chart.yaml`、`08.g2chart*.yaml` 迁到 `chart`，并移除 g2chart wrapper、`g2.min.js` Docker 步骤及 `tokens.rs`/`bind_routing.rs` 中相应引用；同步文档/llms/README；测量最终 core wasm 和部署资源大小。
 
 
-## picker 区间刻度排版 — 待办
+## frame 边缘调整尺寸与 rank picker 度量 — 已实现 2026-12-29
 
-fluxen 的 chart 改动正在进行，本轮不改 fluxen，先将条目记在这里。
+方案：ADR 0113（英 + 中）；可选 `FrameAttr.resize` 字段（向后兼容，不需要协议版本升级）。
 
-- [ ] 离散 `picker` 区间（`kind: number` + 内联 SVG `unit`）：刻度尺寸与 skiff 的 rank fuse 对齐——13px 图标、居中 8px 粗体数值、数值用 `var(--bg)` 并在外圈加 `var(--tint)` 光晕（`text-shadow: 0 0 1px/2px`）。当前 `.notch b` 为 `0.55em`（13px 刻度上约 7px）且用 `var(--surface)`，`.notch` 为 `1.7em`；应标准化或暴露刻度/数值尺寸，避免产品在本地覆写 `.notch`。reSKILL 在落地前保留 `.rx-task-rank` 的临时覆写。
-
-
-## 可调整尺寸的 frame — 待办
-
-fluxen 的 chart 改动正在进行，本轮不改 fluxen，先将条目记在这里。
-
-- [ ] 在 `frame` 上增加客户端边缘拖拽调整尺寸，而不是新增组合组件：`FrameAttr.resize`（例如 `{axis: "y", edge: "top" | "bottom", min, max}`）。调整尺寸是 frame 自身行为——frame 持有一个绝对定位的边缘命中区，拖拽时本地调整自身盒子（不走服务端往返），并可通过 sink/attr 上报尺寸。首个消费方：reSKILL 任务详情对话区，默认 `aspect-ratio: 2 / 1`，需要拖拽上沿改变高度占比。
+- [x] `accrete`：`FrameResize { edge: top|bottom|left|right（默认 top）, min?, max? }` 与 `ResizeEdge`；`FrameAttr.resize` 可选；`crates/accrete/tests/resize.rs` 覆盖往返、默认值和缺省字段不写出。
+- [x] `ui_core::components::frame`：`resize` 时渲染不可见 8px 边缘命中区；指针捕获 + pointermove 本地改 width/height（夹在 min/max，默认最小 24px），拖拽过程不发帧也不通知服务端；pointerdown 阻止冒泡，可拖拽 frame 不会从手柄开始 cargo 拖拽；CSS `.frame-resize-handle` 边缘光标与 `.frame:has(> .frame-resize-handle) { position: relative }`。
+- [x] `assets/component.css` 的 rank 区间度量：`--notch-size: 13px`、`--notch-value: 8px`；`.notch` 13px 盒/字号；`b` 为 8px 粗体、`var(--bg)` 墨色并带 `var(--tint)` 1px/2px 光晕。`crates/ui_core/tests/frame_resize.rs` 钉住两套 CSS 契约。
+- [x] 浏览器 e2e（stage 3116 + headless Chromium）：拖拽上沿向上 80px 后 frame 高度 200 → 280（内联 `height:280px`，max 夹到 360），无 console 错误；rank notch 计算尺寸 13×13、数值 8px/700、颜色 `--bg`、tint 光晕存在。`cargo check -p ui-core --target wasm32-unknown-unknown` 与 trunk release 构建通过。
+- [x] 文档：ADR 0113 双语、`llms{,.zh-CN}.md` 同步 frame `resize` 与 picker notch 度量。reSKILL 可在 vendor 跟上本 ADR 后删除 `.rx-task-rank .notch` 本地覆写，并给对话 frame 加 `resize: {edge: top, min: 120}`。

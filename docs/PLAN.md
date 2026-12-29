@@ -453,15 +453,12 @@ Plan: fluxen ADR 0112 (en + zh), FoF ADR 0113 (core / browser binding split). Pr
 - [x] Cleanup after parity: delete the FoF Addon (`assets/modules/fof/`, `crates/ui_leptos/assets/fof/`, Docker FoF build/pin, `.dockerignore` entry, docs/examples references) while leaving the generic `Addon` component/contract unchanged for other modules (3dbrowser, splatviewer, forcegraph, editor, diagram); migrate `00.radar.yaml`, `08.chart.yaml`, `08.g2chart*.yaml` to `chart` and remove g2chart wrapper, `g2.min.js` Docker step, `tokens.rs`/`bind_routing.rs` references where appropriate; update docs/llms/README; measure final core wasm and deployed asset sizes.
 
 
-## Rank picker notch typography — pending
+## Frame edge resize and rank picker metrics — implemented 2026-12-29
 
-Blocked by the in-flight chart work; recorded here instead of changing fluxen now.
+Plan: ADR 0113 (en + zh); optional `FrameAttr.resize` field (backward compatible, no protocol bump).
 
-- [ ] Discrete `picker` interval (`kind: number` with inline-SVG `unit`): align notch metrics with skiff's rank fuse — 13px icon mark, 8px bold value centered inside, value ink `var(--bg)` with a `var(--tint)` halo (`text-shadow: 0 0 1px/2px`). Today `.notch b` is `0.55em` (~7px on a 13px mark) in `var(--surface)` and `.notch` is `1.7em`; standardize or expose the mark/value sizes so products do not override `.notch` locally. reSKILL carries a temporary `.rx-task-rank` override until this lands.
-
-
-## Resizable frame — pending
-
-Blocked by the in-flight chart work; recorded here instead of changing fluxen now.
-
-- [ ] Add client-side edge resize to `frame` instead of a new component: `FrameAttr.resize` (e.g. `{axis: "y", edge: "top" | "bottom", min, max}`). Resizing is frame behavior — the frame owns a small absolutely positioned edge hit zone, adjusts its own box locally while dragging (no server round-trip), and optionally reports the size through a sink/attr. First consumer: reSKILL task-detail chat box, which starts at `aspect-ratio: 2 / 1` and wants a top-edge drag to change the height share.
+- [x] `accrete`: `FrameResize { edge: top|bottom|left|right (default top), min?, max? }` and `ResizeEdge`; `FrameAttr.resize` optional; `crates/accrete/tests/resize.rs` covers round-trip, defaults and absent-field omission.
+- [x] `ui_core::components::frame`: invisible 8px edge hit zone for `resize`; pointer capture + local width/height update on pointermove (clamped min/max; default min 24px), no frame/server call during drag; pointerdown stops propagation so draggable frames do not start cargo drag; CSS `.frame-resize-handle` edge cursors and `.frame:has(> .frame-resize-handle) { position: relative }`.
+- [x] Rank interval metrics in `assets/component.css`: `--notch-size: 13px`, `--notch-value: 8px`; `.notch` 13px box/font; `b` 8px bold in `var(--bg)` with `var(--tint)` 1px/2px halo. `crates/ui_core/tests/frame_resize.rs` pins both CSS contracts.
+- [x] Browser e2e (stage 3116 + headless Chromium): frame height 200 → 280 after dragging the top handle up 80px (inline `height:280px`, max clamp 360), no console errors; rank notch computed 13×13, value 8px/700, color `--bg`, tint shadow present. `cargo check -p ui-core --target wasm32-unknown-unknown` and trunk release build pass.
+- [x] Docs: ADR 0113 en/zh, `llms{,.zh-CN}.md` frame `resize` and picker notch metrics synced. reSKILL local `.rx-task-rank .notch` override can be removed after vendoring a fluxen bundle with this ADR, and its chat frame can add `resize: {edge: top, min: 120}`.

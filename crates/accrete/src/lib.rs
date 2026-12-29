@@ -2052,6 +2052,53 @@ pub struct FrameAttr {
     /// corner). Absent = the head stays in normal flow before the body (ADR 0097).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub head_pos: Option<Spot>,
+    /// An edge the user may drag to resize this box locally (ADR 0113). Absent = fixed size.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resize: Option<FrameResize>,
+}
+
+/// Which edge of a frame is draggable (ADR 0113). The edge picks the axis too: top/bottom resize
+/// height, left/right resize width.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "lowercase")]
+#[derive(AccWire)]
+pub enum ResizeEdge {
+    #[default]
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+impl ResizeEdge {
+    pub fn vertical(self) -> bool {
+        matches!(self, Self::Top | Self::Bottom)
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Top => "top",
+            Self::Bottom => "bottom",
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
+}
+
+/// Browser-local frame resizing (ADR 0113): dragging the named edge changes the box's own
+/// width/height; no server round-trip. `min`/`max` are CSS pixels; absent means 24px / unbounded.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+#[derive(AccWire)]
+pub struct FrameResize {
+    #[serde(default)]
+    pub edge: ResizeEdge,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
 }
 
 /// The tag of a draggable box's cargo (ADR 0034). Absent = untagged: a target that

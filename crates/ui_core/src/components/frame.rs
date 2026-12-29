@@ -36,6 +36,7 @@ use leptos::attr::any_attribute::AnyAttribute;
 use leptos::html::*;
 use leptos::prelude::*;
 use serde_json::Value;
+use std::cell::RefCell;
 use std::rc::Rc;
 use wasm_bindgen::JsCast;
 
@@ -318,9 +319,143 @@ pub(crate) fn render_body(ctx: &Ctx, accrete: &Frame) -> AnyView {
     .into_any()
 }
 
+/// One drag of a frame's resize edge (ADR 0113). Browser-only: the starting box and pointer
+/// position live here; no frame is emitted while the pointer moves.
+#[derive(Clone)]
+struct ResizeDrag {
+    pointer_id: i32,
+    start_x: f64,
+    start_y: f64,
+    width: f64,
+    height: f64,
+    edge: accrete::ResizeEdge,
+    min: f64,
+    max: f64,
+}
+
+/// The invisible edge hit zone that owns browser-local frame resizing (ADR 0113).
+fn resize_handle(cfg: &accrete::FrameResize) -> AnyView {
+    let edge = cfg.edge;
+    let min = cfg.min.unwrap_or(24.0).max(1.0);
+    let max = cfg.max.unwrap_or(f64::INFINITY).max(min);
+    let drag: Rc<RefCell<Option<ResizeDrag>>> = Rc::new(RefCell::new(None));
+
+    let on_down = {
+        let drag = drag.clone();
+        move |ev: web_sys::PointerEvent| {
+            if ev.pointer_type() == "mouse" && ev.button() != 0 {
+                return;
+            }
+            ev.stop_propagation();
+            ev.prevent_default();
+            let Some(handle) = ev
+                .current_target()
+                .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+            else {
+                return;
+            };
+            let Some(root) = handle
+                .parent_element()
+                .and_then(|p| p.dyn_into::<web_sys::HtmlElement>().ok())
+            else {
+                return;
+            };
+            let _ = handle.set_pointer_capture(ev.pointer_id());
+            let rect = root.get_bounding_client_rect();
+            *drag.borrow_mut() = Some(ResizeDrag {
+                pointer_id: ev.pointer_id(),
+                start_x: ev.client_x() as f64,
+                start_y: ev.client_y() as f64,
+                width: rect.width().max(1.0),
+                height: rect.height().max(1.0),
+                edge,
+                min,
+                max,
+            });
+        }
+    };
+
+    let on_move = {
+        let drag = drag.clone();
+        move |ev: web_sys::PointerEvent| {
+            let Some(st) = drag.borrow().clone() else {
+                return;
+            };
+            if st.pointer_id != ev.pointer_id() {
+                return;
+            }
+            ev.prevent_default();
+            let (dx, dy) = (
+                ev.client_x() as f64 - st.start_x,
+                ev.client_y() as f64 - st.start_y,
+            );
+            let next_width = match st.edge {
+                accrete::ResizeEdge::Left => (st.width - dx).clamp(st.min, st.max),
+                accrete::ResizeEdge::Right => (st.width + dx).clamp(st.min, st.max),
+                _ => st.width,
+            };
+            let next_height = match st.edge {
+                accrete::ResizeEdge::Top => (st.height - dy).clamp(st.min, st.max),
+                accrete::ResizeEdge::Bottom => (st.height + dy).clamp(st.min, st.max),
+                _ => st.height,
+            };
+            let Some(handle) = ev
+                .current_target()
+                .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+            else {
+                return;
+            };
+            let Some(root) = handle
+                .parent_element()
+                .and_then(|p| p.dyn_into::<web_sys::HtmlElement>().ok())
+            else {
+                return;
+            };
+            let style = root.style();
+            if st.edge.vertical() {
+                let _ = style.set_property("height", &format!("{next_height:.2}px"));
+            } else {
+                let _ = style.set_property("width", &format!("{next_width:.2}px"));
+            }
+        }
+    };
+
+    let finish: Rc<dyn Fn(web_sys::PointerEvent)> = {
+        let drag = drag.clone();
+        Rc::new(move |ev: web_sys::PointerEvent| {
+            let Some(st) = drag.borrow_mut().take() else {
+                return;
+            };
+            if st.pointer_id != ev.pointer_id() {
+                *drag.borrow_mut() = Some(st);
+                return;
+            }
+            if let Some(handle) = ev
+                .current_target()
+                .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+            {
+                let _ = handle.release_pointer_capture(st.pointer_id);
+            }
+        })
+    };
+    let up = finish.clone();
+    let cancel = finish.clone();
+
+    div()
+        .class(format!("frame-resize-handle edge-{}", edge.key()))
+        .attr("data-resize-edge", edge.key())
+        .on(leptos::ev::pointerdown, on_down)
+        .on(leptos::ev::pointermove, on_move)
+        .on(leptos::ev::pointerup, move |ev: web_sys::PointerEvent| up(ev))
+        .on(leptos::ev::pointercancel, move |ev: web_sys::PointerEvent| cancel(ev))
+        .into_any()
+}
+
+
 pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     let ctx = ctx.clone();
     let attrs = accrete.attrs.clone().unwrap_or_default();
+    let resize_cfg = attrs.resize.clone();
     if accrete.head.is_some()
         || accrete.open.is_some()
         || attrs.place != accrete::Place::Inline
@@ -436,13 +571,17 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
         move |c: &Ctx| rough::border_layer(c, class.as_ref(), id.as_deref())
     };
     let Some((scope, source)) = source_of(&accrete) else {
+        let mut items: Vec<AnyView> = render_children(&ctx, &children);
+        if let Some(cfg) = resize_cfg.as_ref() {
+            items.push(resize_handle(cfg));
+        }
+        items.push(sketch(&ctx));
         let view = div()
             .attr("class", class)
             .attr("data-drop-token", drop_attr.clone())
             .style(style)
             .add_any_attr(drag(&ctx))
-            .child(render_children(&ctx, &children))
-            .child(sketch(&ctx));
+            .child(items);
         return match dom_id {
             Some(id) => view.id(id).into_any(),
             None => view.into_any(),
@@ -467,26 +606,34 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
         match resolve_frame_source(scope, local, data) {
             Some(data) => {
                 // The bound tree owns the area (ADR 0067): one owner, so the children take no part.
+                let mut items: Vec<AnyView> = vec![render_accrete(&inner_ctx, &data)];
+                if let Some(cfg) = resize_cfg.as_ref() {
+                    items.push(resize_handle(cfg));
+                }
+                items.push(sketch(&inner_ctx));
                 let view = div()
                     .attr("class", fade_base.clone())
                     .attr("data-drop-token", drop_attr.clone())
                     .style(style.clone())
                     .add_any_attr(drag(&inner_ctx))
-                    .child(render_accrete(&inner_ctx, &data))
-                    .child(sketch(&inner_ctx));
+                    .child(items);
                 match dom_id.clone() {
                     Some(id) => view.id(id).into_any(),
                     None => view.into_any(),
                 }
             }
             None => {
+                let mut items: Vec<AnyView> = render_children(&inner_ctx, &children);
+                if let Some(cfg) = resize_cfg.as_ref() {
+                    items.push(resize_handle(cfg));
+                }
+                items.push(sketch(&inner_ctx));
                 let view = div()
                     .attr("class", class.clone())
                     .attr("data-drop-token", drop_attr.clone())
                     .style(style.clone())
                     .add_any_attr(drag(&inner_ctx))
-                    .child(render_children(&inner_ctx, &children))
-                    .child(sketch(&inner_ctx));
+                    .child(items);
                 match dom_id.clone() {
                     Some(id) => view.id(id).into_any(),
                     None => view.into_any(),
