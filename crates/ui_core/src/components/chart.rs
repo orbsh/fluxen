@@ -8,7 +8,7 @@ use accrete::Chart;
 use accrete::AccreteOps;
 use fof::{
     Color, Data, DataDelta, Datum, Event, EventRow, Key as FofKey, LayoutAxis, LegendOrientation,
-    Margin, PointerEvent, ReaderState, Scene, Spec, Style, View, axis_at_pixel, build_scene_with,
+    Margin, Oklch, PointerEvent, ReaderState, Scene, Spec, Style, View, axis_at_pixel, build_scene_with,
     events as fof_events, key_event, toggle_legend, tooltip_layout, zoom_axis_at_pixel,
 };
 use leptos::html::*;
@@ -132,45 +132,86 @@ fn parse_css_color(raw: &str) -> Option<Color> {
     }
     let open = text.find('(')?;
     let close = text.rfind(')')?;
-    let parts: Vec<&str> = text[open + 1..close]
-        .split([',', '/', ' '])
+    let name = text[..open].trim().to_ascii_lowercase();
+    let inner = &text[open + 1..close];
+    let (color_part, alpha_part) = match inner.split_once('/') {
+        Some((color, alpha)) => (color, Some(alpha.trim())),
+        None => (inner, None),
+    };
+    let parts: Vec<&str> = color_part
+        .split([',', ' ', '\t', '\n'])
         .map(str::trim)
         .filter(|part| !part.is_empty())
         .collect();
     if parts.len() < 3 {
         return None;
     }
-    let parse_channel = |part: &str| -> Option<u8> {
-        if let Some(percent) = part.strip_suffix('%') {
-            percent
-                .parse::<f64>()
-                .ok()
-                .map(|value| (value * 2.55).round().clamp(0.0, 255.0) as u8)
+    let parse_alpha = |part: &str| -> u8 {
+        let value = if let Some(percent) = part.strip_suffix('%') {
+            percent.parse::<f64>().ok().map(|value| value / 100.0)
         } else {
-            part.parse::<f64>()
-                .ok()
-                .map(|value| value.round().clamp(0.0, 255.0) as u8)
-        }
+            part.parse::<f64>().ok()
+        };
+        value
+            .map(|value| (value * 255.0).round().clamp(0.0, 255.0) as u8)
+            .unwrap_or(255)
     };
-    let r = parse_channel(parts[0])?;
-    let g = parse_channel(parts[1])?;
-    let b = parse_channel(parts[2])?;
-    let a = if let Some(part) = parts.get(3) {
-        if let Some(percent) = part.strip_suffix('%') {
-            percent
-                .parse::<f64>()
-                .ok()
-                .map(|value| (value * 2.55).round().clamp(0.0, 255.0) as u8)
-        } else {
-            part.parse::<f64>()
-                .ok()
-                .map(|value| (value * 255.0).round().clamp(0.0, 255.0) as u8)
+    let alpha = alpha_part
+        .map(parse_alpha)
+        .or_else(|| parts.get(3).map(|part| parse_alpha(part)))
+        .unwrap_or(255);
+    match name.as_str() {
+        "oklch" | "oklab" => {
+            let number = |part: &str| -> Option<f64> {
+                part.strip_suffix("deg")
+                    .unwrap_or(part)
+                    .parse::<f64>()
+                    .ok()
+            };
+            let lightness_part = parts[0];
+            let lightness = if let Some(percent) = lightness_part.strip_suffix('%') {
+                percent.parse::<f64>().ok()? / 100.0
+            } else {
+                number(lightness_part)?
+            };
+            if name == "oklch" {
+                let chroma = if let Some(percent) = parts[1].strip_suffix('%') {
+                    percent.parse::<f64>().ok()? / 100.0 * 0.4
+                } else {
+                    number(parts[1])?
+                };
+                let hue = number(parts[2])?;
+                Some(Oklch::new(lightness, chroma, hue).to_color_with_alpha(alpha))
+            } else {
+                let a = number(parts[1])?;
+                let b = number(parts[2])?;
+                let chroma = (a * a + b * b).sqrt();
+                let mut hue = b.atan2(a).to_degrees();
+                if hue < 0.0 {
+                    hue += 360.0;
+                }
+                Some(Oklch::new(lightness, chroma, hue).to_color_with_alpha(alpha))
+            }
         }
-        .unwrap_or(255)
-    } else {
-        255
-    };
-    Some(Color::rgba(r, g, b, a))
+        _ => {
+            let parse_channel = |part: &str| -> Option<u8> {
+                if let Some(percent) = part.strip_suffix('%') {
+                    percent
+                        .parse::<f64>()
+                        .ok()
+                        .map(|value| (value * 2.55).round().clamp(0.0, 255.0) as u8)
+                } else {
+                    part.parse::<f64>()
+                        .ok()
+                        .map(|value| value.round().clamp(0.0, 255.0) as u8)
+                }
+            };
+            let r = parse_channel(parts[0])?;
+            let g = parse_channel(parts[1])?;
+            let b = parse_channel(parts[2])?;
+            Some(Color::rgba(r, g, b, alpha))
+        }
+    }
 }
 
 fn token_color(anchor: &HtmlCanvasElement, token: &str) -> Option<Color> {

@@ -128,7 +128,7 @@ loom 可以嵌在 loom 里：内层按自己的时机打包（比如自动补全
 
 ## 开发工作流（`stage`）
 
-`stage` 是开发网关：WS 镜像 + console REPL + UI 服务器，一条命令跑通整个闭环，不需要任何上游生产者。镜像从不解析载荷——只在 peer 之间路由原始帧。
+`stage` 是开发网关：WS 镜像 + console REPL + UI 服务器，一条命令跑通整个闭环，不需要任何上游生产者。镜像从不解析载荷——只在 peer 之间路由原始帧。`examples/yaml/` 下的可运行示例（包括 FoF 图表）由 `stage serve` 按顺序为每个 UI 连接加载，因此 `stage` 同时也是 FoF 的示例宿主。
 
 启动后的端点（默认端口 3002）：
 
@@ -143,6 +143,7 @@ loom 可以嵌在 loom 里：内层按自己的时机打包（比如自动补全
 
 ```
 cargo run -p stage -- serve            # 镜像 + UI + console，单进程
+cargo run -p stage -- serve examples/yaml/00.main.yaml examples/yaml/34.fof.yaml examples/yaml/37.fof.table.yaml  # 启动时按顺序为每个 UI 连接预加载示例
 cargo run -p stage -- serve --trunk 8281 --dist crates/ui_leptos/dist   # 显式指定
 ```
 

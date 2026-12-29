@@ -158,7 +158,10 @@ box), the outer one packs everything when its own trigger fires — one field, s
 
 `stage` is the dev gateway: a WS mirror + console REPL + UI server, so the
 whole loop runs from one command — no upstream producer needed. The mirror
-never inspects payloads; it routes raw frames between peers.
+never inspects payloads; it routes raw frames between peers. The runnable
+examples under `examples/yaml/` (including the FoF charts) are loaded by
+`stage serve` in order for each UI connection, so `stage` is also the example
+host for FoF.
 
 Endpoints once running (default port 3002):
 
