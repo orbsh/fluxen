@@ -23,7 +23,7 @@ use crate::hooks::{self, use_source_id};
 use accrete::classify::Classify;
 use accrete::{
     Accrete, AccreteOps, Align, Dir, Field, Header, HeaderSide, Indicator, Overflow, Rule, Scope,
-    Source, Step, TileOrder, TileSortKey, TileView, Tiles,
+    Source, Step, TileCompare, TileOrder, TilePredicate, TileSortKey, TileView, Tiles,
 };
 use leptos::html::*;
 use leptos::leptos_dom::helpers::set_interval_with_handle;
@@ -33,6 +33,7 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
+use wasm_bindgen::JsCast;
 
 /// One row of the query projection: its stable key and the item node.
 type TileRow = (String, Arc<Accrete>);
@@ -640,6 +641,49 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         }
         view_base.get()
     });
+    let publish_view: Arc<dyn Fn(TileView) + Send + Sync> = {
+        let slot = view_writable_slot.clone();
+        let ctx = ctx.clone();
+        Arc::new(move |next: TileView| {
+            if let Some(slot) = &slot {
+                if let Ok(mut payload) = serde_json::to_value(&next) {
+                    if let Some(object) = payload.as_object_mut() {
+                        object.insert(
+                            "filter".into(),
+                            serde_json::to_value(&next.filter)
+                                .unwrap_or_else(|_| serde_json::Value::Null),
+                        );
+                        object.insert(
+                            "page".into(),
+                            serde_json::to_value(next.page)
+                                .unwrap_or_else(|_| serde_json::Value::Null),
+                        );
+                        object.insert(
+                            "page_size".into(),
+                            serde_json::to_value(next.page_size)
+                                .unwrap_or_else(|_| serde_json::Value::Null),
+                        );
+                    }
+                    ctx.merge_local(slot, payload);
+                }
+            } else {
+                view_override.set(Some(next));
+            }
+        }) as Arc<dyn Fn(TileView) + Send + Sync>
+    };
+    let filter_text = RwSignal::new(String::new());
+    let total_pages: Memo<usize> = Memo::new(move |_| {
+        let rows = items.get();
+        let view = view_state.get();
+        if view.page_size == 0 {
+            return 1;
+        }
+        let mut all = view.clone();
+        all.page = 0;
+        all.page_size = 0;
+        let count = query_indices(&rows[..], &all).len();
+        count.div_ceil(view.page_size).max(1)
+    });
     let sort_ctx = ctx.clone();
     let on_sort: Option<SortClick> = has_view.then(|| {
         let slot = view_writable_slot.clone();
@@ -859,6 +903,8 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         let _rows = items.get();
         let _projected = projected.get();
         let current_view = view_state.get();
+        let pages = total_pages.get();
+        let _filter_text = filter_text.get();
         let ks = keys.get();
         // Every item stays in the list; the window only decides which of them are ON it, so a
         // paged table keeps the state of the pages around it (that is why `pages` kept every row
@@ -1044,6 +1090,148 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             .zip(fields.as_ref())
             .map(|(h, f)| head_view(h, f, dir, &current_view.sort, on_sort.clone()));
 
+        // Table toolbar for `tiles` with a view query (ADR 0108): a filter input and pagination
+        // controls. Filtering matches string fields with `like` and numeric terms with equality;
+        // the page cursor and page size are view-local unless a writable view slot is bound.
+        let toolbar = if has_view && grid_mode && fields.is_some() {
+            let keys: Vec<String> = fields
+                .as_ref()
+                .map(|fields| fields.iter().map(|field| field.key.clone()).collect())
+                .unwrap_or_default();
+            let apply_filter = Arc::clone(&publish_view);
+            let apply_filter_term: Arc<dyn Fn(String) + Send + Sync> = {
+                let keys = keys.clone();
+                let apply_filter = Arc::clone(&apply_filter);
+                Arc::new(move |raw: String| {
+                    let term = raw.trim().to_string();
+                    filter_text.set(term.clone());
+                    let mut next = view_state.get_untracked();
+                    if term.is_empty() {
+                        next.filter = None;
+                    } else {
+                        let mut clauses: Vec<TilePredicate> = Vec::new();
+                        for field in &keys {
+                            clauses.push(TilePredicate::Like {
+                                field: field.clone(),
+                                pattern: format!("*{term}*"),
+                                ignore_case: true,
+                            });
+                            if let Ok(number) = term.parse::<f64>() {
+                                clauses.push(TilePredicate::Compare {
+                                    field: field.clone(),
+                                    cmp: TileCompare::Eq,
+                                    value: accrete::Value::Float(number),
+                                });
+                            }
+                        }
+                        next.filter = Some(TilePredicate::Or { clauses });
+                    }
+                    next.page = 0;
+                    apply_filter(next);
+                })
+            };
+            let filter_change = Arc::clone(&apply_filter_term);
+            let filter_key = Arc::clone(&apply_filter_term);
+            let filter_input = input()
+                .attr("type", "text")
+                .attr("placeholder", "Filter… (Enter)")
+                .attr("aria-label", "Filter table rows")
+                .class("tiles-filter")
+                .prop("value", filter_text.get())
+                .on(leptos::ev::change, move |ev| {
+                    let term = ev
+                        .target()
+                        .and_then(|target| target.dyn_into::<web_sys::HtmlInputElement>().ok())
+                        .map(|input| input.value())
+                        .unwrap_or_default();
+                    filter_change(term);
+                })
+                .on(leptos::ev::keydown, move |ev| {
+                    if ev.key() == "Enter" {
+                        ev.prevent_default();
+                        let term = ev
+                            .target()
+                            .and_then(|target| target.dyn_into::<web_sys::HtmlInputElement>().ok())
+                            .map(|input| input.value())
+                            .unwrap_or_default();
+                        filter_key(term);
+                    }
+                })
+                .into_any();
+            let page = current_view.page.min(pages.saturating_sub(1));
+            let apply_prev = Arc::clone(&publish_view);
+            let prev = button()
+                .attr("type", "button")
+                .class("tiles-page-btn")
+                .prop("disabled", page == 0)
+                .on(leptos::ev::click, move |_| {
+                    let mut next = view_state.get_untracked();
+                    next.page = next.page.saturating_sub(1);
+                    apply_prev(next);
+                })
+                .child("‹")
+                .into_any();
+            let apply_next = Arc::clone(&publish_view);
+            let next_button = button()
+                .attr("type", "button")
+                .class("tiles-page-btn")
+                .prop("disabled", page + 1 >= pages)
+                .on(leptos::ev::click, move |_| {
+                    let mut next = view_state.get_untracked();
+                    next.page = next.page.saturating_add(1);
+                    apply_next(next);
+                })
+                .child("›")
+                .into_any();
+            let page_info = span()
+                .class("tiles-page-info")
+                .child(format!("{} / {}", page + 1, pages))
+                .into_any();
+            let mut size_buttons: Vec<AnyView> = vec![
+                span().class("tiles-page-label").child("Rows").into_any(),
+            ];
+            for size in [5usize, 10, 20, 0] {
+                let apply_size = Arc::clone(&publish_view);
+                let selected = current_view.page_size == size;
+                let label = if size == 0 {
+                    "All".to_string()
+                } else {
+                    size.to_string()
+                };
+                size_buttons.push(
+                    button()
+                        .attr("type", "button")
+                        .class(if selected {
+                            "tiles-page-size selected"
+                        } else {
+                            "tiles-page-size"
+                        })
+                        .on(leptos::ev::click, move |_| {
+                            let mut next = view_state.get_untracked();
+                            next.page_size = size;
+                            next.page = 0;
+                            apply_size(next);
+                        })
+                        .child(label)
+                        .into_any(),
+                );
+            }
+            Some(
+                div()
+                    .class("tiles-toolbar")
+                    .child(vec![
+                        filter_input,
+                        prev,
+                        page_info,
+                        next_button,
+                        div().class("tiles-page-sizes").child(size_buttons).into_any(),
+                    ])
+                    .into_any(),
+            )
+        } else {
+            None
+        };
+
         // The built-in pager bars (ADR 0100): one bar per item/position, the window's first item
         // highlighted. It is state display only — no click, no slot write, no protocol; control
         // remains `step` (timer or slot). Reactive on `start` so a clock tick or slot write moves
@@ -1086,6 +1274,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             .id(id.as_str())
             .class(css.as_str())
             .style(style.clone().unwrap_or_default())
+            .child(toolbar)
             .child(head)
             .child(children)
             .child(bars)

@@ -825,7 +825,7 @@ fn checkbox_row(
         .into_any()
 }
 
-fn panel_view(
+fn panel_content(
     doc: Rc<RefCell<Option<ChartDoc>>>,
     repaint: RwSignal<u64>,
     panel_rev: RwSignal<u64>,
@@ -1000,7 +1000,7 @@ fn panel_view(
             .child("Reset")
             .into_any(),
     );
-    div().class("chart-panel").child(rows).into_any()
+    div().class("chart-panel-body").child(rows).into_any()
 }
 
 pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
@@ -1033,9 +1033,11 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
         });
     }
 
+    let root_ref = NodeRef::<Div>::new();
     let canvas_ref = NodeRef::<Canvas>::new();
     let repaint = RwSignal::new(0u64);
     let size = RwSignal::new((0.0_f64, 0.0_f64));
+    let panel_open = RwSignal::new(false);
 
     // Payload slot: replacement rebuilds the document; if width/height are known, keep them.
     {
@@ -1335,6 +1337,9 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
         let sink = sink.clone();
         let node_id = node_id.clone();
         move |ev: web_sys::KeyboardEvent| {
+            if ev.key() == "Escape" {
+                panel_open.set(false);
+            }
             let key = match ev.key().as_str() {
                 "ArrowRight" => FofKey::ArrowRight,
                 "ArrowLeft" => FofKey::ArrowLeft,
@@ -1379,17 +1384,22 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
         }
     };
 
-    let panel_open = RwSignal::new(false);
     let panel_rev = RwSignal::new(0u64);
     let panel_doc = Rc::clone(&doc);
     let panel_fn = SendWrapper::new(move || -> AnyView {
-        if !panel_open.get() {
-            return ().into_any();
-        }
         let _ = panel_rev.get();
-        panel_view(Rc::clone(&panel_doc), repaint, panel_rev)
+        panel_content(Rc::clone(&panel_doc), repaint, panel_rev)
     });
-    let panel = move || panel_fn();
+    let panel = div()
+        .class(move || {
+            if panel_open.get() {
+                "chart-panel open"
+            } else {
+                "chart-panel"
+            }
+        })
+        .child(move || panel_fn())
+        .into_any();
     let gear = button()
         .attr("type", "button")
         .class("chart-gear")
@@ -1400,8 +1410,24 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
         })
         .child("⚙")
         .into_any();
+    let on_focusout = move |ev: web_sys::FocusEvent| {
+        let inside = root_ref
+            .get_untracked()
+            .zip(ev.related_target())
+            .is_some_and(|(root, target)| {
+                target
+                    .dyn_into::<web_sys::Node>()
+                    .ok()
+                    .is_some_and(|node| root.contains(Some(&node)))
+            });
+        if !inside {
+            panel_open.set(false);
+        }
+    };
     let root = div()
+        .node_ref(root_ref)
         .class(css)
+        .on(leptos::ev::focusout, on_focusout)
         .child(
             canvas()
                 .node_ref(canvas_ref)
