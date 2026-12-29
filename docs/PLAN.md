@@ -418,6 +418,8 @@ Plan: ADR 0110 (en + zh); no wire/schema change (protocol stays 20).
 - [x] `assets/component.css`: `tiles` is its own viewport on its flow axis (`d1 col`/wall → `overflow-y: auto`, `d1 row` → `overflow-x: auto`, `d2` follows `dir-*`, wrap/stack covered), with `min-width: 0` / `min-height: 0`; `examples/yaml/43.glyph-gallery.yaml` drops `.scrolly` and scrolls via `maximize` + `overflow: wrap` alone.
 - [x] `ui_core::components::entry`: an entry's `attrs.selector` is emitted as `data-selector` on the entry element; `frame` does not render selector. Verified Chromium: tiles wall scrolls with `scrollHeight=1212`, `clientHeight=653`, `overflow-y: auto`; `#messages` tiles rows are entries with `data-selector` user/assistant and no template shells.
 - [x] Docs: ADR 0110 en/zh; ADR 0099 amended; `docs/data-areas{,.zh-CN}.md` and `llms{,.zh-CN}.md` synced.
+- [x] Downstream: reflux released `v0.6.13` (`v0.9.6`, rev `04b77d9`) with vendor `ui_leptos-5ae8bafbe8420990.js` (74,732 B) + wasm (3,739,893 B), total 3,970,720 B; reSKILL released `v0.3.3`.
+
 
 
 ## Preset glyphs and typing cursors — 2026-12-29
