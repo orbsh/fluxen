@@ -1486,6 +1486,44 @@ pub struct Tag {
     pub sink: Option<Sink>,
 }
 
+/// Attrs for the native FoF `chart` component: class and selector only. No inline style and no
+/// opaque module options; chart styling comes from the payload/style tokens, and the FoF table
+/// view is a fluxen `tiles` concern (ADR 0108 / 0112).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[serde(deny_unknown_fields)]
+#[derive(AccWire)]
+pub struct ChartAttr {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub class: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selector: Option<String>,
+}
+
+/// Native FoF chart (ADR 0112): fluxen owns the component and FoF core state; data is a `payload`
+/// slot carrying `{spec, data?, state?, style?}`, `updates` is the list slot of FoF deltas, and
+/// `sink` receives interaction events.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "ops", derive(AccreteOps))]
+#[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[serde(deny_unknown_fields)]
+#[derive(AccWire)]
+#[cfg_attr(feature = "ops", ui_acrete(default_col = "false"))]
+pub struct Chart {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attrs: Option<ChartAttr>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data: Option<Source>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub updates: Option<Source>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sink: Option<Sink>,
+}
+
 /// One field of a grid (ADR 0031 §4). `key` names the entry field this field projects — the
 /// `attrs.selector` of one of the entry's children — and it is also what a two-row header derives
 /// its group from: split on `/`, everything before the last one is the group and the rest is the leaf
@@ -2136,6 +2174,9 @@ pub enum Accrete {
     /// A path-valued tag with a producer-fed multi-level option menu (ADR 0111).
     #[ui_acrete(has_id = "true")]
     tag(Tag),
+    /// A native FoF chart (ADR 0112): in-process scene, state and interaction.
+    #[ui_acrete(has_id = "true")]
+    chart(Chart),
 }
 
 #[cfg(feature = "ops")]

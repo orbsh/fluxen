@@ -169,8 +169,14 @@ fn a_module_url_is_the_only_way_to_name_a_renderer() {
         serde_json::from_value::<Accrete>(json!({"type": "addon"})).is_err(),
         "an addon without a module url must not decode"
     );
-    // The old vocabulary no longer decodes: the framework has no chart kind
-    assert!(serde_json::from_value::<Accrete>(json!({"type": "chart"})).is_err());
+    // ADR 0112 makes `chart` the native FoF component; it is a closed typed node, not a URL
+    // kind. Other renderers remain URL-addressed addons.
+    let chart: Accrete = serde_json::from_value(json!({
+        "type": "chart",
+        "data": {"slot": "fof_chart"}
+    }))
+    .unwrap();
+    assert!(matches!(chart, Accrete::chart(_)));
     assert!(serde_json::from_value::<Accrete>(json!({"type": "editor"})).is_err());
     assert!(serde_json::from_value::<Accrete>(json!({"type": "diagram"})).is_err());
 }

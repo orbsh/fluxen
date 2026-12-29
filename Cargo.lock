@@ -817,6 +817,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
+name = "fof"
+version = "0.3.0"
+source = "git+https://github.com/orbsh/fof?branch=main#1f8da907e42f13542172e2044a58ccfe1285f800"
+dependencies = [
+ "acc",
+ "acc_derive",
+ "serde",
+]
+
+[[package]]
+name = "fof-web"
+version = "0.3.0"
+source = "git+https://github.com/orbsh/fof?branch=main#1f8da907e42f13542172e2044a58ccfe1285f800"
+dependencies = [
+ "fof",
+ "web-sys",
+]
+
+[[package]]
 name = "forcegraph"
 version = "0.9.8"
 dependencies = [
@@ -3008,12 +3027,15 @@ dependencies = [
  "accrete",
  "brookmd-core",
  "content",
+ "fof",
+ "fof-web",
  "futures",
  "getrandom 0.2.17",
  "js-sys",
  "leptos",
  "roughr",
  "send_wrapper",
+ "serde",
  "serde_json",
  "tracing",
  "transport",
