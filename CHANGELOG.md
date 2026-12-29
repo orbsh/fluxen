@@ -2,6 +2,18 @@
 
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
+## v0.9.6 — 2026-12-29
+
+English:
+- `glyph` now draws a closed vocabulary of 51 preset animated SVG icons (`GlyphPreset`: `tool`, `workflow`, `search`, `thinking`, `streaming`, `document`, `code`, `database`, `voice`, `browser`, `image`, `inference`, `memory`, `done`, `retry`, `retry_warn`, `rate_limit`, `upload`, `download`, `cloud_sync`, `save`, `verify`, `send`, `export`, `reconnect`, `live`, `record_mic`, `record_video`, `notify`, `locate`, `delete`, `connect`, `boost`, `pairing`, `pay`, `bill`, `analytics`, `metrics`, `write`, `sort`, `archive`, `approve`, `delivery`, `deploy`, `security`, `alert`, `merge`, `container`, `key`, `swipe`, `maintenance`). `GlyphAttr` is `{class, selector, preset, size}`; generated geometry, its cache and per-instance gradient defs ids are gone; preset motion lives in `assets/component.css` and hosts pause it with `--glyph-play-state` (ADR 0109). `TextAttr.tail` is the closed typing-tail vocabulary from the same preset set (`42.typing.yaml`).
+- `tiles` is its own scroll viewport on its flow axis (`overflow-y` for `col`/wall, `overflow-x` for `row`); `.scrolly` is no longer needed on a tiles node (ADR 0110). `entry` renders its `attrs.selector` as `data-selector`; `examples/yaml/43.glyph-gallery.yaml` shows all presets in a card wall. `stage /send` broadcasts through each peer's own codec (`ui_only` skips CLI peers).
+- `PROTOCOL_VERSION` 19 → 20; the DevTools decoder wasm is rebuilt. Examples, ADR 0109/0110, `llms.txt` / `llms.zh-CN.md` and `docs/{data-areas,PLAN}` are synced.
+
+中文：
+- `glyph` 改为 51 个预置动画 SVG 图标的闭集词表（`GlyphPreset`：`tool`、`workflow`、`search`、`thinking`、`streaming`、`document`、`code`、`database`、`voice`、`browser`、`image`、`inference`、`memory`、`done`、`retry`、`retry_warn`、`rate_limit`、`upload`、`download`、`cloud_sync`、`save`、`verify`、`send`、`export`、`reconnect`、`live`、`record_mic`、`record_video`、`notify`、`locate`、`delete`、`connect`、`boost`、`pairing`、`pay`、`bill`、`analytics`、`metrics`、`write`、`sort`、`archive`、`approve`、`delivery`、`deploy`、`security`、`alert`、`merge`、`container`、`key`、`swipe`、`maintenance`）。`GlyphAttr` 为 `{class, selector, preset, size}`；现场几何、其缓存和逐实例渐变 defs id 删除；预置动效在 `assets/component.css`，宿主用 `--glyph-play-state` 暂停（ADR 0109）。`TextAttr.tail` 为同一素材集的闭集打字尾标词表（`42.typing.yaml`）。
+- `tiles` 按自身流向自动成为滚动视口（`col`/墙为 `overflow-y`，`row` 为 `overflow-x`），tiles 不再需要 `.scrolly`（ADR 0110）。`entry` 把 `attrs.selector` 渲染为 `data-selector`；`examples/yaml/43.glyph-gallery.yaml` 用卡片墙展示全部预置。`stage /send` 按每个 peer 自己的 codec 广播（`ui_only` 跳过 CLI peer）。
+- `PROTOCOL_VERSION` 19 → 20；重建 DevTools 解码 wasm。示例、ADR 0109/0110、`llms.txt` / `llms.zh-CN.md` 与 `docs/{data-areas,PLAN}` 同步。
+
 ## v0.9.3 — 2026-12-28
 
 English:

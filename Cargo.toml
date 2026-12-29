@@ -17,10 +17,10 @@ members = [
 anyhow = "1.0.105"
 acc = { git = "https://github.com/orbsh/acc", branch = "main", features = ["serde"] }
 acc_derive = { git = "https://github.com/orbsh/acc", branch = "main" }
-accrete = { path = "crates/accrete", version = "^0.9.5" }
-content = { path = "crates/content", version = "^0.9.5" }
-ui-core = { path = "crates/ui_core", version = "^0.9.5" }
-transport = { path = "crates/transport", version = "^0.9.5" }
+accrete = { path = "crates/accrete", version = "^0.9.6" }
+content = { path = "crates/content", version = "^0.9.6" }
+ui-core = { path = "crates/ui_core", version = "^0.9.6" }
+transport = { path = "crates/transport", version = "^0.9.6" }
 futures = "0.3.34"
 js-sys = "0.3.108"
 brookmd-core = { version = "0.27.1", default-features = false }
