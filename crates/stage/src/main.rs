@@ -33,6 +33,9 @@ enum Cmd {
         /// dist dir served when trunk is down (relative to cwd)
         #[arg(long, default_value = DEFAULT_DIST)]
         dist: String,
+        /// test YAML files loaded in order for each connecting UI peer
+        #[arg(value_name = "FILES")]
+        files: Vec<String>,
     },
     /// Offline: parse a YAML frame file and print the wire JSON — the action list
     /// itself; stage has no envelope to print
@@ -54,14 +57,28 @@ async fn main() -> anyhow::Result<()> {
         port: DEFAULT_PORT,
         trunk: DEFAULT_TRUNK,
         dist: DEFAULT_DIST.into(),
+        files: Vec::new(),
     };
     match cli.cmd.unwrap_or_else(default_serve) {
-        Cmd::Serve { port, trunk, dist } => {
+        Cmd::Serve { port, trunk, dist, files } => {
+            // Parse the optional test frames before starting the server: an unreadable or invalid
+            // file fails startup with its path instead of silently loading nothing.
+            let initial = files
+                .iter()
+                .map(|file| {
+                    let src = std::fs::read_to_string(file)
+                        .map_err(|e| anyhow::anyhow!("{file}: {e}"))?;
+                    proto::parse_yaml_to_frame(&src)
+                        .map_err(|e| anyhow::anyhow!("{file}: {e}"))
+                })
+                .collect::<anyhow::Result<Vec<_>>>()?;
             // mirror + console in one process: spawn the server, then run the
             // REPL on the main task. Ctrl-C / /quit exits the console; the
             // mirror dies with the process.
             let server = tokio::spawn(async move {
-                if let Err(e) = mirror::serve(port, trunk, std::path::PathBuf::from(dist)).await {
+                if let Err(e) =
+                    mirror::serve(port, trunk, std::path::PathBuf::from(dist), initial).await
+                {
                     eprintln!("mirror error: {e}");
                 }
             });

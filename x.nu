@@ -1,4 +1,4 @@
-export def start [--dev] {
+export def start [...files@path --dev] {
     do {
         cd crates/ui_leptos/
         if $dev {
@@ -7,7 +7,7 @@ export def start [--dev] {
             trunk build
         }
     }
-    cargo run -p stage -- serve
+    cargo run -p stage -- serve ...$files
 }
 
 

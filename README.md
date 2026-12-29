@@ -176,6 +176,7 @@ Start and open <http://localhost:3002/>:
 
 ```
 cargo run -p stage -- serve            # mirror + UI + console, one process
+cargo run -p stage -- serve examples/yaml/00.main.yaml examples/yaml/34.fof.addon.yaml  # preload test files in order for each UI connection
 cargo run -p stage -- serve --trunk 8281 --dist crates/ui_leptos/dist   # override
 ```
 

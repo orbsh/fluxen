@@ -34,17 +34,26 @@ struct Peer {
     tx: mpsc::UnboundedSender<Message>,
 }
 type Peers = Arc<Mutex<Vec<Peer>>>;
+type Frame = Vec<content::Content<accrete::Accrete>>;
 
 #[derive(Clone)]
 struct Ctx {
     ui: Peers,
     cli: Peers,
+    /// Test frames loaded in order before live traffic, delivered to each connecting UI peer.
+    initial: Arc<Vec<Frame>>,
 }
 
-pub async fn serve(port: u16, trunk_port: u16, dist: std::path::PathBuf) -> anyhow::Result<()> {
+pub async fn serve(
+    port: u16,
+    trunk_port: u16,
+    dist: std::path::PathBuf,
+    initial: Vec<Frame>,
+) -> anyhow::Result<()> {
     let ctx = Ctx {
         ui: Arc::new(Mutex::new(Vec::new())),
         cli: Arc::new(Mutex::new(Vec::new())),
+        initial: Arc::new(initial),
     };
     // startup probe (sticky): trunk up -> reverse-proxy the UI, else serve dist
     let taddr = std::net::SocketAddr::from(([127, 0, 0, 1], trunk_port));
@@ -122,6 +131,23 @@ async fn ws_cli(
     }
 }
 
+fn encode_frame(frame: &Frame, codec: &ActiveCodec) -> Result<Message, String> {
+    match codec {
+        ActiveCodec::Acc => codec
+            .encode(frame)
+            .map(Message::binary)
+            .map_err(|e| e.to_string()),
+        ActiveCodec::Json => codec
+            .encode(frame)
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| {
+                String::from_utf8(bytes)
+                    .map(Message::text)
+                    .map_err(|e| e.to_string())
+            }),
+    }
+}
+
 /// POST /send: body is YAML (Content item or array), converted to a
 /// Message<Accrete> frame and broadcast. Returns the wire JSON so `curl -fsS`
 /// output is inspectable. `?ui_only=1` skips CLI peers (console uses this so
@@ -138,27 +164,10 @@ async fn http_send(
             // encoded per peer in that peer's codec (ADR 0080).
             let ui_only = q.get("ui_only").is_some_and(|v| v == "1" || v == "true");
             let mut sent = 0;
-            let encode =
-                |codec: &ActiveCodec| -> Result<Message, String> {
-                    match codec {
-                        ActiveCodec::Acc => codec
-                            .encode(&frame)
-                            .map(Message::binary)
-                            .map_err(|e| e.to_string()),
-                        ActiveCodec::Json => codec
-                            .encode(&frame)
-                            .map_err(|e| e.to_string())
-                            .and_then(|bytes| {
-                                String::from_utf8(bytes)
-                                    .map(Message::text)
-                                    .map_err(|e| e.to_string())
-                            }),
-                    }
-                };
             {
                 let mut ui = ctx.ui.lock().await;
                 for p in ui.iter_mut() {
-                    let msg = match encode(&p.codec) {
+                    let msg = match encode_frame(&frame, &p.codec) {
                         Ok(msg) => msg,
                         Err(e) => {
                             return (
@@ -176,7 +185,7 @@ async fn http_send(
             if !ui_only {
                 let mut cli = ctx.cli.lock().await;
                 for p in cli.iter_mut() {
-                    let msg = match encode(&p.codec) {
+                    let msg = match encode_frame(&frame, &p.codec) {
                         Ok(msg) => msg,
                         Err(e) => {
                             return (
@@ -201,6 +210,13 @@ async fn run_peer(socket: WebSocket, ctx: Ctx, is_ui: bool, codec: ActiveCodec) 
     let (tx, mut rx) = mpsc::unbounded_channel::<Message>();
     let tx_for_cleanup = tx.clone();
     let tx_for_broadcast = tx.clone();
+    if is_ui {
+        for frame in ctx.initial.iter() {
+            if let Ok(msg) = encode_frame(frame, &codec) {
+                let _ = tx.send(msg);
+            }
+        }
+    }
     {
         let list = if is_ui { &ctx.ui } else { &ctx.cli };
         list.lock().await.push(Peer { codec, tx });
