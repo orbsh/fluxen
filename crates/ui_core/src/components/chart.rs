@@ -340,11 +340,15 @@ fn event_payload(event: &Event) -> (&'static str, serde_json::Value) {
             serde_json::json!({
                 "type": "hover",
                 "row": row.as_ref().map(row_json),
+                "hover": row.as_ref().map(|row| row.id.clone()),
                 "x": x,
                 "y": y,
             }),
         ),
-        Event::Leave => ("leave", serde_json::json!({"type": "leave"})),
+        Event::Leave => (
+            "leave",
+            serde_json::json!({"type": "leave", "hover": null}),
+        ),
         Event::Select {
             row,
             selection,
@@ -1118,6 +1122,52 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
             let next = apply_from(end);
             cursor_effect.set(next);
             if next > previous {
+                repaint.update(|version| *version = version.wrapping_add(1));
+            }
+        });
+    }
+
+    // Link slot: a local sink doubles as a two-way link with other components (for example
+    // a table sharing selection/hover); `selection` and `hover` members update the reader state.
+    if let Some(sink) = accrete.sink.clone()
+        && sink.scope.local()
+        && let Some(slot) = sink.dest.clone()
+    {
+        let ctx = ctx.clone();
+        let doc = Rc::clone(&doc);
+        Effect::new(move |_| {
+            let Some(value) = ctx.slot_for_value(&slot).get() else {
+                return;
+            };
+            let Some(map) = value.as_object() else {
+                return;
+            };
+            let selection: Vec<String> = map
+                .get("selection")
+                .and_then(|value| value.as_array())
+                .map(|items| {
+                    items
+                        .iter()
+                        .filter_map(|item| item.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let hover = map
+                .get("hover")
+                .and_then(|value| value.as_str())
+                .map(str::to_string);
+            let mut changed = false;
+            if let Some(doc) = doc.borrow_mut().as_mut() {
+                if doc.state.selection != selection {
+                    doc.state.selection = selection;
+                    changed = true;
+                }
+                if doc.state.hover != hover {
+                    doc.state.hover = hover;
+                    changed = true;
+                }
+            }
+            if changed {
                 repaint.update(|version| *version = version.wrapping_add(1));
             }
         });

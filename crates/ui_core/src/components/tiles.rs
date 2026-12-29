@@ -38,6 +38,13 @@ use wasm_bindgen::JsCast;
 /// One row of the query projection: its stable key and the item node.
 type TileRow = (String, Arc<Accrete>);
 
+/// Link state carried in the same local slot as the view: chart and table share selection/hover.
+#[derive(Clone, Default, PartialEq)]
+struct TableLink {
+    selection: Vec<String>,
+    hover: Option<String>,
+}
+
 /// Header sort callback: cycles the generic `tiles.attrs.view` sort for one field.
 type SortClick = Arc<dyn Fn(&str) + Send + Sync>;
 
@@ -197,7 +204,14 @@ fn cell_view(ctx: &Ctx, value: Option<&Accrete>, field: &Field) -> AnyView {
 /// A row: the cells of one entry. `state` is the stage (`active` / `off`) when one item holds the
 /// area, and `depth` is how far down the child rows this one sits — the indentation is CSS on
 /// `.tiles-child`, the model never says how deep anything looks.
-fn row_view(cells: Vec<AnyView>, state: &str, depth: usize) -> AnyView {
+fn row_view(
+    ctx: &Ctx,
+    cells: Vec<AnyView>,
+    state: &str,
+    depth: usize,
+    extra: &str,
+    link: Option<(&str, &str)>,
+) -> AnyView {
     let mut class = String::from("tiles-row");
     if depth > 0 {
         class.push_str(" tiles-child");
@@ -206,13 +220,45 @@ fn row_view(cells: Vec<AnyView>, state: &str, depth: usize) -> AnyView {
         class.push(' ');
         class.push_str(state);
     }
+    if !extra.is_empty() {
+        class.push(' ');
+        class.push_str(extra);
+    }
     // The level travels as a number, not as markup: CSS decides what a level looks like.
     let style = if depth > 0 {
         format!("--depth: {depth};")
     } else {
         String::new()
     };
-    div().class(class).style(style).child(cells).into_any()
+    let row = div().class(class).style(style).child(cells);
+    if let Some((slot, id)) = link {
+        let click_ctx = ctx.clone();
+        let click_slot = slot.to_string();
+        let click_id = id.to_string();
+        let enter_ctx = ctx.clone();
+        let enter_slot = slot.to_string();
+        let enter_id = id.to_string();
+        let leave_ctx = ctx.clone();
+        let leave_slot = slot.to_string();
+        row.on(leptos::ev::click, move |_| {
+            click_ctx.merge_local(
+                &click_slot,
+                serde_json::json!({"selection": [click_id.clone()]}),
+            );
+        })
+        .on(leptos::ev::pointerenter, move |_| {
+            enter_ctx.merge_local(
+                &enter_slot,
+                serde_json::json!({"hover": enter_id.clone()}),
+            );
+        })
+        .on(leptos::ev::pointerleave, move |_| {
+            leave_ctx.merge_local(&leave_slot, serde_json::json!({"hover": null}));
+        })
+        .into_any()
+    } else {
+        row.into_any()
+    }
 }
 
 /// An entry as rows: its own row, then the rows of every field that holds entries, recursively
@@ -224,6 +270,8 @@ fn entry_rows(
     fields: &[Field],
     state: &str,
     depth: usize,
+    link: &TableLink,
+    link_slot: Option<&str>,
 ) -> Vec<AnyView> {
     let mut nested: Vec<&Accrete> = Vec::new();
     let cells: Vec<AnyView> = fields
@@ -239,9 +287,31 @@ fn entry_rows(
             }
         })
         .collect();
-    let mut rows = vec![row_view(cells, state, depth)];
+    let id = entry.get_id().clone().unwrap_or_default();
+    let mut extra = String::new();
+    if !id.is_empty() {
+        if link.selection.iter().any(|selected| selected == &id) {
+            extra.push_str("selected");
+        }
+        if link.hover.as_deref() == Some(id.as_str()) {
+            if !extra.is_empty() {
+                extra.push(' ');
+            }
+            extra.push_str("hovered");
+        }
+    }
+    let row_link = link_slot.filter(|_| !id.is_empty()).map(|slot| (slot, id.as_str()));
+    let mut rows = vec![row_view(ctx, cells, state, depth, &extra, row_link)];
     for child in nested {
-        rows.extend(entry_rows(ctx, child, fields, state, depth + 1));
+        rows.extend(entry_rows(
+            ctx,
+            child,
+            fields,
+            state,
+            depth + 1,
+            link,
+            link_slot,
+        ));
     }
     rows
 }
@@ -388,15 +458,50 @@ fn head_view(
 }
 
 /// Parse a `tiles.attrs.view` value into the query state; a malformed value warns and falls back
-/// to the identity view rather than silently dropping rows (ADR 0108).
+/// to the identity view rather than silently dropping rows (ADR 0108). A shared local link slot
+/// also carries `selection` / `hover`; those members are ignored by the view query.
 fn parse_view(value: &Value) -> TileView {
-    match serde_json::from_value(value.clone()) {
-        Ok(view) => view,
-        Err(error) => {
+    let filtered = match value.as_object() {
+        Some(map) => {
+            let mut object = serde_json::Map::new();
+            for key in ["sort", "filter", "page", "page_size"] {
+                if let Some(member) = map.get(key) {
+                    object.insert(key.to_string(), member.clone());
+                }
+            }
+            Some(Value::Object(object))
+        }
+        None => None,
+    };
+    match filtered.map(serde_json::from_value) {
+        Some(Ok(view)) => view,
+        Some(Err(error)) => {
             tracing::warn!("tiles: invalid attrs.view: {error}");
             TileView::default()
         }
+        None => TileView::default(),
     }
+}
+
+fn parse_link(value: &Value) -> TableLink {
+    let Some(map) = value.as_object() else {
+        return TableLink::default();
+    };
+    let selection = map
+        .get("selection")
+        .and_then(|value| value.as_array())
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    let hover = map
+        .get("hover")
+        .and_then(|value| value.as_str())
+        .map(str::to_string);
+    TableLink { selection, hover }
 }
 
 /// A slot's items, cut into blocks (ADR 0031 §4).
@@ -622,14 +727,38 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     // apply filter -> stable sort -> page to the list. The raw keys are minted for every row; the
     // shown keys/rows are the query's projection, so a filtered-out row stays in the slot and
     // keeps its identity when it comes back.
+    let view_default: TileView = view_source
+        .as_ref()
+        .and_then(|bind| bind.default.as_ref())
+        .map(|value| parse_view(&accrete::json::to_value(value)))
+        .unwrap_or_default();
     let view_ctx = ctx.clone();
-    let view_base: Memo<TileView> = Memo::new(move |_| {
-        let Some(bind) = view_source.as_ref() else {
-            return TileView::default();
-        };
+    let view_raw: Memo<Option<Value>> = Memo::new(move |_| {
+        let bind = view_source.as_ref()?;
         let source = bind.as_source();
         hooks::value_of(&view_ctx, Some(&source), true)
-            .map(|value| parse_view(&value))
+    });
+    let view_base: Memo<TileView> = Memo::new(move |_| {
+        let default_view = view_default.clone();
+        let Some(value) = view_raw.get() else {
+            return default_view;
+        };
+        let has_view_fields = value.as_object().is_some_and(|map| {
+            ["sort", "filter", "page", "page_size"]
+                .iter()
+                .any(|key| map.contains_key(*key))
+        });
+        if has_view_fields {
+            parse_view(&value)
+        } else {
+            // A shared link slot may only carry selection/hover so far; keep the declared view.
+            default_view
+        }
+    });
+    let link_state: Memo<TableLink> = Memo::new(move |_| {
+        view_raw
+            .get()
+            .map(|value| parse_link(&value))
             .unwrap_or_default()
     });
     let view_override = RwSignal::new(None::<TileView>);
@@ -897,6 +1026,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             .and_then(|a| a.follow)
             .unwrap_or(true);
 
+    let link_slot = view_writable_slot.clone();
     (move || -> AnyView {
         // Subscribing to the item channel and the query projection: a static table subscribes to
         // nothing and renders once.
@@ -905,6 +1035,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         let current_view = view_state.get();
         let pages = total_pages.get();
         let _filter_text = filter_text.get();
+        let link_slot = link_slot.clone();
         let ks = keys.get();
         // Every item stays in the list; the window only decides which of them are ON it, so a
         // paged table keeps the state of the pages around it (that is why `pages` kept every row
@@ -936,17 +1067,28 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                     });
                     let rctx = lcx.clone();
                     let name = key;
+                    let link_for_row = link_state;
+                    let link_slot = link_slot.clone();
                     (move || -> AnyView {
                         let Some(child) = memo.get() else {
                             return div().into_any();
                         };
+                        let link = link_for_row.get();
                         // A grid projects each item's fields into cells; the key the item arrived
                         // with stays the identity of ALL of its rows, so stepping and selection
                         // address the same thing they addressed before `columns` existed.
                         if let Some(fields) = &fields {
                             let state = if in_stage(&name) { "" } else { "off" };
-                            return entry_rows(&rctx, child.as_ref(), fields, state, 0)
-                                .into_any();
+                            return entry_rows(
+                                &rctx,
+                                child.as_ref(),
+                                fields,
+                                state,
+                                0,
+                                &link,
+                                link_slot.as_deref(),
+                            )
+                            .into_any();
                         }
                         let inner = match layout.select(child.as_ref()) {
                             Some(template) => match apply_row_template(

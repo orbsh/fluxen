@@ -15,11 +15,21 @@
       - gap-lg
       - scrolly
     children:
+    - type: text
+      attrs:
+        class:
+        - muted
+        - text-sm
+        format: plain
+      source:
+        default: 'Native FoF example: 15 days × 3 departments (45 rows) as a trend
+          line, top-2 products per category, a polar weighted donut, a department-mean
+          bar, and the same rows as a table below.'
     - type: frame
       attrs:
         grid:
           grid-template-columns: repeat(2, minmax(0, 1fr))
-          grid-template-rows: repeat(2, 240px)
+          grid-template-rows: repeat(3, 240px)
           gap: 0.8rem
       children:
       - type: chart
@@ -29,7 +39,846 @@
         data:
           slot: fof_trend
         sink:
-          dest: fof/select
+          dest: fof_link
+          scope: local
+          merge: true
+      - type: tiles
+        id: fof-table
+        attrs:
+          class:
+          - --table
+          - fof-table-panel
+          fields:
+          - key: day
+            title: Day
+            width: 8rem
+          - key: dept
+            title: Dept
+          - key: avg
+            title: Avg
+            width: 5rem
+            align: end
+          header:
+            selector: --table-head
+          view:
+            slot: fof_link
+            scope: local
+            default:
+              sort:
+              - field: avg
+                order: desc
+              page_size: 10
+        children:
+        - type: entry
+          id: trend-1-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-01'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.78'
+        - type: entry
+          id: trend-1-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-01'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.85'
+        - type: entry
+          id: trend-1-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-01'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.85'
+        - type: entry
+          id: trend-2-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-02'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.82'
+        - type: entry
+          id: trend-2-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-02'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.83'
+        - type: entry
+          id: trend-2-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-02'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.78'
+        - type: entry
+          id: trend-3-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-03'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.8'
+        - type: entry
+          id: trend-3-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-03'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.76'
+        - type: entry
+          id: trend-3-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-03'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.7'
+        - type: entry
+          id: trend-4-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-04'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.74'
+        - type: entry
+          id: trend-4-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-04'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.68'
+        - type: entry
+          id: trend-4-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-04'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.65'
+        - type: entry
+          id: trend-5-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-05'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.66'
+        - type: entry
+          id: trend-5-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-05'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.62'
+        - type: entry
+          id: trend-5-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-05'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.65'
+        - type: entry
+          id: trend-6-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-06'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.6'
+        - type: entry
+          id: trend-6-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-06'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.61'
+        - type: entry
+          id: trend-6-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-06'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.7'
+        - type: entry
+          id: trend-7-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-07'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.58'
+        - type: entry
+          id: trend-7-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-07'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.66'
+        - type: entry
+          id: trend-7-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-07'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.79'
+        - type: entry
+          id: trend-8-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-08'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.62'
+        - type: entry
+          id: trend-8-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-08'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.74'
+        - type: entry
+          id: trend-8-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-08'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.86'
+        - type: entry
+          id: trend-9-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-09'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.7'
+        - type: entry
+          id: trend-9-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-09'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.82'
+        - type: entry
+          id: trend-9-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-09'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.88'
+        - type: entry
+          id: trend-10-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-10'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.78'
+        - type: entry
+          id: trend-10-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-10'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.85'
+        - type: entry
+          id: trend-10-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-10'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.85'
+        - type: entry
+          id: trend-11-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-11'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.82'
+        - type: entry
+          id: trend-11-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-11'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.83'
+        - type: entry
+          id: trend-11-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-11'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.77'
+        - type: entry
+          id: trend-12-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-12'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.8'
+        - type: entry
+          id: trend-12-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-12'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.76'
+        - type: entry
+          id: trend-12-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-12'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.69'
+        - type: entry
+          id: trend-13-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-13'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.74'
+        - type: entry
+          id: trend-13-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-13'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.68'
+        - type: entry
+          id: trend-13-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-13'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.65'
+        - type: entry
+          id: trend-14-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-14'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.66'
+        - type: entry
+          id: trend-14-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-14'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.62'
+        - type: entry
+          id: trend-14-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-14'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.65'
+        - type: entry
+          id: trend-15-0
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-15'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: R&D
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.59'
+        - type: entry
+          id: trend-15-1
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-15'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Marketing
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.62'
+        - type: entry
+          id: trend-15-2
+          children:
+          - type: text
+            attrs:
+              selector: day
+            source:
+              default: '2026-12-15'
+          - type: text
+            attrs:
+              selector: dept
+            source:
+              default: Operations
+          - type: text
+            attrs:
+              selector: avg
+            source:
+              default: '3.71'
       - type: chart
         attrs:
           class:
@@ -54,850 +903,6 @@
           slot: fof_dept
         sink:
           dest: fof/select
-    - type: text
-      attrs:
-        class:
-        - muted
-        - text-sm
-        format: plain
-      source:
-        default: 'Native FoF example: 15 days × 3 departments (45 rows) as a trend
-          line, top-2 products per category, a polar weighted donut, a department-mean
-          bar, and the same rows as a table below.'
-    - type: tiles
-      id: fof-table
-      attrs:
-        class:
-        - --table
-        fields:
-        - key: day
-          title: Day
-          width: 8rem
-        - key: dept
-          title: Dept
-        - key: avg
-          title: Avg
-          width: 5rem
-          align: end
-        header:
-          selector: --table-head
-        view:
-          default:
-            sort:
-            - field: avg
-              order: desc
-            page_size: 10
-      children:
-      - type: entry
-        id: trend-1-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-01'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.78'
-      - type: entry
-        id: trend-1-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-01'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.85'
-      - type: entry
-        id: trend-1-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-01'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.85'
-      - type: entry
-        id: trend-2-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-02'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.82'
-      - type: entry
-        id: trend-2-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-02'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.83'
-      - type: entry
-        id: trend-2-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-02'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.78'
-      - type: entry
-        id: trend-3-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-03'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.8'
-      - type: entry
-        id: trend-3-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-03'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.76'
-      - type: entry
-        id: trend-3-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-03'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.7'
-      - type: entry
-        id: trend-4-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-04'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.74'
-      - type: entry
-        id: trend-4-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-04'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.68'
-      - type: entry
-        id: trend-4-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-04'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.65'
-      - type: entry
-        id: trend-5-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-05'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.66'
-      - type: entry
-        id: trend-5-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-05'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.62'
-      - type: entry
-        id: trend-5-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-05'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.65'
-      - type: entry
-        id: trend-6-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-06'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.6'
-      - type: entry
-        id: trend-6-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-06'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.61'
-      - type: entry
-        id: trend-6-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-06'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.7'
-      - type: entry
-        id: trend-7-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-07'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.58'
-      - type: entry
-        id: trend-7-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-07'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.66'
-      - type: entry
-        id: trend-7-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-07'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.79'
-      - type: entry
-        id: trend-8-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-08'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.62'
-      - type: entry
-        id: trend-8-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-08'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.74'
-      - type: entry
-        id: trend-8-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-08'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.86'
-      - type: entry
-        id: trend-9-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-09'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.7'
-      - type: entry
-        id: trend-9-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-09'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.82'
-      - type: entry
-        id: trend-9-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-09'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.88'
-      - type: entry
-        id: trend-10-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-10'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.78'
-      - type: entry
-        id: trend-10-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-10'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.85'
-      - type: entry
-        id: trend-10-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-10'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.85'
-      - type: entry
-        id: trend-11-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-11'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.82'
-      - type: entry
-        id: trend-11-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-11'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.83'
-      - type: entry
-        id: trend-11-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-11'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.77'
-      - type: entry
-        id: trend-12-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-12'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.8'
-      - type: entry
-        id: trend-12-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-12'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.76'
-      - type: entry
-        id: trend-12-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-12'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.69'
-      - type: entry
-        id: trend-13-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-13'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.74'
-      - type: entry
-        id: trend-13-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-13'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.68'
-      - type: entry
-        id: trend-13-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-13'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.65'
-      - type: entry
-        id: trend-14-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-14'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.66'
-      - type: entry
-        id: trend-14-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-14'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.62'
-      - type: entry
-        id: trend-14-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-14'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.65'
-      - type: entry
-        id: trend-15-0
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-15'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: R&D
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.59'
-      - type: entry
-        id: trend-15-1
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-15'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Marketing
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.62'
-      - type: entry
-        id: trend-15-2
-        children:
-        - type: text
-          attrs:
-            selector: day
-          source:
-            default: '2026-12-15'
-        - type: text
-          attrs:
-            selector: dept
-          source:
-            default: Operations
-        - type: text
-          attrs:
-            selector: avg
-          source:
-            default: '3.71'
 - action: set
   slot: fof_trend
   data:
