@@ -1,12 +1,15 @@
 # Glyph preset gallery (ADR 0109): a one-dimensional card wall (`tiles` wall layout, no
 # `fields`), one card per preset so the set can be reviewed and pruned. Each card
 # shows the animated glyph and the wire value for `attrs.preset`; no sheet column.
+# `scrolly` is explicit, not default: body has `overflow: hidden`. Root `maximize`
+# constrains the page to the viewport and `scrolly` on the tiles makes the card
+# wall scroll internally while the title stays put.
 - action: create
   slot: ""
   data:
     type: frame
     id: glyph-gallery-demo
-    attrs: {class: [box, gap-lg, pad-x-lg, pad-y-lg]}
+    attrs: {class: [box, gap-lg, pad-x-lg, pad-y-lg, maximize]}
     children:
     - type: text
       attrs: {format: md}
@@ -14,7 +17,7 @@
     - type: tiles
       id: glyph-gallery-wall
       attrs:
-        class: [gap-xl]
+        class: [gap-xl, scrolly]
         overflow: wrap
         min_column: 9rem
       children:
