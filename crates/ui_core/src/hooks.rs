@@ -118,11 +118,16 @@ pub fn value_of(ctx: &Ctx, bind: Option<&Source>, tracked: bool) -> Option<Value
                         }),
                 }
             }
-            // Same-slot pass-through: the row's own value, else our default.
+            // Same-slot pass-through: the payload node's value first, then its source default,
+            // else our default (payload slots carry `Payload { value }`, not a Source default).
             None => node
-                .get_source()
-                .and_then(|s| s.default.as_ref())
+                .payload_value()
                 .map(accrete::json::to_value)
+                .or_else(|| {
+                    node.get_source()
+                        .and_then(|s| s.default.as_ref())
+                        .map(accrete::json::to_value)
+                })
                 .or_else(|| b.default.as_ref().map(accrete::json::to_value)),
         };
     }

@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.10.1 — 2026-12-29
+
+English:
+- Native FoF `chart`: CSS token style mapping, partial style merges, canvas legend and tooltip, wheel axis zoom, pointer brush drag, keyboard row navigation, and selection/hover/click events.
+- Fix `value_of` to read `Payload { value }` nodes (slot payloads), restoring chart/slot payload parsing.
+
+中文：
+- 原生 FoF `chart`：CSS token 样式映射、Style 局部合并、画布图例与 tooltip、滚轮轴向缩放、指针拖选、键盘行导航，以及 selection/hover/click 事件。
+- 修复 `value_of` 读取 `Payload { value }` 节点（槽载荷），恢复 chart/槽载荷解析。
+
+## v0.10.0 — 2026-12-29
+
+English:
+- Native FoF `chart` component (ADR 0112): closed `Chart` node, protocol 22, fluxen depends on `fof` core + `fof-web`; FoF Addon and g2chart module removed; examples migrated to `chart`/`tiles`; DevTools decoder rebuilt; fof companion release v0.4.0.
+
+中文：
+- 原生 FoF `chart` 组件（ADR 0112）：封闭的 `Chart` 节点，协议 22，fluxen 直接依赖 `fof` core + `fof-web`；移除 FoF Addon 与 g2chart 模块；示例迁到 `chart`/`tiles`；重建 DevTools 解码 wasm；FoF 同步发布 v0.4.0。
+
 All notable changes to fluxen from v0.8.0 onward. Entries are written in English and Chinese; add a new entry for every tag.
 
 ## v0.9.8 — 2026-12-29

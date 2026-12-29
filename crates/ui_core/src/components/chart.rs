@@ -7,8 +7,9 @@ use crate::hooks::value_of;
 use accrete::Chart;
 use accrete::AccreteOps;
 use fof::{
-    Color, Data, DataDelta, Datum, Event, EventRow, LayoutAxis, Margin, PointerEvent, ReaderState,
-    Scene, Spec, Style, View, build_scene_with, events as fof_events,
+    Color, Data, DataDelta, Datum, Event, EventRow, Key as FofKey, LayoutAxis, LegendOrientation,
+    Margin, PointerEvent, ReaderState, Scene, Spec, Style, View, axis_at_pixel, build_scene_with,
+    events as fof_events, key_event, toggle_legend, tooltip_layout, zoom_axis_at_pixel,
 };
 use leptos::html::*;
 use leptos::prelude::*;
@@ -37,7 +38,22 @@ struct ChartDoc {
     margin: Margin,
     width: f64,
     height: f64,
+    tooltip: Option<TooltipView>,
+    drag_start: Option<(f64, f64)>,
+    drag_end: Option<(f64, f64)>,
 }
+
+#[derive(Clone)]
+struct TooltipView {
+    title: Option<(String, String)>,
+    entries: Vec<(String, String)>,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+const LEGEND_ORIGIN: (f64, f64) = (12.0, 12.0);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -404,6 +420,61 @@ fn paint(doc: &ChartDoc, canvas: &HtmlCanvasElement) {
         doc.state.zoom.is_some(),
         None,
     );
+    // Series legend: draw from the core's layout and keep the same origin for hit testing.
+    let legend = scene.legend_layout(&doc.style, LEGEND_ORIGIN, LegendOrientation::Horizontal);
+    if !legend.is_empty() {
+        ctx.set_font(&format!("{}px {}", doc.style.font_size, doc.style.font_family));
+        ctx.set_text_align("left");
+        ctx.set_text_baseline("middle");
+        for item in legend {
+            if let Some(color) = item.color {
+                ctx.set_global_alpha(if item.hidden { 0.3 } else { 1.0 });
+                ctx.set_fill_style_str(&fof_web::css_color(color));
+                ctx.fill_rect(item.swatch_x, item.y, doc.style.font_size, doc.style.font_size);
+                ctx.set_global_alpha(if item.hidden { 0.5 } else { 1.0 });
+            }
+            ctx.set_fill_style_str(&fof_web::css_color(doc.style.text_color));
+            let _ = ctx.fill_text(&item.series, item.swatch_x + doc.style.font_size * 1.5, item.y + item.height * 0.5);
+        }
+        ctx.set_global_alpha(1.0);
+    }
+    // Tooltip: box and text computed by FoF's tooltip_layout.
+    if let Some(tooltip) = &doc.tooltip {
+        let fill = doc.style.background.unwrap_or(Color::rgb(255, 255, 255));
+        let border = doc.style.grid_color.unwrap_or(doc.style.axis_color);
+        ctx.set_fill_style_str(&fof_web::css_color(fill));
+        ctx.fill_rect(tooltip.x, tooltip.y, tooltip.width, tooltip.height);
+        ctx.set_stroke_style_str(&fof_web::css_color(border));
+        ctx.set_line_width(1.0);
+        ctx.stroke_rect(tooltip.x, tooltip.y, tooltip.width, tooltip.height);
+        let line_height = doc.style.font_size * 1.4;
+        let mut cursor = tooltip.y + 8.0 + doc.style.font_size * 0.5;
+        if let Some((field, value)) = &tooltip.title {
+            ctx.set_font(&format!("600 {}px {}", doc.style.font_size, doc.style.font_family));
+            ctx.set_fill_style_str(&fof_web::css_color(doc.style.text_color));
+            let _ = ctx.fill_text(&format!("{field}: {value}"), tooltip.x + 8.0, cursor);
+            cursor += line_height;
+        }
+        ctx.set_font(&format!("{}px {}", doc.style.font_size, doc.style.font_family));
+        for (field, value) in &tooltip.entries {
+            ctx.set_fill_style_str(&fof_web::css_color(doc.style.text_color));
+            let _ = ctx.fill_text(&format!("{field}: {value}"), tooltip.x + 8.0, cursor);
+            cursor += line_height;
+        }
+    }
+    // Live brush rectangle while dragging.
+    if let (Some((sx, sy)), Some((ex, ey))) = (doc.drag_start, doc.drag_end) {
+        let x = sx.min(ex);
+        let y = sy.min(ey);
+        let width = (sx - ex).abs();
+        let height = (sy - ey).abs();
+        let accent = doc.style.selection_color.unwrap_or(doc.style.axis_color);
+        ctx.set_fill_style_str(&format!("rgba({},{},{},0.12)", accent.r, accent.g, accent.b));
+        ctx.fill_rect(x, y, width, height);
+        ctx.set_stroke_style_str(&fof_web::css_color(accent));
+        ctx.set_line_width(1.0);
+        ctx.stroke_rect(x, y, width, height);
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -422,13 +493,119 @@ fn handle_pointer(
     let Ok(scene) = build_scene(doc) else {
         return;
     };
+    if let PointerEvent::Click { x, y, .. } = pointer {
+        let (next, hit) = toggle_legend(
+            &scene,
+            &doc.style,
+            LEGEND_ORIGIN,
+            LegendOrientation::Horizontal,
+            4.0,
+            (x, y),
+            &doc.state,
+        );
+        if let Some(event) = hit {
+            doc.state = next;
+            doc.tooltip = None;
+            let (_, payload) = event_payload(&event);
+            if let Some(sink) = sink {
+                ctx.emit(sink, node_id.clone(), payload);
+            }
+            repaint.update(|version| *version = version.wrapping_add(1));
+            return;
+        }
+    }
+    let anchor = match pointer {
+        PointerEvent::Move { x, y } | PointerEvent::Click { x, y, .. } => Some((x, y)),
+        _ => None,
+    };
     let (next_state, emitted) = fof_events(&scene, &pointer, &doc.state);
     doc.state = next_state;
+    doc.tooltip = anchor.and_then(|(x, y)| {
+        let row_id = doc.state.hover.clone()?;
+        tooltip_layout(&scene, &doc.style, &row_id, (x, y)).map(|layout| TooltipView {
+            title: layout.title.map(|entry| (entry.field, entry.value)),
+            entries: layout.entries.into_iter().map(|entry| (entry.field, entry.value)).collect(),
+            x: layout.x,
+            y: layout.y,
+            width: layout.width,
+            height: layout.height,
+        })
+    });
     for event in emitted {
         let (name, payload) = event_payload(&event);
         if let Some(sink) = sink {
             // The existing FoF event payloads are JSON objects carrying their own `type`.
             let _ = name;
+            ctx.emit(sink, node_id.clone(), payload);
+        }
+    }
+    repaint.update(|version| *version = version.wrapping_add(1));
+}
+
+#[allow(clippy::too_many_arguments)]
+fn handle_wheel(
+    doc: &Rc<RefCell<Option<ChartDoc>>>,
+    ctx: &Ctx,
+    sink: &Option<accrete::Sink>,
+    node_id: &Option<String>,
+    x: f64,
+    y: f64,
+    delta_y: f64,
+    repaint: RwSignal<u64>,
+) {
+    let mut borrow = doc.borrow_mut();
+    let Some(doc) = borrow.as_mut() else {
+        return;
+    };
+    let Ok(scene) = build_scene(doc) else {
+        return;
+    };
+    let Some(axis) = axis_at_pixel(&scene, x, y) else {
+        return;
+    };
+    let pixel = match axis {
+        LayoutAxis::X => x,
+        LayoutAxis::Y => y,
+    };
+    let factor = if delta_y > 0.0 { 0.88 } else { 1.14 };
+    let Some(next) = zoom_axis_at_pixel(&scene, &doc.state, axis, pixel, factor) else {
+        return;
+    };
+    doc.state = next;
+    doc.tooltip = None;
+    let event = Event::Zoom {
+        axis,
+        zoom: doc.state.zoom.clone(),
+    };
+    let (_, payload) = event_payload(&event);
+    if let Some(sink) = sink {
+        ctx.emit(sink, node_id.clone(), payload);
+    }
+    repaint.update(|version| *version = version.wrapping_add(1));
+}
+
+fn handle_key(
+    doc: &Rc<RefCell<Option<ChartDoc>>>,
+    ctx: &Ctx,
+    sink: &Option<accrete::Sink>,
+    node_id: &Option<String>,
+    key: FofKey,
+    extend: bool,
+    repaint: RwSignal<u64>,
+) {
+    let mut borrow = doc.borrow_mut();
+    let Some(doc) = borrow.as_mut() else {
+        return;
+    };
+    let Ok(scene) = build_scene(doc) else {
+        return;
+    };
+    let (next, emitted) = key_event(&scene, key, extend, &doc.state);
+    doc.state = next;
+    doc.tooltip = None;
+    for event in emitted {
+        let (_, payload) = event_payload(&event);
+        if let Some(sink) = sink {
             ctx.emit(sink, node_id.clone(), payload);
         }
     }
@@ -459,6 +636,9 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
             margin: DEFAULT_MARGIN,
             width: 0.0,
             height: 0.0,
+            tooltip: None,
+            drag_start: None,
+            drag_end: None,
         });
     }
 
@@ -498,6 +678,9 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
                 margin: previous.map(|old| old.margin).unwrap_or(DEFAULT_MARGIN),
                 width,
                 height,
+                tooltip: None,
+                drag_start: None,
+                drag_end: None,
             });
             repaint.update(|version| *version = version.wrapping_add(1));
         });
@@ -566,6 +749,16 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
             let repaint = repaint;
             let canvas_for_obs = canvas.clone();
             let canvas_for_tokens = canvas_for_obs.clone();
+            let initial_rect = canvas.get_bounding_client_rect();
+            let initial_width = initial_rect.width().max(1.0);
+            let initial_height = initial_rect.height().max(1.0);
+            size.set((initial_width, initial_height));
+            if let Some(doc) = doc.borrow_mut().as_mut() {
+                doc.width = initial_width;
+                doc.height = initial_height;
+                apply_page_tokens(&canvas, &mut doc.style);
+            }
+            repaint.update(|version| *version = version.wrapping_add(1));
             let callback = wasm_bindgen::closure::Closure::<dyn FnMut(js_sys::Array, wasm_bindgen::JsValue)>::new(
                 move |entries: js_sys::Array, _observer: wasm_bindgen::JsValue| {
                     let Some(entry) = entries.get(0).dyn_into::<web_sys::ResizeObserverEntry>().ok()
@@ -631,7 +824,80 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
             let rect = canvas.get_bounding_client_rect();
             let x = f64::from(ev.client_x()) - rect.left();
             let y = f64::from(ev.client_y()) - rect.top();
-            handle_pointer(&doc, &ctx, &sink, &node_id, PointerEvent::Move { x, y }, repaint);
+            let start = doc.borrow().as_ref().and_then(|doc| doc.drag_start);
+            if let Some(start) = start {
+                if let Some(doc) = doc.borrow_mut().as_mut() {
+                    doc.drag_end = Some((x, y));
+                    doc.tooltip = None;
+                }
+                handle_pointer(
+                    &doc,
+                    &ctx,
+                    &sink,
+                    &node_id,
+                    PointerEvent::BrushPreview { start, end: (x, y) },
+                    repaint,
+                );
+            } else {
+                handle_pointer(&doc, &ctx, &sink, &node_id, PointerEvent::Move { x, y }, repaint);
+            }
+        }
+    };
+    let on_down = {
+        let doc = Rc::clone(&doc);
+        move |ev: web_sys::PointerEvent| {
+            let Some(canvas) = ev
+                .current_target()
+                .and_then(|target| target.dyn_into::<HtmlCanvasElement>().ok())
+            else {
+                return;
+            };
+            let rect = canvas.get_bounding_client_rect();
+            let x = f64::from(ev.client_x()) - rect.left();
+            let y = f64::from(ev.client_y()) - rect.top();
+            if let Some(doc) = doc.borrow_mut().as_mut() {
+                doc.drag_start = Some((x, y));
+                doc.drag_end = Some((x, y));
+            }
+        }
+    };
+    let on_up = {
+        let doc = Rc::clone(&doc);
+        let ctx = ctx.clone();
+        let sink = sink.clone();
+        let node_id = node_id.clone();
+        move |ev: web_sys::PointerEvent| {
+            let start = doc.borrow_mut().as_mut().and_then(|doc| {
+                let start = doc.drag_start.take();
+                doc.drag_end = None;
+                start
+            });
+            let Some(start) = start else {
+                return;
+            };
+            let Some(canvas) = ev
+                .current_target()
+                .and_then(|target| target.dyn_into::<HtmlCanvasElement>().ok())
+            else {
+                return;
+            };
+            let rect = canvas.get_bounding_client_rect();
+            let x = f64::from(ev.client_x()) - rect.left();
+            let y = f64::from(ev.client_y()) - rect.top();
+            let dx = x - start.0;
+            let dy = y - start.1;
+            if dx * dx + dy * dy >= 16.0 {
+                handle_pointer(
+                    &doc,
+                    &ctx,
+                    &sink,
+                    &node_id,
+                    PointerEvent::Brush { start, end: (x, y) },
+                    repaint,
+                );
+            } else {
+                repaint.update(|version| *version = version.wrapping_add(1));
+            }
         }
     };
     let on_leave = {
@@ -640,7 +906,59 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
         let sink = sink.clone();
         let node_id = node_id.clone();
         move |_ev: web_sys::PointerEvent| {
+            if let Some(doc) = doc.borrow_mut().as_mut() {
+                doc.drag_start = None;
+                doc.drag_end = None;
+            }
             handle_pointer(&doc, &ctx, &sink, &node_id, PointerEvent::Leave, repaint);
+        }
+    };
+    let on_wheel = {
+        let doc = Rc::clone(&doc);
+        let ctx = ctx.clone();
+        let sink = sink.clone();
+        let node_id = node_id.clone();
+        move |ev: web_sys::WheelEvent| {
+            let Some(canvas) = ev
+                .current_target()
+                .and_then(|target| target.dyn_into::<HtmlCanvasElement>().ok())
+            else {
+                return;
+            };
+            let rect = canvas.get_bounding_client_rect();
+            let x = f64::from(ev.client_x()) - rect.left();
+            let y = f64::from(ev.client_y()) - rect.top();
+            if axis_at_pixel(&match doc.borrow().as_ref().map(build_scene) {
+                Some(Ok(scene)) => scene,
+                _ => return,
+            }, x, y).is_some()
+            {
+                ev.prevent_default();
+                handle_wheel(&doc, &ctx, &sink, &node_id, x, y, ev.delta_y(), repaint);
+            }
+        }
+    };
+    let on_key = {
+        let doc = Rc::clone(&doc);
+        let ctx = ctx.clone();
+        let sink = sink.clone();
+        let node_id = node_id.clone();
+        move |ev: web_sys::KeyboardEvent| {
+            let key = match ev.key().as_str() {
+                "ArrowRight" => FofKey::ArrowRight,
+                "ArrowLeft" => FofKey::ArrowLeft,
+                "ArrowDown" => FofKey::ArrowDown,
+                "ArrowUp" => FofKey::ArrowUp,
+                "Home" => FofKey::Home,
+                "End" => FofKey::End,
+                "Enter" => FofKey::Enter,
+                " " | "Spacebar" => FofKey::Space,
+                "Escape" => FofKey::Escape,
+                _ => return,
+            };
+            ev.prevent_default();
+            let extend = ev.shift_key() || ev.ctrl_key() || ev.meta_key();
+            handle_key(&doc, &ctx, &sink, &node_id, key, extend, repaint);
         }
     };
     let on_click = {
@@ -675,8 +993,13 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
         .class(css)
         .style("width: 100%; height: 100%; display: block;")
         .attr("data-fof-canvas", "")
+        .attr("tabindex", "0")
         .on(leptos::ev::pointermove, on_move)
+        .on(leptos::ev::pointerdown, on_down)
+        .on(leptos::ev::pointerup, on_up)
         .on(leptos::ev::pointerleave, on_leave)
         .on(leptos::ev::click, on_click)
+        .on(leptos::ev::wheel, on_wheel)
+        .on(leptos::ev::keydown, on_key)
         .into_any()
 }
