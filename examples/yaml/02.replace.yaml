@@ -19,7 +19,8 @@
         format: md
         class:
         - tone-clear
-      source: {default: old}
+      slot:
+        value: {default: old}
 - action: patch
   slot: chat
   id: s2

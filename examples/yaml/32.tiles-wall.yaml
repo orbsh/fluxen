@@ -19,16 +19,18 @@
       children:
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm]}
-        children: [{type: text, source: {default: "Card A · a short line"}}]
+        children: [{type: text, slot: {value: {default: "Card A · a short line"}}}]
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm]}
-        children: [{type: text, source: {default: "Card B · a slightly longer line"}}]
+        children: [{type: text, slot: {value: {default: "Card B · a slightly longer
+                  line"}}}]
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm]}
-        children: [{type: text, source: {default: "Card C"}}]
+        children: [{type: text, slot: {value: {default: "Card C"}}}]
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm]}
-        children: [{type: text, source: {default: "Card D · wraps to the next row here"}}]
+        children: [{type: text, slot: {value: {default: "Card D · wraps to the next
+                  row here"}}}]
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm]}
-        children: [{type: text, source: {default: "Card E"}}]
+        children: [{type: text, slot: {value: {default: "Card E"}}}]

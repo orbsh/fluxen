@@ -19,9 +19,12 @@ data:
   - type: frame
     children:
     - type: text
-      source: {default: a}
+      slot:
+        value: {default: a}
     - type: text
-      source: {default: b}
+      slot:
+        value: {default: b}
     - type: text
-      source: {default: c}
+      slot:
+        value: {default: c}
 

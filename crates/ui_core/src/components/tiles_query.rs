@@ -73,10 +73,10 @@ impl Scalar {
 /// That covers a 2D field cell (text/input) and a card's nested field node (a loom wrapping an
 /// input) without the query knowing any component type.
 fn scalar_of_node(node: &Accrete) -> Scalar {
-    if let Some(source) = node.get_source()
-        && let Some(default) = &source.default
+    if let Some(source) = node.value_source()
+        && let Some(default) = source.default
     {
-        return Scalar::from_value(default);
+        return Scalar::from_value(&default);
     }
     if let Some(children) = node.borrow_children() {
         for child in children {
@@ -263,7 +263,7 @@ mod tests {
             children.push(json!({
                 "type": "text",
                 "attrs": {"role": key},
-                "source": {"default": value}
+                "slot": {"value": {"default": value}}
             }));
         }
         node(json!({"type": "entry", "id": id, "children": children}))
@@ -341,12 +341,12 @@ mod tests {
     fn one_dimensional_rows_use_nested_selectors_and_paths() {
         let rows = vec![
             node(json!({"type": "frame", "children": [
-                {"type": "text", "attrs": {"role": "price"}, "source": {"default": 3}},
-                {"type": "text", "source": {"default": "x"}}
+                {"type": "text", "attrs": {"role": "price"}, "slot": {"value": {"default": 3}}},
+                {"type": "text", "slot": {"value": {"default": "x"}}}
             ]})),
             node(json!({"type": "frame", "children": [
-                {"type": "text", "attrs": {"role": "price"}, "source": {"default": 1}},
-                {"type": "text", "source": {"default": "y"}}
+                {"type": "text", "attrs": {"role": "price"}, "slot": {"value": {"default": 1}}},
+                {"type": "text", "slot": {"value": {"default": "y"}}}
             ]})),
         ];
         let v = view(json!({"sort": [{"field": "price", "order": "asc"}]}));

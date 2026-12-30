@@ -21,7 +21,8 @@ data:
       attrs:
         class:
         - bold
-      source: {default: 信息流}
+      slot:
+        value: {default: 信息流}
     - type: frame
       id: m42
       attrs:
@@ -33,7 +34,8 @@ data:
           - box
           - is-border
           - round
-        source: {default: 批量导出一万多条的时候，进度条就不动了}
+        slot:
+          value: {default: 批量导出一万多条的时候，进度条就不动了}
     - type: frame
       id: m43
       attrs:
@@ -45,7 +47,8 @@ data:
           - box
           - is-border
           - round
-        source: {default: 同一件事，另一家客户也报了}
+        slot:
+          value: {default: 同一件事，另一家客户也报了}
   - type: frame
     id: rail
     attrs:
@@ -53,7 +56,7 @@ data:
       - box
       accept: {tag: message}
     dest:
-      value: {dest: pin}
+      value: {name: pin}
   - type: frame
     id: trash
     attrs:
@@ -61,4 +64,4 @@ data:
       - box
       accept: {tag: note}
     dest:
-      value: {dest: archive}
+      value: {name: archive}

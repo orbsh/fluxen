@@ -16,9 +16,6 @@
     url: /assets/forcegraph/index.js
     attrs:
       class: addon-graph
-    data: {slot: fg_data}
-    updates: {slot: fg_updates}
-    sink: {dest: forcegraph/select}
     options:
       node_size_ratio: 2
       link_width_px: 2.5
@@ -28,20 +25,25 @@
       fit_padding_px: 56
       link_shape: straight
 
+    dest:
+      value: {name: forcegraph/select}
+    slot:
+      data: {name: fg_data}
+      updates: {name: fg_updates}
 - action: set
   slot: fg_data
   data:
     type: payload
     value:
-      focus: null
+      focus:
       nodes:
-        - {id: accrete, name: accrete, kind: crate, weight: 9}
-        - {id: ui_leptos, name: ui_leptos, kind: crate, weight: 8}
-        - {id: content, name: content, kind: crate, weight: 7}
-        - {id: transport, name: transport, kind: crate, weight: 5}
+      - {id: accrete, name: accrete, kind: crate, weight: 9}
+      - {id: ui_leptos, name: ui_leptos, kind: crate, weight: 8}
+      - {id: content, name: content, kind: crate, weight: 7}
+      - {id: transport, name: transport, kind: crate, weight: 5}
       links:
-        - {source: ui_leptos, target: accrete, kind: renders, strength: 5}
-        - {source: transport, target: content, kind: carries, strength: 3}
+      - {source: ui_leptos, target: accrete, kind: renders, strength: 5}
+      - {source: transport, target: content, kind: carries, strength: 3}
 
 # One incremental row: two nodes and the edges that attach them. The host
 # appends this row to `fg_updates`; the module merges it, no history resend.
@@ -50,11 +52,12 @@
   data:
     type: frame
     id: fg-add-component
-    source:
-      default:
-        nodes:
+    slot:
+      value:
+        default:
+          nodes:
           - {id: ui_core, name: ui_core, kind: crate, weight: 6}
           - {id: stage, name: stage, kind: crate, weight: 6}
-        links:
+          links:
           - {source: ui_core, target: accrete, kind: renders, strength: 4}
           - {source: stage, target: content, kind: encodes, strength: 4}

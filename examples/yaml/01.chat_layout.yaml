@@ -7,14 +7,15 @@ data:
   type: frame
   children:
   - type: text
-    source:
-      slot: login
-      default: "**chat**"
     attrs:
       class:
       - --header
       - nogrow
       format: md
+    slot:
+      value:
+        default: "**chat**"
+        name: login
   - type: frame
     attrs:
       horizontal: true
@@ -35,8 +36,9 @@ data:
           format: md
           class:
           - box
-        source:
-          default: "**channel**"
+        slot:
+          value:
+            default: "**channel**"
       - type: loom
         attrs:
           class:
@@ -44,12 +46,13 @@ data:
           - ji-center
           - nogrow
           submit: [change]
-        sink: {dest: channel::select}
         children:
         - type: picker
           tag: channel
           slot:
-            options: {slot: channel::list}
+            options: {name: channel::list}
+        dest:
+          value: {name: channel::select}
     - type: frame
       attrs:
         class:
@@ -88,7 +91,7 @@ data:
               - round
               - is-shadow
           slot:
-            value: {slot: chat}
+            value: {name: chat}
         - type: frame
           attrs:
             place: viewport
@@ -103,11 +106,14 @@ data:
           - type: frame
             children:
             - type: text
-              source: {default: a}
+              slot:
+                value: {default: a}
             - type: text
-              source: {default: b}
+              slot:
+                value: {default: b}
             - type: text
-              source: {default: c}
+              slot:
+                value: {default: c}
       - type: frame
         attrs:
           class:
@@ -121,9 +127,10 @@ data:
             horizontal: true
           children:
           - type: loom
-            sink: {dest: message}
             attrs: {submit: [enter], class: [grow]}
             children:
             - type: input
               tag: message
 
+            dest:
+              value: {name: message}

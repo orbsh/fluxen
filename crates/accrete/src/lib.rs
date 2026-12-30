@@ -498,6 +498,17 @@ impl DestBind {
 }
 
 impl SlotMap {
+    pub fn from_source(channel: &str, source: &Source) -> Self {
+        let bind = SlotBind {
+            name: source.slot.clone(),
+            scope: source.scope,
+            path: source.path.clone(),
+            default: source.default.clone(),
+        };
+        let json = serde_json::to_value(bind).unwrap_or_default();
+        Self::from_pairs(vec![(channel, crate::json::from_value(&json))])
+    }
+
     pub fn from_pairs(pairs: Vec<(&str, Value)>) -> Self {
         Self(Value::Map(pairs.into_iter().map(|(k, v)| (k.into(), v)).collect()))
     }
@@ -1847,8 +1858,9 @@ pub struct Button {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<ButtonAttr>,
+    /// ADR 0117 channel map: `value`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
+    pub slot: Option<SlotMap>,
     /// The button's label content, composed as nodes; `source` is the string fallback when absent
     /// (ADR 0077).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1884,8 +1896,9 @@ pub struct Link {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<LinkAttr>,
+    /// ADR 0117 channel map: `value`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
+    pub slot: Option<SlotMap>,
     /// The link's label content, composed as nodes; `source` is the string fallback when absent
     /// (ADR 0077).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1922,8 +1935,9 @@ pub struct Image {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<ImageAttr>,
+    /// ADR 0117 channel map: `value`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
+    pub slot: Option<SlotMap>,
 }
 
 /// A field: one value, one line (or many, with `multiline`) (ADR 0032).
@@ -2219,8 +2233,9 @@ pub struct Text {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<TextAttr>,
+    /// ADR 0117 channel map: `value`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
+    pub slot: Option<SlotMap>,
 }
 
 /// A frame is a box: it wraps children, it can read a slot, and (ADR 0034) it is the

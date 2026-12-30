@@ -22,7 +22,7 @@
         slot:
           placeholder: {default: "quiet for 250 ms"}
       dest:
-        value: {dest: search}
+        value: {name: search}
     - type: loom
       attrs: {submit: [change]}
       children:
@@ -32,7 +32,7 @@
         slot:
           placeholder: {default: "at most one frame per 50 ms"}
       dest:
-        value: {dest: preview}
+        value: {name: preview}
     - type: loom
       attrs: {submit: [enter, change]}
       children:
@@ -42,4 +42,4 @@
         slot:
           placeholder: {default: "every keystroke; Enter flushes anyway"}
       dest:
-        value: {dest: every-key}
+        value: {name: every-key}

@@ -15,7 +15,8 @@
     attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap]}
     children:
     - type: text
-      source: {default: "输入框盒内模板 — children 里的 input 就是洞，真实输入框填在洞的位置，右边可以放按钮。"}
+      slot:
+        value: {default: "输入框盒内模板 — children 里的 input 就是洞，真实输入框填在洞的位置，右边可以放按钮。"}
     - type: loom
       attrs: {submit: [enter, button]}
       children:
@@ -29,7 +30,8 @@
             attrs: {horizontal: true, class: [flex, ac, gap-sm]}
             children:
             - type: text
-              source: {default: "🔍"}
+              slot:
+                value: {default: "🔍"}
             - type: input
               attrs: {class: [text-sm]}
           - type: frame
@@ -38,11 +40,13 @@
             - type: button
               children:
               - type: text
-                source: {default: "发送"}
+                slot:
+                  value: {default: "发送"}
         slot:
           placeholder: {default: 搜索或输入…}
       dest:
-        value: {dest: input.template}
+        value: {name: input.template}
     - type: text
       attrs: {class: [muted, text-sm]}
-      source: {default: "没有洞时仍按旧布局把 children 画在输入框之前；多于一个洞是声明错误，不猜测。"}
+      slot:
+        value: {default: "没有洞时仍按旧布局把 children 画在输入框之前；多于一个洞是声明错误，不猜测。"}

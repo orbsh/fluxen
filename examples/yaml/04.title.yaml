@@ -2,6 +2,7 @@ action: set
 slot: login
 data:
   type: text
-  source:
-    default: "**hello**"
+  slot:
+    value:
+      default: "**hello**"
 

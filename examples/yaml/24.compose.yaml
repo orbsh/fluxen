@@ -27,7 +27,6 @@
       children:
       - type: loom
         tag: value
-        sink: {dest: compose.suggest}
         attrs: {submit: [change], class: [grow]}
         children:
         - type: frame
@@ -54,7 +53,8 @@
               - type: button
                 children:
                 - type: text
-                  source: {default: 发送}
+                  slot:
+                    value: {default: 发送}
           children:
           - type: frame
             attrs: {class: [pad-x-sm, pad-y-sm]}
@@ -62,7 +62,9 @@
             - type: picker
               tag: pick
               slot:
-                options: {slot: compose.rows, scope: remote}
+                options: {scope: remote, name: compose.rows}
                 value: {default: ""}
+        dest:
+          value: {name: compose.suggest}
       dest:
-        value: {dest: compose.send}
+        value: {name: compose.send}

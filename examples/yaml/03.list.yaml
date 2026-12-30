@@ -4,5 +4,6 @@ data:
   type: frame
   children:
   - type: text
-    source: {default: (case)who are you?}
+    slot:
+      value: {default: (case)who are you?}
 

@@ -13,7 +13,7 @@
       children:
       - {type: input, tag: title, slot: {placeholder: {default: Title}}}
       - {type: input, tag: note, slot: {placeholder: {default: Note}}}
-      - {type: button, source: {default: Save}, attrs: {role: tail}}
-      - {type: button, source: {default: Extra}, attrs: {role: removable}}
+      - {type: button, attrs: {role: tail}, slot: {value: {default: Save}}}
+      - {type: button, attrs: {role: removable}, slot: {value: {default: Extra}}}
       dest:
-        value: {dest: form}
+        value: {name: form}

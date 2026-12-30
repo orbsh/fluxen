@@ -23,8 +23,10 @@
     - type: text
       attrs:
         format: md
-      source:
-        default: "**Motion traits** — hover the lift link, hold the press link; the two boxes show loading states."
+      slot:
+        value:
+          default: "**Motion traits** — hover the lift link, hold the press link;
+            the two boxes show loading states."
     - type: frame
       attrs:
         class: [flex, wrap, gap]
@@ -33,21 +35,25 @@
         attrs:
           class: [is-hover-lift, is-shadow, is-border, round, pad-x-md, pad-y-sm]
           href: "#lift"
-        source: {default: hover lift}
+        slot:
+          value: {default: hover lift}
       - type: link
         attrs:
           class: [is-press, is-border, round, pad-x-md, pad-y-sm]
           href: "#press"
-        source: {default: press scale}
+        slot:
+          value: {default: press scale}
       - type: frame
         attrs:
           class: [box, is-border, round, is-shimmer, pad-x-lg, pad-y-md]
         children:
         - type: text
-          source: {default: shimmer loading}
+          slot:
+            value: {default: shimmer loading}
       - type: frame
         attrs:
           class: [box, is-border, round, is-pulse, pad-x-lg, pad-y-md]
         children:
         - type: text
-          source: {default: pulse loading}
+          slot:
+            value: {default: pulse loading}

@@ -147,7 +147,7 @@ fn the_retired_names_do_not_decode() {
 fn a_tile_layout_arrives_as_children() {
     let t = tiles(
         r#"{"type":"tiles","slot":{"value":{"name":"chat"}},
-            "children":[{"type":"text","source":{"default":"x"}}]}"#,
+            "children":[{"type":"text","slot": {"value": {"default":"x"}}}]}"#,
     );
     assert_eq!(t.children.as_ref().map(|c| c.len()), Some(1));
     assert!(t.get_id().is_none());

@@ -132,21 +132,21 @@ fn get_at_walks_wire_shape() {
     let a: Accrete = serde_json::from_value(json!({
         "type": "frame",
         "children": [
-            {"type": "text", "source": {"default": "hello"}}
+            {"type": "text", "slot": {"value": {"default": "hello"}}}
         ]
     }))
     .unwrap();
     assert_eq!(
-        a.get_at("$.children.0.source.default").unwrap(),
+        a.get_at("$.children.0.slot.value.default").unwrap(),
         json!("hello")
     );
     // miss on a key skipped by skip_serializing_if is an error, not a panic
     assert!(a.get_at("$.id").is_err());
-    assert!(a.get_at("$.children.9.source").is_err());
-    assert!(a.get_at("$.children.03.source").is_err());
+    assert!(a.get_at("$.children.9.slot.value").is_err());
+    assert!(a.get_at("$.children.03.slot.value").is_err());
     assert!(a.get_at("nope").is_err());
     // A template adapts the wire shape into a new object.
-    let spec = accrete::json::from_value(&json!({"text": "$.children.0.source.default"}));
+    let spec = accrete::json::from_value(&json!({"text": "$.children.0.slot.value.default"}));
     assert_eq!(
         a.get_at_value(&spec).unwrap(),
         json!({"text": "hello"})

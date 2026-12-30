@@ -15,7 +15,8 @@
       - {key: amount, title: Amount, width: 7rem, align: end}
       # Two layers: `order/no` groups under `order`, `item/lines` under `item` - the key is the path.
       header: {role: --orders-head, layers: 2}
-    source: {slot: orders}
+    slot:
+      value: {name: orders}
 # ---- one order per entry; its `item/lines` field holds the line entries ----
 - action: append
   slot: orders
@@ -25,7 +26,8 @@
     children:
     - type: text
       attrs: {role: order/no}
-      source: {default: A-1001}
+      slot:
+        value: {default: A-1001}
     - type: frame
       attrs: {role: item/lines}
       children:
@@ -34,19 +36,23 @@
         children:
         - type: text
           attrs: {role: qty}
-          source: {default: '2'}
+          slot:
+            value: {default: '2'}
         - type: text
           attrs: {role: amount}
-          source: {default: 4.50}
+          slot:
+            value: {default: 4.50}
       - type: entry
         id: A-1001-2
         children:
         - type: text
           attrs: {role: qty}
-          source: {default: '1'}
+          slot:
+            value: {default: '1'}
         - type: text
           attrs: {role: amount}
-          source: {default: 33.83}
+          slot:
+            value: {default: 33.83}
 - action: append
   slot: orders
   data:
@@ -55,7 +61,8 @@
     children:
     - type: text
       attrs: {role: order/no}
-      source: {default: A-1002}
+      slot:
+        value: {default: A-1002}
     - type: frame
       attrs: {role: item/lines}
       children:
@@ -64,7 +71,9 @@
         children:
         - type: text
           attrs: {role: qty}
-          source: {default: '12'}
+          slot:
+            value: {default: '12'}
         - type: text
           attrs: {role: amount}
-          source: {default: 0.31}
+          slot:
+            value: {default: 0.31}

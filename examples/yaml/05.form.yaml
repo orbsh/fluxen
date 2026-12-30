@@ -2,7 +2,6 @@ action: append
 slot: chat
 data:
   type: loom
-  sink: {dest: confirm}
   attrs:
     submit: [enter, button]
     # Two sends and no more (ADR 0032 §5): each one takes a count off, and at zero the fields are
@@ -16,9 +15,11 @@ data:
     attrs:
       class:
       - ai-center
-    source: {default: confirm order}
+    slot:
+      value: {default: confirm order}
   - type: text
-    source: {default: test}
+    slot:
+      value: {default: test}
   - type: frame
     attrs:
       class:
@@ -54,5 +55,8 @@ data:
   - type: button
     attrs:
       oneshot: false
-    source: {default: confirm}
+    slot:
+      value: {default: confirm}
 
+  dest:
+    value: {name: confirm}

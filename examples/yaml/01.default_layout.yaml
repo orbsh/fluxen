@@ -13,19 +13,22 @@ data:
       - nogrow
     children:
     - type: text
-      source: {slot: login, default: chat with **AI**}
       attrs:
         class:
         - is-shadow
         - nogrow
         format: md
+      slot:
+        value: {default: chat with **AI**, name: login}
     - type: loom
-      sink: {dest: login}
       attrs:
         submit: [enter, button]
       children:
       - type: button
-        source: {default: LOGIN}
+        slot:
+          value: {default: LOGIN}
+      dest:
+        value: {name: login}
   - type: tiles
     attrs:
       class:
@@ -53,7 +56,7 @@ data:
         - nogrow
         - as-start
     slot:
-      value: {slot: chat}
+      value: {name: chat}
   - type: frame
     attrs:
       class:
@@ -66,15 +69,17 @@ data:
         horizontal: true
       children:
       - type: loom
-        sink: {dest: history}
         attrs: {submit: [enter], class: [grow]}
         children:
         - type: input
           tag: history
+        dest:
+          value: {name: history}
       - type: loom
-        sink: {dest: echo}
         attrs: {submit: [enter], class: [grow]}
         children:
         - type: input
           tag: echo
 
+        dest:
+          value: {name: echo}

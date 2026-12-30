@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex};
 // here would fight it — `dir: row` has to be able to say row, whatever this function would add.
 
 /// The primary read channel (ADR 0031 §2: `source` is where a value comes from).
-pub fn source(accrete: &impl AccreteOps) -> Option<&Source> {
-    accrete.get_source()
+pub fn source(accrete: &impl AccreteOps) -> Option<Source> {
+    accrete.value_source()
 }
 
 /// `source.default` — the literal, or the value to use while the slot is empty.
@@ -23,8 +23,8 @@ pub fn use_default(accrete: &impl AccreteOps) -> Option<Value> {
 }
 
 /// The slot name of the primary read channel; None = a literal.
-pub fn use_source_id(accrete: &impl AccreteOps) -> Option<&String> {
-    source(accrete).and_then(|b| b.slot.as_ref())
+pub fn use_source_id(accrete: &impl AccreteOps) -> Option<String> {
+    source(accrete).and_then(|b| b.slot)
 }
 
 /// A source slot rendered as rows (`ctx.list`). No slot = no rows, not "one row":
@@ -33,7 +33,7 @@ pub fn use_source_list(
     ctx: &Ctx,
     accrete: &impl AccreteOps,
 ) -> Option<std::sync::Arc<Vec<std::sync::Arc<Accrete>>>> {
-    bind_list(ctx, source(accrete))
+    bind_list(ctx, source(accrete).as_ref())
 }
 
 /// Same, for a named second channel (`select.options`, `pages.select`).
@@ -107,9 +107,9 @@ pub fn value_of(ctx: &Ctx, bind: Option<&Source>, tracked: bool) -> Option<Value
                     // The node's wire shape is one place a path can land; its PAYLOAD (`source.default`) is the
                     // other, and it is where a slot's value actually lives (ADR 0012).
                     Err(e) => node
-                        .get_source()
-                        .and_then(|s| s.default.as_ref())
-                        .map(accrete::json::to_value)
+                        .value_source()
+                        .and_then(|s| s.default)
+                        .map(|v| accrete::json::to_value(&v))
                         .and_then(|d| accrete::path::eval(&d, &spec).ok())
                         .or_else(|| {
                             // Both the wire shape and the payload missed: the expression is wrong for this
@@ -125,9 +125,9 @@ pub fn value_of(ctx: &Ctx, bind: Option<&Source>, tracked: bool) -> Option<Value
                 .payload_value()
                 .map(accrete::json::to_value)
                 .or_else(|| {
-                    node.get_source()
-                        .and_then(|s| s.default.as_ref())
-                        .map(accrete::json::to_value)
+                    node.value_source()
+                        .and_then(|s| s.default)
+                        .map(|v| accrete::json::to_value(&v))
                 })
                 .or_else(|| b.default.as_ref().map(accrete::json::to_value)),
         };
@@ -136,12 +136,12 @@ pub fn value_of(ctx: &Ctx, bind: Option<&Source>, tracked: bool) -> Option<Value
 }
 
 pub fn use_source(ctx: &Ctx, accrete: &impl AccreteOps) -> Option<Value> {
-    value_of(ctx, accrete.get_source(), true)
+    value_of(ctx, source(accrete).as_ref(), true)
 }
 
 /// Non-reactive variant: the initial value of a component that emits.
 pub fn use_source_untracked(ctx: &Ctx, accrete: &impl AccreteOps) -> Option<Value> {
-    value_of(ctx, accrete.get_source(), false)
+    value_of(ctx, source(accrete).as_ref(), false)
 }
 
 /// The write channel (ADR 0031 §2: `sink` is where a value goes). None = the

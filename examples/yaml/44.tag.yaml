@@ -10,7 +10,8 @@
     attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap]}
     children:
     - type: text
-      source: {default: "Tag — 胶囊显示一条路径（团队 / 设计）；点 ＋ 向上发 add []，后端写 options 槽返回下一级选项。"}
+      slot:
+        value: {default: "Tag — 胶囊显示一条路径（团队 / 设计）；点 ＋ 向上发 add []，后端写 options 槽返回下一级选项。"}
     - type: frame
       attrs: {horizontal: true, class: [flex, ac, gap-md]}
       children:
@@ -31,4 +32,5 @@
           value: {name: jobs.ops}
     - type: text
       attrs: {class: [muted, text-sm]}
-      source: {default: "示例数据：运行 python3 examples/tag_backend.py 查看 add/delete 协议的请求和回复帧。"}
+      slot:
+        value: {default: "示例数据：运行 python3 examples/tag_backend.py 查看 add/delete 协议的请求和回复帧。"}

@@ -22,8 +22,10 @@
     - type: text
       attrs:
         format: md
-      source:
-        default: "**Link hover traits** — hover each entry. Plain keeps the underline; the rest replace it."
+      slot:
+        value:
+          default: "**Link hover traits** — hover each entry. Plain keeps the underline;
+            the rest replace it."
     - type: frame
       attrs:
         class: [flex, wrap, gap]
@@ -31,29 +33,35 @@
       - type: link
         attrs:
           href: "#plain"
-        source: {default: plain link}
+        slot:
+          value: {default: plain link}
       - type: link
         attrs:
           class: [is-hover-wash]
           href: "#wash"
-        source: {default: wash hover}
+        slot:
+          value: {default: wash hover}
       - type: link
         attrs:
           class: [is-hover-line, edge-all, primary]
           href: "#full"
-        source: {default: full primary frame}
+        slot:
+          value: {default: full primary frame}
       - type: link
         attrs:
           class: [is-hover-line, edge-bottom, primary]
           href: "#bottom"
-        source: {default: bottom primary line}
+        slot:
+          value: {default: bottom primary line}
       - type: link
         attrs:
           class: [is-hover-line, edge-top, edge-left, accent]
           href: "#corner"
-        source: {default: top + left accent}
+        slot:
+          value: {default: top + left accent}
       - type: link
         attrs:
           class: [is-hover-line, edge-all, accent, is-hover-wash]
           href: "#both"
-        source: {default: wash + accent frame}
+        slot:
+          value: {default: wash + accent frame}

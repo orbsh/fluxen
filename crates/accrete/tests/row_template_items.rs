@@ -21,7 +21,7 @@ fn picker_roles_roundtrip() {
         "roles": [
             {"type": "frame", "attrs": {"class": ["menu-row"]}, "children": [
                 {"type": "picker", "attrs": {"class": ["menu-main"]}},
-                {"type": "text", "source": {"default": "..."}}
+                {"type": "text", "slot": {"value": {"default": "..."}}}
             ]}
         ]
     }"#;

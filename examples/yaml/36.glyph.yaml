@@ -10,7 +10,9 @@
     children:
     - type: text
       attrs: {format: md}
-      source: {default: "**Glyphs** — fourteen preset animated icons; `attrs.preset` chooses the icon and its motion."}
+      slot:
+        value: {default: "**Glyphs** — fourteen preset animated icons; `attrs.preset`
+            chooses the icon and its motion."}
     - type: frame
       attrs: {class: [flex, wrap, gap, ai-center]}
       children:

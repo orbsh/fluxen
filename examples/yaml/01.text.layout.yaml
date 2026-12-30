@@ -17,9 +17,11 @@ data:
         - is-shadow
       children:
       - type: text
-        source: {default: child of box}
+        slot:
+          value: {default: child of box}
     - type: text
-      source: {slot: test-data, default: 123}
+      slot:
+        value: {default: 123, name: test-data}
   - type: tiles
     attrs: {}
     roles:
@@ -30,28 +32,32 @@ data:
         - is-border
         - is-shadow
     slot:
-      value: {slot: chat}
+      value: {name: chat}
   - type: frame
     children:
     - type: text
-      source: {slot: test-data, default: lv 1}
+      slot:
+        value: {default: lv 1, name: test-data}
     - type: frame
       children:
       - type: text
-        source: {default: lv 2}
+        slot:
+          value: {default: lv 2}
       - type: frame
         children:
         - type: frame
-          children: null
+          children:
         - type: text
-          source: {default: lv 3}
+          slot:
+            value: {default: lv 3}
   - type: loom
     attrs: {submit: [enter], class: [grow]}
     children:
     - type: input
       tag: message
     dest:
-      value: {dest: message}
+      value: {name: message}
   - type: button
-    source: {default: ok}
+    slot:
+      value: {default: ok}
 

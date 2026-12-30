@@ -17,10 +17,10 @@ fn four_children() -> Accrete {
     serde_json::from_value(json!({
         "type": "frame",
         "children": [
-            {"type": "text", "source": {"default": "a"}},
-            {"type": "text", "source": {"default": "b"}},
-            {"type": "text", "source": {"default": "c"}},
-            {"type": "text", "source": {"default": "d"}}
+            {"type": "text", "slot": {"value": {"default": "a"}}},
+            {"type": "text", "slot": {"value": {"default": "b"}}},
+            {"type": "text", "slot": {"value": {"default": "c"}}},
+            {"type": "text", "slot": {"value": {"default": "d"}}}
         ]
     }))
     .unwrap()
@@ -38,20 +38,20 @@ fn an_empty_pointer_is_refused_on_write() {
 #[test]
 fn a_pointer_write_replaces_the_named_value() {
     let mut a = four_children();
-    a.replace_at("/children/3/source/default", json!("d2")).unwrap();
-    assert_eq!(a.get_at("$.children.3.source.default").unwrap(), json!("d2"));
+    a.replace_at("/children/3/slot/value/default", json!("d2")).unwrap();
+    assert_eq!(a.get_at("$.children.3.slot.value.default").unwrap(), json!("d2"));
 }
 
 #[test]
 fn an_index_with_a_leading_zero_is_a_parse_error_not_index_three() {
     let mut a = four_children();
-    a.replace_at("/children/3/source/default", json!("d")).unwrap();
+    a.replace_at("/children/3/slot/value/default", json!("d")).unwrap();
     assert!(
-        a.replace_at("/children/03/source/default", json!("x")).is_err(),
+        a.replace_at("/children/03/slot/value/default", json!("x")).is_err(),
         "`03` is a producer typo, not index 3"
     );
-    assert!(a.replace_at("/children/+1/source/default", json!("x")).is_err());
-    assert!(a.replace_at("/children/-1/source/default", json!("x")).is_err());
+    assert!(a.replace_at("/children/+1/slot/value/default", json!("x")).is_err());
+    assert!(a.replace_at("/children/-1/slot/value/default", json!("x")).is_err());
 }
 
 #[test]

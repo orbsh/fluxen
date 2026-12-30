@@ -18,42 +18,46 @@
         grid-auto-flow: "dense"
     children:
     - type: frame
-      attrs: {class: [box, is-card, is-hover-lift, is-squircle, span-col-2, span-row-2]}
+      attrs: {class: [box, is-card, is-hover-lift, is-squircle, span-col-2, 
+            span-row-2]}
       children:
-      - {type: text, attrs: {class: [heading-1]}, source: {default: "2×2 · Hero"}}
-      - {type: text, attrs: {class: [muted]}, source: {default: "The one card that carries the main point."}}
+      - {type: text, attrs: {class: [heading-1]}, slot: {value: {default: "2×2 · Hero"}}}
+      - {type: text, attrs: {class: [muted]}, slot: {value: {default: "The one card
+              that carries the main point."}}}
     - type: frame
       attrs: {class: [box, is-card, is-hover-lift, is-squircle, span-col-2]}
       children:
-      - {type: text, attrs: {class: [heading-2]}, source: {default: "2×1 · Wide"}}
-      - {type: text, attrs: {class: [muted]}, source: {default: "A summary spanning two columns."}}
+      - {type: text, attrs: {class: [heading-2]}, slot: {value: {default: "2×1 · Wide"}}}
+      - {type: text, attrs: {class: [muted]}, slot: {value: {default: "A summary spanning
+              two columns."}}}
     - type: frame
       attrs: {class: [box, is-card, is-hover-lift, is-squircle]}
       children:
-      - {type: text, attrs: {class: [text-xl, bold]}, source: {default: "12"}}
-      - {type: text, attrs: {class: [muted]}, source: {default: "Small metric"}}
+      - {type: text, attrs: {class: [text-xl, bold]}, slot: {value: {default: "12"}}}
+      - {type: text, attrs: {class: [muted]}, slot: {value: {default: "Small metric"}}}
     - type: frame
       attrs: {class: [box, is-card, is-hover-lift, is-squircle]}
       children:
-      - {type: text, attrs: {class: [text-xl, bold]}, source: {default: "3"}}
-      - {type: text, attrs: {class: [muted]}, source: {default: "Open tasks"}}
+      - {type: text, attrs: {class: [text-xl, bold]}, slot: {value: {default: "3"}}}
+      - {type: text, attrs: {class: [muted]}, slot: {value: {default: "Open tasks"}}}
     - type: frame
       attrs: {class: [box, is-card, is-hover-lift, is-squircle, span-row-2]}
       children:
-      - {type: text, attrs: {class: [heading-2]}, source: {default: "1×2 · Tall"}}
-      - {type: text, attrs: {class: [muted]}, source: {default: "One column, two rows."}}
+      - {type: text, attrs: {class: [heading-2]}, slot: {value: {default: "1×2 · Tall"}}}
+      - {type: text, attrs: {class: [muted]}, slot: {value: {default: "One column,
+              two rows."}}}
     - type: frame
       attrs: {class: [box, is-card, is-hover-lift, is-squircle]}
       children:
-      - {type: text, attrs: {class: [heading-2]}, source: {default: "Card"}}
-      - {type: text, attrs: {class: [muted]}, source: {default: "One short line."}}
+      - {type: text, attrs: {class: [heading-2]}, slot: {value: {default: "Card"}}}
+      - {type: text, attrs: {class: [muted]}, slot: {value: {default: "One short line."}}}
     - type: frame
       attrs: {class: [box, is-card, is-hover-lift, is-squircle]}
       children:
-      - {type: text, attrs: {class: [heading-2]}, source: {default: "Card"}}
-      - {type: text, attrs: {class: [muted]}, source: {default: "One short line."}}
+      - {type: text, attrs: {class: [heading-2]}, slot: {value: {default: "Card"}}}
+      - {type: text, attrs: {class: [muted]}, slot: {value: {default: "One short line."}}}
     - type: frame
       attrs: {class: [box, is-card, is-hover-lift, is-squircle]}
       children:
-      - {type: text, attrs: {class: [heading-2]}, source: {default: "Card"}}
-      - {type: text, attrs: {class: [muted]}, source: {default: "One short line."}}
+      - {type: text, attrs: {class: [heading-2]}, slot: {value: {default: "Card"}}}
+      - {type: text, attrs: {class: [muted]}, slot: {value: {default: "One short line."}}}

@@ -25,7 +25,7 @@ fn a_draggable_frame_owns_its_cargo() {
         "type": "frame",
         "id": "m42",
         "attrs": { "draggable": { "tag": "message" } },
-        "children": [{ "type": "text", "source": { "default": "卡片" } }]
+        "children": [{ "type": "text", "slot": {"value": { "default": "卡片" }} }]
     });
     let node: Accrete = serde_json::from_value(wire.clone()).unwrap();
     let f = frame(node.clone());
@@ -49,7 +49,7 @@ fn a_draggable_frame_may_be_untagged() {
     let wire = json!({
         "type": "frame",
         "attrs": { "draggable": {} },
-        "children": [{ "type": "text", "source": { "default": "卡片" } }]
+        "children": [{ "type": "text", "slot": {"value": { "default": "卡片" }} }]
     });
     let node: Accrete = serde_json::from_value(wire.clone()).unwrap();
     let f = frame(node.clone());

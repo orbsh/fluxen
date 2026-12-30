@@ -20,39 +20,45 @@
         submit: [change]
       children:
       - type: text
-        source: {default: "volume — a slider, its interval in kind"}
+        slot:
+          value: {default: "volume — a slider, its interval in kind"}
       - type: picker
         tag: volume
         kind: {type: number, min: 0, max: 64, step: 1}
         slot:
           value: {default: 32}
       - type: text
-        source: {default: "mute — a switch, checked IS the value"}
+        slot:
+          value: {default: "mute — a switch, checked IS the value"}
       - type: picker
         tag: mute
         kind: bool
         slot:
           value: {default: true}
       - type: text
-        source: {default: "flow — the same switch with its two words"}
+        slot:
+          value: {default: "flow — the same switch with its two words"}
       - type: picker
         tag: flow
         kind: {type: bool, labels: [off, on]}
         slot:
           value: {default: false}
       - type: text
-        source: {default: "stroke — a menu whose words travel in the frame"}
+        slot:
+          value: {default: "stroke — a menu whose words travel in the frame"}
       - type: picker
         tag: stroke
         kind: {type: text, candidates: [solid, dashed, dotted]}
         slot:
           value: {default: dashed}
       - type: text
-        source: {default: "seats — a number box, stepped by the two buttons beside it"}
+        slot:
+          value: {default: "seats — a number box, stepped by the two buttons beside
+              it"}
       - type: input
         tag: seats
         kind: number
         slot:
           value: {default: 3}
       dest:
-        value: {dest: __CONFIG__, scope: local, merge: true}
+        value: {scope: local, merge: true, name: __CONFIG__}

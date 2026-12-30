@@ -37,7 +37,7 @@ fn whole_value_becomes_the_supplied_value() {
         &["q"],
         &json!({
             "type": "text",
-            "source": { "default": "$q" }
+            "slot": { "value": { "default": "$q" } }
         }),
     )
     .expect("registers");
@@ -58,7 +58,7 @@ fn a_value_with_a_quote_in_it_is_just_a_value() {
         &["q"],
         &json!({
             "type": "text",
-            "source": { "default": "$q" }
+            "slot": { "value": { "default": "$q" } }
         }),
     )
     .expect("registers");
@@ -77,7 +77,7 @@ fn a_variable_inside_a_sentence_is_a_literal() {
         &[],
         &json!({
             "type": "text",
-            "source": { "default": "共 $q 件" }
+            "slot": { "value": { "default": "共 $q 件" } }
         }),
     )
     .expect("`$q` inside a sentence is not a hole, so nothing is declared");
@@ -88,7 +88,7 @@ fn a_variable_inside_a_sentence_is_a_literal() {
         &["q"],
         &json!({
             "type": "text",
-            "source": { "default": "共 $q 件" }
+            "slot": { "value": { "default": "共 $q 件" } }
         }),
     )
     .expect_err("declaring `q` when nothing uses it is refused");
@@ -102,7 +102,7 @@ fn doubled_dollar_escapes_a_literal_that_starts_with_dollar() {
         &[],
         &json!({
             "type": "text",
-            "source": { "default": "$$amount" }
+            "slot": { "value": { "default": "$$amount" } }
         }),
     )
     .expect("`$$amount` is a literal, not a variable");
@@ -172,7 +172,7 @@ fn a_missing_name_is_the_loud_error_and_it_names_the_key() {
         &json!({
             "type": "text",
             "id": "$a",
-            "source": { "default": "$b" }
+            "slot": { "value": { "default": "$b" } }
         }),
     )
     .expect("registers");
@@ -207,7 +207,7 @@ fn registration_refuses_an_undeclared_variable() {
             "typo",
             &["qq"],
             &json!({
-                "type": "text", "source": { "default": "$q" }
+                "type": "text", "slot": {"value": { "default": "$q" }}
             }),
         )
         .expect_err("`$q` is not declared");
@@ -241,7 +241,7 @@ fn expand_recurses_into_children() {
         &["t"],
         &json!({
             "type": "text",
-            "source": { "default": "$t" }
+            "slot": { "value": { "default": "$t" } }
         }),
     )
     .unwrap();
@@ -278,7 +278,7 @@ fn a_stamp_inside_a_definition_expands_too() {
         "inner",
         &["n"],
         &json!({
-            "type": "text", "source": { "default": "$n" }
+            "type": "text", "slot": {"value": { "default": "$n" }}
         }),
     )
     .unwrap();

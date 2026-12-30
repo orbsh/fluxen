@@ -53,7 +53,7 @@ fn marked_node(node: &Accrete, marker: &str, hole_class: &mut Option<Vec<String>
                 format: Some("plain".to_string()),
                 ..Default::default()
             }),
-            source: None,
+            slot: None,
         });
     }
     let mut out = node.clone();

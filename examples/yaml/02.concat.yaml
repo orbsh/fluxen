@@ -19,8 +19,9 @@
         format: md
         class:
         - tone-clear
-      source:
-        default: ""
+      slot:
+        value:
+          default: ""
 - action: patch
   slot: chat
   id: s1

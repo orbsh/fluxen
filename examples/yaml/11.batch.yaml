@@ -2,15 +2,18 @@
   slot: chat
   data:
     type: text
-    source: {default: alex}
+    slot:
+      value: {default: alex}
 - action: append
   slot: chat
   data:
     type: text
-    source: {default: bill}
+    slot:
+      value: {default: bill}
 - action: append
   slot: chat
   data:
     type: text
-    source: {default: chris}
+    slot:
+      value: {default: chris}
 

@@ -39,10 +39,10 @@
       # floats over the bottom-right corner — empty in the module's own layout. `place: anchor` means children[0] is the trigger and children[1] the card; Esc
       # and a click outside close it. The checkbox owns `sketch` from the page's side (ADR 0038 §2).
         slot:
-          data: {slot: graph}
-          updates: {slot: graph_updates}
+          data: {name: graph}
+          updates: {name: graph_updates}
         dest:
-          value: {dest: forcegraph/select}
+          value: {name: forcegraph/select}
       - type: frame
         attrs:
           class:
@@ -61,7 +61,8 @@
             - text-sm
             - is-pointer
             - is-highlight
-          source: {default: wireframe}
+          slot:
+            value: {default: wireframe}
         children:
         - type: frame
           attrs:
@@ -76,20 +77,22 @@
             attrs:
               class:
               - nogrow
-            source: {default: drawn borders}
+            slot:
+              value: {default: drawn borders}
           - type: loom
             attrs:
               class:
               - nogrow
               submit: [change]
-            sink: {dest: __CONFIG__, scope: local, merge: true}
             children:
             - type: input
               tag: sketch
               kind: bool
     # ---- right column: message stream ---------------------------------------
               slot:
-                value: {slot: __CONFIG__, path: $.sketch, scope: both}
+                value: {path: $.sketch, scope: both, name: __CONFIG__}
+            dest:
+              value: {scope: local, merge: true, name: __CONFIG__}
     - type: frame
       attrs:
         class:
@@ -131,7 +134,7 @@
             - round
             - is-shadow
         slot:
-          value: {slot: chat}
+          value: {name: chat}
       - type: frame
         attrs:
           class:
@@ -149,7 +152,6 @@
           # uplink of its own any more, so the box without this wrapper would send nothing.
           - type: loom
             id: test
-            sink: {dest: message}
             attrs:
               submit: [enter]
               reset: clear
@@ -161,6 +163,8 @@
     # Drag a unit from a bubble over here and it becomes a pin. The drop target hugs the right edge of the window, a thin strip normally,
     # expanding while a drag is in flight; `--rail` makes it grow leftwards, otherwise it grows off-screen (trait.css).
     # `accept: {tag: snippet}` is the pairing: it takes only cargo tagged snippet.
+            dest:
+              value: {name: message}
     - type: frame
       id: rail
       attrs:
@@ -170,21 +174,22 @@
 
 # ---- initial graph snapshot: crate layer ------------------------------------
       dest:
-        value: {dest: pin}
+        value: {name: pin}
 - action: set
   slot: graph
   data:
     type: frame
-    source:
-      default:
-        focus: null
-        nodes:
+    slot:
+      value:
+        default:
+          focus:
+          nodes:
           - {id: accrete, name: accrete, kind: crate, weight: 9}
           - {id: ui_leptos, name: ui_leptos, kind: crate, weight: 8}
           - {id: content, name: content, kind: crate, weight: 7}
           - {id: transport, name: transport, kind: crate, weight: 5}
           - {id: stage, name: stage, kind: crate, weight: 6}
-        links:
+          links:
           - {source: ui_leptos, target: accrete, kind: renders, strength: 5}
           - {source: stage, target: content, kind: encodes, strength: 4}
           - {source: stage, target: ui_leptos, kind: serves, strength: 3}

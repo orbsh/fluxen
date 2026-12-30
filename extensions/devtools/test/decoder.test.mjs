@@ -14,14 +14,13 @@ const hex = (s) => Uint8Array.from(Buffer.from(s, "hex"));
 // A three-action downlink frame (create frame + append row + patch row), printed by
 // `stage toacc` in fluxen/core: the same encoder the reflux SDK golden comes from.
 const DOWNLINK_FRAME = hex(
-  "0300000008018e082668690304726f7773012008027231018e08366f6e651604726f7773027231" +
-    "1a2f6368696c6472656e2f302f736f757263652f64656661756c74011621",
+  "0300000008018ef914000576616c7565c9000764656661756c742668690304726f7773012008027231018ef915000576616c7565d9000764656661756c74366f6e651604726f77730272311e2f6368696c6472656e2f302f736c6f742f76616c75652f64656661756c74011621",
 );
 const DOWNLINK_VALUE = [
   {
     action: "create",
     slot: "",
-    data: { type: "frame", children: [{ type: "text", source: { default: "hi" } }] },
+    data: { type: "frame", children: [{ type: "text", slot: { value: { default: "hi" } } }] },
   },
   {
     action: "append",
@@ -29,14 +28,14 @@ const DOWNLINK_VALUE = [
     data: {
       type: "frame",
       id: "r1",
-      children: [{ type: "text", source: { default: "one" } }],
+      children: [{ type: "text", slot: { value: { default: "one" } } }],
     },
   },
   {
     action: "patch",
     slot: "rows",
     id: "r1",
-    path: "/children/0/source/default",
+    path: "/children/0/slot/value/default",
     op: "append",
     value: "!",
   },

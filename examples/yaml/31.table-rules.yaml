@@ -15,7 +15,8 @@
     - type: tiles
       id: rules-table
       attrs:
-        rules: [outer-horizontal, outer-vertical, inner-horizontal, inner-vertical]
+        rules: [outer-horizontal, outer-vertical, inner-horizontal, 
+            inner-vertical]
         fields:
         - {key: name, title: Name, width: 7rem, valign: start}
         - {key: qty, title: Qty, width: 5rem, align: end, valign: center}
@@ -25,20 +26,21 @@
       - type: entry
         id: a
         children:
-        - {type: text, attrs: {role: name}, source: {default: alpha}}
-        - {type: text, attrs: {role: qty}, source: {default: "12"}}
-        - {type: text, attrs: {role: note}, source: {default: "first note"}}
+        - {type: text, attrs: {role: name}, slot: {value: {default: alpha}}}
+        - {type: text, attrs: {role: qty}, slot: {value: {default: "12"}}}
+        - {type: text, attrs: {role: note}, slot: {value: {default: "first note"}}}
       - type: entry
         id: b
         children:
-        - {type: text, attrs: {role: name}, source: {default: beta}}
-        - {type: text, attrs: {role: qty}, source: {default: "345"}}
-        - {type: text, attrs: {role: note}, source: {default: "second note"}}
+        - {type: text, attrs: {role: name}, slot: {value: {default: beta}}}
+        - {type: text, attrs: {role: qty}, slot: {value: {default: "345"}}}
+        - {type: text, attrs: {role: note}, slot: {value: {default: "second note"}}}
     - type: tiles
       id: rules-transposed
       attrs:
         dir: row
-        rules: [outer-horizontal, outer-vertical, inner-horizontal, inner-vertical]
+        rules: [outer-horizontal, outer-vertical, inner-horizontal, 
+            inner-vertical]
         fields:
         - {key: name, title: Name, valign: start}
         - {key: qty, title: Qty, align: end, valign: end}
@@ -47,10 +49,10 @@
       - type: entry
         id: c
         children:
-        - {type: text, attrs: {role: name}, source: {default: gamma}}
-        - {type: text, attrs: {role: qty}, source: {default: "7"}}
+        - {type: text, attrs: {role: name}, slot: {value: {default: gamma}}}
+        - {type: text, attrs: {role: qty}, slot: {value: {default: "7"}}}
       - type: entry
         id: d
         children:
-        - {type: text, attrs: {role: name}, source: {default: delta}}
-        - {type: text, attrs: {role: qty}, source: {default: "89"}}
+        - {type: text, attrs: {role: name}, slot: {value: {default: delta}}}
+        - {type: text, attrs: {role: qty}, slot: {value: {default: "89"}}}

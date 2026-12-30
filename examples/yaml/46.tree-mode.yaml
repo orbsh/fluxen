@@ -15,9 +15,9 @@
         guides: true
         indent: 1.2rem
       children:
-      - {type: text, id: a, source: {default: "a"}}
-      - {type: text, id: a/x, source: {default: "a/x"}}
-      - {type: text, id: a/y, source: {default: "a/y"}}
-      - {type: text, id: b, source: {default: "b"}}
+      - {type: text, id: a, slot: {value: {default: "a"}}}
+      - {type: text, id: a/x, slot: {value: {default: "a/x"}}}
+      - {type: text, id: a/y, slot: {value: {default: "a/y"}}}
+      - {type: text, id: b, slot: {value: {default: "b"}}}
       dest:
-        value: {dest: tree}
+        value: {name: tree}

@@ -2,5 +2,6 @@ action: append
 slot: chat
 data:
   type: text
-  source: {default: who are you?}
+  slot:
+    value: {default: who are you?}
 

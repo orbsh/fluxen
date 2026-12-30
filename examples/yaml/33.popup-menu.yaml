@@ -12,7 +12,8 @@
     attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap]}
     children:
     - type: text
-      source: {default: "弹出菜单 — 独立 picker 的 direction 控制向上弹出；frame + picker 放任意菜单内容。"}
+      slot:
+        value: {default: "弹出菜单 — 独立 picker 的 direction 控制向上弹出；frame + picker 放任意菜单内容。"}
     - type: frame
       attrs:
         place: anchor
@@ -22,7 +23,8 @@
       head:
         type: text
         attrs: {class: [box, is-border, round, pad-x-sm, pad-y-sm]}
-        source: {default: "打开菜单（向上弹）"}
+        slot:
+          value: {default: "打开菜单（向上弹）"}
       children:
       - type: frame
         attrs: {class: [pad-x-sm, pad-y-sm, gap-sm]}

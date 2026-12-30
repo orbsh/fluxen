@@ -651,7 +651,7 @@ mod tests {
     use serde_json::json;
 
     fn tree(who: &str) -> serde_json::Value {
-        json!({"type": "text", "source": {"default": who}})
+        json!({"type": "text", "slot": {"value": {"default": who}}})
     }
 
     #[test]

@@ -11,4 +11,4 @@ data:
       - is-shadow
 
     slot:
-      value: {slot: test-data}
+      value: {name: test-data}

@@ -819,7 +819,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     // casts them into the slot at this first draw — ahead of any rows that arrived first — and from
     // then on the slot is the list, `[]` included.
     let layout: RowLayout = accrete.roles.clone().unwrap_or_default().into();
-    let source = use_source_id(&accrete).cloned();
+    let source = use_source_id(&accrete);
     let default_items: Arc<Vec<Arc<Accrete>>> = Arc::new(
         accrete
             .children
@@ -1713,7 +1713,7 @@ mod tests {
     fn row(id: Option<&str>) -> Arc<Accrete> {
         let mut v = json!({
             "type": "text",
-            "source": { "default": "x" }
+            "slot": {"value": { "default": "x" }}
         });
         if let Some(i) = id {
             v.as_object_mut().unwrap().insert("id".into(), i.into());
@@ -1731,7 +1731,7 @@ mod tests {
             "type": "tiles",
             "id": "outer",
             "attrs": {"fields": [{"key": "name", "title": "Name"}]},
-            "source": {"slot": "orders"},
+            "slot": {"value": {"name": "orders"}},
             "children": [{"type": "entry", "id": "p"}]
         }))
         .unwrap();
@@ -1782,7 +1782,7 @@ mod tests {
             "type": "entry",
             "children": [
                 {"type": "text", "attrs": {"role": "name"},
-                 "source": {"default": "x"}},
+                 "slot": {"value": {"default": "x"}}},
                 {"type": "frame", "attrs": {"role": "options"},
                  "children": [
                     {"type": "entry", "id": "a"},
@@ -1819,15 +1819,15 @@ mod tests {
         let dup = node(json!({
             "type": "entry",
             "children": [
-                {"type": "text", "attrs": {"role": "n"}, "source": {"default": "first"}},
-                {"type": "text", "attrs": {"role": "n"}, "source": {"default": "second"}}
+                {"type": "text", "attrs": {"role": "n"}, "slot": {"value": {"default": "first"}}},
+                {"type": "text", "attrs": {"role": "n"}, "slot": {"value": {"default": "second"}}}
             ]
         }));
         assert_eq!(
             child_by_key(&dup, "n")
-                .and_then(|f| f.get_source())
-                .and_then(|b| b.default.as_ref())
-                .map(accrete::json::to_value),
+                .and_then(|f| f.value_source())
+                .and_then(|b| b.default)
+                .map(|v| accrete::json::to_value(&v)),
             Some(json!("first"))
         );
 

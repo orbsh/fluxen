@@ -18,13 +18,14 @@
     url: /assets/editor/index.js
     attrs:
       class: addon-editor
-    data:
-      default:
-        code: |
-          fn main() {
-              println!("hello, accrete");
-          }
-        lang: rust
+    slot:
+      data:
+        default:
+          code: |
+            fn main() {
+                println!("hello, accrete");
+            }
+          lang: rust
 - action: append
   slot: chat
   data:
@@ -32,15 +33,17 @@
     url: /assets/editor/index.js
     attrs:
       class: addon-editor-short
-    data: {slot: staged_code}
+    slot:
+      data: {name: staged_code}
 # The payload shape in the slot is exactly the same as inline (the host takes the slot node's `source.default` and pushes it to the module as is).
 - action: set
   slot: staged_code
   data:
     type: frame
-    source:
-      default:
-        code: |
-          def accrete(*parts):
-              return sum(parts)
-        lang: python
+    slot:
+      value:
+        default:
+          code: |
+            def accrete(*parts):
+                return sum(parts)
+          lang: python

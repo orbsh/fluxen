@@ -2,6 +2,7 @@ action: append
 slot: channel
 data:
   type: text
-  source:
-    default: "***"
+  slot:
+    value:
+      default: "***"
 

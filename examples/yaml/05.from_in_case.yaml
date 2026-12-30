@@ -31,7 +31,7 @@
             - {key: description, title: Description}
             header: {role: --goods-head}
           slot:
-            value: {slot: goods}
+            value: {name: goods}
       - type: button
         attrs:
           oneshot: true
@@ -51,20 +51,25 @@
         slot:
           value: {default: 1}
       dest:
-        value: {dest: '853736', scope: local}
+        value: {scope: local, name: '853736'}
     - type: image
       attrs: {role: image, desc: '853736', height: 2em}
-      source:
-        default: https://i.xinminghui.com/goods/202302/source_img/202302270408590.JPG
+      slot:
+        value:
+          default: 
+            https://i.xinminghui.com/goods/202302/source_img/202302270408590.JPG
     - type: text
       attrs: {role: name}
-      source: {default: Honeywell 901 Mask Headband Color Box}
+      slot:
+        value: {default: Honeywell 901 Mask Headband Color Box}
     - type: text
       attrs: {role: price}
-      source: {default: 2.25}
+      slot:
+        value: {default: 2.25}
     - type: text
       attrs: {role: description}
-      source: {default: 'Efficient filtration, headband design, comfortable to wear'}
+      slot:
+        value: {default: 'Efficient filtration, headband design, comfortable to wear'}
 - action: append
   slot: goods
   data:
@@ -80,20 +85,26 @@
         slot:
           value: {default: 1}
       dest:
-        value: {dest: '56459', scope: local}
+        value: {scope: local, name: '56459'}
     - type: image
       attrs: {role: image, desc: '56459', height: 2em}
-      source:
-        default: https://i.xinminghui.com/goods/202103/source_img/20210318040905696.jpg
+      slot:
+        value:
+          default: 
+            https://i.xinminghui.com/goods/202103/source_img/20210318040905696.jpg
     - type: text
       attrs: {role: name}
-      source: {default: TECHGONG Medical Disposable Mask}
+      slot:
+        value: {default: TECHGONG Medical Disposable Mask}
     - type: text
       attrs: {role: price}
-      source: {default: 0.31}
+      slot:
+        value: {default: 0.31}
     - type: text
       attrs: {role: description}
-      source: {default: 'Medical grade protection, disposable use, convenient and hygienic'}
+      slot:
+        value: {default: 'Medical grade protection, disposable use, convenient and
+            hygienic'}
 - action: append
   slot: goods
   data:
@@ -109,17 +120,23 @@
         slot:
           value: {default: 1}
       dest:
-        value: {dest: '934900', scope: local}
+        value: {scope: local, name: '934900'}
     - type: image
       attrs: {role: image, desc: '934900', height: 2em}
-      source:
-        default: https://i.xinminghui.com/goods/202501/source_img/202501150324492.png
+      slot:
+        value:
+          default: 
+            https://i.xinminghui.com/goods/202501/source_img/202501150324492.png
     - type: text
       attrs: {role: name}
-      source: {default: Simei Jia Disposable Activated Carbon Mask}
+      slot:
+        value: {default: Simei Jia Disposable Activated Carbon Mask}
     - type: text
       attrs: {role: price}
-      source: {default: 33.83}
+      slot:
+        value: {default: 33.83}
     - type: text
       attrs: {role: description}
-      source: {default: 'Activated carbon filtration, odor absorption, suitable for sensitive individuals'}
+      slot:
+        value: {default: 'Activated carbon filtration, odor absorption, suitable for
+            sensitive individuals'}

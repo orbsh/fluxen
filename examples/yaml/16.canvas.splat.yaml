@@ -19,7 +19,8 @@
     url: /assets/3dbrowser/index.js
     attrs:
       class: addon-splat
-    data: {slot: splat_truck}
+    slot:
+      data: {name: splat_truck}
 - action: append
   slot: chat
   data:
@@ -27,28 +28,31 @@
     url: /assets/3dbrowser/index.js
     attrs:
       class: addon-splat
-    data: {slot: splat_bonsai}
+    slot:
+      data: {name: splat_bonsai}
 - action: set
   slot: splat_truck
   data:
     type: frame
-    source:
-      default:
-        assets:
-          scene: /assets/splatviewer/truck.ksplat
-        camera:
-          up: [0, -1, -0.17]
-          position: [-5, -1, -1]
-          lookAt: [-1.72477, 0.05395, -0.00147]
+    slot:
+      value:
+        default:
+          assets:
+            scene: /assets/splatviewer/truck.ksplat
+          camera:
+            up: [0, -1, -0.17]
+            position: [-5, -1, -1]
+            lookAt: [-1.72477, 0.05395, -0.00147]
 - action: set
   slot: splat_bonsai
   data:
     type: frame
-    source:
-      default:
-        assets:
-          scene: /assets/splatviewer/bonsai.ksplat
-        camera:
-          up: [0.01933, -0.75830, -0.65161]
-          position: [1.54163, 2.68515, -6.37228]
-          lookAt: [0.45622, 1.95338, 1.51278]
+    slot:
+      value:
+        default:
+          assets:
+            scene: /assets/splatviewer/bonsai.ksplat
+          camera:
+            up: [0.01933, -0.75830, -0.65161]
+            position: [1.54163, 2.68515, -6.37228]
+            lookAt: [0.45622, 1.95338, 1.51278]

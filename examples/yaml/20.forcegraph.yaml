@@ -33,25 +33,28 @@
       fit_padding_px: 56
       # Edge direction: straight connects directly (default); axes goes along ±x ±y ±z; tetra goes along the four directions of a regular tetrahedron.
       link_shape: straight
-    data: {slot: mfg}
-    updates: {slot: mfg_updates}
-    sink: {dest: forcegraph/select}
+    dest:
+      value: {name: forcegraph/select}
+    slot:
+      data: {name: mfg}
+      updates: {name: mfg_updates}
 
 # ---- frame 2: crate layer (initial data) -------------------------------------
 - action: set
   slot: mfg
   data:
     type: frame
-    source:
-      default:
-        focus: null
-        nodes:
+    slot:
+      value:
+        default:
+          focus:
+          nodes:
           - {id: accrete, name: accrete, kind: crate, weight: 9}
           - {id: ui_leptos, name: ui_leptos, kind: crate, weight: 8}
           - {id: content, name: content, kind: crate, weight: 7}
           - {id: transport, name: transport, kind: crate, weight: 5}
           - {id: stage, name: stage, kind: crate, weight: 6}
-        links:
+          links:
           - {source: ui_leptos, target: accrete, kind: renders, strength: 5}
           - {source: stage, target: content, kind: encodes, strength: 4}
           - {source: stage, target: ui_leptos, kind: serves, strength: 3}
@@ -63,15 +66,16 @@
   data:
     type: frame
     id: mfg-components
-    source:
-      default:
-        nodes:
+    slot:
+      value:
+        default:
+          nodes:
           - {id: addon, name: addon, kind: component, weight: 7}
           - {id: chart, name: chart, kind: component, weight: 6}
           - {id: editor, name: editor, kind: component, weight: 6}
           - {id: rack, name: rack, kind: component, weight: 6}
           - {id: pages, name: pages, kind: component, weight: 5}
-        links:
+          links:
           - {source: addon, target: accrete, kind: node, strength: 2}
           - {source: rack, target: pages, kind: rows, strength: 3}
           - {source: addon, target: ui_leptos, kind: mounted-by, strength: 3}
@@ -84,15 +88,16 @@
   data:
     type: frame
     id: mfg-modules
-    source:
-      default:
-        nodes:
+    slot:
+      value:
+        default:
+          nodes:
           - {id: forcegraph, name: forcegraph, kind: module, weight: 7}
           - {id: browser3d, name: 3dbrowser, kind: module, weight: 5}
           - {id: splatviewer, name: splatviewer, kind: module, weight: 5}
           - {id: g2chart, name: g2chart, kind: module, weight: 4}
           - {id: monaco, name: monaco, kind: lib, weight: 7}
-        links:
+          links:
           - {source: forcegraph, target: accrete, kind: node, strength: 3}
           - {source: browser3d, target: addon, kind: mounts, strength: 4}
           - {source: splatviewer, target: addon, kind: mounts, strength: 4}
@@ -108,6 +113,7 @@
   data:
     type: frame
     id: mfg-focus
-    source:
-      default:
-        focus: {ids: [accrete, content, transport], seq: 1}
+    slot:
+      value:
+        default:
+          focus: {ids: [accrete, content, transport], seq: 1}

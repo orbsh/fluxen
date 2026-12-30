@@ -20,11 +20,12 @@
       - type: text
         attrs:
           format: md
-        source:
-          slot: chan
-          scope: local
-          path: $.data.chan
-          default: "**未选频道**"
+        slot:
+          value:
+            scope: local
+            path: $.data.chan
+            default: "**未选频道**"
+            name: chan
     - type: frame
       attrs:
         class:
@@ -36,22 +37,25 @@
       children:
       - type: loom
         attrs: {submit: [change]}
-        sink: {dest: chan, scope: local}
         children:
         - type: picker
           tag: chan
           slot:
-            value: {slot: chan, scope: local}
-            options: {slot: menu}
+            value: {scope: local, name: chan}
+            options: {name: menu}
+        dest:
+          value: {scope: local, name: chan}
 - action: append
   slot: menu
   data:
     type: text
     id: general
-    source: {default: 综合频道}
+    slot:
+      value: {default: 综合频道}
 - action: append
   slot: menu
   data:
     type: text
     id: tech
-    source: {default: 技术频道}
+    slot:
+      value: {default: 技术频道}

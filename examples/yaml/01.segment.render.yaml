@@ -7,10 +7,11 @@ data:
     id: seg1
     attrs: {}
     kids:
-      - type: frame
-      - type: frame
-      - type: frame
-      - type: frame
-      - type: frame
-      - type: text
-        source: {default: who are you?}
+    - type: frame
+    - type: frame
+    - type: frame
+    - type: frame
+    - type: frame
+    - type: text
+      slot:
+        value: {default: who are you?}

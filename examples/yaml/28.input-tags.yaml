@@ -18,7 +18,8 @@
     attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap]}
     children:
     - type: text
-      source: {default: "标签输入框 — children 在盒内、键入区之前；菜单浮层盖住后面的文字。"}
+      slot:
+        value: {default: "标签输入框 — children 在盒内、键入区之前；菜单浮层盖住后面的文字。"}
     - type: loom
       attrs: {submit: [change]}
       children:
@@ -39,35 +40,43 @@
             - type: frame
               attrs:
                 horizontal: true
-                class: [flex, ac, gap-sm, is-card, round, pad-x-sm, pad-y-sm, text-sm]
+                class: [flex, ac, gap-sm, is-card, round, pad-x-sm, pad-y-sm, 
+                    text-sm]
               children:
               - type: text
-                source: {default: rust}
+                slot:
+                  value: {default: rust}
               - type: loom
                 id: rm-rust
-                sink: {dest: tags.remove}
                 attrs: {submit: [button]}
                 children:
                 - type: button
                   children:
                   - type: text
-                    source: {default: "×"}
+                    slot:
+                      value: {default: "×"}
+                dest:
+                  value: {name: tags.remove}
             - type: frame
               attrs:
                 horizontal: true
-                class: [flex, ac, gap-sm, is-card, round, pad-x-sm, pad-y-sm, text-sm]
+                class: [flex, ac, gap-sm, is-card, round, pad-x-sm, pad-y-sm, 
+                    text-sm]
               children:
               - type: text
-                source: {default: wasm}
+                slot:
+                  value: {default: wasm}
               - type: loom
                 id: rm-wasm
-                sink: {dest: tags.remove}
                 attrs: {submit: [button]}
                 children:
                 - type: button
                   children:
                   - type: text
-                    source: {default: "×"}
+                    slot:
+                      value: {default: "×"}
+                dest:
+                  value: {name: tags.remove}
         children:
         - type: frame
           attrs: {class: [pad-x-sm, pad-y-sm]}
@@ -78,12 +87,14 @@
             slot:
               value: {default: ""}
       dest:
-        value: {dest: tags.pick}
+        value: {name: tags.pick}
     - type: text
-      source: {default: "这段字在菜单浮层下面：浮层画的是 surface + 圆角 + 阴影，不透明。"}
+      slot:
+        value: {default: "这段字在菜单浮层下面：浮层画的是 surface + 圆角 + 阴影，不透明。"}
     - type: text
       attrs: {class: [muted, text-sm]}
-      source: {default: "点 × 上行 tags.remove（id 是 chip 的名字）；点选项上行 tags.pick。"}
+      slot:
+        value: {default: "点 × 上行 tags.remove（id 是 chip 的名字）；点选项上行 tags.pick。"}
 - action: set
   slot: tags.menu
-  data: {type: text, source: {default: true}}
+  data: {type: text, slot: {value: {default: true}}}

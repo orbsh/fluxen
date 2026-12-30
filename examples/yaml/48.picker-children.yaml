@@ -11,5 +11,5 @@
       id: picker-children
       tag: choice
       children:
-      - {type: text, id: a, source: {default: Alpha}}
-      - {type: text, id: b, source: {default: Beta}}
+      - {type: text, id: a, slot: {value: {default: Alpha}}}
+      - {type: text, id: b, slot: {value: {default: Beta}}}

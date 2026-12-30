@@ -44,7 +44,7 @@ fn the_sparse_forms_still_decode() {
 
 #[test]
 fn label_controls_carry_children_and_omit_the_absent_field() {
-    let tree = json!([{"type": "text", "source": {"default": "label"}}]);
+    let tree = json!([{"type": "text", "slot": {"value": {"default": "label"}}}]);
     let button: Button = serde_json::from_value(json!({"children": tree})).unwrap();
     let link: Link = serde_json::from_value(json!({"children": tree})).unwrap();
     let upload: Upload = serde_json::from_value(json!({"children": tree})).unwrap();
@@ -72,7 +72,7 @@ fn label_controls_carry_children_and_omit_the_absent_field() {
 /// the wire shape is the only way in, and an absent `children` stays off the wire.
 #[test]
 fn an_input_carries_inline_children_and_omits_the_absent_field() {
-    let tree = json!([{"type": "text", "source": {"default": "tag"}}]);
+    let tree = json!([{"type": "text", "slot": {"value": {"default": "tag"}}}]);
     let input: Input = serde_json::from_value(json!({"children": tree})).unwrap();
     assert_eq!(input.children.as_ref().map(Vec::len), Some(1));
     assert!(
@@ -88,7 +88,7 @@ fn an_input_carries_inline_children_and_omits_the_absent_field() {
 fn picker_takes_children_as_default_option_rows() {
     let node: Accrete = serde_json::from_value(json!({
         "type": "picker",
-        "children": [{"type": "text", "id": "a", "source": {"default": "A"}}]
+        "children": [{"type": "text", "id": "a", "slot": {"value": {"default": "A"}}}]
     }))
     .expect("children are the default option rows (ADR 0115)");
     let Accrete::picker(p) = node else { panic!("picker") };

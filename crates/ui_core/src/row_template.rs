@@ -195,17 +195,17 @@ mod tests {
                 tail: None,
                 live: false,
             }),
-            source: Some(accrete::Source {
+            slot: Some(accrete::SlotMap::from_source("value", &accrete::Source {
                 default: Some(accrete::Value::Str(s.into())),
                 ..Default::default()
-            }),
+            })),
         })
     }
 
     #[test]
     fn old_empty_shell_keeps_working() {
         let template = node(json!({"type":"frame","attrs":{"class":["row"]}}));
-        let row = node(json!({"type":"text","source":{"default":"x"}}));
+        let row = node(json!({"type":"text","slot": {"value": {"default":"x"}}}));
         let shell = apply_row_template(&template, &row, RowHost::Tiles).expect("shell");
         let kids = shell.borrow_children().expect("children");
         assert_eq!(kids.len(), 1);
@@ -218,11 +218,11 @@ mod tests {
             "type":"frame",
             "attrs":{"class":["row"]},
             "children":[
-                {"type":"text","source":{"default":"label"}},
+                {"type":"text","slot": {"value": {"default":"label"}}},
                 {"type":"picker","attrs":{"class":["row-main"]}}
             ]
         }));
-        let row = node(json!({"type":"text","id":"a","source":{"default":"x"}}));
+        let row = node(json!({"type":"text","id":"a","slot": {"value": {"default":"x"}}}));
         let shell = apply_row_template(&template, &row, RowHost::Picker).expect("shell");
         let kids = shell.borrow_children().expect("children");
         assert_eq!(kids.len(), 2);
@@ -234,9 +234,9 @@ mod tests {
     #[test]
     fn template_own_children_are_kept_when_no_hole() {
         let template = node(json!({
-            "type":"frame","children":[{"type":"text","source":{"default":"fixed"}}]
+            "type":"frame","children":[{"type":"text","slot": {"value": {"default":"fixed"}}}]
         }));
-        let row = node(json!({"type":"text","source":{"default":"x"}}));
+        let row = node(json!({"type":"text","slot": {"value": {"default":"x"}}}));
         let shell = apply_row_template(&template, &row, RowHost::Picker).expect("shell");
         assert_eq!(shell.borrow_children().expect("children").len(), 2);
     }
@@ -246,7 +246,7 @@ mod tests {
         let two = node(json!({
             "type":"frame","children":[{"type":"picker"},{"type":"picker"}]
         }));
-        let row = node(json!({"type":"text","source":{"default":"x"}}));
+        let row = node(json!({"type":"text","slot": {"value": {"default":"x"}}}));
         assert!(apply_row_template(&two, &row, RowHost::Picker).is_none());
 
         let leaf = text("x");
@@ -261,7 +261,7 @@ mod tests {
         ]
         .into();
         let special = node(json!({"type":"text","attrs":{"role":"special"}}));
-        let plain = node(json!({"type":"text","source":{"default":"x"}}));
+        let plain = node(json!({"type":"text","slot": {"value": {"default":"x"}}}));
         assert!(layout.select(&special).expect("special").get_role().as_deref() == Some("special"));
         assert_eq!(
             layout.select(&plain).expect("default").borrow_attrs().and_then(|a| a.get_class().clone()),

@@ -1203,10 +1203,10 @@ fn option_rows(ctx: &Ctx, accrete: &Picker) -> Arc<Vec<Arc<Accrete>>> {
                     .map(|word| {
                         Arc::new(Accrete::text(accrete::Text {
                             id: Some(word.clone()),
-                            source: Some(accrete::Source {
+                            slot: Some(accrete::SlotMap::from_source("value", &accrete::Source {
                                 default: Some(accrete::Value::Str(word.clone())),
                                 ..Default::default()
-                            }),
+                            })),
                             ..Default::default()
                         }))
                     })

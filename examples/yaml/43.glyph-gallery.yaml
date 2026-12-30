@@ -13,7 +13,10 @@
     children:
     - type: text
       attrs: {format: md}
-      source: {default: "**Glyph preset gallery** — all 51 presets in a card wall. Delete the presets you do not want from `GlyphPreset`; sizes use 1.5rem here so each mark reads clearly."}
+      slot:
+        value: {default: "**Glyph preset gallery** — all 51 presets in a card wall.
+            Delete the presets you do not want from `GlyphPreset`; sizes use 1.5rem
+            here so each mark reads clearly."}
     - type: tiles
       id: glyph-gallery-wall
       attrs:
@@ -25,254 +28,254 @@
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: tool, size: "1.5rem"}}
-        - {type: text, source: {default: "tool"}}
+        - {type: text, slot: {value: {default: "tool"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: workflow, size: "1.5rem"}}
-        - {type: text, source: {default: "workflow"}}
+        - {type: text, slot: {value: {default: "workflow"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: search, size: "1.5rem"}}
-        - {type: text, source: {default: "search"}}
+        - {type: text, slot: {value: {default: "search"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: thinking, size: "1.5rem"}}
-        - {type: text, source: {default: "thinking"}}
+        - {type: text, slot: {value: {default: "thinking"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: streaming, size: "1.5rem"}}
-        - {type: text, source: {default: "streaming"}}
+        - {type: text, slot: {value: {default: "streaming"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: document, size: "1.5rem"}}
-        - {type: text, source: {default: "document"}}
+        - {type: text, slot: {value: {default: "document"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: code, size: "1.5rem"}}
-        - {type: text, source: {default: "code"}}
+        - {type: text, slot: {value: {default: "code"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: database, size: "1.5rem"}}
-        - {type: text, source: {default: "database"}}
+        - {type: text, slot: {value: {default: "database"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: voice, size: "1.5rem"}}
-        - {type: text, source: {default: "voice"}}
+        - {type: text, slot: {value: {default: "voice"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: browser, size: "1.5rem"}}
-        - {type: text, source: {default: "browser"}}
+        - {type: text, slot: {value: {default: "browser"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: image, size: "1.5rem"}}
-        - {type: text, source: {default: "image"}}
+        - {type: text, slot: {value: {default: "image"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: inference, size: "1.5rem"}}
-        - {type: text, source: {default: "inference"}}
+        - {type: text, slot: {value: {default: "inference"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: memory, size: "1.5rem"}}
-        - {type: text, source: {default: "memory"}}
+        - {type: text, slot: {value: {default: "memory"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: done, size: "1.5rem"}}
-        - {type: text, source: {default: "done"}}
+        - {type: text, slot: {value: {default: "done"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: retry, size: "1.5rem"}}
-        - {type: text, source: {default: "retry"}}
+        - {type: text, slot: {value: {default: "retry"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: retry_warn, size: "1.5rem"}}
-        - {type: text, source: {default: "retry_warn"}}
+        - {type: text, slot: {value: {default: "retry_warn"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: rate_limit, size: "1.5rem"}}
-        - {type: text, source: {default: "rate_limit"}}
+        - {type: text, slot: {value: {default: "rate_limit"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: upload, size: "1.5rem"}}
-        - {type: text, source: {default: "upload"}}
+        - {type: text, slot: {value: {default: "upload"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: download, size: "1.5rem"}}
-        - {type: text, source: {default: "download"}}
+        - {type: text, slot: {value: {default: "download"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: cloud_sync, size: "1.5rem"}}
-        - {type: text, source: {default: "cloud_sync"}}
+        - {type: text, slot: {value: {default: "cloud_sync"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: save, size: "1.5rem"}}
-        - {type: text, source: {default: "save"}}
+        - {type: text, slot: {value: {default: "save"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: verify, size: "1.5rem"}}
-        - {type: text, source: {default: "verify"}}
+        - {type: text, slot: {value: {default: "verify"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: send, size: "1.5rem"}}
-        - {type: text, source: {default: "send"}}
+        - {type: text, slot: {value: {default: "send"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: export, size: "1.5rem"}}
-        - {type: text, source: {default: "export"}}
+        - {type: text, slot: {value: {default: "export"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: reconnect, size: "1.5rem"}}
-        - {type: text, source: {default: "reconnect"}}
+        - {type: text, slot: {value: {default: "reconnect"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: live, size: "1.5rem"}}
-        - {type: text, source: {default: "live"}}
+        - {type: text, slot: {value: {default: "live"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: record_mic, size: "1.5rem"}}
-        - {type: text, source: {default: "record_mic"}}
+        - {type: text, slot: {value: {default: "record_mic"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: record_video, size: "1.5rem"}}
-        - {type: text, source: {default: "record_video"}}
+        - {type: text, slot: {value: {default: "record_video"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: notify, size: "1.5rem"}}
-        - {type: text, source: {default: "notify"}}
+        - {type: text, slot: {value: {default: "notify"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: locate, size: "1.5rem"}}
-        - {type: text, source: {default: "locate"}}
+        - {type: text, slot: {value: {default: "locate"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: delete, size: "1.5rem"}}
-        - {type: text, source: {default: "delete"}}
+        - {type: text, slot: {value: {default: "delete"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: connect, size: "1.5rem"}}
-        - {type: text, source: {default: "connect"}}
+        - {type: text, slot: {value: {default: "connect"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: boost, size: "1.5rem"}}
-        - {type: text, source: {default: "boost"}}
+        - {type: text, slot: {value: {default: "boost"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: pairing, size: "1.5rem"}}
-        - {type: text, source: {default: "pairing"}}
+        - {type: text, slot: {value: {default: "pairing"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: pay, size: "1.5rem"}}
-        - {type: text, source: {default: "pay"}}
+        - {type: text, slot: {value: {default: "pay"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: bill, size: "1.5rem"}}
-        - {type: text, source: {default: "bill"}}
+        - {type: text, slot: {value: {default: "bill"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: analytics, size: "1.5rem"}}
-        - {type: text, source: {default: "analytics"}}
+        - {type: text, slot: {value: {default: "analytics"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: metrics, size: "1.5rem"}}
-        - {type: text, source: {default: "metrics"}}
+        - {type: text, slot: {value: {default: "metrics"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: write, size: "1.5rem"}}
-        - {type: text, source: {default: "write"}}
+        - {type: text, slot: {value: {default: "write"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: sort, size: "1.5rem"}}
-        - {type: text, source: {default: "sort"}}
+        - {type: text, slot: {value: {default: "sort"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: archive, size: "1.5rem"}}
-        - {type: text, source: {default: "archive"}}
+        - {type: text, slot: {value: {default: "archive"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: approve, size: "1.5rem"}}
-        - {type: text, source: {default: "approve"}}
+        - {type: text, slot: {value: {default: "approve"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: delivery, size: "1.5rem"}}
-        - {type: text, source: {default: "delivery"}}
+        - {type: text, slot: {value: {default: "delivery"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: deploy, size: "1.5rem"}}
-        - {type: text, source: {default: "deploy"}}
+        - {type: text, slot: {value: {default: "deploy"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: security, size: "1.5rem"}}
-        - {type: text, source: {default: "security"}}
+        - {type: text, slot: {value: {default: "security"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: alert, size: "1.5rem"}}
-        - {type: text, source: {default: "alert"}}
+        - {type: text, slot: {value: {default: "alert"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: merge, size: "1.5rem"}}
-        - {type: text, source: {default: "merge"}}
+        - {type: text, slot: {value: {default: "merge"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: container, size: "1.5rem"}}
-        - {type: text, source: {default: "container"}}
+        - {type: text, slot: {value: {default: "container"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: key, size: "1.5rem"}}
-        - {type: text, source: {default: "key"}}
+        - {type: text, slot: {value: {default: "key"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: swipe, size: "1.5rem"}}
-        - {type: text, source: {default: "swipe"}}
+        - {type: text, slot: {value: {default: "swipe"}}}
       - type: frame
         attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap, ai-center]}
         children:
         - {type: glyph, attrs: {preset: maintenance, size: "1.5rem"}}
-        - {type: text, source: {default: "maintenance"}}
+        - {type: text, slot: {value: {default: "maintenance"}}}

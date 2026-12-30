@@ -15,7 +15,8 @@
       submit: [enter, button]
     children:
     - type: text
-      source: {default: ''}
+      slot:
+        value: {default: ''}
     - type: frame
       attrs:
         class: [gap, gap-md]
@@ -32,7 +33,7 @@
           header: {role: --table-head, layers: 2}
           rules: [inner-horizontal]
         slot:
-          value: {slot: table-rows}
+          value: {name: table-rows}
     - type: button
       attrs:
         oneshot: false
@@ -52,19 +53,23 @@
         slot:
           value: {default: '853736'}
       dest:
-        value: {dest: s, scope: local}
+        value: {scope: local, name: s}
     - type: text
       attrs: {role: name}
-      source: {default: a1}
+      slot:
+        value: {default: a1}
     - type: text
       attrs: {role: price/retail}
-      source: {default: 2.25}
+      slot:
+        value: {default: 2.25}
     - type: text
       attrs: {role: price/list}
-      source: {default: a2}
+      slot:
+        value: {default: a2}
     - type: text
       attrs: {role: note}
-      source: {default: a3}
+      slot:
+        value: {default: a3}
 - action: append
   slot: table-rows
   data:
@@ -80,19 +85,23 @@
         slot:
           value: {default: false}
       dest:
-        value: {dest: b, scope: local}
+        value: {scope: local, name: b}
     - type: text
       attrs: {role: name}
-      source: {default: b1}
+      slot:
+        value: {default: b1}
     - type: text
       attrs: {role: price/retail}
-      source: {default: 0.31}
+      slot:
+        value: {default: 0.31}
     - type: text
       attrs: {role: price/list}
-      source: {default: b2}
+      slot:
+        value: {default: b2}
     - type: text
       attrs: {role: note}
-      source: {default: b3}
+      slot:
+        value: {default: b3}
 - action: append
   slot: table-rows
   data:
@@ -108,16 +117,20 @@
         slot:
           value: {default: 9}
       dest:
-        value: {dest: n, scope: local}
+        value: {scope: local, name: n}
     - type: text
       attrs: {role: name}
-      source: {default: c1}
+      slot:
+        value: {default: c1}
     - type: text
       attrs: {role: price/retail}
-      source: {default: 33.83}
+      slot:
+        value: {default: 33.83}
     - type: text
       attrs: {role: price/list}
-      source: {default: c2}
+      slot:
+        value: {default: c2}
     - type: text
       attrs: {role: note}
-      source: {default: c3}
+      slot:
+        value: {default: c3}

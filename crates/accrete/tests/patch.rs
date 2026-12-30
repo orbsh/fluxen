@@ -22,14 +22,14 @@ fn accrete(js: Value) -> Accrete {
 fn row() -> Accrete {
     accrete(json!({
         "type": "text", "id": "a1",
-        "source": { "default": "hello" }
+        "slot": { "value": { "default": "hello" } }
     }))
 }
 
 fn default_of(b: &Accrete) -> Value {
     accrete::json::to_value(
-        b.get_source()
-            .and_then(|x| x.default.as_ref())
+        &b.value_source()
+            .and_then(|x| x.default)
             .unwrap(),
     )
 }
@@ -37,7 +37,7 @@ fn default_of(b: &Accrete) -> Value {
 #[test]
 fn replace_deep_value() {
     let mut b = row();
-    b.replace_at("/source/default", json!("bye"))
+    b.replace_at("/slot/value/default", json!("bye"))
         .expect("patch");
     assert_eq!(default_of(&b), json!("bye"));
 }
@@ -64,7 +64,7 @@ fn replace_attrs_field() {
 #[test]
 fn append_string_value() {
     let mut b = row();
-    b.append_at("/source/default", json!(", world"))
+    b.append_at("/slot/value/default", json!(", world"))
         .expect("append token");
     assert_eq!(default_of(&b), json!("hello, world"));
 }
@@ -75,7 +75,7 @@ fn append_non_string_to_string_is_refused() {
     // It must not silently replace what was accumulated (ADR 0005's Concat lineage):
     // appending 42 to "hello" used to yield "42", losing the stream.
     let mut b = row();
-    assert!(b.append_at("/source/default", json!(42)).is_err());
+    assert!(b.append_at("/slot/value/default", json!(42)).is_err());
     assert_eq!(
         default_of(&b),
         json!("hello"),
@@ -98,7 +98,7 @@ fn append_array_value() {
 #[test]
 fn path_miss_is_error() {
     let mut b = row();
-    assert!(b.replace_at("/source/nope/default", json!(1)).is_err());
+    assert!(b.replace_at("/slot/value/nope/default", json!(1)).is_err());
     assert!(b.replace_at("/children/0", json!(1)).is_err());
     // node untouched after misses
     assert_eq!(default_of(&b), json!("hello"));

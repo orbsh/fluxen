@@ -36,20 +36,20 @@
       - type: entry
         id: r1
         children:
-        - {type: text, attrs: {role: name}, source: {default: alpha}}
-        - {type: text, attrs: {role: qty}, source: {default: 5}}
+        - {type: text, attrs: {role: name}, slot: {value: {default: alpha}}}
+        - {type: text, attrs: {role: qty}, slot: {value: {default: 5}}}
       - type: entry
         id: r2
         children:
-        - {type: text, attrs: {role: name}, source: {default: beta}}
-        - {type: text, attrs: {role: qty}, source: {default: 20}}
+        - {type: text, attrs: {role: name}, slot: {value: {default: beta}}}
+        - {type: text, attrs: {role: qty}, slot: {value: {default: 20}}}
       - type: entry
         id: r3
         children:
-        - {type: text, attrs: {role: name}, source: {default: gamma}}
-        - {type: text, attrs: {role: qty}, source: {default: 12}}
+        - {type: text, attrs: {role: name}, slot: {value: {default: gamma}}}
+        - {type: text, attrs: {role: qty}, slot: {value: {default: 12}}}
       - type: entry
         id: r4
         children:
-        - {type: text, attrs: {role: name}, source: {default: delta}}
-        - {type: text, attrs: {role: qty}, source: {default: 30}}
+        - {type: text, attrs: {role: name}, slot: {value: {default: delta}}}
+        - {type: text, attrs: {role: qty}, slot: {value: {default: 30}}}

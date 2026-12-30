@@ -39,7 +39,7 @@ fn sample() -> serde_json::Value {
         "dest": { "value": { "name": "org.ops" } },
         "children": [
             { "type": "entry", "attrs": { "role": "row" }, "children": [
-                { "type": "text", "source": { "default": "节点" } }
+                { "type": "text", "slot": {"value": { "default": "节点" }} }
             ]}
         ]
     })

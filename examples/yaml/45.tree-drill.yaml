@@ -11,7 +11,9 @@
     attrs: {class: [box, gap-lg]}
     children:
     - type: text
-      source: {default: "Tree rows: click ▸ to drill into the children; Esc steps back."}
+      slot:
+        value: {default: "Tree rows: click ▸ to drill into the children; Esc steps
+            back."}
     - type: tiles
       id: tree-drill-outer
       attrs:
@@ -24,23 +26,23 @@
       - type: entry
         id: g1
         children:
-        - {type: text, attrs: {role: name}, source: {default: alpha}}
-        - {type: text, attrs: {role: qty}, source: {default: 1}}
+        - {type: text, attrs: {role: name}, slot: {value: {default: alpha}}}
+        - {type: text, attrs: {role: qty}, slot: {value: {default: 1}}}
         - type: frame
           attrs: {role: items}
           children:
           - type: entry
             id: g1-a
             children:
-            - {type: text, attrs: {role: name}, source: {default: one}}
-            - {type: text, attrs: {role: qty}, source: {default: 10}}
+            - {type: text, attrs: {role: name}, slot: {value: {default: one}}}
+            - {type: text, attrs: {role: qty}, slot: {value: {default: 10}}}
           - type: entry
             id: g1-b
             children:
-            - {type: text, attrs: {role: name}, source: {default: two}}
-            - {type: text, attrs: {role: qty}, source: {default: 20}}
+            - {type: text, attrs: {role: name}, slot: {value: {default: two}}}
+            - {type: text, attrs: {role: qty}, slot: {value: {default: 20}}}
       - type: entry
         id: g2
         children:
-        - {type: text, attrs: {role: name}, source: {default: beta}}
-        - {type: text, attrs: {role: qty}, source: {default: 2}}
+        - {type: text, attrs: {role: name}, slot: {value: {default: beta}}}
+        - {type: text, attrs: {role: qty}, slot: {value: {default: 2}}}

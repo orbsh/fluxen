@@ -9,22 +9,30 @@
     children:
     - type: text
       attrs: {format: md}
-      source: {default: "**Typing cursors** — `attrs.tail` chooses one of six presets; the cursor follows the last character while the text changes."}
+      slot:
+        value: {default: "**Typing cursors** — `attrs.tail` chooses one of six presets;
+            the cursor follows the last character while the text changes."}
     - type: text
       attrs: {tail: dot}
-      source: {slot: typing}
+      slot:
+        value: {name: typing}
     - type: text
       attrs: {tail: bar}
-      source: {slot: typing}
+      slot:
+        value: {name: typing}
     - type: text
       attrs: {tail: sparkle}
-      source: {slot: typing}
+      slot:
+        value: {name: typing}
     - type: text
       attrs: {tail: ring}
-      source: {slot: typing}
+      slot:
+        value: {name: typing}
     - type: text
       attrs: {tail: block}
-      source: {slot: typing}
+      slot:
+        value: {name: typing}
     - type: text
       attrs: {tail: dots}
-      source: {slot: typing}
+      slot:
+        value: {name: typing}

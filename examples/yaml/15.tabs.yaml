@@ -24,25 +24,27 @@
       children:
       - type: loom
         attrs: {submit: [change]}
-        sink: {dest: page, scope: local}
         children:
         - type: picker
           attrs:
             horizontal: true
           tag: page
           slot:
-            value: {slot: page, scope: local}
-            options: {slot: tabs}
+            value: {scope: local, name: page}
+            options: {name: tabs}
+        dest:
+          value: {scope: local, name: page}
     - type: text
       attrs:
         class:
         - --page-title
         format: md
-      source:
-        slot: page
-        scope: local
-        path: $.data.page
-        default: "**（未打开任何页）**"
+      slot:
+        value:
+          scope: local
+          path: $.data.page
+          default: "**（未打开任何页）**"
+          name: page
     - type: tiles
       id: pager
       attrs:
@@ -53,25 +55,28 @@
       step: {slot: page}
 # ---- menu rows: short label + id (the options of the tab bar) ----
       slot:
-        value: {slot: pages}
+        value: {name: pages}
 - action: append
   slot: tabs
   data:
     type: text
     id: home
-    source: {default: 首页}
+    slot:
+      value: {default: 首页}
 - action: append
   slot: tabs
   data:
     type: text
     id: docs
-    source: {default: 文档}
+    slot:
+      value: {default: 文档}
 - action: append
   slot: tabs
   data:
     type: text
     id: about
-    source: {default: 关于}
+    slot:
+      value: {default: 关于}
 # ---- page rows: same keys as the menu ids, distinct content (rows of tiles) ----
 - action: append
   slot: pages
@@ -80,8 +85,9 @@
     id: home
     attrs:
       format: md
-    source:
-      default: "# 首页\n欢迎。切 tab 不换页则本页常驻（每一行都挂着，只切换台上的是哪一块）。"
+    slot:
+      value:
+        default: "# 首页\n欢迎。切 tab 不换页则本页常驻（每一行都挂着，只切换台上的是哪一块）。"
 - action: append
   slot: pages
   data:
@@ -91,8 +97,9 @@
     - type: text
       attrs:
         format: md
-      source:
-        default: "## 文档页（表单）"
+      slot:
+        value:
+          default: "## 文档页（表单）"
     - type: loom
       attrs:
         submit: [enter, button]
@@ -104,7 +111,8 @@
       - type: button
         attrs:
           oneshot: false
-        source: {default: 保存}
+        slot:
+          value: {default: 保存}
 - action: append
   slot: pages
   data:

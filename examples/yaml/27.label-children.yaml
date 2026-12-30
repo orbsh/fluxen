@@ -10,8 +10,10 @@
     children:
     - type: text
       attrs: {format: md}
-      source:
-        default: "**Label children** — link, button and upload buttons compose their labels from nodes."
+      slot:
+        value:
+          default: "**Label children** — link, button and upload buttons compose their
+            labels from nodes."
     - type: frame
       attrs: {class: [flex, wrap, gap]}
       children:
@@ -20,12 +22,13 @@
         children:
         - type: text
           attrs: {class: [muted]}
-          source: {default: "↗"}
+          slot:
+            value: {default: "↗"}
         - type: text
-          source: {default: link with children}
+          slot:
+            value: {default: link with children}
       - type: loom
         attrs: {submit: [button], role: labelloom}
-        sink: {dest: probe.labels}
         children:
         - type: frame
           attrs: {class: [flex, gap]}
@@ -36,9 +39,11 @@
               attrs: {class: [flex, ac, gap]}
               children:
               - type: text
-                source: {default: "↑"}
+                slot:
+                  value: {default: "↑"}
               - type: text
-                source: {default: button with children}
+                slot:
+                  value: {default: button with children}
           - type: upload
             tag: doc
             accept: ".txt,.md"
@@ -47,8 +52,12 @@
               attrs: {class: [flex, ac, gap]}
               children:
               - type: text
-                source: {default: "⇪"}
+                slot:
+                  value: {default: "⇪"}
               - type: text
-                source: {default: upload with children}
+                slot:
+                  value: {default: upload with children}
             slot:
               placeholder: {default: fallback upload label}
+        dest:
+          value: {name: probe.labels}

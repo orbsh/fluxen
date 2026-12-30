@@ -21,7 +21,8 @@
     url: /assets/3dbrowser/index.js
     attrs:
       class: addon-model
-    data: {slot: m3d_shoe}
+    slot:
+      data: {name: m3d_shoe}
 - action: append
   slot: chat
   data:
@@ -29,20 +30,23 @@
     url: /assets/3dbrowser/index.js
     attrs:
       class: addon-model
-    data: {slot: m3d_car}
+    slot:
+      data: {name: m3d_car}
 - action: set
   slot: m3d_shoe
   data:
     type: frame
-    source:
-      default:
-        assets:
-          shoe: /assets/3dbrowser/MaterialsVariantsShoe.glb
+    slot:
+      value:
+        default:
+          assets:
+            shoe: /assets/3dbrowser/MaterialsVariantsShoe.glb
 - action: set
   slot: m3d_car
   data:
     type: frame
-    source:
-      default:
-        assets:
-          car: /assets/3dbrowser/ToyCar.glb
+    slot:
+      value:
+        default:
+          assets:
+            car: /assets/3dbrowser/ToyCar.glb

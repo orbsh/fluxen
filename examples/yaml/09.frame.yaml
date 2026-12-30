@@ -10,17 +10,20 @@ data:
   # expanded shows the head and all of the body.
   - type: frame
     attrs:
-      class: [box, pad-x-sm, pad-y-sm, text-sm, is-border, round, warn, is-pointer, is-highlight, is-ease]
+      class: [box, pad-x-sm, pad-y-sm, text-sm, is-border, round, warn, 
+          is-pointer, is-highlight, is-ease]
     open: {toggle: false}
     head:
       attrs: {class: [text, text-sm, hint]}
       type: text
-      source: {default: PartStarting}
+      slot:
+        value: {default: PartStarting}
     children:
     - attrs: {}
       type: frame
       children:
       - attrs: {class: [txt, sm, hint], format: md}
         type: text
-        source: {default: test}
+        slot:
+          value: {default: test}
   type: frame

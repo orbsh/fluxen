@@ -548,9 +548,9 @@ impl Ctx {
             .slot_for_data(slot)
             .get()
             .and_then(|node| {
-                node.get_source()
-                    .and_then(|s| s.default.as_ref())
-                    .map(accrete::json::to_value)
+                node.value_source()
+                    .and_then(|s| s.default)
+                    .map(|v| accrete::json::to_value(&v))
             });
         let local = self.slot_for_value(slot).get();
         merge_members(remote.as_ref(), local.as_ref())
@@ -1079,11 +1079,11 @@ mod slots {
     fn collect(accrete: &Accrete, out: &mut HashSet<String>) {
         // Both channels address a slot; which plane it lives in does not matter
         // to the cycle check, only that the read follows the slot.
-        if let Some(slot) = accrete.get_source().and_then(|b| b.slot.as_ref()) {
-            out.insert(slot.clone());
+        if let Some(slot) = accrete.value_source().and_then(|b| b.slot) {
+            out.insert(slot);
         }
-        if let Some(dest) = accrete.get_sink().and_then(|b| b.dest.as_ref()) {
-            out.insert(dest.clone());
+        if let Some(dest) = accrete.value_sink().and_then(|b| b.dest) {
+            out.insert(dest);
         }
         if let Accrete::frame(f) = accrete
             && let Some(h) = f.head.as_deref()
@@ -1339,7 +1339,7 @@ mod slots_seam_tests {
     }
 
     fn text_node() -> Accrete {
-        serde_json::from_value(serde_json::json!({"type":"text","source":{"default":"hi"}}))
+        serde_json::from_value(serde_json::json!({"type":"text","slot": {"value": {"default":"hi"}}}))
             .unwrap()
     }
 
@@ -1592,7 +1592,7 @@ mod slots_seam_tests {
         owner.with(|| {
             let layout: Accrete = serde_json::from_value(serde_json::json!({
                 "type": "frame",
-                "children": [{"type": "text", "source": {"default": "a"}}]
+                "children": [{"type": "text", "slot": {"value": {"default": "a"}}}]
             }))
             .unwrap();
             let ctx = Ctx {
@@ -1618,7 +1618,7 @@ mod slots_seam_tests {
                 &[Content::Patch(PatchOp {
                     slot: String::new(),
                     id: None,
-                    path: "/children/0/source/default".to_string(),
+                    path: "/children/0/slot/value/default".to_string(),
                     op: PatchKind::Replace,
                     value: accrete::Value::Str("b".into()),
                 })],
@@ -1626,7 +1626,7 @@ mod slots_seam_tests {
             );
             let wire = serde_json::to_value(ctx.layout.get_untracked()).unwrap();
             assert_eq!(
-                wire["children"][0]["source"]["default"], "b",
+                wire["children"][0]["slot"]["value"]["default"], "b",
                 "one value changed, the node stayed: {wire}"
             );
         });
@@ -1714,8 +1714,8 @@ mod slots_seam_tests {
                 &[set(
                     "rows",
                     serde_json::json!([
-                        {"type": "text", "source": {"default": "a"}},
-                        {"type": "text", "source": {"default": "b"}},
+                        {"type": "text", "slot": {"value": {"default": "a"}}},
+                        {"type": "text", "slot": {"value": {"default": "b"}}},
                     ]),
                 )],
                 &ctx,
@@ -1962,7 +1962,7 @@ mod slots_seam_tests {
                 &[Content::Patch(PatchOp {
                     slot: "chat".to_string(),
                     id: None,
-                    path: "/source/default".to_string(),
+                    path: "/slot/value/default".to_string(),
                     op: PatchKind::Replace,
                     value: accrete::json::from_value(&serde_json::json!("yo")),
                 })],
@@ -2019,7 +2019,7 @@ mod slots_seam_tests {
     #[test]
     fn a_rejected_cycle_leaves_no_stale_edge() {
         let reads = |slot: &str| -> Accrete {
-            serde_json::from_value(serde_json::json!({"type": "text", "source": {"slot": slot}}))
+            serde_json::from_value(serde_json::json!({"type": "text", "slot": {"value": {"name": slot}}}))
                 .unwrap()
         };
         // Real edges: m13_b -> m13_a, m13_c -> m13_a.
@@ -2061,7 +2061,7 @@ mod slots_seam_tests {
             };
             let node = |slot: &str| -> Accrete {
                 serde_json::from_value(
-                    serde_json::json!({"type": "text", "source": {"slot": slot}}),
+                    serde_json::json!({"type": "text", "slot": {"value": {"name": slot}}}),
                 )
                 .unwrap()
             };
@@ -2071,7 +2071,7 @@ mod slots_seam_tests {
                 &[Content::Patch(PatchOp {
                     slot: "m13b_p".into(),
                     id: None,
-                    path: "/source/slot".into(),
+                    path: "/slot/value/name".into(),
                     op: PatchKind::Replace,
                     value: accrete::json::from_value(&serde_json::json!("m13b_p")),
                 })],
@@ -2079,8 +2079,8 @@ mod slots_seam_tests {
             );
             let kept = ctx.slot_for_data("m13b_p").get_untracked().unwrap();
             assert_eq!(
-                kept.get_source().and_then(|b| b.slot.clone()).as_deref(),
-                Some("m13b_q"),
+                kept.value_source().and_then(|b| b.slot),
+                Some("m13b_q".into()),
                 "the refused patch must not have installed the self-reference"
             );
         });
@@ -2119,7 +2119,7 @@ mod slots_seam_tests {
                 .register(
                     "m12_stamp",
                     &[],
-                    &serde_json::json!({"type": "text", "source": {"default": "hi"}}),
+                    &serde_json::json!({"type": "text", "slot": {"value": {"default": "hi"}}}),
                 )
                 .unwrap();
             dispatch_msg(
@@ -2186,7 +2186,7 @@ mod slots_seam_tests {
             .register(
                 "shared_name",
                 &[],
-                &serde_json::json!({"type": "text", "source": {"default": "one"}}),
+                &serde_json::json!({"type": "text", "slot": {"value": {"default": "one"}}}),
             )
             .unwrap();
 
@@ -2231,7 +2231,7 @@ mod slots_seam_tests {
                 "data": {
                     "action": "set",
                     "slot": "$slot",
-                    "data": {"type": "text", "source": {"default": "$price"}}
+                    "data": {"type": "text", "slot": {"value": {"default": "$price"}}}
                 }
             }))
             .unwrap();
@@ -2248,9 +2248,9 @@ mod slots_seam_tests {
             for (slot, want) in [("p0", "￥1.00"), ("p1", "￥2.00")] {
                 let node = ctx.slot_for_data(slot).get_untracked().unwrap();
                 assert_eq!(
-                    node.get_source()
-                        .and_then(|s| s.default.as_ref())
-                        .map(accrete::json::to_value),
+                    node.value_source()
+                        .and_then(|s| s.default)
+                        .map(|v| accrete::json::to_value(&v)),
                     Some(json!(want)),
                     "the batch's {slot} landed"
                 );
@@ -2288,7 +2288,7 @@ mod slots_seam_tests {
             let good: Content<Accrete> = serde_json::from_value(json!({
                 "action": "stamp",
                 "name": "loose",
-                "data": {"node": {"type": "text", "source": {"default": "ok"}}}
+                "data": {"node": {"type": "text", "slot": {"value": {"default": "ok"}}}}
             }))
             .unwrap();
             let bad_stamp: Content<Accrete> = serde_json::from_value(json!({
@@ -2302,9 +2302,9 @@ mod slots_seam_tests {
                 ctx.slot_for_data("s")
                     .get_untracked()
                     .and_then(|node| {
-                        node.get_source()
-                            .and_then(|s| s.default.as_ref())
-                            .map(accrete::json::to_value)
+                        node.value_source()
+                            .and_then(|s| s.default)
+                            .map(|v| accrete::json::to_value(&v))
                     }),
                 Some(json!("ok")),
                 "a whole-object hole expands and the malformed instance is dropped without taking the frame with it"

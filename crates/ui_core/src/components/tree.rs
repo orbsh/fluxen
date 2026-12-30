@@ -236,7 +236,7 @@ pub fn tree_(accrete: TreeView, ctx: &Ctx, id: String) -> AnyView {
     common_traits(&accrete, &mut traits);
     let class = component_class("tree", "tree", &traits.join(" "), &external_classes(&accrete));
 
-    let source = use_source_id(&accrete).cloned();
+    let source = use_source_id(&accrete);
     // Templates come from `items`; `children` are the default roots, written as the tree they are
     // (a row's `id` is its path). With a source the drawing casts them into the slot at this first
     // draw, ahead of roots that arrived first; from then on the slot's roots are the tree (ADR 0067).
@@ -790,7 +790,7 @@ mod tests {
                 let wire = json!({
                     "type": "text",
                     "id": path,
-                    "source": { "default": on }
+                    "slot": {"value": { "default": on }}
                 });
                 Arc::new(serde_json::from_value(wire).unwrap())
             })
@@ -816,19 +816,19 @@ mod tests {
     fn a_parent_shows_the_fold_of_its_children() {
         let all = show_states(
             &rows_of(&[("x", false), ("x/a", true), ("x/b", true)]),
-            "$.source.default",
+            "$.slot.value.default",
         );
         assert_eq!(all["x"], Check::T);
 
         let mixed = show_states(
             &rows_of(&[("x", false), ("x/a", true), ("x/b", false)]),
-            "$.source.default",
+            "$.slot.value.default",
         );
         assert_eq!(mixed["x"], Check::H);
 
         let none = show_states(
             &rows_of(&[("x", true), ("x/a", false), ("x/b", false)]),
-            "$.source.default",
+            "$.slot.value.default",
         );
         // The parent's own value does not participate: its box is what the subtree looks like.
         assert_eq!(none["x"], Check::F);
@@ -844,7 +844,7 @@ mod tests {
                 ("x/a/2", false),
                 ("x/b", true),
             ]),
-            "$.source.default",
+            "$.slot.value.default",
         );
         assert_eq!(states["x/a"], Check::H);
         assert_eq!(states["x"], Check::H);
@@ -852,7 +852,7 @@ mod tests {
 
     #[test]
     fn a_leaf_keeps_its_own_value() {
-        let states = show_states(&rows_of(&[("x/a", true)]), "$.source.default");
+        let states = show_states(&rows_of(&[("x/a", true)]), "$.slot.value.default");
         assert_eq!(states["x/a"], Check::T);
     }
 

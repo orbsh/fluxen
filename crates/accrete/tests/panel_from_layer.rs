@@ -23,7 +23,7 @@ fn viewport_bound_roundtrip() {
     roundtrip(
         r##"{"type":"frame","id":"login_layer","attrs":{"place":"viewport","dismiss":true},
              "open":{"slot":"login_modal","scope":"local"},
-             "children":[{"type":"text","source":{"default":"hi"}}]}"##,
+             "children":[{"type":"text","slot": {"value": {"default":"hi"}}}]}"##,
     );
     roundtrip(
         r#"{"type":"frame","id":"modal","attrs":{"place":"viewport"},
@@ -31,17 +31,17 @@ fn viewport_bound_roundtrip() {
     );
     // Head is separate from body and never replaced by source.
     roundtrip(
-        r#"{"type":"frame","head":{"type":"text","source":{"default":"Advanced"}},
+        r#"{"type":"frame","head":{"type":"text","slot": {"value": {"default":"Advanced"}}},
             "open":{"toggle":false},
-            "children":[{"type":"text","source":{"default":"body"}}]}"#,
+            "children":[{"type":"text","slot": {"value": {"default":"body"}}}]}"#,
     );
     // A headed always-open frame is the field shell; open: true is fixed like absent.
     roundtrip(
-        r#"{"type":"frame","head":{"type":"text","source":{"default":"Email"}},
+        r#"{"type":"frame","head":{"type":"text","slot": {"value": {"default":"Email"}}},
             "children":[{"type":"input","tag":"email"}]}"#,
     );
     roundtrip(
-        r#"{"type":"frame","open":true,"children":[{"type":"text","source":{"default":"x"}}]}"#,
+        r#"{"type":"frame","open":true,"children":[{"type":"text","slot": {"value": {"default":"x"}}}]}"#,
     );
 }
 

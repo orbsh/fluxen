@@ -33,8 +33,9 @@
         - type: text
           attrs:
             format: md
-          source:
-            default: "**登录（示例）**\n\n任意账号密码即可：回车或点按钮把字段上行到 stage 控制台；点卡片外的模糊区关闭（清空槽），再回车重开。"
+          slot:
+            value:
+              default: "**登录（示例）**\n\n任意账号密码即可：回车或点按钮把字段上行到 stage 控制台；点卡片外的模糊区关闭（清空槽），再回车重开。"
         - type: input
           tag: user
           slot:
@@ -47,9 +48,10 @@
         - type: button
           attrs:
             oneshot: false
-          source: {default: 登录}
+          slot:
+            value: {default: 登录}
       dest:
-        value: {dest: login}
+        value: {name: login}
 - action: append
   slot: chat
   data:
@@ -67,4 +69,4 @@
           value:
           default: "回车打开登录框"
       dest:
-        value: {dest: login_modal, scope: local}
+        value: {scope: local, name: login_modal}

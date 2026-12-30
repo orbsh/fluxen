@@ -93,7 +93,7 @@ fn frame_direction_and_head_pos_roundtrip_and_absent_fields_stay_off_the_wire() 
             "head_pos": {"h": "right", "v": "bottom"}
         },
         "open": {"toggle": false},
-        "head": {"type": "text", "source": {"default": "menu"}},
+        "head": {"type": "text", "slot": {"value": {"default": "menu"}}},
         "children": []
     }"#;
     let a: Accrete = serde_json::from_str(wire).expect("decode frame");
