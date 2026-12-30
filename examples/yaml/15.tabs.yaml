@@ -118,7 +118,8 @@
   data:
     type: input
     id: about
-    multiline: true
     slot:
       value:
         default: "关于页：改这里的内容后切走再切回——每一行都挂着，输入保。"
+    attrs:
+      multiline: true

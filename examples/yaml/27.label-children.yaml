@@ -46,7 +46,6 @@
                   value: {default: button with children}
           - type: upload
             tag: doc
-            accept: ".txt,.md"
             children:
             - type: frame
               attrs: {class: [flex, ac, gap]}
@@ -59,5 +58,7 @@
                   value: {default: upload with children}
             slot:
               placeholder: {default: fallback upload label}
+            attrs:
+              accept: ".txt,.md"
         dest:
           value: {name: probe.labels}

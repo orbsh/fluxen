@@ -82,9 +82,10 @@
           children:
           - type: picker
             tag: pick
-            kind: {type: text, candidates: [rust, wasm, acc]}
             slot:
               value: {default: ""}
+            attrs:
+              kind: {type: text, candidates: [rust, wasm, acc]}
         slot:
           open: {scope: remote, name: tags.menu}
       dest:

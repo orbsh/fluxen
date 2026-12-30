@@ -33,7 +33,7 @@ type Notch = Arc<dyn Fn(NotchGetter, bool) -> AnyView + Send + Sync>;
 pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     // ADR 0050 §three: `kind` names the COMPONENT, not a form of one. A switch is not a menu with two
     // rows and a slider is not a menu of numbers, so neither goes through the row machinery below.
-    match accrete.kind.clone() {
+    match accrete.kind().cloned() {
         // An interval is one component with two faces, and the frame says which by saying whether a
         // step has a sign: with a `unit` the interval is drawn as its notches, without one it is a
         // slider. Nothing else decides — a page that gives five stars gets five stars.
@@ -626,7 +626,7 @@ fn interval_(
     let field = tag
         .as_ref()
         .and_then(|t| ctx.loom.as_ref().and_then(|b| b.field(t)));
-    let emit = accrete.emit;
+    let emit = accrete.attrs.as_ref().and_then(|a| a.emit);
 
     // The candidates. A declared step of zero or a negative one is not a ladder — read it as one
     // whole number per notch, the only step a sign can stand for.
@@ -1094,7 +1094,7 @@ fn interval_(
 /// whole contract — a checkbox, whose `checked` IS the value (which is why a switch can follow the source
 /// slot: writing it is idempotent).
 fn switch_(accrete: Picker, ctx: &Ctx) -> AnyView {
-    let labels = accrete.kind.as_ref().and_then(PickerKind::labels);
+    let labels = accrete.kind().and_then(PickerKind::labels);
     let external = external_classes(&accrete);
     let ctx = ctx.clone();
     let tag = accrete.tag.clone().filter(|t| !t.is_empty());
@@ -1195,7 +1195,7 @@ fn option_rows(ctx: &Ctx, accrete: &Picker) -> Arc<Vec<Arc<Accrete>>> {
     // list spelled in the frame and travels with it; the `options` slot is where rows come from data. A
     // frame that names its words means those words, so a non-empty list wins — otherwise the declared
     // vocabulary would be a field nothing draws.
-    let spelled: Arc<Vec<Arc<Accrete>>> = match accrete.kind.as_ref() {
+    let spelled: Arc<Vec<Arc<Accrete>>> = match accrete.kind() {
         Some(PickerKind::Stated(PickerStated::Text { candidates })) if !candidates.is_empty() => {
             Arc::new(
                 candidates

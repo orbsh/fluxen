@@ -41,9 +41,10 @@
             value: {default: ""}
         - type: input
           tag: pass
-          kind: password
           slot:
             value: {default: ""}
+          attrs:
+            kind: password
         - type: button
           attrs:
             oneshot: false

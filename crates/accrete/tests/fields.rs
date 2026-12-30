@@ -48,7 +48,7 @@ fn a_grid_round_trips_with_its_header_and_rows() {
                 "children": [
                     {"type": "loom", "attrs": {"role": "qty", "submit": ["change"]},
                      "sink": {"dest": "853736", "scope": "local"},
-                     "children": [{"type": "input", "tag": "qty", "kind": "number",
+                     "children": [{"type": "input", "tag": "qty", "attrs": {"kind": "number"},
                                    "slot": {"value": {"default": 1}}}]},
                     {"type": "text", "attrs": {"role": "name"},
                      "source": {"default": "Honeywell 901 Mask Headband Color Box"}},
@@ -92,11 +92,11 @@ fn a_grid_round_trips_with_its_header_and_rows() {
 
     // ADR 0050: `input` states a form, not a domain — its kind stays a bare word, and a number box
     // carries no interval (that is the slider's business, under `picker`).
-    let row = roundtrip(json!({"type": "input", "kind": "number"}));
+    let row = roundtrip(json!({"type": "input", "attrs": {"kind": "number"}}));
     let Accrete::input(i) = &row else {
         panic!("not input: {row:?}")
     };
-    let kind = i.kind.clone().expect("kind");
+    let kind = i.kind().cloned().expect("kind");
     assert_eq!(kind.input_type(), "number");
     assert!(kind.is_number());
 
@@ -104,44 +104,44 @@ fn a_grid_round_trips_with_its_header_and_rows() {
     // the slider must be stated, and a number that states none does not decode at all.
     let row = roundtrip(json!({
         "type": "picker",
-        "kind": {"type": "number", "min": 0, "max": 64, "step": 1}
+        "attrs": {"kind": {"type": "number", "min": 0, "max": 64, "step": 1}}
     }));
     let Accrete::picker(p) = &row else {
         panic!("not picker: {row:?}")
     };
     assert_eq!(
-        p.kind.as_ref().and_then(|k| k.numbers()),
+        p.kind().and_then(|k| k.numbers()),
         Some((0.0, 64.0, Some(1.0)))
     );
     assert!(
         serde_json::from_value::<Accrete>(json!({
             "type": "picker",
-            "kind": {"type": "number"}
+            "attrs": {"kind": {"type": "number"}}
         }))
         .is_err()
     );
     // A switch states nothing, so it is a bare word; the menu keeps the slot's rows.
-    let sw = roundtrip(json!({"type": "picker", "kind": "bool"}));
+    let sw = roundtrip(json!({"type": "picker", "attrs": {"kind": "bool"}}));
     let Accrete::picker(p) = &sw else {
         panic!("not picker: {sw:?}")
     };
-    assert!(p.kind.as_ref().is_some_and(|k| k.is_bool()));
+    assert!(p.kind().is_some_and(|k| k.is_bool()));
     // A switch that says which value is which states something, so it is a map — and the labels are
     // the pairing itself: `[off, on]`, index 0 false. One word alone has no shape to land in.
     let labelled = roundtrip(json!({
         "type": "picker",
-        "kind": {"type": "bool", "labels": ["no", "yes"]}
+        "attrs": {"kind": {"type": "bool", "labels": ["no", "yes"]}}
     }));
     let Accrete::picker(p) = &labelled else {
         panic!("not picker: {labelled:?}")
     };
-    let kind = p.kind.as_ref().expect("kind");
+    let kind = p.kind().expect("kind");
     assert!(kind.is_bool());
     assert_eq!(kind.labels(), Some(["no".to_string(), "yes".to_string()]));
     assert!(
         serde_json::from_value::<Accrete>(json!({
             "type": "picker",
-            "kind": {"type": "bool", "labels": ["no"]}
+            "attrs": {"kind": {"type": "bool", "labels": ["no"]}}
         }))
         .is_err(),
         "half a pairing is not a pairing"
@@ -150,7 +150,7 @@ fn a_grid_round_trips_with_its_header_and_rows() {
     let Accrete::picker(p) = &plain else {
         panic!("not picker: {plain:?}")
     };
-    assert!(p.kind.is_none(), "absent kind means the menu, not a slider");
+    assert!(p.kind().is_none(), "absent kind means the menu, not a slider");
 
     // The row is a node of its own, and its fields are its children — one role per field.
     let rows = t.children.as_ref().expect("children");

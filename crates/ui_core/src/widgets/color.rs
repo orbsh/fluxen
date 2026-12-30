@@ -145,7 +145,7 @@ fn row_view(
     let write = {
         let ctx = ctx.clone();
         let tag = tag.clone();
-        let window = accrete.emit.unwrap_or_default();
+        let window = accrete.emission();
         move |l: f64, c: f64, h: f64| {
             // A spent loom (ADR 0032 §7) has no member left to write; dragging must not move the field.
             if locked(ctx.loom.as_ref()) {

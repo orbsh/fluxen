@@ -473,7 +473,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     // A switch is a box, not a column of text: `flex` makes it a flex item that grows with the row, which
     // turned every checkbox into a full-width bar with the tick in the middle. Every other kind of field
     // does want that growth, so the class is added per kind rather than for all of them.
-    let is_bool = accrete.kind.as_ref().is_some_and(|k| k.is_bool());
+    let is_bool = accrete.kind().is_some_and(|k| k.is_bool());
     let mut traits: Vec<String> = vec!["is-shadow".into()];
     if !is_bool {
         traits.push("flex".into());
@@ -488,7 +488,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     // element inside drops its own edge (`.input-inner`) and the page's classes move to the box.
     // A switch (`bool`) has no field box of its own: its content sits before the checkbox unless
     // a template provides a hole.
-    let kind = accrete.kind.clone();
+    let kind = accrete.kind().cloned();
     let is_number = kind.as_ref().is_some_and(|k| k.is_number());
     let children = accrete.children.clone().filter(|nodes| !nodes.is_empty());
     let hole_count = children.as_deref().map(count_holes).unwrap_or(0);
@@ -517,7 +517,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     if boxed {
         host_own.push("boxed".into());
     }
-    if accrete.multiline {
+    if accrete.multiline() {
         host_own.push("multiline".into());
     }
     let host_class = root_class("input", &host_own.join(" "), "");
@@ -710,7 +710,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
 
     let ty = kind.as_ref().map(|k| k.input_type()).unwrap_or("text");
 
-    if accrete.multiline {
+    if accrete.multiline() {
         // A textarea shows its value as content; the display is a snapshot of the signal, which now
         // follows the loom, so a reset shows up without touching the element by hand.
         let text = match slot.get_untracked() {
@@ -739,7 +739,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
                 ev::keydown,
                 on_key(
                     true,
-                    accrete.newline,
+                    accrete.newline(),
                     field,
                     ctx.clone(),
                     autocomplete.clone(),

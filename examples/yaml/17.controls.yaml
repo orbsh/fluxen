@@ -24,41 +24,46 @@
           value: {default: "volume — a slider, its interval in kind"}
       - type: picker
         tag: volume
-        kind: {type: number, min: 0, max: 64, step: 1}
         slot:
           value: {default: 32}
+        attrs:
+          kind: {type: number, min: 0, max: 64, step: 1}
       - type: text
         slot:
           value: {default: "mute — a switch, checked IS the value"}
       - type: picker
         tag: mute
-        kind: bool
         slot:
           value: {default: true}
+        attrs:
+          kind: bool
       - type: text
         slot:
           value: {default: "flow — the same switch with its two words"}
       - type: picker
         tag: flow
-        kind: {type: bool, labels: [off, on]}
         slot:
           value: {default: false}
+        attrs:
+          kind: {type: bool, labels: [off, on]}
       - type: text
         slot:
           value: {default: "stroke — a menu whose words travel in the frame"}
       - type: picker
         tag: stroke
-        kind: {type: text, candidates: [solid, dashed, dotted]}
         slot:
           value: {default: dashed}
+        attrs:
+          kind: {type: text, candidates: [solid, dashed, dotted]}
       - type: text
         slot:
           value: {default: "seats — a number box, stepped by the two buttons beside
               it"}
       - type: input
         tag: seats
-        kind: number
         slot:
           value: {default: 3}
+        attrs:
+          kind: number
       dest:
         value: {scope: local, merge: true, name: __CONFIG__}

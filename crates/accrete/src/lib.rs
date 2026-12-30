@@ -1950,6 +1950,28 @@ pub struct Image {
     pub slot: Option<SlotMap>,
 }
 
+/// Static configuration of an `input` (ADR 0117): class/role plus field kind, layout and timing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
+pub struct InputAttr {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub class: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub horizontal: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<InputKind>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub multiline: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub newline: Option<EnterModifier>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emit: Option<Emit>,
+}
+
 /// A field: one value, one line (or many, with `multiline`) (ADR 0032).
 ///
 /// Unknown keys are refused: a field has no `sink` any more, and an old page that still carries one should
@@ -1968,30 +1990,10 @@ pub struct Input {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub attrs: Option<ClassAttr>,
+    pub attrs: Option<InputAttr>,
     /// ADR 0117 channel maps: `value` (old source) and `placeholder`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slot: Option<SlotMap>,
-    /// What kind of field this is — the element type and the parse, one declaration (ADR 0032 §2: a field
-    /// has one type, and it is not the read's or the write's). Named `kind` because `type` is the node's own
-    /// discriminator on the wire. Absent = text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub kind: Option<InputKind>,
-
-    /// Multi-line is a layout of the field, not a different node.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub multiline: bool,
-    /// Which modifier + Enter inserts a newline in a multiline field (ADR 0032). Absent = the
-    /// browser's native Enter newline. Set = only that chord inserts a newline (the field inserts
-    /// it in place and stops there); other chords fall through to the nearest loom's `enter`
-    /// trigger. Ignored on single-line fields.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub newline: Option<EnterModifier>,
-    /// When this field's typing reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`, which is
-    /// what makes a per-keystroke `submit: [change]` bearable; `{debounce: 0}` is a frame per letter.
-    /// Timing, not addressing: `source`/`tag` say where the value lives, this says when it is heard.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub emit: Option<Emit>,
     /// The field's internal layout template (ADR 0082, revised 2026-12-23): layout content, not
     /// the value. A nested `input` node is the hole where the real editable control is placed
     /// (a position token; its own field properties are ignored, and its `attrs.class` lands on
@@ -2005,14 +2007,44 @@ pub struct Input {
 }
 
 impl Input {
+    pub fn kind(&self) -> Option<&InputKind> {
+        self.attrs.as_ref().and_then(|a| a.kind.as_ref())
+    }
+
+    pub fn multiline(&self) -> bool {
+        self.attrs.as_ref().is_some_and(|a| a.multiline)
+    }
+
+    pub fn newline(&self) -> Option<EnterModifier> {
+        self.attrs.as_ref().and_then(|a| a.newline)
+    }
+
     /// The field's timing, with the default filled in — the renderer's entry point.
     pub fn emission(&self) -> Emit {
-        self.emit.unwrap_or_default()
+        self.attrs.as_ref().and_then(|a| a.emit).unwrap_or_default()
     }
 
     pub fn placeholder_source(&self) -> Option<Source> {
         self.slot.as_ref().and_then(|m| m.to_source("placeholder"))
     }
+}
+
+/// Static configuration of an `upload` (ADR 0117): class/role plus accept and multiple.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[derive(AccWire)]
+pub struct UploadAttr {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub class: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub horizontal: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accept: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub multiple: bool,
 }
 
 /// An upload field: a tagged field whose value is a file reference (ADR 0074). Like any field it
@@ -2032,16 +2064,10 @@ pub struct Upload {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tag: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub attrs: Option<ClassAttr>,
+    pub attrs: Option<UploadAttr>,
     /// ADR 0117 channel maps: `value` (record/list + prefill) and `placeholder` (button label).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slot: Option<SlotMap>,
-    /// Browser hint for the file picker (`accept` attribute); enforcement belongs to the host.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub accept: Option<String>,
-    /// Several files at once: the field value is a list of records rather than one record.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub multiple: bool,
     /// The choose button's label content, composed as nodes; `placeholder` is the string fallback
     /// when absent (ADR 0077).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2050,6 +2076,14 @@ pub struct Upload {
 }
 
 impl Upload {
+    pub fn accept(&self) -> Option<&str> {
+        self.attrs.as_ref().and_then(|a| a.accept.as_deref())
+    }
+
+    pub fn multiple(&self) -> bool {
+        self.attrs.as_ref().is_some_and(|a| a.multiple)
+    }
+
     pub fn placeholder_source(&self) -> Option<Source> {
         self.slot.as_ref().and_then(|m| m.to_source("placeholder"))
     }
@@ -2067,6 +2101,10 @@ pub struct PickerAttr {
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<PickerKind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emit: Option<Emit>,
     /// Whether the options fold away behind the current choice (`true`) or stand in the page as they are
     /// (the default). Open and closed is the renderer's own state — it never travels.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2113,16 +2151,6 @@ pub struct Picker {
     /// ADR 0117 uplink event map (query/load/pick reserved for ADR 0116).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dest: Option<DestMap>,
-    /// Which component this picker is (ADR 0050): a menu of rows (absent), an interval drawn as a
-    /// slider or as its notches, a switch, or a colour field. The kind carries what the component
-    /// itself needs; the options slot carries the rows a menu shows.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub kind: Option<PickerKind>,
-    /// When this field's change reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`. Only the
-    /// interval and the colour field have anything to say here: one click is one send, one drag is a
-    /// stream of them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub emit: Option<Emit>,
 
     /// Default option rows, the same shape as `tiles.children` (ADR 0115): shown while the
     /// `options` list slot has never been written; once it is written the slot's rows win
@@ -2139,6 +2167,14 @@ pub struct Picker {
 }
 
 impl Picker {
+    pub fn kind(&self) -> Option<&PickerKind> {
+        self.attrs.as_ref().and_then(|a| a.kind.as_ref())
+    }
+
+    pub fn emission(&self) -> Emit {
+        self.attrs.as_ref().and_then(|a| a.emit).unwrap_or_default()
+    }
+
     /// The field's value channel (`slot.value`), in the old `Source` view renderer hooks use.
     pub fn value_source(&self) -> Option<Source> {
         self.slot.as_ref().and_then(|m| m.to_source("value"))

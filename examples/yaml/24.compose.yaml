@@ -38,7 +38,6 @@
           head:
             type: input
             tag: q
-            emit: {debounce: 250}
             slot:
               placeholder: {default: 搜索}
             children:
@@ -54,6 +53,8 @@
                 - type: text
                   slot:
                     value: {default: 发送}
+            attrs:
+              emit: {debounce: 250}
           children:
           - type: frame
             attrs: {class: [pad-x-sm, pad-y-sm]}

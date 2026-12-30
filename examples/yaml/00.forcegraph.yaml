@@ -87,10 +87,10 @@
             children:
             - type: input
               tag: sketch
-              kind: bool
-    # ---- right column: message stream ---------------------------------------
               slot:
                 value: {path: $.sketch, scope: both, name: __CONFIG__}
+              attrs:
+                kind: bool
             dest:
               value: {scope: local, merge: true, name: __CONFIG__}
     - type: frame

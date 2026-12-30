@@ -21,8 +21,8 @@ fn an_upload_is_a_tagged_field_with_defaults() {
         panic!("expected upload")
     };
     assert_eq!(u.tag.as_deref(), Some("avatar"));
-    assert!(!u.multiple);
-    assert_eq!(u.accept, None);
+    assert!(!u.multiple());
+    assert_eq!(u.accept(), None);
     assert_eq!(u.slot, None);
 }
 
@@ -31,20 +31,19 @@ fn multiple_and_accept_are_optional_on_the_wire() {
     let a = decode(json!({
         "type": "upload",
         "tag": "docs",
-        "accept": "application/pdf",
-        "multiple": true
+        "attrs": { "accept": "application/pdf", "multiple": true }
     }));
     let Accrete::upload(u) = a else {
         panic!("expected upload")
     };
-    assert!(u.multiple);
-    assert_eq!(u.accept.as_deref(), Some("application/pdf"));
+    assert!(u.multiple());
+    assert_eq!(u.accept(), Some("application/pdf"));
     let back = serde_json::to_value(u).expect("encode");
-    assert_eq!(back["multiple"], true);
-    assert_eq!(back["accept"], "application/pdf");
+    assert_eq!(back["attrs"]["multiple"], true);
+    assert_eq!(back["attrs"]["accept"], "application/pdf");
     let plain =
         serde_json::to_value(decode(json!({"type": "upload", "tag": "a"}))).expect("encode");
-    assert!(plain.get("multiple").is_none(), "false stays off the wire");
+    assert!(plain.get("multiple").is_none() && plain.get("attrs").is_none(), "false stays off the wire");
 }
 
 #[test]

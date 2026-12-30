@@ -16,7 +16,7 @@ fn field_default(node: &Accrete) -> Value {
     // `PickerKind` (ADR 0050 — the same node is the slider and the switch). A slider that
     // declared a number packs `null` when nothing is written; a switch packs `false`.
     if let Accrete::upload(u) = node {
-        let empty = if u.multiple {
+        let empty = if u.multiple() {
             Value::Array(Vec::new())
         } else {
             Value::Null
@@ -30,7 +30,7 @@ fn field_default(node: &Accrete) -> Value {
     // A date-time picker's value is RFC 3339 text (a point) or a two-string array (a range); the
     // string coercion below would flatten a range default to `""` and lose both ends.
     if let Accrete::picker(p) = node
-        && let Some(PickerKind::Stated(PickerStated::DateTime { range, .. })) = p.kind.as_ref()
+        && let Some(PickerKind::Stated(PickerStated::DateTime { range, .. })) = p.kind()
     {
         let default = node
             .value_source()
@@ -56,12 +56,12 @@ fn field_default(node: &Accrete) -> Value {
     }
     let (is_number, is_bool) = match node {
         Accrete::input(i) => (
-            i.kind.as_ref().is_some_and(|k| k.is_number()),
-            i.kind.as_ref().is_some_and(|k| k.is_bool()),
+            i.kind().is_some_and(|k| k.is_number()),
+            i.kind().is_some_and(|k| k.is_bool()),
         ),
         Accrete::picker(p) => (
-            p.kind.as_ref().is_some_and(|k| k.is_number()),
-            p.kind.as_ref().is_some_and(|k| k.is_bool()),
+            p.kind().is_some_and(|k| k.is_number()),
+            p.kind().is_some_and(|k| k.is_bool()),
         ),
         _ => (false, false),
     };
@@ -170,7 +170,7 @@ fn collect_scope(
         Accrete::upload(u) => {
             if let Some(tag) = u.tag.as_ref().filter(|t| !t.is_empty()) {
                 let initial = field_default(node);
-                let empty = if u.multiple {
+                let empty = if u.multiple() {
                     Value::Array(Vec::new())
                 } else {
                     Value::Null
@@ -543,7 +543,7 @@ mod tests {
     fn picker(kind: Option<PickerKind>) -> Accrete {
         Accrete::picker(Picker {
             tag: Some("v".into()),
-            kind,
+            attrs: Some(accrete::PickerAttr { kind, ..Default::default() }),
             ..Default::default()
         })
     }
@@ -705,7 +705,7 @@ mod tests {
             "type": "loom",
             "children": [
                 {"type": "upload", "tag": "doc"},
-                {"type": "upload", "tag": "files", "multiple": true}
+                {"type": "upload", "tag": "files", "attrs": {"multiple": true}}
             ]
         }))
         .expect("valid accrete");

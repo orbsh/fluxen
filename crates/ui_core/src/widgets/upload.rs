@@ -320,7 +320,7 @@ pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
     let field = tag
         .as_ref()
         .and_then(|t| ctx.loom.as_ref().and_then(|b| b.field(t)));
-    let empty = if accrete.multiple {
+    let empty = if accrete.multiple() {
         Value::Array(Vec::new())
     } else {
         Value::Null
@@ -347,7 +347,7 @@ pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
         slot,
         tag,
         id: node_id(&accrete),
-        multiple: accrete.multiple,
+        multiple: accrete.multiple(),
         generation: Arc::new(AtomicU64::new(0)),
         uploading: RwSignal::new(false),
         progress: RwSignal::new(Vec::new()),
@@ -391,8 +391,8 @@ pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
     let disabled = move || is_locked() || !has_hook;
 
     let picker = NodeRef::<Input>::new();
-    let accept = accrete.accept.clone().unwrap_or_default();
-    let multi_attr = accrete.multiple;
+    let accept = accrete.accept().unwrap_or_default().to_string();
+    let multi_attr = accrete.multiple();
 
     let placeholder = accrete.placeholder_source();
     let label_children = accrete.children.clone();

@@ -146,8 +146,8 @@ fn dead_end_drop(v: &serde_yaml::Value) -> Option<String> {
                 .get("attrs")
                 .and_then(|a| a.get("accept"))
                 .is_some_and(|a| !a.is_null());
-            if accepts && !m.contains_key("sink") && !m.contains_key("dest") {
-                let kind = m.get("type").and_then(|t| t.as_str()).unwrap_or("frame");
+            let kind = m.get("type").and_then(|t| t.as_str()).unwrap_or("frame");
+            if kind == "frame" && accepts && !m.contains_key("sink") && !m.contains_key("dest") {
                 return Some(format!(
                     "node `{kind}` has `attrs.accept` but no `sink` — a drop that cannot \
                      emit is a dead end; add `sink: {{slot: <event name or local slot>}}`"
@@ -531,7 +531,8 @@ fn candidates_children_conflict(v: &serde_yaml::Value) -> Option<String> {
                     .and_then(|c| c.as_sequence())
                     .is_some_and(|s| !s.is_empty());
                 let has_candidates = m
-                    .get("kind")
+                    .get("attrs")
+                    .and_then(|a| a.get("kind"))
                     .and_then(|k| k.as_mapping())
                     .and_then(|k| k.get("candidates"))
                     .and_then(|c| c.as_sequence())
@@ -564,7 +565,7 @@ fn pill_conflict(v: &serde_yaml::Value) -> Option<String> {
                     .and_then(|p| p.as_bool())
                     .unwrap_or(false);
                 if pill {
-                    let kind = m.get("kind");
+                    let kind = attrs.and_then(|a| a.get("kind"));
                     let is_menu = match kind {
                         None => true,
                         Some(serde_yaml::Value::String(s)) => s == "text",
@@ -719,7 +720,7 @@ mod tests {
 
     #[test]
     fn a_pill_menu_refuses_the_shapes_that_contradict_it() {
-        let ok = y("type: picker\nattrs: {pill: true}\nkind: {type: text, candidates: [a, b]}\n");
+        let ok = y("type: picker\nattrs: {pill: true, kind: {type: text, candidates: [a, b]}}\n");
         assert!(pill_conflict(&ok).is_none());
 
         let multi = y("type: picker\nattrs: {pill: true, multiple: true}\n");
@@ -734,11 +735,11 @@ mod tests {
         let msg = pill_conflict(&column).expect("column conflicts with pill");
         assert!(msg.contains("dir"), "{msg}");
 
-        let boolean = y("type: picker\nattrs: {pill: true}\nkind: bool\n");
+        let boolean = y("type: picker\nattrs: {pill: true, kind: bool}\n");
         let msg = pill_conflict(&boolean).expect("a switch is not a menu pill");
         assert!(msg.contains("menu"), "{msg}");
 
-        let plain = y("type: picker\nattrs: {multiple: true}\nkind: bool\n");
+        let plain = y("type: picker\nattrs: {multiple: true, kind: bool}\n");
         assert!(pill_conflict(&plain).is_none());
     }
 

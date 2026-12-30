@@ -49,9 +49,10 @@
       children:
       - type: input
         tag: qty
-        kind: text
         slot:
           value: {default: '853736'}
+        attrs:
+          kind: text
       dest:
         value: {scope: local, name: s}
     - type: text
@@ -81,9 +82,10 @@
       children:
       - type: input
         tag: qty
-        kind: bool
         slot:
           value: {default: false}
+        attrs:
+          kind: bool
       dest:
         value: {scope: local, name: b}
     - type: text
@@ -113,9 +115,10 @@
       children:
       - type: input
         tag: qty
-        kind: number
         slot:
           value: {default: 9}
+        attrs:
+          kind: number
       dest:
         value: {scope: local, name: n}
     - type: text

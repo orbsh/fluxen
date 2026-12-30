@@ -28,9 +28,10 @@
       children:
       - type: input
         tag: q
-        emit: {throttle: 50}
         slot:
           placeholder: {default: "at most one frame per 50 ms"}
+        attrs:
+          emit: {throttle: 50}
       dest:
         value: {name: preview}
     - type: loom
@@ -38,8 +39,9 @@
       children:
       - type: input
         tag: q
-        emit: {debounce: 0}
         slot:
           placeholder: {default: "every keystroke; Enter flushes anyway"}
+        attrs:
+          emit: {debounce: 0}
       dest:
         value: {name: every-key}
