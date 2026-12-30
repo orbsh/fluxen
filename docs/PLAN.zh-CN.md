@@ -468,12 +468,12 @@
 - [x] `ui_core::components::tiles`：带子 entry 的行保留自己的字段并显示 `▸` glyph；子行不再缩进画在表内；点击 glyph 把子 entry 作为同形状的合成 `tiles` 下钻（fields/表头/规则/模板沿用，清空 `source` 和 `id`）。每个 tiles 实例持有下钻栈，浮层填满自己的盒子，所有层级保留挂载（仅顶层可见）；Esc / 返回箭头回退，Esc 按焦点判断属于哪个实例（先关最内层）。
 - [x] 打开（200ms）和回退（160ms）的 FLIP 缩放过渡，`prefers-reduced-motion` 下跳过；`component.css` 加 `.tiles-row.has-children`、`.tiles-row-drill`、`.tiles-drill`、层级、返回/标题样式；`examples/yaml/45.tree-drill.yaml`；单测 `children_of_a_row_become_a_standalone_grid_of_the_same_shape`。
 - [x] 浏览器 e2e（stage 3116 + headless chromium 9335，`examples/yaml/45.tree-drill.yaml`）：1 个下钻 glyph、外层 2 行；点 glyph → 浮层 1 层 2 个子行、标题 `g1`、外层行 visibility hidden；Esc → 浮层消失、外层 visibility 恢复；console 错误 0。
-- [ ] 仅设计记录：ADR 0115（容器分类、列表森林、tree 并入 tiles、picker options 走 children+槽、items→roles、chips、有形的 loom）——决定已记，实现待做。
+- [x] ADR 0115 设计记录（容器分类、列表森林、tree 并入 tiles、picker options 走 children+槽、items→roles、chips、有形的 loom）：决定已记；实现已随协议 43 与通道/e2e 落地（树合并、roles/role、picker options、有形 loom 含 `dest.remove`、测试/动态/树 e2e）。只剩 `chips` 待设计，见第 510 行。
 
 
 ## 待查 — 2026-12-30
 
-- [ ] 默认值显示：控件没有值时画成一条横线，应该显示声明的默认值。不确定、未验证——动手前先查；这里只记下来，现在不查。
+- [x] 默认值显示：已在浏览器核对——picker `slot.value.default: a` 显示 Alpha，颜色默认 `0.5 0.1 100` 显示 `oklch(0.50 0.10 100)`，数字默认 3 显示 3；报出的“有默认值却画横线”未能复现。没有声明默认值的控件仍显示 `—`（符合预期）。
 
 
 ## tiles 的树模式 — 计划（待做）

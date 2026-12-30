@@ -470,12 +470,12 @@ Design: ADR 0114 (en + zh); browser state only (no protocol bump).
 - [x] `ui_core::components::tiles`: a row holding child entries keeps its own fields and shows a `▸` glyph; child rows are not drawn inline; clicking the glyph drills into the children as a synthetic `tiles` of the same shape (fields/header/rules/templates, `source` and `id` cleared). Each tiles instance owns a drill stack, renders an overlay filling its box with all levels mounted (top visible), pops via Esc / back glyph / focus-aware innermost Esc handling.
 - [x] FLIP zoom transition on open (200ms) and pop (160ms), skipped under `prefers-reduced-motion`; `component.css` rules for `.tiles-row.has-children`, `.tiles-row-drill`, `.tiles-drill`, layers, back/title; `examples/yaml/45.tree-drill.yaml`; unit test `children_of_a_row_become_a_standalone_grid_of_the_same_shape`.
 - [x] Browser e2e (stage 3116 + headless chromium 9335, `examples/yaml/45.tree-drill.yaml`): 1 drill glyph, outer 2 inline rows, click glyph → overlay with 1 layer and 2 child rows, title `g1`, outer row computed visibility hidden; Esc → overlay gone, outer visibility restored; 0 console errors.
-- [ ] Design record only: ADR 0115 (container taxonomy, list forests, tree→tiles merge, picker options as children+slot, items→roles, chips, shaped loom) — decisions recorded, implementation pending.
+- [x] ADR 0115 design record (container taxonomy, list forests, tree→tiles merge, picker options as children+slot, items→roles, chips, shaped loom): decisions recorded; implementation landed through protocol 43 and channels/e2e (tree merge, roles/role, picker options, shaped loom incl. `dest.remove`, test/live/tree e2e). Only `chips` remains pending design at line 510.
 
 
 ## Pending checks — 2026-12-30
 
-- [ ] Default-value display: when a control has no value it draws a horizontal dash; it should show the declared default value instead. Uncertain and unverified — check before acting; recorded only, do not investigate now.
+- [x] Default-value display: checked in browser — picker with `slot.value.default: a` shows Alpha, colour with default `0.5 0.1 100` shows `oklch(0.50 0.10 100)`, number with default 3 shows 3; the reported dash-over-default bug did not reproduce. Controls with no declared default still show `—` (intended).
 
 
 ## Tree mode in tiles — plan (pending)
