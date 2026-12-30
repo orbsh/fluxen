@@ -1615,14 +1615,26 @@ pub struct Tag {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<TagAttr>,
-    /// Current value: `[[id, name], ...]`.
+    /// ADR 0117 channel maps: `value` (current path), `options` (producer-written menu).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
-    /// Producer-written menu channel: `["option", level, [[id, name], ...]]`.
+    pub slot: Option<SlotMap>,
+    /// ADR 0117 uplink map: `value` (old sink for add/delete gestures).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub options: Option<Source>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sink: Option<Sink>,
+    pub dest: Option<DestMap>,
+}
+
+impl Tag {
+    pub fn value_source(&self) -> Option<Source> {
+        self.slot.as_ref().and_then(|m| m.to_source("value"))
+    }
+
+    pub fn options_source(&self) -> Option<Source> {
+        self.slot.as_ref().and_then(|m| m.to_source("options"))
+    }
+
+    pub fn value_sink(&self) -> Option<Sink> {
+        self.dest.as_ref().and_then(|m| m.to_sink("value"))
+    }
 }
 
 /// Attrs for the native FoF `chart` component: class and role only. No inline style and no

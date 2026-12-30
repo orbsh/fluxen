@@ -17,14 +17,18 @@
       - type: tag
         id: task:t1:tag:tree1
         attrs: {placeholder: "＋", leaf_only: false, clearable: true}
-        source: {slot: tag.value, default: [[1, 团队], [4, 设计]]}
-        options: {slot: tag.options}
-        sink: {dest: jobs.ops}
+        slot:
+          value: {name: tag.value, default: [[1, 团队], [4, 设计]]}
+          options: {name: tag.options}
+        dest:
+          value: {name: jobs.ops}
       - type: tag
         id: task:t2:tag:tree1
         attrs: {placeholder: "＋", leaf_only: true, clearable: true}
-        source: {default: []}
-        sink: {dest: jobs.ops}
+        slot:
+          value: {default: []}
+        dest:
+          value: {name: jobs.ops}
     - type: text
       attrs: {class: [muted, text-sm]}
       source: {default: "示例数据：运行 python3 examples/tag_backend.py 查看 add/delete 协议的请求和回复帧。"}

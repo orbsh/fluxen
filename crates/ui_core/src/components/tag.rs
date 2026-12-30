@@ -94,7 +94,7 @@ pub fn tag_(accrete: Tag, ctx: &Ctx, id: String) -> AnyView {
     let leaf_only = attrs.leaf_only.unwrap_or(false);
     let clearable = attrs.clearable.unwrap_or(true);
 
-    let initial = value_of(ctx, accrete.source.as_ref(), false)
+    let initial = value_of(ctx, accrete.value_source().as_ref(), false)
         .map(|value| pairs(&value))
         .unwrap_or_default();
     let path = RwSignal::new(initial.clone());
@@ -112,7 +112,7 @@ pub fn tag_(accrete: Tag, ctx: &Ctx, id: String) -> AnyView {
 
     let emit = {
         let ctx = ctx.clone();
-        let sink = accrete.sink.clone();
+        let sink = accrete.value_sink();
         let node_id = if id.is_empty() {
             None
         } else {
@@ -126,7 +126,7 @@ pub fn tag_(accrete: Tag, ctx: &Ctx, id: String) -> AnyView {
     };
 
     // The value slot is producer-owned: follow it when the server writes the new path.
-    let source = accrete.source.clone();
+    let source = accrete.value_source();
     {
         let ctx = ctx.clone();
         Effect::new(move |_| {
@@ -138,7 +138,7 @@ pub fn tag_(accrete: Tag, ctx: &Ctx, id: String) -> AnyView {
         });
     }
     // The menu channel: one option tuple per write.
-    if let Some(options) = accrete.options.clone() {
+    if let Some(options) = accrete.options_source() {
         let ctx = ctx.clone();
         Effect::new(move |_| {
             if let Some(value) = value_of(&ctx, Some(&options), true)
