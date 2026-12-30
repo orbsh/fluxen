@@ -41,6 +41,13 @@ pub trait AccreteOps {
     fn get_sink(&self) -> Option<&Sink> {
         None
     }
+    /// The ADR 0117 channel maps; nodes migrated to `slot`/`dest` answer here.
+    fn get_slot_map(&self) -> Option<&SlotMap> {
+        None
+    }
+    fn get_dest_map(&self) -> Option<&DestMap> {
+        None
+    }
     fn get_id(&self) -> &Option<String>;
 }
 
@@ -469,6 +476,19 @@ pub struct SlotMap(pub Value);
 #[derive(AccWire)]
 pub struct DestMap(pub Value);
 
+impl SlotBind {
+    /// Compatibility view for renderer hooks not yet migrated to `slot` maps.
+    pub fn to_source(&self) -> Source {
+        Source { slot: self.name.clone(), scope: self.scope, path: self.path.clone(), default: self.default.clone() }
+    }
+}
+
+impl DestBind {
+    pub fn to_sink(&self) -> Sink {
+        Sink { dest: self.name.clone(), scope: self.scope, merge: self.merge }
+    }
+}
+
 impl SlotMap {
     pub fn from_pairs(pairs: Vec<(&str, Value)>) -> Self {
         Self(Value::Map(pairs.into_iter().map(|(k, v)| (k.into(), v)).collect()))
@@ -479,6 +499,10 @@ impl SlotMap {
         let Value::Map(pairs) = &self.0 else { return None };
         let (_, v) = pairs.iter().find(|(k, _)| k == channel)?;
         serde_json::from_value(crate::json::to_value(v)).ok()
+    }
+
+    pub fn to_source(&self, channel: &str) -> Option<Source> {
+        self.bind(channel).map(|b| b.to_source())
     }
 }
 
@@ -491,6 +515,10 @@ impl DestMap {
         let Value::Map(pairs) = &self.0 else { return None };
         let (_, v) = pairs.iter().find(|(k, _)| k == event)?;
         serde_json::from_value(crate::json::to_value(v)).ok()
+    }
+
+    pub fn to_sink(&self, event: &str) -> Option<Sink> {
+        self.bind(event).map(|b| b.to_sink())
     }
 }
 

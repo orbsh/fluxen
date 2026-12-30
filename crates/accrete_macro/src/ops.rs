@@ -63,6 +63,16 @@ pub fn impl_accrete_ops(ast: &DeriveInput) -> syn::Result<TokenStream2> {
     } else {
         quote! { None }
     };
+    let get_slot_map = if struct_has_field(ast, "slot") {
+        quote! { self.slot.as_ref() }
+    } else {
+        quote! { None }
+    };
+    let get_dest_map = if struct_has_field(ast, "dest") {
+        quote! { self.dest.as_ref() }
+    } else {
+        quote! { None }
+    };
     let default_col = acrete_flag(&ast.attrs, "default_col");
 
     Ok(quote! {
@@ -96,6 +106,12 @@ pub fn impl_accrete_ops(ast: &DeriveInput) -> syn::Result<TokenStream2> {
             }
             fn get_sink(&self) -> Option<&Sink> {
                 #get_sink
+            }
+            fn get_slot_map(&self) -> Option<&SlotMap> {
+                #get_slot_map
+            }
+            fn get_dest_map(&self) -> Option<&DestMap> {
+                #get_dest_map
             }
         }
     })
@@ -144,6 +160,18 @@ pub fn impl_accrete_ops_variant(ast: &DeriveInput) -> syn::Result<TokenStream2> 
             fn get_sink(&self) -> Option<&Sink> {
                 match self {
                     #(#name::#r(c) => { c.get_sink() }),*
+                }
+            }
+
+            fn get_slot_map(&self) -> Option<&SlotMap> {
+                match self {
+                    #(#name::#r(c) => { c.get_slot_map() }),*
+                }
+            }
+
+            fn get_dest_map(&self) -> Option<&DestMap> {
+                match self {
+                    #(#name::#r(c) => { c.get_dest_map() }),*
                 }
             }
 
