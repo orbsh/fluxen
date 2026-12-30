@@ -42,6 +42,7 @@ type Frame<T> = Vec<Content<T>>;
 fn sample() -> Frame<Payload> {
     vec![Content::Append(AppendOp {
         slot: "chat".into(),
+        path: Vec::new(),
         position: 0,
         data: vec![Payload {
             n: 7,
@@ -94,6 +95,7 @@ fn action_wire_names_are_lowercase() {
         (
             Content::Append(AppendOp {
                 slot: "e".into(),
+                path: Vec::new(),
                 position: 0,
                 data: vec![Payload {
                     n: 1,
@@ -105,6 +107,7 @@ fn action_wire_names_are_lowercase() {
         (
             Content::Move(MoveOp {
                 slot: "chat".into(),
+                path: Vec::new(),
                 id: "r1".into(),
                 position: -1,
             }),
@@ -113,6 +116,7 @@ fn action_wire_names_are_lowercase() {
         (
             Content::Remove(RemoveOp {
                 slot: "e".into(),
+                path: Vec::new(),
                 id: "x".into(),
             }),
             "remove",

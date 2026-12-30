@@ -154,6 +154,10 @@ pub struct Ctx {
     /// Slot values written since the last drain, one entry per name — the newest (ADR 0047 §4). A map
     /// instead of a queue: a host that watches a slot wants its current value, not every intermediate.
     pub pending: RwSignal<HashMap<String, Arc<Accrete>>>,
+    /// Picker live-option request state (ADR 0116): latest outstanding ask token per (slot, path).
+    pub asks: RwSignal<HashMap<(String, Vec<String>), String>>,
+    /// Subtrees known loaded (cleared when the whole slot is replaced or rows leave).
+    pub loaded: RwSignal<std::collections::HashSet<(String, Vec<String>)>>,
 }
 
 /// The UI side holds the transport plus the downstream frame signal. wasm is single-threaded, shared through Rc.
@@ -205,6 +209,8 @@ impl Ctx {
         let vals = RwSignal::new(HashMap::new());
         let config = RwSignal::new(Some(DEFAULT_CONFIG_SLOT.to_string()));
         let drag = RwSignal::new(None);
+        let asks = RwSignal::new(HashMap::new());
+        let loaded = RwSignal::new(std::collections::HashSet::new());
 
         // Read loop: transport.on() -> frame signal
         {
@@ -230,6 +236,8 @@ impl Ctx {
             vals,
             config,
             drag,
+            asks,
+            loaded,
             owner: Owner::current().expect("Ctx::new requires a reactive owner"),
             loom: None,
             hooks: Hooks::default(),
@@ -619,6 +627,34 @@ fn dispatch_msg(actions: &[Content<Accrete>], ctx: &Ctx) {
 /// would otherwise expand forever.
 const MAX_STAMP_DEPTH: usize = 16;
 
+fn parent_prefix(path: &[String]) -> String {
+    if path.is_empty() {
+        String::new()
+    } else {
+        let mut p = path.join("/");
+        p.push('/');
+        p
+    }
+}
+
+fn under_prefix(id: &str, prefix: &str) -> bool {
+    prefix.is_empty() || id.starts_with(prefix)
+}
+
+/// Clear browser loaded/pending state for one slot, or a prefix under it (ADR 0116 §7).
+fn clear_live_state(ctx: &Ctx, slot: &str, path: Option<&[String]>) {
+    let Some(path) = path else {
+        ctx.asks.update(|m| m.retain(|k, _| k.0 != slot));
+        ctx.loaded.update(|s| s.retain(|k| k.0 != slot));
+        return;
+    };
+    let prefix = parent_prefix(path);
+    ctx.asks
+        .update(|m| m.retain(|k, _| !(k.0 == slot && under_prefix(&k.1.join("/"), &prefix))));
+    ctx.loaded
+        .update(|s| s.retain(|k| !(k.0 == slot && under_prefix(&k.1.join("/"), &prefix))));
+}
+
 /// Dispatch one operation. A frame-level `stamp` expands into its instances and dispatches them
 /// in wire order at this position (ADR 0037, amended 2026-12-21): the expansion is syntactic, the
 /// action list simply grows. Every other operation is one match arm.
@@ -694,6 +730,7 @@ fn dispatch_op(c: &Content<Accrete>, ctx: &Ctx, depth: usize) {
                 if let Some(slot) = ctx.vals.get_untracked().get(&x.slot).copied() {
                     slot.set(None);
                 }
+                clear_live_state(ctx, &x.slot, None);
                 return;
             };
             let env = ctx
@@ -741,6 +778,7 @@ fn dispatch_op(c: &Content<Accrete>, ctx: &Ctx, depth: usize) {
                 // A whole-table write takes the area: it is cast without the drawing's rows
                 // (ADR 0067), so a container meant to hold only the world's rows needs no
                 // layout trick — write it once and the default never appears.
+                clear_live_state(ctx, &x.slot, None);
                 ctx.slot_for_list(&x.slot).set(ListState {
                     rows: std::sync::Arc::new(rows),
                     cast: true,
@@ -828,6 +866,20 @@ fn dispatch_op(c: &Content<Accrete>, ctx: &Ctx, depth: usize) {
                 );
                 return;
             };
+            let prefix = parent_prefix(&x.path);
+            if !prefix.is_empty() {
+                for row in &rows {
+                    let id = row.get_id();
+                    if !id.as_deref().is_some_and(|id| under_prefix(id, &prefix)) {
+                        tracing::warn!(
+                            "append rejected: row id {:?} is not under parent path {:?}",
+                            id,
+                            x.path
+                        );
+                        return;
+                    }
+                }
+            }
             let rows: Vec<std::sync::Arc<Accrete>> =
                 rows.into_iter().map(std::sync::Arc::new).collect();
             if let Some(path) = slots::note_rows(&x.slot, &rows, false) {
@@ -837,15 +889,122 @@ fn dispatch_op(c: &Content<Accrete>, ctx: &Ctx, depth: usize) {
                 );
                 return;
             }
-            list.splice(spot..spot, rows);
+            let at = if prefix.is_empty() {
+                spot
+            } else {
+                let idxs: Vec<usize> = list
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, r)| r.get_id().as_deref().filter(|id| under_prefix(id, &prefix)).map(|_| i))
+                    .collect();
+                if idxs.is_empty() {
+                    list.len()
+                } else if spot >= idxs.len() {
+                    idxs[idxs.len() - 1] + 1
+                } else {
+                    idxs[spot]
+                }
+            };
+            let _ = spot;
+            list.splice(at..at, rows);
             slot.update(|s| s.rows = std::sync::Arc::new(list));
         }
+        Content::Fill(x) => {
+            let key = (x.slot.clone(), x.path.clone());
+            if let Some(token) = &x.token {
+                let current = ctx.asks.get_untracked().get(&key).cloned();
+                if current.as_deref() != Some(token.as_str()) {
+                    tracing::warn!(
+                        "fill ignored: stale token {token:?} for slot {:?} path {:?}",
+                        x.slot,
+                        x.path
+                    );
+                    return;
+                }
+            }
+            let env = ctx
+                .tmpl
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut rows: Vec<Accrete> = Vec::with_capacity(x.data.len());
+            for mut d in x.data.clone() {
+                for w in d.expand(&env) {
+                    tracing::warn!("{w}");
+                }
+                rows.push(d);
+            }
+            let prefix = parent_prefix(&x.path);
+            let mut seen = std::collections::HashSet::with_capacity(rows.len());
+            for row in &rows {
+                let id = row.get_id();
+                let ok = if prefix.is_empty() {
+                    id.as_deref().is_none_or(|id| id.is_empty()) || id.is_some()
+                } else {
+                    id.as_deref().is_some_and(|id| under_prefix(id, &prefix))
+                };
+                if !ok {
+                    tracing::warn!(
+                        "fill rejected: row id {:?} is not under parent path {:?}",
+                        id,
+                        x.path
+                    );
+                    return;
+                }
+                if let Some(id) = id.clone().filter(|s| !s.is_empty())
+                    && !seen.insert(id.clone())
+                {
+                    tracing::warn!("fill rejected: duplicate row id {id:?}");
+                    return;
+                }
+            }
+            let rows: Vec<Arc<Accrete>> = rows.into_iter().map(Arc::new).collect();
+            let slot = ctx.slot_for_list(&x.slot);
+            let state = slot.get_untracked();
+            let list = std::sync::Arc::unwrap_or_clone(state.rows);
+            let mut out: Vec<Arc<Accrete>> = Vec::with_capacity(list.len() + rows.len());
+            let mut inserted = false;
+            for row in list {
+                let is_under = row
+                    .get_id()
+                    .as_deref()
+                    .is_some_and(|id| under_prefix(id, &prefix));
+                if is_under {
+                    if !inserted {
+                        out.extend(rows.iter().cloned());
+                        inserted = true;
+                    }
+                } else {
+                    out.push(row);
+                }
+            }
+            if !inserted {
+                out.extend(rows);
+            }
+            slot.update(|s| s.rows = Arc::new(out));
+            ctx.loaded.update(|s| {
+                s.insert(key.clone());
+            });
+            if x.token.is_some() {
+                ctx.asks.update(|m| {
+                    m.remove(&key);
+                });
+            }
+        }
         Content::Remove(x) => {
+            if !x.path.is_empty() && !under_prefix(&x.id, &parent_prefix(&x.path)) {
+                tracing::warn!(
+                    "remove rejected: row id {:?} is not under parent path {:?}",
+                    x.id,
+                    x.path
+                );
+                return;
+            }
             let slot = ctx.slot_for_list(&x.slot);
             let state = slot.get_untracked();
             let mut list = std::sync::Arc::unwrap_or_clone(state.rows);
             let before = list.len();
             list.retain(|i| i.get_id().as_deref() != Some(x.id.as_str()));
+            clear_live_state(ctx, &x.slot, Some(&x.path));
             if list.len() != before {
                 slot.update(|s| s.rows = Arc::new(list));
             } else {
@@ -853,6 +1012,14 @@ fn dispatch_op(c: &Content<Accrete>, ctx: &Ctx, depth: usize) {
             }
         }
         Content::Move(x) => {
+            if !x.path.is_empty() && !under_prefix(&x.id, &parent_prefix(&x.path)) {
+                tracing::warn!(
+                    "move rejected: row id {:?} is not under parent path {:?}",
+                    x.id,
+                    x.path
+                );
+                return;
+            }
             let slot = ctx.slot_for_list(&x.slot);
             let state = slot.get_untracked();
             let mut list = std::sync::Arc::unwrap_or_clone(state.rows);
@@ -865,6 +1032,44 @@ fn dispatch_op(c: &Content<Accrete>, ctx: &Ctx, depth: usize) {
                 tracing::warn!("move rejected: slot {:?} has no row id {:?}", x.slot, x.id);
                 return;
             };
+            let prefix = parent_prefix(&x.path);
+            if !prefix.is_empty() {
+                // Reorder only among siblings under the parent prefix; other rows stay untouched.
+                let idxs: Vec<usize> = list
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, r)| r.get_id().as_deref().filter(|id| under_prefix(id, &prefix)).map(|_| i))
+                    .collect();
+                let Some(local_from) = idxs
+                    .iter()
+                    .position(|&i| list[i].get_id().as_deref() == Some(x.id.as_str()))
+                else {
+                    return;
+                };
+                let Some(local_spot) = content::move_index(idxs.len(), x.position) else {
+                    tracing::warn!(
+                        "move rejected: slot {:?} path {:?} has {} rows, position {} is out of range",
+                        x.slot,
+                        x.path,
+                        idxs.len(),
+                        x.position
+                    );
+                    return;
+                };
+                if local_from == local_spot {
+                    return;
+                }
+                let mut order: Vec<usize> = (0..idxs.len()).collect();
+                let lifted = order.remove(local_from);
+                order.insert(local_spot, lifted);
+                let rebuilt: Vec<Arc<Accrete>> = idxs.iter().map(|&i| list[i].clone()).collect();
+                let reordered: Vec<Arc<Accrete>> = order.iter().map(|&i| rebuilt[i].clone()).collect();
+                for (k, &i) in idxs.iter().enumerate() {
+                    list[i] = reordered[k].clone();
+                }
+                slot.update(|s| s.rows = Arc::new(list));
+                return;
+            }
             // The count is taken with the row lifted, so the domain is one narrower than append's.
             let Some(spot) = content::move_index(list.len(), x.position) else {
                 tracing::warn!(
@@ -1365,6 +1570,7 @@ mod slots_seam_tests {
     fn append(slot: &str, position: i64, rows: Vec<serde_json::Value>) -> Content<Accrete> {
         Content::Append(AppendOp {
             slot: slot.to_string(),
+            path: Vec::new(),
             position,
             data: rows
                 .into_iter()
@@ -1402,6 +1608,8 @@ mod slots_seam_tests {
             tmpl: Default::default(),
             op_tmpl: Default::default(),
             pending: RwSignal::new(HashMap::new()),
+            asks: RwSignal::new(HashMap::new()),
+            loaded: RwSignal::new(std::collections::HashSet::new()),
         }
     }
 
@@ -1570,6 +1778,8 @@ mod slots_seam_tests {
                 tmpl: Default::default(),
                 op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
+            asks: RwSignal::new(HashMap::new()),
+            loaded: RwSignal::new(std::collections::HashSet::new()),
             };
             dispatch_msg(&[set_node("chat", text_node())], &ctx);
             ctx.drain_slots();
@@ -1613,6 +1823,8 @@ mod slots_seam_tests {
                 tmpl: Default::default(),
                 op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
+            asks: RwSignal::new(HashMap::new()),
+            loaded: RwSignal::new(std::collections::HashSet::new()),
             };
             dispatch_msg(
                 &[Content::Patch(PatchOp {
@@ -1657,6 +1869,8 @@ mod slots_seam_tests {
                 tmpl: Default::default(),
                 op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
+            asks: RwSignal::new(HashMap::new()),
+            loaded: RwSignal::new(std::collections::HashSet::new()),
             };
             ctx.slot_for_list("rows").set(ListState {
                 rows: Arc::new(vec![Arc::new(text_node())]),
@@ -1709,6 +1923,8 @@ mod slots_seam_tests {
                 tmpl: Default::default(),
                 op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
+            asks: RwSignal::new(HashMap::new()),
+            loaded: RwSignal::new(std::collections::HashSet::new()),
             };
             dispatch_msg(
                 &[set(
@@ -1758,6 +1974,8 @@ mod slots_seam_tests {
                 tmpl: Default::default(),
                 op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
+            asks: RwSignal::new(HashMap::new()),
+            loaded: RwSignal::new(std::collections::HashSet::new()),
             };
             dispatch_msg(
                 &[set(
@@ -1808,6 +2026,8 @@ mod slots_seam_tests {
                 tmpl: Default::default(),
                 op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
+            asks: RwSignal::new(HashMap::new()),
+            loaded: RwSignal::new(std::collections::HashSet::new()),
             };
             dispatch_msg(
                 &[append("chat", 0, vec![json!({"type": "text", "id": "h1"})])],
@@ -1873,6 +2093,8 @@ mod slots_seam_tests {
                 tmpl: Default::default(),
                 op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
+            asks: RwSignal::new(HashMap::new()),
+            loaded: RwSignal::new(std::collections::HashSet::new()),
             };
             dispatch_msg(
                 &[append("chat", 0, vec![json!({"type": "text", "id": "h1"})])],
@@ -1952,6 +2174,8 @@ mod slots_seam_tests {
                 tmpl: Default::default(),
                 op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
+            asks: RwSignal::new(HashMap::new()),
+            loaded: RwSignal::new(std::collections::HashSet::new()),
             };
             // Land a node, then isolate the patch's own notification.
             dispatch_msg(&[set_node("chat", text_node())], &ctx);
@@ -2058,6 +2282,8 @@ mod slots_seam_tests {
                 tmpl: Default::default(),
                 op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
+            asks: RwSignal::new(HashMap::new()),
+            loaded: RwSignal::new(std::collections::HashSet::new()),
             };
             let node = |slot: &str| -> Accrete {
                 serde_json::from_value(
@@ -2112,6 +2338,8 @@ mod slots_seam_tests {
                 )),
                 op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
+            asks: RwSignal::new(HashMap::new()),
+            loaded: RwSignal::new(std::collections::HashSet::new()),
             };
             ctx.tmpl
                 .write()
@@ -2175,6 +2403,8 @@ mod slots_seam_tests {
                 tmpl: Default::default(),
                 op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
+            asks: RwSignal::new(HashMap::new()),
+            loaded: RwSignal::new(std::collections::HashSet::new()),
             })
         }
 
@@ -2341,6 +2571,61 @@ mod slots_seam_tests {
             );
         });
     }
+    #[test]
+    fn fill_replaces_only_the_parent_subtree_and_honors_token() {
+        let owner = Owner::new();
+        owner.with(|| {
+            let ctx = bare_ctx();
+            dispatch_msg(
+                &[
+                    append(
+                        "rows",
+                        0,
+                        vec![
+                            serde_json::json!({"type": "text", "id": "a"}),
+                            serde_json::json!({"type": "text", "id": "a/x"}),
+                            serde_json::json!({"type": "text", "id": "a/y"}),
+                            serde_json::json!({"type": "text", "id": "b"}),
+                        ],
+                    ),
+                    Content::Fill(content::FillOp {
+                        slot: "rows".into(),
+                        path: vec!["a".into()],
+                        data: vec![serde_json::from_value(serde_json::json!({"type": "text", "id": "a/z"})).unwrap()],
+                        token: None,
+                    }),
+                ],
+                &ctx,
+            );
+            assert_eq!(ids(&ctx, "rows"), vec!["a", "a/z", "b"]);
+
+            let key = ("rows".to_string(), vec!["a".to_string()]);
+            ctx.asks.update(|m| {
+                m.insert(key.clone(), "t1".into());
+            });
+            let stale: Content<Accrete> = Content::Fill(content::FillOp {
+                slot: "rows".into(),
+                path: vec!["a".into()],
+                data: vec![serde_json::from_value(serde_json::json!({"type": "text", "id": "a/stale"})).unwrap()],
+                token: Some("old".into()),
+            });
+            // Token must match the latest ask; a stale fill is ignored.
+            dispatch_msg(&[stale], &ctx);
+            assert_eq!(ids(&ctx, "rows"), vec!["a", "a/z", "b"]);
+
+            let fresh: Content<Accrete> = Content::Fill(content::FillOp {
+                slot: "rows".into(),
+                path: vec!["a".into()],
+                data: vec![serde_json::from_value(serde_json::json!({"type": "text", "id": "a/ok"})).unwrap()],
+                token: Some("t1".into()),
+            });
+            dispatch_msg(&[fresh], &ctx);
+            assert_eq!(ids(&ctx, "rows"), vec!["a", "a/ok", "b"]);
+            assert!(ctx.asks.get_untracked().get(&key).is_none());
+            assert!(ctx.loaded.get_untracked().contains(&key));
+        });
+    }
+
 }
 
 #[cfg(test)]
@@ -2392,6 +2677,8 @@ mod uplink_bytes_tests {
                 tmpl: Default::default(),
                 op_tmpl: Default::default(),
                 pending: RwSignal::new(HashMap::new()),
+            asks: RwSignal::new(HashMap::new()),
+            loaded: RwSignal::new(std::collections::HashSet::new()),
             };
             futures::executor::block_on(ctx.send(
                 "chan",
@@ -2406,6 +2693,8 @@ mod uplink_bytes_tests {
             assert_eq!(accrete::json::to_value(&out.data), serde_json::json!({ "t": 1 }));
         });
     }
+
+
 }
 
 /// Check a preloaded template definition before a mount starts. Node templates validate at

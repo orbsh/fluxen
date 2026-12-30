@@ -7,8 +7,8 @@
 //! or count prefix.
 
 use crate::{
-    AppendOp, Content, Influx, InfluxTmpl, MoveOp, Outflow, PatchKind, PatchOp, RemoveOp, SetData,
-    SetOp, StampOp,
+    AppendOp, Content, FillOp, Influx, InfluxTmpl, MoveOp, Outflow, PatchKind, PatchOp, RemoveOp,
+    SetData, SetOp, StampOp,
 };
 use acc::{
     Decode, Encode, Error, Field, FieldDesc, Reader, Schema, Spec, TypeDesc, TypedRecords,
@@ -24,6 +24,7 @@ const KIND_MOVE: u8 = 5;
 const KIND_PATCH: u8 = 6;
 const KIND_EMPTY: u8 = 7;
 const KIND_STAMP: u8 = 8;
+const KIND_FILL: u8 = 9;
 
 impl Encode for PatchKind {
     fn encode(&self, w: &mut Writer) -> Result<(), Error> {
@@ -298,6 +299,7 @@ impl<T: Encode> Encode for AppendOp<T> {
         let bits = u64::from(self.position != 0);
         acc::write_bits(w, bits, 1);
         self.slot.encode(w)?;
+        self.path.encode(w)?;
         if self.position != 0 {
             self.position.encode(w)?;
         }
@@ -309,10 +311,12 @@ impl<T: Decode> Decode for AppendOp<T> {
     fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
         let bits = acc::read_bits(r, 1)?;
         let slot = String::decode(r)?;
+        let path = Vec::<String>::decode(r)?;
         let position = if bits & 1 != 0 { i64::decode(r)? } else { 0 };
         let data = Vec::<T>::decode(r)?;
         Ok(AppendOp {
             slot,
+            path,
             position,
             data,
         })
@@ -322,6 +326,7 @@ impl<T: Decode> Decode for AppendOp<T> {
 impl Encode for RemoveOp {
     fn encode(&self, w: &mut Writer) -> Result<(), Error> {
         self.slot.encode(w)?;
+        self.path.encode(w)?;
         self.id.encode(w)
     }
 }
@@ -329,14 +334,16 @@ impl Encode for RemoveOp {
 impl Decode for RemoveOp {
     fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
         let slot = String::decode(r)?;
+        let path = Vec::<String>::decode(r)?;
         let id = String::decode(r)?;
-        Ok(RemoveOp { slot, id })
+        Ok(RemoveOp { slot, path, id })
     }
 }
 
 impl Encode for MoveOp {
     fn encode(&self, w: &mut Writer) -> Result<(), Error> {
         self.slot.encode(w)?;
+        self.path.encode(w)?;
         self.id.encode(w)?;
         self.position.encode(w)
     }
@@ -345,9 +352,35 @@ impl Encode for MoveOp {
 impl Decode for MoveOp {
     fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
         let slot = String::decode(r)?;
+        let path = Vec::<String>::decode(r)?;
         let id = String::decode(r)?;
         let position = i64::decode(r)?;
-        Ok(MoveOp { slot, id, position })
+        Ok(MoveOp { slot, path, id, position })
+    }
+}
+
+impl<T: Encode> Encode for FillOp<T> {
+    fn encode(&self, w: &mut Writer) -> Result<(), Error> {
+        let mut bits = 0u64;
+        if !self.path.is_empty() { bits |= 1; }
+        if self.token.is_some() { bits |= 2; }
+        acc::write_bits(w, bits, 2);
+        self.slot.encode(w)?;
+        if !self.path.is_empty() { self.path.encode(w)?; }
+        self.data.encode(w)?;
+        if let Some(token) = &self.token { token.encode(w)?; }
+        Ok(())
+    }
+}
+
+impl<T: Decode> Decode for FillOp<T> {
+    fn decode(r: &mut Reader<'_>) -> Result<Self, Error> {
+        let bits = acc::read_bits(r, 2)?;
+        let slot = String::decode(r)?;
+        let path = if bits & 1 != 0 { Vec::<String>::decode(r)? } else { Vec::new() };
+        let data = Vec::<T>::decode(r)?;
+        let token = if bits & 2 != 0 { Some(String::decode(r)?) } else { None };
+        Ok(FillOp { slot, path, data, token })
     }
 }
 
@@ -411,6 +444,7 @@ impl<T: Encode> Encode for Content<T> {
                 let bits = u64::from(append.position != 0);
                 w.put_u8(KIND_APPEND | ((bits as u8) << 4));
                 append.slot.encode(w)?;
+                append.path.encode(w)?;
                 if append.position != 0 {
                     append.position.encode(w)?;
                 }
@@ -423,6 +457,10 @@ impl<T: Encode> Encode for Content<T> {
             Content::Move(mv) => {
                 w.put_u8(KIND_MOVE);
                 mv.encode(w)
+            }
+            Content::Fill(fill) => {
+                w.put_u8(KIND_FILL);
+                fill.encode(w)
             }
             Content::Patch(patch) => {
                 let bits = u64::from(patch.id.is_some());
@@ -460,16 +498,19 @@ impl<T: Decode> Decode for Content<T> {
             }
             KIND_APPEND => {
                 let slot = String::decode(r)?;
+                let path = Vec::<String>::decode(r)?;
                 let position = if bits & 1 != 0 { i64::decode(r)? } else { 0 };
                 let data = Vec::<T>::decode(r)?;
                 Ok(Content::Append(AppendOp {
                     slot,
+                    path,
                     position,
                     data,
                 }))
             }
             KIND_REMOVE => Ok(Content::Remove(RemoveOp::decode(r)?)),
             KIND_MOVE => Ok(Content::Move(MoveOp::decode(r)?)),
+            KIND_FILL => Ok(Content::Fill(FillOp::decode(r)?)),
             KIND_PATCH => {
                 let slot = String::decode(r)?;
                 let id = if bits & 1 != 0 {
@@ -542,6 +583,7 @@ impl Schema for Content<()> {
                     name: "append",
                     fields: &[
                         req("slot", "String"),
+                        opt("path", "Vec<String>"),
                         opt("position", "i64"),
                         req("data", "Vec<T>"),
                     ],
@@ -549,15 +591,30 @@ impl Schema for Content<()> {
                 },
                 VariantDesc {
                     name: "remove",
-                    fields: &[req("slot", "String"), req("id", "String")],
+                    fields: &[
+                        req("slot", "String"),
+                        opt("path", "Vec<String>"),
+                        req("id", "String"),
+                    ],
                     payloads: &[],
                 },
                 VariantDesc {
                     name: "move",
                     fields: &[
                         req("slot", "String"),
+                        opt("path", "Vec<String>"),
                         req("id", "String"),
                         req("position", "i64"),
+                    ],
+                    payloads: &[],
+                },
+                VariantDesc {
+                    name: "fill",
+                    fields: &[
+                        req("slot", "String"),
+                        opt("path", "Vec<String>"),
+                        req("data", "Vec<T>"),
+                        opt("token", "Option<String>"),
                     ],
                     payloads: &[],
                 },

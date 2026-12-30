@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 fn frame(position: i64) -> Value {
     let actions: Vec<Content<Value>> = vec![Content::Move(MoveOp {
         slot: "rows".into(),
+        path: Vec::new(),
         id: "r1".into(),
         position,
     })];

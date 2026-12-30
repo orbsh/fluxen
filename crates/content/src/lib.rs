@@ -7,7 +7,7 @@ mod wire;
 
 /// Fluxen's own action-wire protocol version (ADR 0084). It moves when the fluxen action schema
 /// changes; `acc::VERSION` belongs to acc and does not move for fluxen changes.
-pub const PROTOCOL_VERSION: u8 = 40;
+pub const PROTOCOL_VERSION: u8 = 41;
 
 pub use wire::wire_vocab;
 
@@ -59,6 +59,12 @@ pub enum Content<T> {
     /// duplicate id; there is no `move` that creates a row.
     #[serde(rename = "move")]
     Move(MoveOp),
+
+    /// Replace the rows strictly under the parent `path` of list slot `slot` (ADR 0116 §5).
+    /// Root fill (empty path) replaces the whole list. Token, when present, must match the latest
+    /// outstanding ask for `(slot, path)`; stale answers are ignored.
+    #[serde(rename = "fill")]
+    Fill(FillOp<T>),
 
     /// Value-domain update addressed by JSON Pointer (ADR 0005).
     /// Plane: `slot == ""` → layout root; `id` set → that list row;
@@ -121,6 +127,9 @@ pub struct AppendOp<T> {
     /// exactly one meaning per word, and an *event* is the uplink's name
     /// (`Outflow.dest`), never an address inside the tree.
     pub slot: String,
+    /// Parent address for a path-keyed tree list (ADR 0116 §6). Absent = root.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path: Vec<String>,
     /// The landing spot (ADR 0005). 0 = the end (the default, i.e. an append); a positive number counts inward from the **tail** (+1 = before the last one,
     /// +len = the head); a negative number counts inward from the **head** (-1 = the head). Out of domain is rejected by the renderer, see `append_index`.
     ///
@@ -134,6 +143,22 @@ pub struct AppendOp<T> {
     /// — which is what makes a producer's own batching (or the server's) worth doing.
     #[serde(deserialize_with = "one_or_many", serialize_with = "many_as_one")]
     pub data: Vec<T>,
+}
+
+/// Subtree replacement for a list slot (ADR 0116 §5): rows under `path` (parent path segments;
+/// empty = root) are replaced atomically. Every incoming row id must sit strictly under the
+/// parent prefix, and duplicate ids are refused; an optional `token` must match the latest
+/// outstanding ask for `(slot, path)` or the fill is ignored.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(bound(serialize = "T: Serialize", deserialize = "T: Deserialize<'de>"))]
+pub struct FillOp<T> {
+    pub slot: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path: Vec<String>,
+    #[serde(deserialize_with = "one_or_many", serialize_with = "many_as_one")]
+    pub data: Vec<T>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
 }
 
 /// The wire's one-or-many shape: `{…}` is one item, `[{…}, …]` is several. Two things use it today —
@@ -203,6 +228,9 @@ pub fn append_index(len: usize, position: i64) -> Option<usize> {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct RemoveOp {
     pub slot: String,
+    /// Parent address (ADR 0116 §6). Absent = root.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path: Vec<String>,
     pub id: String,
 }
 
@@ -210,6 +238,9 @@ pub struct RemoveOp {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct MoveOp {
     pub slot: String,
+    /// Parent address (ADR 0116 §6). Absent = root.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path: Vec<String>,
     /// The row: its `data.id`. A row with no id cannot be moved — there is nothing to name.
     pub id: String,
     /// The landing spot, in `append`'s vocabulary: `0` = the end, a positive number counts inward

@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 fn frame(position: i64) -> Value {
     let actions: Vec<Content<Value>> = vec![Content::Append(AppendOp {
         slot: "rows".into(),
+        path: Vec::new(),
         position,
         data: vec![json!({"id": "r1"})],
     })];
