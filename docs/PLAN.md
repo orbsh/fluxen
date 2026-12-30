@@ -462,3 +462,8 @@ Plan: ADR 0113 (en + zh); optional `FrameAttr.resize` field (backward compatible
 - [x] Rank interval metrics in `assets/component.css`: `--notch-size: 13px`, `--notch-value: 8px`; `.notch` 13px box/font; `b` 8px bold in `var(--bg)` with `var(--tint)` 1px/2px halo. `crates/ui_core/tests/frame_resize.rs` pins both CSS contracts.
 - [x] Browser e2e (stage 3116 + headless Chromium): frame height 200 → 280 after dragging the top handle up 80px (inline `height:280px`, max clamp 360), no console errors; rank notch computed 13×13, value 8px/700, color `--bg`, tint shadow present. `cargo check -p ui-core --target wasm32-unknown-unknown` and trunk release build pass.
 - [x] Docs: ADR 0113 en/zh, `llms{,.zh-CN}.md` frame `resize` and picker notch metrics synced. reSKILL local `.rx-task-rank .notch` override can be removed after vendoring a fluxen bundle with this ADR, and its chat frame can add `resize: {edge: top, min: 120}`.
+
+## Pending checks — 2026-12-30
+
+- [ ] Default-value display: when a control has no value it draws a horizontal dash; it should show the declared default value instead. Uncertain and unverified — check before acting; recorded only, do not investigate now.
+

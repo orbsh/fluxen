@@ -460,3 +460,8 @@
 - [x] `assets/component.css` 的 rank 区间度量：`--notch-size: 13px`、`--notch-value: 8px`；`.notch` 13px 盒/字号；`b` 为 8px 粗体、`var(--bg)` 墨色并带 `var(--tint)` 1px/2px 光晕。`crates/ui_core/tests/frame_resize.rs` 钉住两套 CSS 契约。
 - [x] 浏览器 e2e（stage 3116 + headless Chromium）：拖拽上沿向上 80px 后 frame 高度 200 → 280（内联 `height:280px`，max 夹到 360），无 console 错误；rank notch 计算尺寸 13×13、数值 8px/700、颜色 `--bg`、tint 光晕存在。`cargo check -p ui-core --target wasm32-unknown-unknown` 与 trunk release 构建通过。
 - [x] 文档：ADR 0113 双语、`llms{,.zh-CN}.md` 同步 frame `resize` 与 picker notch 度量。reSKILL 可在 vendor 跟上本 ADR 后删除 `.rx-task-rank .notch` 本地覆写，并给对话 frame 加 `resize: {edge: top, min: 120}`。
+
+## 待查 — 2026-12-30
+
+- [ ] 默认值显示：控件没有值时画成一条横线，应该显示声明的默认值。不确定、未验证——动手前先查；这里只记下来，现在不查。
+
