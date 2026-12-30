@@ -61,5 +61,6 @@
             children:
             - type: picker
               tag: pick
-              options: {slot: compose.rows, scope: remote}
-              source: {default: ""}
+              slot:
+                options: {slot: compose.rows, scope: remote}
+                source: {default: ""}

@@ -30,11 +30,13 @@
         - type: picker
           tag: popup_pick
           kind: {type: text, candidates: [rust, wasm, acc]}
-          source: {default: rust}
+          slot:
+            source: {default: rust}
     - type: frame
       attrs: {class: [box, gap-sm, pad-x-sm, pad-y-sm]}
       children:
       - type: picker
         attrs: {expand: true, direction: {h: left, v: top}}
         kind: {type: text, candidates: [向上, 弹出, 菜单]}
-        source: {default: 向上}
+        slot:
+          source: {default: 向上}

@@ -130,7 +130,7 @@ fn old_one_letter_direction_is_refused() {
 #[test]
 fn picker_direction_roundtrips_and_stays_off_absent() {
     let p: Picker = serde_json::from_str(
-        r#"{"attrs":{"expand":true,"direction":{"h":"left","v":"top"}},"source":{"default":"a"}}"#,
+        r#"{"attrs":{"expand":true,"direction":{"h":"left","v":"top"}},"slot":{"value":{"default":"a"}}}"#,
     )
     .expect("decode picker");
     let back = serde_json::to_string(&p).expect("encode picker");

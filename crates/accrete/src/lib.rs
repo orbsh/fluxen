@@ -2023,8 +2023,12 @@ pub struct Picker {
     pub tag: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<PickerAttr>,
+    /// ADR 0117 channel maps: `value` (old source) and `options` (candidate rows).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
+    pub slot: Option<SlotMap>,
+    /// ADR 0117 uplink event map (query/load/pick reserved for ADR 0116).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dest: Option<DestMap>,
     /// Which component this picker is (ADR 0050): a menu of rows (absent), an interval drawn as a
     /// slider or as its notches, a switch, or a colour field. The kind carries what the component
     /// itself needs; the options slot carries the rows a menu shows.
@@ -2036,9 +2040,6 @@ pub struct Picker {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emit: Option<Emit>,
 
-    /// Second value: the option rows (list plane).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub options: Option<Source>,
     /// Default option rows, the same shape as `tiles.children` (ADR 0115): shown while the
     /// `options` list slot has never been written; once it is written the slot's rows win
     /// (one owner, ADR 0067). Not the field's value (`source`) and not its templates (`roles`).
@@ -2051,6 +2052,18 @@ pub struct Picker {
     /// folded face or `pill` segments.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub roles: Option<Vec<Accrete>>,
+}
+
+impl Picker {
+    /// The field's value channel (`slot.value`), in the old `Source` view renderer hooks use.
+    pub fn value_source(&self) -> Option<Source> {
+        self.slot.as_ref().and_then(|m| m.to_source("value"))
+    }
+
+    /// The candidate rows channel (`slot.options`).
+    pub fn options_source(&self) -> Option<Source> {
+        self.slot.as_ref().and_then(|m| m.to_source("options"))
+    }
 }
 
 /// An entry: a group of named data fields, as one item of a list — each field a child node whose

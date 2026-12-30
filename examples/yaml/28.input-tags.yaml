@@ -75,7 +75,8 @@
           - type: picker
             tag: pick
             kind: {type: text, candidates: [rust, wasm, acc]}
-            source: {default: ""}
+            slot:
+              source: {default: ""}
     - type: text
       source: {default: "这段字在菜单浮层下面：浮层画的是 surface + 圆角 + 阴影，不透明。"}
     - type: text

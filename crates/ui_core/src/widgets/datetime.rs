@@ -545,7 +545,7 @@ pub fn datetime_(
             picked.set(parse_value(&sig.get(), range, precision));
         });
     } else if tag.is_none() {
-        let src = accrete.source.clone();
+        let src = accrete.value_source();
         let ctx2 = ctx.clone();
         Effect::new(move |_| {
             if let Some(v) = value_of(&ctx2, src.as_ref(), true) {

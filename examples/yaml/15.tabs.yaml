@@ -30,8 +30,9 @@
           attrs:
             horizontal: true
           tag: page
-          source: {slot: page, scope: local}
-          options: {slot: tabs}
+          slot:
+            source: {slot: page, scope: local}
+            options: {slot: tabs}
     - type: text
       attrs:
         class:

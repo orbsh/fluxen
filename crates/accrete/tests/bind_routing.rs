@@ -188,25 +188,30 @@ fn a_picker_says_read_and_options() {
     // schema no longer has a shape to spell it (ADR 0032 §2).
     let a: Accrete = serde_json::from_value(json!({
         "type": "picker",
-        "source": {"slot": "page", "scope": "local"},
-        "options": {"slot": "menu"}
+        "slot": {
+            "value": {"name": "page", "scope": "local"},
+            "options": {"name": "menu"}
+        }
     }))
     .unwrap();
     let Accrete::picker(s) = &a else {
         panic!("expected picker")
     };
-    assert_eq!(s.source.as_ref().unwrap().scope, Scope::Local);
-    assert_eq!(s.options.as_ref().unwrap().slot.as_deref(), Some("menu"));
+    let slot = s.slot.as_ref().unwrap();
+    assert_eq!(slot.bind("value").unwrap().scope, Scope::Local);
+    assert_eq!(slot.bind("options").unwrap().name.as_deref(), Some("menu"));
 
     let back = serde_json::to_value(&a).unwrap();
     // skip_serializing_if: absent path stays absent on the wire
-    assert!(back["source"].get("path").is_none());
+    assert!(back["slot"]["value"].get("path").is_none());
     assert_eq!(
         back,
         json!({
             "type": "picker",
-            "source": {"slot": "page", "scope": "local"},
-            "options": {"slot": "menu"}
+            "slot": {
+                "value": {"name": "page", "scope": "local"},
+                "options": {"name": "menu"}
+            }
         })
     );
     // The dead shape does not decode: a picker with its own sink is gone, not ignored.
@@ -231,8 +236,10 @@ fn a_value_can_be_local_now_and_mirrored_up() {
         "children": [{
             "type": "picker",
             "tag": "page",
-            "source": {"slot": "page", "default": "talk"},
-            "options": {"slot": "nav"}
+            "slot": {
+                "value": {"name": "page", "default": "talk"},
+                "options": {"name": "nav"}
+            }
         }]
     }))
     .unwrap();
@@ -246,12 +253,7 @@ fn a_value_can_be_local_now_and_mirrored_up() {
         panic!("expected picker")
     };
     assert_eq!(
-        s.source
-            .as_ref()
-            .unwrap()
-            .default
-            .as_ref()
-            .map(accrete::json::to_value),
+        s.value_source().unwrap().default.as_ref().map(accrete::json::to_value),
         Some(json!("talk"))
     );
 }

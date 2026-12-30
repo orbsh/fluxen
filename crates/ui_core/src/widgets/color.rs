@@ -265,7 +265,7 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let initial = match field {
         Some(sig) => sig.get_untracked(),
         None => accrete
-            .source
+            .value_source()
             .as_ref()
             .and_then(|s| s.default.as_ref())
             .map(accrete::json::to_value)
@@ -303,7 +303,7 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
         });
     } else if tag.is_none() {
         // Untagged = no uplink, so the display can follow the source slot without echoing (ADR 0032 §2).
-        let src = accrete.source.clone();
+        let src = accrete.value_source();
         let ctx2 = ctx.clone();
         Effect::new(move |_| {
             if let Some(v) = value_of(&ctx2, src.as_ref(), true) {

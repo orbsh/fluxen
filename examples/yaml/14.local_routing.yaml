@@ -40,8 +40,9 @@
         children:
         - type: picker
           tag: chan
-          source: {slot: chan, scope: local}
-          options: {slot: menu}
+          slot:
+            source: {slot: chan, scope: local}
+            options: {slot: menu}
 - action: append
   slot: menu
   data:

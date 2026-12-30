@@ -18,19 +18,23 @@
       - type: picker
         tag: day
         kind: {type: datetime, lang: zh, precision: date}
-        source: {default: "2026-12-23"}
+        slot:
+          source: {default: "2026-12-23"}
       - type: picker
         tag: mood
         kind: {type: datetime, lang: en, precision: minute}
-        source: {default: "2026-12-23T14:30:00+08:00"}
+        slot:
+          source: {default: "2026-12-23T14:30:00+08:00"}
       - type: picker
         tag: exact
         kind: {type: datetime, lang: zh, precision: second}
-        source: {default: "2026-12-23T14:30:05+08:00"}
+        slot:
+          source: {default: "2026-12-23T14:30:05+08:00"}
       - type: picker
         tag: span
         kind: {type: datetime, lang: zh, precision: minute, range: true}
-        source:
+        slot:
+          source:
           default: ["2026-12-23T09:00:00Z", "2026-12-24T18:30:00Z"]
     - type: text
       attrs: {class: [muted, text-sm]}

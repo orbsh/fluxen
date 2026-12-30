@@ -70,9 +70,11 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     }
 
     let ctx = ctx.clone();
+    // ADR 0117: channels ride the `slot` map (`value`, `options`).
+    let value_source = accrete.value_source();
     // ADR 0115: `children` are the default option rows, the same one-owner rule as tiles: cast
     // them into the options slot at setup, so a write replaces them and an unwritten slot shows them.
-    if let Some(slot) = accrete.options.as_ref().and_then(|b| b.slot.as_ref()) {
+    if let Some(slot) = accrete.options_source().and_then(|b| b.slot) {
         let defaults: Arc<Vec<Arc<Accrete>>> = Arc::new(
             accrete
                 .children
@@ -82,7 +84,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
                 .map(Arc::new)
                 .collect(),
         );
-        let _ = ctx.cast_list(slot, || (*defaults).clone());
+        let _ = ctx.cast_list(&slot, || (*defaults).clone());
     }
     let attrs = accrete.attrs.clone().unwrap_or_default();
     let folded = attrs.expand.unwrap_or(false);
@@ -117,7 +119,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let initial = match field {
         Some(sig) => sig.get_untracked(),
         None => {
-            use_source_untracked(&ctx, &accrete).unwrap_or_else(|| Value::String(String::new()))
+            value_of(&ctx, value_source.as_ref(), false).unwrap_or_else(|| Value::String(String::new()))
         }
     };
     let chosen = RwSignal::new(keys_of(&initial));
@@ -126,7 +128,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         Effect::new(move |_| chosen.set(keys_of(&sig.get())));
     } else if tag.is_none() {
         // Untagged = no uplink, so the display can follow the source slot without echoing (ADR 0032 §2).
-        let src = accrete.get_source().cloned();
+        let src = accrete.value_source();
         let ctx2 = ctx.clone();
         Effect::new(move |_| {
             if let Some(v) = value_of(&ctx2, src.as_ref(), true) {
@@ -505,7 +507,7 @@ fn slider_(accrete: Picker, ctx: &Ctx, min: f64, max: f64, step: Option<f64>) ->
     // the source literal, else the bottom of the range — never a value outside it.
     let initial = match field {
         Some(sig) => sig.get_untracked().as_f64(),
-        None => value_of(&ctx, accrete.get_source(), false).and_then(|v| v.as_f64()),
+        None => value_of(&ctx, accrete.value_source().as_ref(), false).and_then(|v| v.as_f64()),
     }
     .unwrap_or(min)
     .clamp(min, max);
@@ -523,7 +525,7 @@ fn slider_(accrete: Picker, ctx: &Ctx, min: f64, max: f64, step: Option<f64>) ->
         });
     } else if tag.is_none() {
         // Untagged = no uplink (ADR 0032 §2): the display can follow the source slot without echoing.
-        let src = accrete.get_source().cloned();
+        let src = accrete.value_source();
         let ctx2 = ctx.clone();
         Effect::new(move |_| {
             if let Some(v) = value_of(&ctx2, src.as_ref(), true).and_then(|v| v.as_f64()) {
@@ -656,7 +658,7 @@ fn interval_(
     // interval nobody has touched has no notch yet, and the head has to show that.
     let initial = match field {
         Some(sig) => sig.get_untracked().as_f64(),
-        None => value_of(&ctx, accrete.get_source(), false).and_then(|v| v.as_f64()),
+        None => value_of(&ctx, accrete.value_source().as_ref(), false).and_then(|v| v.as_f64()),
     };
     let slot = RwSignal::new(initial.map(|v| v.clamp(min, max)));
 
@@ -670,7 +672,7 @@ fn interval_(
         });
     } else if tag.is_none() {
         // Untagged = no uplink (ADR 0032 §2): the display can follow the source slot without echoing.
-        let src = accrete.get_source().cloned();
+        let src = accrete.value_source();
         let ctx2 = ctx.clone();
         Effect::new(move |_| {
             slot.set(
@@ -1101,7 +1103,7 @@ fn switch_(accrete: Picker, ctx: &Ctx) -> AnyView {
         .and_then(|t| ctx.loom.as_ref().and_then(|b| b.field(t)));
     let initial = match field {
         Some(sig) => sig.get_untracked().as_bool(),
-        None => value_of(&ctx, accrete.get_source(), false).and_then(|v| v.as_bool()),
+        None => value_of(&ctx, accrete.value_source().as_ref(), false).and_then(|v| v.as_bool()),
     }
     .unwrap_or(false);
     let slot = RwSignal::new(initial);
@@ -1109,7 +1111,7 @@ fn switch_(accrete: Picker, ctx: &Ctx) -> AnyView {
     if let Some(sig) = field {
         Effect::new(move |_| slot.set(sig.get().as_bool().unwrap_or(false)));
     } else {
-        let src = accrete.get_source().cloned();
+        let src = accrete.value_source();
         let ctx2 = ctx.clone();
         Effect::new(move |_| {
             if let Some(v) = value_of(&ctx2, src.as_ref(), true) {
@@ -1218,7 +1220,7 @@ fn option_rows(ctx: &Ctx, accrete: &Picker) -> Arc<Vec<Arc<Accrete>>> {
     // Reading `source` here was a bug: a page wrote rows into the slot it declared in `options` and
     // nothing ever arrived.
     if spelled.is_empty() {
-        bind_list(ctx, accrete.options.as_ref()).unwrap_or_else(|| {
+        bind_list(ctx, accrete.options_source().as_ref()).unwrap_or_else(|| {
             Arc::new(
                 accrete
                     .children

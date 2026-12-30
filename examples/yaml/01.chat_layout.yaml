@@ -48,7 +48,8 @@ data:
         children:
         - type: picker
           tag: channel
-          options: {slot: channel::list}
+          slot:
+            options: {slot: channel::list}
     - type: frame
       attrs:
         class:

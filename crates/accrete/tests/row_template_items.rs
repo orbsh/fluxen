@@ -14,8 +14,10 @@ fn picker_roles_roundtrip() {
     let src = r#"{
         "type": "picker",
         "tag": "cmd",
-        "source": {"slot": "cmd.value"},
-        "options": {"slot": "cmd.rows"},
+        "slot": {
+            "value": {"name": "cmd.value"},
+            "options": {"name": "cmd.rows"}
+        },
         "roles": [
             {"type": "frame", "attrs": {"class": ["menu-row"]}, "children": [
                 {"type": "picker", "attrs": {"class": ["menu-main"]}},
@@ -37,7 +39,7 @@ fn picker_roles_roundtrip() {
 
 #[test]
 fn picker_without_roles_keeps_the_old_wire_shape() {
-    let src = r#"{"type":"picker","tag":"cmd","options":{"slot":"rows"}}"#;
+    let src = r#"{"type":"picker","tag":"cmd","slot":{"options":{"name":"rows"}}}"#;
     let a: Accrete = serde_json::from_str(src).expect("decode");
     let v = serde_json::to_value(&a).expect("to_value");
     assert!(v.get("roles").is_none(), "absent roles must stay absent: {v}");

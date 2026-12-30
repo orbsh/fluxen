@@ -88,11 +88,11 @@ fn append_array_value() {
     // A literal list channel: no slot, `default` is the array itself.
     let mut b = accrete(json!({
         "type": "picker",
-        "options": { "default": ["a"] }
+        "slot": { "options": { "default": ["a"] } }
     }));
-    b.append_at("/options/default", json!("b"))
+    b.append_at("/slot/options/default", json!("b"))
         .expect("append into array");
-    assert_eq!(b.get_at("$.options.default").unwrap(), json!(["a", "b"]));
+    assert_eq!(b.get_at("$.slot.options.default").unwrap(), json!(["a", "b"]));
 }
 
 #[test]
