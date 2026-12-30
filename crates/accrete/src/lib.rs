@@ -566,7 +566,7 @@ impl classify::Classify for AddonAttrs {
 
     fn add_class(&mut self, _class: &str) {}
 
-    fn get_selector(&self) -> &Option<String> {
+    fn get_role(&self) -> &Option<String> {
         &None
     }
 
@@ -858,6 +858,13 @@ pub struct LoomAttr {
     /// collide with any other key in the scope.
     #[serde(default, skip_serializing_if = "is_false")]
     pub flatten: bool,
+    /// Shaped-loom box (ADR 0115): draws the card edge and uniform padding (`boxed`, since `box`
+    /// is a Rust keyword).
+    #[serde(default, skip_serializing_if = "is_false", rename = "box")]
+    pub boxed: bool,
+    /// Lay the loom's children as a vertical stack instead of one row.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub stack: bool,
 }
 
 /// A loom packs a group of fields into one object and sends it (ADR 0032).

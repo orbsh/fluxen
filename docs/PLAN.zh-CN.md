@@ -489,7 +489,7 @@
 ## 有形的 loom — 计划（待确认）
 
 ADR 0115 决策 1：`loom` 是有形容器（盒），字段不再自己扛边框/stack。
-- [ ] 线上形状：`LoomAttr` 加 `box: bool`（有形卡片：细边框 + 均匀内边距，取自组件 token）、`stack: bool`（头/中/尾按竖向 stack 排，而不是一行）；`Loom` 加 `head`、`tail` 可选子节点（同 `frame.head`），`children` 仍是中间区。协议 26 → 27，重建解码器 wasm。
-- [ ] 渲染：`.loom.box` 画边框/圆角/内边距，`.loom.stack` 把三区竖向排；`head` 在 children 前、`tail` 在后；无 head/tail/开关的 loom 保持今天的样子。内部字段绑定/发送照旧。
-- [ ] CSS：`component.css` 新增 `.loom.box` / `.loom.stack` 规则；不写内联 style；现有输入模板 stack trait 不动。
-- [ ] 测试/示例/llms/ADR 0115 同步，加 shaped-loom 示例并跑 e2e。
+- [x] 线上形状：`LoomAttr` 加 `box: bool`（线上键 `box`，Rust 字段 `boxed`）和 `stack: bool`；不加 `head`/`tail` 节点字段。角色挂在子节点已有的 `role` 上：`tail`（只看直接子级）、`removable`（直接子级或下探一层）。协议 26 → 27，解码器 wasm 已重建、解码测试通过。
+- [x] 渲染：`.loom.boxed` 画边框/圆角/内边距，`.loom.stacked` 子项竖向排；直接子级 `role: tail` 加 `.loom-tail`（margin-auto 靠尾），`role: removable` 子级（或分组容器里下探一层找到的）套 `.loom-removable` + 悬停 `×` 按钮壳。不带开关/角色时保持原样。**未接**：`×` 点击行为（还没有 sink/op 决定）。
+- [x] CSS：`component.css` 新增 `.loom.boxed` / `.loom.stacked` / `.loom-tail` / `.loom-removable` 规则；不写内联 style；现有输入模板 stack trait 不动。
+- [ ] 测试/示例/llms/ADR 0115 同步，加 shaped-loom 示例并跑 e2e（待做）。

@@ -490,7 +490,7 @@ Order: this unit, then the roles/role naming sweep, then the shaped loom, then p
 ## Shaped loom — plan (pending confirmation)
 
 ADR 0115 decision 1: a `loom` is the shaped container (box) so fields stop owning borders/stack.
-- [ ] Wire: `LoomAttr` adds `box: bool` (shaped card: hairline border + uniform padding, both from component tokens), `stack: bool` (lay head/middle/tail as a vertical stack instead of one row); `Loom` adds `head` and `tail` optional child nodes (like `frame.head`), `children` stay the middle region. Protocol bump to 27 + decoder wasm.
-- [ ] Render: `.loom.box` draws border/radius/padding, `.loom.stack` lays its three regions as rows; `head` before children, `tail` after; a loom with no head/tail and no flags renders exactly as today. Inner fields bind/send as usual.
-- [ ] CSS: new `.loom.box` / `.loom.stack` rules in `component.css`; no inline style; existing input-template stack trait untouched.
-- [ ] Tests/examples/llms/ADR 0115 update, including a shaped-loom example; e2e check.
+- [x] Wire: `LoomAttr` adds `box: bool` (wire key `box`, Rust field `boxed`) and `stack: bool`; no `head`/`tail` node fields. Roles ride on child nodes' existing `role`: `tail` (direct child only) and `removable` (direct child or one level down). Protocol 26 → 27 + decoder wasm rebuilt, decoder tests OK.
+- [x] Render: `.loom.boxed` draws border/radius/padding, `.loom.stacked` lays children vertically; a direct `role: tail` child gets `.loom-tail` (margin-auto end alignment), a `role: removable` child (or one-level descendant inside a group) gets `.loom-removable` + hover `×` button shell. No flags/roles = today's render. **Open:** `×` click behavior is not wired (no sink/op decision yet).
+- [x] CSS: `.loom.boxed` / `.loom.stacked` / `.loom-tail` / `.loom-removable` rules in `component.css`; no inline style; existing input-template stack trait untouched.
+- [ ] Tests/examples/llms/ADR 0115 update, including a shaped-loom example; e2e check (still pending).

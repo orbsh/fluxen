@@ -23,7 +23,7 @@ impl From<Vec<Accrete>> for RowLayout {
         let mut default = None;
         let mut index = HashMap::new();
         for l in &data {
-            if let Some(x) = l.get_selector() {
+            if let Some(x) = l.get_role() {
                 index.insert(x.to_owned(), l.clone());
             } else {
                 default = Some(l.clone());
@@ -36,7 +36,7 @@ impl From<Vec<Accrete>> for RowLayout {
 impl RowLayout {
     /// The template for a row: its own `attrs.role` hit, else the default, else none.
     pub fn select(&self, row: &Accrete) -> Option<Accrete> {
-        if let Some(s) = row.get_selector()
+        if let Some(s) = row.get_role()
             && let Some(i) = self.index.get(s)
         {
             return Some(i.clone());
@@ -262,7 +262,7 @@ mod tests {
         .into();
         let special = node(json!({"type":"text","attrs":{"role":"special"}}));
         let plain = node(json!({"type":"text","source":{"default":"x"}}));
-        assert!(layout.select(&special).expect("special").get_selector().as_deref() == Some("special"));
+        assert!(layout.select(&special).expect("special").get_role().as_deref() == Some("special"));
         assert_eq!(
             layout.select(&plain).expect("default").borrow_attrs().and_then(|a| a.get_class().clone()),
             Some(vec!["default".to_string()])

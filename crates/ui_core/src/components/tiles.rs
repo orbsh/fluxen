@@ -189,7 +189,7 @@ fn child_by_key<'a>(entry: &'a Accrete, key: &str) -> Option<&'a Accrete> {
     entry
         .borrow_children()?
         .iter()
-        .find(|c| c.get_selector().as_deref() == Some(key))
+        .find(|c| c.get_role().as_deref() == Some(key))
 }
 
 /// The entries a field holds, when the field holds a LIST of them (ADR 0031 §4, "Spans are not a

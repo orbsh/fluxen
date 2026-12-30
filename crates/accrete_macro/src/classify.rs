@@ -6,7 +6,7 @@ use syn::DeriveInput;
 pub fn impl_classify_attrs(ast: &DeriveInput) -> syn::Result<TokenStream2> {
     let name = &ast.ident;
 
-    let get_selector = if struct_has_field(ast, "role") {
+    let get_role = if struct_has_field(ast, "role") {
         quote! { &self.role }
     } else {
         quote! { &None }
@@ -46,8 +46,8 @@ pub fn impl_classify_attrs(ast: &DeriveInput) -> syn::Result<TokenStream2> {
 
     Ok(quote! {
         impl Classify for #name {
-            fn get_selector(&self) -> &Option<String> {
-                #get_selector
+            fn get_role(&self) -> &Option<String> {
+                #get_role
             }
             fn get_class(&self) -> &Option<Vec<String>> {
                 #get_class
@@ -77,8 +77,8 @@ pub fn impl_classify_accrete(ast: &DeriveInput) -> syn::Result<TokenStream2> {
                 fn get_class(&self) -> &Option<Vec<String>> {
                     match self.borrow_attrs() { Some(a) => a.get_class(), None => &None }
                 }
-                fn get_selector(&self) -> &Option<String> {
-                    match self.borrow_attrs() { Some(a) => a.get_selector(), None => &None }
+                fn get_role(&self) -> &Option<String> {
+                    match self.borrow_attrs() { Some(a) => a.get_role(), None => &None }
                 }
                 fn add_class(&mut self, class: &str) {
                     if let Some(a) = self.borrow_attrs_mut() { a.add_class(class) }
@@ -97,7 +97,7 @@ pub fn impl_classify_accrete(ast: &DeriveInput) -> syn::Result<TokenStream2> {
                 fn get_class(&self) -> &Option<Vec<String>> {
                     &None
                 }
-                fn get_selector(&self) -> &Option<String> {
+                fn get_role(&self) -> &Option<String> {
                     &None
                 }
                 fn add_class(&mut self, class: &str) {
@@ -132,9 +132,9 @@ pub fn impl_classify_variant(ast: &DeriveInput) -> syn::Result<TokenStream2> {
                     _ => &None
                 }
             }
-            fn get_selector(&self) -> &Option<String> {
+            fn get_role(&self) -> &Option<String> {
                 match self {
-                    #(#name::#r(c) => match c.borrow_attrs() { Some(a) => a.get_selector(), None => &None },)*
+                    #(#name::#r(c) => match c.borrow_attrs() { Some(a) => a.get_role(), None => &None },)*
                     _ => &None
                 }
             }

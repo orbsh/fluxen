@@ -93,7 +93,7 @@ fn find_child<'a>(node: &'a Accrete, key: &str) -> Option<&'a Accrete> {
     let children = node.borrow_children()?;
     children
         .iter()
-        .find(|child| child.get_selector().as_deref() == Some(key))
+        .find(|child| child.get_role().as_deref() == Some(key))
 }
 
 fn find_selector<'a>(node: &'a Accrete, key: &str) -> Option<&'a Accrete> {

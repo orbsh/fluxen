@@ -1,8 +1,9 @@
 use crate::Ctx;
-use crate::ctx::render_children;
+use crate::ctx::render_accrete;
 use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::{Field, LoomState, empty_like, loom_key, node_id, refresh};
 use crate::rough;
+use accrete::classify::Classify;
 use accrete::{Accrete, AccreteOps, Loom, PickerKind, PickerStated};
 use leptos::html::*;
 use leptos::prelude::*;
@@ -277,9 +278,14 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
     }
     let mut traits: Vec<String> = vec!["flex".into()];
     common_traits(&accrete, &mut traits);
-    let css = component_class("loom", &own.join(" "), &traits.join(" "), &external_classes(&accrete));
-
     let attrs = accrete.attrs.clone().unwrap_or_default();
+    if attrs.boxed {
+        own.push("boxed".into());
+    }
+    if attrs.stack {
+        own.push("stacked".into());
+    }
+    let css = component_class("loom", &own.join(" "), &traits.join(" "), &external_classes(&accrete));
     let flatten = attrs.flatten;
 
     // A nested loom's packed object lands in the parent's slot for its key; when the parent
@@ -425,10 +431,40 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
         loom: Some(state),
         ..ctx
     };
-    let children = accrete
+    // ADR 0115: a direct child with role `tail` is the trailing region; role `removable` on a
+    // direct child (or one level inside a grouping container) wraps it with the hover × shell.
+    let one_level_removable = |node: &Accrete| {
+        node.borrow_children()
+            .is_some_and(|kids| kids.iter().any(|k| k.get_role().as_deref() == Some("removable")))
+    };
+    let children: Vec<AnyView> = accrete
         .children
         .as_deref()
-        .map(|s| render_children(&ctx, s))
+        .map(|s| {
+            s.iter()
+                .map(|child| {
+                    let role = child.get_role().clone();
+                    let view = render_accrete(&ctx, child);
+                    if role.as_deref() == Some("removable") || one_level_removable(child) {
+                        div()
+                            .class("loom-removable")
+                            .child(view)
+                            .child(
+                                button()
+                                    .attr("type", "button")
+                                    .class("loom-remove")
+                                    .attr("aria-label", "Remove")
+                                    .child("×"),
+                            )
+                            .into_any()
+                    } else if role.as_deref() == Some("tail") {
+                        div().class("loom-tail").child(view).into_any()
+                    } else {
+                        view
+                    }
+                })
+                .collect()
+        })
         .unwrap_or_default();
 
     // The sketch skin (ADR 0038 §4): only a container that asked for a border has this layer.
