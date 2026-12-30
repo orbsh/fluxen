@@ -1060,7 +1060,16 @@ fn interval_(
         let Ok(el) = target.dyn_into::<web_sys::HtmlElement>() else {
             return;
         };
-        let r = el.get_bounding_client_rect();
+        // Anchor the card at the chip, not at the picker's root: the root is a flex item and may be
+        // stretched taller than the chip (a loom beside a taller button), which would leave the
+        // card's head over the chip and its ladder under the pointer.
+        let anchor = el
+            .query_selector(".picker-chip")
+            .ok()
+            .flatten()
+            .and_then(|chip| chip.dyn_into::<web_sys::HtmlElement>().ok())
+            .unwrap_or(el);
+        let r = anchor.get_bounding_client_rect();
         at.set(Some((r.left(), r.top(), r.right(), r.bottom())));
         flip.set((reversed && sideways, reversed && !sideways));
         open.set(true);
