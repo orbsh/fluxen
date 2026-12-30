@@ -501,3 +501,9 @@ ADR 0116 记录设计；待定项确定前不要开始改代码。
 - [ ] 下行：列表槽 `fill {slot, path?, data, token?}`——原子替换 `path + "/"` 之下的行，切换前校验前缀/重复，旧 token 拒绝；`append`/`remove`/`move` 加可选 `path` 父地址；整槽 `set`/删除时清掉浏览器 loaded/pending/token。
 - [ ] 渲染：路径 id 的树形菜单；展开或 hover/focus 且开启预填充时发 `load` ask；搜索文本退避发 query 并填根；`pick` ask 让服务端知道选择，值仍走 `source`/loom；`options` 槽不放占位行。
 - [ ] 测试/示例/e2e：自动补全 query+pick、一次 ask/fill 取两层懒加载树、旧 token 忽略、路径填充保留兄弟、prefetch 0 只展开加载；YAML 示例、浏览器 e2e、llms、reflux SDK 重生成。
+
+## ADR 0115 遗留项 — 计划（待做，仅设计）
+
+- [ ] 有形的 loom `removable` 的 × 点击：悬停壳已渲染（协议 27），点击动作还没接；先要定 sink/op（ADR 0115 决策 1 的未接注记）。定下来之前不实现。
+- [ ] picker 树形候选行的多级菜单：路径 id 的选项行与祖先路径菜单；展开/hover 的 `load` ask 和路径 `fill` 在 ADR 0116 设计、由上面的 Live picker options 计划跟踪。实现待做。
+- [ ] chips 显示值（ADR 0115 §5）：一个 chip 显示路径或选中的值；显示可只看最后一段（`-1`）、全部段（`0`）或第一段（`1`，参数控制）；有形的 loom 悬停 `×` 删除和 `+` 添加走操作协议；装饰/角色用同一套 role 机制挂。实现待做。

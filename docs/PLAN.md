@@ -502,3 +502,9 @@ ADR 0116 records the design; do not start code until its open items are settled.
 - [ ] Downlink: list slot `fill {slot, path?, data, token?}` — atomic replace of rows strictly under `path + "/"`, prefix/duplicate validation before swap, latest-token guard; optional `path` parent address on `append`/`remove`/`move`; browser loaded/pending/token cleared on whole-slot `set`/remove.
 - [ ] Renderer: path-keyed tree menus; `load` ask on expand or hover/focus when prefetching; query debounce ask with root fill; `pick` ask so the server learns selection while value still flows through `source`/loom; no placeholder rows in `options`.
 - [ ] Tests/examples/e2e: autocomplete query+pick, two-level lazy tree in one ask/fill, stale token ignored, path fill preserves siblings, prefetch 0 expand-only; YAML examples, browser e2e, llms, reflux SDK regen.
+
+## ADR 0115 leftovers — plan (pending, design only)
+
+- [ ] Shaped loom `removable` × click: the hover shell is rendered (protocol 27) but the click action is not wired; it needs the sink/op decision first (ADR 0115 decision 1 open note). No implementation until that is settled.
+- [ ] Picker tree-shaped candidate rows in a multi-level menu: path-keyed option rows and ancestor path menus; expansion/hover `load` asks and path `fill` are designed in ADR 0116 and tracked by the Live picker options plan above. Implementation pending.
+- [ ] Chips display value (ADR 0115 §5): one chip shows a path or selected value; display can show the last segment (`-1`), all segments (`0`), or the first (`1`) through a parameter; shaped-loom hover `×` delete and `+` add go through the operation protocol; decorations/roles attach by the same role mechanism. Implementation pending.
