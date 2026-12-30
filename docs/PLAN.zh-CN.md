@@ -485,3 +485,11 @@
 - [x] 渲染：`tiles_` 中 `attrs.tree` 为真时，用同一个 tiles 节点（同样的 children/source/items、树属性、sink）装配树视图并委托现有 tree 渲染；行仍按 id 路径（`a/b`）成层级，展开/勾选/拖拽/删除行为不变。二维网格的 entry 子级层级仍走 ADR 0114 的 glyph + 下钻。示例 `examples/yaml/46.tree-mode.yaml`；浏览器 e2e（stage 3117 + headless chromium 9336）：容器 `#tree-mode.tree`、4 条树行、缩进层级 0/1/1/0、0 错误。
 - [x] `Tree` 节点变体保留一个版本作为弃用别名；reSKILL 的 `/jobs` 与技能树帧已改成 `type: tiles` + `attrs.tree: true`（reflux SDK 按新 tiles 属性/sink 重新生成；reSKILL `test_skill_rbac` + `test_team_board` 通过）。
 - [x] 退役 `Tree` 变体与 `TreeAttr`（线上拒绝 `type: tree`；只剩渲染侧的 `TreeView`/`TreeViewAttr`）；协议 23 → 24，解码器 wasm 重建且测试通过；reflux SDK 重新生成并去掉 `h.tree`；示例/文档/llms/测试同步；树模式 e2e 前一步已覆盖。
+
+## 有形的 loom — 计划（待确认）
+
+ADR 0115 决策 1：`loom` 是有形容器（盒），字段不再自己扛边框/stack。
+- [ ] 线上形状：`LoomAttr` 加 `box: bool`（有形卡片：细边框 + 均匀内边距，取自组件 token）、`stack: bool`（头/中/尾按竖向 stack 排，而不是一行）；`Loom` 加 `head`、`tail` 可选子节点（同 `frame.head`），`children` 仍是中间区。协议 26 → 27，重建解码器 wasm。
+- [ ] 渲染：`.loom.box` 画边框/圆角/内边距，`.loom.stack` 把三区竖向排；`head` 在 children 前、`tail` 在后；无 head/tail/开关的 loom 保持今天的样子。内部字段绑定/发送照旧。
+- [ ] CSS：`component.css` 新增 `.loom.box` / `.loom.stack` 规则；不写内联 style；现有输入模板 stack trait 不动。
+- [ ] 测试/示例/llms/ADR 0115 同步，加 shaped-loom 示例并跑 e2e。

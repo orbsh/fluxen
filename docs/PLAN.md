@@ -486,3 +486,11 @@ Order: this unit, then the roles/role naming sweep, then the shaped loom, then p
 - [x] Renderer: in `tiles_`, when `attrs.tree` is true, build the tree view from the tiles node (same children/source/items, tree attrs, sink) and delegate to the existing tree renderer; rows keep path-id hierarchy (`a/b`), expand/check/drag/delete behavior unchanged. 2D grid entry-children hierarchy keeps ADR 0114's glyph + drill. Example `examples/yaml/46.tree-mode.yaml`; browser e2e (stage 3117 + headless chromium 9336): container `#tree-mode.tree`, 4 tree rows, indent widths depth 0/1/1/0, 0 errors.
 - [x] Keep the `Tree` node variant as a deprecated alias for one revision; reSKILL `/jobs` and skills-tree frames now emit `type: tiles` with `attrs.tree: true` (reflux SDK regenerated for the new tiles attrs/sink; reSKILL `test_skill_rbac` + `test_team_board` OK).
 - [x] Retire `Tree` variant and `TreeAttr` (wire `type: tree` refused; `TreeView`/`TreeViewAttr` remain render-side only); protocol 23 → 24, decoder wasm rebuilt and decoder tests OK; reflux SDK regenerated without `h.tree`; examples/docs/llms/tests updated; tree-mode e2e covered earlier.
+
+## Shaped loom — plan (pending confirmation)
+
+ADR 0115 decision 1: a `loom` is the shaped container (box) so fields stop owning borders/stack.
+- [ ] Wire: `LoomAttr` adds `box: bool` (shaped card: hairline border + uniform padding, both from component tokens), `stack: bool` (lay head/middle/tail as a vertical stack instead of one row); `Loom` adds `head` and `tail` optional child nodes (like `frame.head`), `children` stay the middle region. Protocol bump to 27 + decoder wasm.
+- [ ] Render: `.loom.box` draws border/radius/padding, `.loom.stack` lays its three regions as rows; `head` before children, `tail` after; a loom with no head/tail and no flags renders exactly as today. Inner fields bind/send as usual.
+- [ ] CSS: new `.loom.box` / `.loom.stack` rules in `component.css`; no inline style; existing input-template stack trait untouched.
+- [ ] Tests/examples/llms/ADR 0115 update, including a shaped-loom example; e2e check.
