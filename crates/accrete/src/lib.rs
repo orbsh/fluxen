@@ -714,22 +714,21 @@ pub struct Addon {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
     pub options: Option<Value>,
-    /// Accrete's declaration of the download direction. The slot carries a `payload` node; the
-    /// host unwraps `payload.value` (or uses an inline `default`) and gives the module that value.
-    /// This is the **initial** snapshot: after mount, changes come through `updates`, never by
-    /// resending this value. Fixed data-slot plane; there is no `kind` parameter.
-    #[serde(rename = "data", skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
-    /// The update direction after initialization: a normal list slot. Each appended row is one
-    /// delta; the host consumes new rows by cursor and calls the module's `apply(cid, delta)`.
-    /// Absent = the module has no incremental stream. Fixed list-slot plane; there is no `kind`
-    /// parameter (the field's role already names the plane).
+    /// ADR 0117 channel maps: `data` (initial snapshot, old `data`/source) and `updates` (delta rows).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub updates: Option<Source>,
-    /// Accrete's declaration of the upload direction. `host.send(event, bytes)` lands here through
-    /// `ctx.emit`; the module never names a slot or a dest.
+    pub slot: Option<SlotMap>,
+    /// ADR 0117 uplink map: `value` (old sink from `host.send`).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sink: Option<Sink>,
+    pub dest: Option<DestMap>,
+}
+
+impl Addon {
+    pub fn data_source(&self) -> Option<Source> {
+        self.slot.as_ref().and_then(|m| m.to_source("data"))
+    }
+    pub fn updates_source(&self) -> Option<Source> {
+        self.slot.as_ref().and_then(|m| m.to_source("updates"))
+    }
 }
 
 /// A data-only node: its value is for a consumer that reads the slot (an `Addon`), not for the
@@ -1701,12 +1700,21 @@ pub struct Chart {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<ChartAttr>,
+    /// ADR 0117 channel maps: `data` (initial snapshot) and `updates` (delta rows).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub data: Option<Source>,
+    pub slot: Option<SlotMap>,
+    /// ADR 0117 uplink map: `value` (old sink for chart gestures).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub updates: Option<Source>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sink: Option<Sink>,
+    pub dest: Option<DestMap>,
+}
+
+impl Chart {
+    pub fn data_source(&self) -> Option<Source> {
+        self.slot.as_ref().and_then(|m| m.to_source("data"))
+    }
+    pub fn updates_source(&self) -> Option<Source> {
+        self.slot.as_ref().and_then(|m| m.to_source("updates"))
+    }
 }
 
 /// One field of a grid (ADR 0031 §4). `key` names the entry field this field projects — the

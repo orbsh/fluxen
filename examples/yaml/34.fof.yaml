@@ -35,9 +35,11 @@
         attrs:
           class:
           - chart-fill
-        data:
+        slot:
+          data:
           slot: fof_trend
-        sink:
+        dest:
+          value:
           dest: fof_link
           scope: local
           merge: true
@@ -882,17 +884,21 @@
         attrs:
           class:
           - chart-fill
-        data:
+        slot:
+          data:
           slot: fof_top
-        sink:
+        dest:
+          value:
           dest: fof/select
       - type: chart
         attrs:
           class:
           - chart-fill
-        data:
+        slot:
+          data:
           slot: fof_dept
-        sink:
+        dest:
+          value:
           dest: fof/select
 - action: set
   slot: fof_trend

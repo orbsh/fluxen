@@ -1017,7 +1017,7 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
         component_class("chart", &own.join(" "), "", &external_classes(&accrete))
     };
 
-    let initial = value_of(ctx, accrete.data.as_ref(), false);
+    let initial = value_of(ctx, accrete.data_source().as_ref(), false);
     let doc: Rc<RefCell<Option<ChartDoc>>> = Rc::new(RefCell::new(None));
     if let Some(value) = initial
         && let Ok(payload) = serde_json::from_value::<MountPayload>(value)
@@ -1047,7 +1047,7 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
     // Payload slot: replacement rebuilds the document; if width/height are known, keep them.
     {
         let ctx = ctx.clone();
-        let data_source = accrete.data.clone();
+        let data_source = accrete.data_source();
         let doc = Rc::clone(&doc);
         Effect::new(move |_| {
             let value = value_of(&ctx, data_source.as_ref(), true);
@@ -1085,7 +1085,7 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
     }
 
     // Updates list slot: each appended row is one FoF delta; keep a cursor like the Addon host.
-    if let Some(updates) = accrete.updates.clone() {
+    if let Some(updates) = accrete.updates_source() {
         let ctx = ctx.clone();
         let doc = Rc::clone(&doc);
         let cursor = Rc::new(std::cell::Cell::new(0usize));
@@ -1130,7 +1130,7 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
 
     // Link slot: a local sink doubles as a two-way link with other components (for example
     // a table sharing selection/hover); `selection` and `hover` members update the reader state.
-    if let Some(sink) = accrete.sink.clone()
+    if let Some(sink) = accrete.value_sink()
         && sink.scope.local()
         && let Some(slot) = sink.dest.clone()
     {
@@ -1250,7 +1250,7 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
         });
     }
 
-    let sink = accrete.sink.clone();
+    let sink = accrete.value_sink();
     let node_id = if id.is_empty() { None } else { Some(id.clone()) };
 
     let on_move = {

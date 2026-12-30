@@ -30,7 +30,7 @@ fn options_roundtrip_keeps_module_vocabulary() {
             "physics": { "charge": -200, "linkDistance": 120 },
             "palette": ["#818cf8", "#34d399"]
         },
-        "data": { "slot": "mfg" }
+        "slot": { "data": { "name": "mfg" } }
     });
     let node = accrete(src.clone());
     assert_eq!(serde_json::to_value(&node).unwrap(), src);
@@ -72,9 +72,11 @@ fn addon_attrs_are_a_dynamic_bag() {
         "url": "/assets/x.js",
         "tag": "canvas",
         "attrs": { "class": "chart", "aria-label": "chart" },
-        "data": { "slot": "chart_data" },
-        "updates": { "slot": "chart_updates" },
-        "sink": { "dest": "chart/select" }
+        "slot": {
+            "data": { "name": "chart_data" },
+            "updates": { "name": "chart_updates" }
+        },
+        "dest": { "value": { "name": "chart/select" } }
     });
     let node = accrete(src.clone());
     assert_eq!(serde_json::to_value(&node).unwrap(), src);

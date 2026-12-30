@@ -34,13 +34,15 @@
           class: stage-fill
         options:
           fit_padding_px: 56
-        data: {slot: graph}
-        updates: {slot: graph_updates}
-        sink: {dest: forcegraph/select}
       # ---- the corner switch (ADR 0030, `place: anchor`) ----------------------
       # The graph's own buttons live inside the module, at the top edge; this one is a page node that
       # floats over the bottom-right corner — empty in the module's own layout. `place: anchor` means children[0] is the trigger and children[1] the card; Esc
       # and a click outside close it. The checkbox owns `sketch` from the page's side (ADR 0038 §2).
+        slot:
+          data: {slot: graph}
+          updates: {slot: graph_updates}
+        dest:
+          value: {dest: forcegraph/select}
       - type: frame
         attrs:
           class:

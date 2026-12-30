@@ -5,7 +5,8 @@ data:
   children:
   - type: addon
     url: /assets/diagram/index.js
-    data:
+    slot:
+      data:
       default: |
         sequenceDiagram
             participant UI as UI (Frontend)
@@ -43,7 +44,8 @@ data:
             deactivate UI
   - type: addon
     url: /assets/diagram/index.js
-    data:
+    slot:
+      data:
       default: |
         graph TD
             subgraph UI

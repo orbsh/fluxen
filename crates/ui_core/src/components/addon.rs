@@ -30,12 +30,11 @@ pub fn addon_(accrete: Addon, ctx: &Ctx, id: String) -> AnyView {
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
-    let (source, path, inline) = bind_value(&accrete);
+    let (source, path, inline) = bind_value(accrete.data_source());
     let updates = accrete
-        .updates
-        .as_ref()
-        .and_then(|u| u.slot.clone().map(|slot| (u.scope, slot)));
-    let sink = accrete.sink.clone();
+        .updates_source()
+        .and_then(|u| u.slot.map(|slot| (u.scope, slot)));
+    let sink = accrete.value_sink();
     mount_module(
         &id,
         &accrete.url,
@@ -55,13 +54,13 @@ pub fn addon_(accrete: Addon, ctx: &Ctx, id: String) -> AnyView {
 /// `source` → (scope, slot name, inline default). A literal keeps its default; a
 /// slot keeps its address, and the scope says which plane it is read from.
 fn bind_value(
-    a: &impl AccreteOps,
+    b: Option<accrete::Source>,
 ) -> (
     Option<(accrete::Scope, String)>,
     Option<accrete::Value>,
     Option<Value>,
 ) {
-    match a.get_source() {
+    match b {
         Some(b) => match &b.slot {
             Some(slot) => (Some((b.scope, slot.clone())), b.path.clone(), None),
             None => (
@@ -604,10 +603,11 @@ mod tests {
         let node: accrete::Accrete = serde_json::from_value(serde_json::json!({
             "type": "addon",
             "url": "mod.js",
-            "data": { "slot": "sketch", "path": "$.spec" }
+            "slot": { "data": { "name": "sketch", "path": "$.spec" } }
         }))
         .unwrap();
-        let (source, path, inline) = bind_value(&node);
+        let accrete::Accrete::addon(a) = &node else { panic!("expected addon") };
+        let (source, path, inline) = bind_value(a.data_source());
         assert!(source.is_some(), "the slot is kept");
         assert_eq!(
             path.as_ref().map(accrete::json::to_value),

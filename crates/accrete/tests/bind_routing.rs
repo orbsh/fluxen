@@ -160,7 +160,7 @@ fn a_module_url_is_the_only_way_to_name_a_renderer() {
     let c: Accrete = serde_json::from_value(json!({
         "type": "addon",
         "url": "/assets/example/index.js",
-        "data": {"default": {"type": "line"}}
+        "slot": {"data": {"default": {"type": "line"}}}
     }))
     .unwrap();
     assert!(matches!(c, Accrete::addon(_)));
@@ -173,7 +173,7 @@ fn a_module_url_is_the_only_way_to_name_a_renderer() {
     // kind. Other renderers remain URL-addressed addons.
     let chart: Accrete = serde_json::from_value(json!({
         "type": "chart",
-        "data": {"slot": "fof_chart"}
+        "slot": {"data": {"name": "fof_chart"}}
     }))
     .unwrap();
     assert!(matches!(chart, Accrete::chart(_)));
