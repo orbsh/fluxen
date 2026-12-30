@@ -226,6 +226,7 @@ fn zero_field_schema() -> Spec {
             optional: true,
         }],
         open: false,
+        children: None,
     }
 }
 
@@ -498,6 +499,7 @@ impl Schema for Content<()> {
         static DESC: TypeDesc = TypeDesc {
             name: "Content",
             is_enum: true,
+            children: false,
             fields: &[],
             variants: &[
                 VariantDesc {
@@ -608,6 +610,7 @@ fn set_data_desc() -> &'static TypeDesc {
     static DESC: TypeDesc = TypeDesc {
         name: "SetData",
         is_enum: true,
+        children: false,
         fields: &[],
         variants: &[
             VariantDesc {
@@ -635,6 +638,7 @@ impl Schema for PatchKind {
         static DESC: TypeDesc = TypeDesc {
             name: "PatchKind",
             is_enum: true,
+            children: false,
             fields: &[],
             variants: &[
                 VariantDesc {
@@ -658,6 +662,7 @@ impl Schema for Outflow {
         static DESC: TypeDesc = TypeDesc {
             name: "Outflow",
             is_enum: false,
+            children: false,
             fields: &[
                 req("dest", "String"),
                 opt("id", "Option<String>"),

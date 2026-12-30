@@ -895,6 +895,7 @@ pub struct Loom {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[acc(children)]
     pub children: Option<Vec<Accrete>>,
 }
 
@@ -1003,6 +1004,7 @@ pub struct Svg {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[acc(children)]
     pub children: Option<Vec<Accrete>>,
 }
 
@@ -1122,6 +1124,7 @@ pub struct Tiles {
     /// The default items, one node per item: the list while the source's slot has never been
     /// written (ADR 0067 — one owner).
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[acc(children)]
     pub children: Option<Vec<Accrete>>,
     /// Row templates (ADR 0020, revised by ADR 0090): one template per `selector`, plus one
     /// default for rows that match none. A template is a node tree with an optional hole
@@ -1402,6 +1405,7 @@ pub struct Tree {
     /// The default roots: a row's `id` is its path (`a/b`), so a static tree is written as the tree
     /// it is. The tree while the source's slot has never been written (ADR 0067).
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[acc(children)]
     pub children: Option<Vec<Accrete>>,
     /// Row templates, one per `selector` plus a default (ADR 0020).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1657,6 +1661,7 @@ pub struct Button {
     /// The button's label content, composed as nodes; `source` is the string fallback when absent
     /// (ADR 0077).
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[acc(children)]
     pub children: Option<Vec<Accrete>>,
 }
 
@@ -1693,6 +1698,7 @@ pub struct Link {
     /// The link's label content, composed as nodes; `source` is the string fallback when absent
     /// (ADR 0077).
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[acc(children)]
     pub children: Option<Vec<Accrete>>,
 }
 
@@ -1782,6 +1788,7 @@ pub struct Input {
     /// `source`/`tag` still own the value and children take no part in packing or reset. A tag
     /// list that arrives at runtime is a slot-bound `tiles` or `frame` child.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[acc(children)]
     pub children: Option<Vec<Accrete>>,
 }
 
@@ -1825,6 +1832,7 @@ pub struct Upload {
     /// The choose button's label content, composed as nodes; `placeholder` is the string fallback
     /// when absent (ADR 0077).
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[acc(children)]
     pub children: Option<Vec<Accrete>>,
 }
 
@@ -1932,6 +1940,7 @@ pub struct Entry {
     /// The fields. A child's `attrs.selector` is the field's name, so a field projects by that
     /// key rather than by position — reordering fields cannot move a value to another field.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[acc(children)]
     pub children: Option<Vec<Accrete>>,
 }
 
@@ -2152,6 +2161,7 @@ pub struct Frame {
     /// one owner). A frame filled by the world is written empty here and gets every row as an
     /// action; a static frame pushes nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[acc(children)]
     pub children: Option<Vec<Accrete>>,
 }
 

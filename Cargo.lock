@@ -4,8 +4,8 @@ version = 4
 
 [[package]]
 name = "acc"
-version = "0.11.0"
-source = "git+https://github.com/orbsh/acc?branch=main#d1e6221d074f32f6e6b4a14a4ee615e5122b4d03"
+version = "0.12.1"
+source = "git+https://github.com/orbsh/acc?branch=main#43aec1904f939e7f94bf008c3899a97fe2a5c943"
 dependencies = [
  "ryu",
  "serde",
@@ -14,8 +14,8 @@ dependencies = [
 
 [[package]]
 name = "acc_derive"
-version = "0.11.0"
-source = "git+https://github.com/orbsh/acc?branch=main#d1e6221d074f32f6e6b4a14a4ee615e5122b4d03"
+version = "0.12.1"
+source = "git+https://github.com/orbsh/acc?branch=main#43aec1904f939e7f94bf008c3899a97fe2a5c943"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -819,7 +819,7 @@ checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 [[package]]
 name = "fof"
 version = "0.4.0"
-source = "git+https://github.com/orbsh/fof?branch=main#4fdaf8258776e5c5339e6115cbfa18b096b41a43"
+source = "git+https://github.com/orbsh/fof?branch=main#b7056c4cd25b81fced1edc0bb5aa9001606d3d76"
 dependencies = [
  "acc",
  "acc_derive",
@@ -829,7 +829,7 @@ dependencies = [
 [[package]]
 name = "fof-web"
 version = "0.4.0"
-source = "git+https://github.com/orbsh/fof?branch=main#4fdaf8258776e5c5339e6115cbfa18b096b41a43"
+source = "git+https://github.com/orbsh/fof?branch=main#b7056c4cd25b81fced1edc0bb5aa9001606d3d76"
 dependencies = [
  "fof",
  "web-sys",
