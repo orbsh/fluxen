@@ -69,6 +69,6 @@
         tag: open
         slot:
           value:
-          default: "回车打开登录框"
+            default: "回车打开登录框"
       dest:
         value: {scope: local, name: login_modal}

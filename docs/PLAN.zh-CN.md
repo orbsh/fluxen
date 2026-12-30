@@ -511,7 +511,7 @@ ADR 0116 记录设计；待定项确定前不要开始改代码。
 ## Slot/dest map — 当前计划（ADR 0117）
 
 所有节点一种通道形状：`slot` 和 `dest` map；`Source`/`Sink` 的目标键改 `name`；未完成任务在新基础上展开。不留别名，一次破坏式协议升级。
-- [x] 阶段 A 基础：accrete 里 `SlotBind`/`DestBind` + `SlotMap`/`DestMap` 类型现在包 acc 保序的动态 `Value::Map`（保留插入顺序；JSON 是 object，wire 走 variant map）；`crates/accrete/tests/channel_maps.rs` 通过。节点迁移仍待做。**acc 侧延后：** acc 已有 `Spec::Map`/`AccTyped` 的 `BTreeMap<String,V>` 和 `Spec::List`/`Vec<T>`；之后在 acc 加有序 `Map<T>`（IndexMap 语义，字符串键，vocab id 只是拼写）和 `AccWire` 通用 map 支持，再把 fluxen 从动态 wrapper 迁到类型化 map。
+- [x] 阶段 A 基础：accrete 里 `SlotBind`/`DestBind` + `SlotMap`/`DestMap` 类型现在包 acc 保序的动态 `Value::Map`（保留插入顺序；JSON 是 object，wire 走 variant map）；`crates/accrete/tests/channel_maps.rs` 通过。节点迁移仍待做。**已落地：** acc ADR-0021 新增 `acc::Map<T>`（插入保序，声明式 map cell 使用 ADR-0012 key 语法，`AccWire` 字段支持）；fluxen 的 `SlotMap`/`DestMap` 已改为包 `acc::Map<SlotBind>`/`acc::Map<DestBind>`，协议因类型化 map wire cell 抬到 43。
 - [x] 阶段 A 节点 1（picker）：Picker 改带 `slot: {value, options}` + `dest` map（动态 variant 的 `SlotMap`/`DestMap`）；渲染器读 `value_source()`/`options_source()`；picker 示例和 accrete/stage 测试更新；协议 29、解码器 wasm 重建；workspace 测试通过。其余节点待迁。
 - [x] 阶段 A 节点 2（tag）：Tag 改带 `slot: {value, options}` + `dest: {value}`；渲染器用 `value_source()`/`options_source()`/`value_sink()`；`44.tag.yaml` 和 tag 测试更新；协议 30、解码器 wasm 重建；workspace 测试通过。其余节点待迁。
 - [x] 阶段 A 节点 3（tiles）：Tiles 改带 `slot: {value, view}` + `dest: {value}`；删掉 `attrs.view`（没写 `scope` 的 view 保持 local 默认）；tree 模式和 `tiles_query` 读 map；示例/测试更新；协议 31、解码器 wasm 重建；workspace 测试通过。其余节点待迁。

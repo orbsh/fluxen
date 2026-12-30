@@ -198,7 +198,7 @@ fn a_picker_says_read_and_options() {
         panic!("expected picker")
     };
     let slot = s.slot.as_ref().unwrap();
-    assert_eq!(slot.bind("value").unwrap().scope, Scope::Local);
+    assert_eq!(slot.bind("value").unwrap().scope, Some(Scope::Local));
     assert_eq!(slot.bind("options").unwrap().name.as_deref(), Some("menu"));
 
     let back = serde_json::to_value(&a).unwrap();

@@ -1,6 +1,6 @@
 # 0117 — Slot and dest maps: one channel shape per node
 
-- Status: accepted (implementation pending; ADR 0116's picker ask naming follows this shape)
+- Status: accepted (landed; channel maps now use acc's typed ordered `Map<T>` per acc ADR-0021)
 - Date: 2026-12-30
 
 ## Context

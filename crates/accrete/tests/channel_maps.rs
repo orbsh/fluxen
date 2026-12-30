@@ -1,20 +1,16 @@
 #![allow(missing_docs)]
-use accrete::{DestMap, SlotBind, SlotMap, Value};
-
-fn bind_obj(name: &str, default: &str) -> Value {
-    Value::Map(vec![
-        ("name".into(), Value::Str(name.into())),
-        ("default".into(), Value::Str(default.into())),
-    ])
-}
+use accrete::{DestBind, DestMap, SlotBind, SlotMap};
 
 #[test]
-fn channel_maps_are_ordered_dynamic_variant_maps_and_round_trip_acc_wire() {
-    let map = SlotMap::from_pairs(vec![("value", bind_obj("draft", "")), ("options", bind_obj("menu.rows", ""))]);
+fn channel_maps_are_ordered_typed_maps_and_round_trip_acc_wire() {
+    let mut bindings = acc::Map::new();
+    bindings.insert("value", SlotBind { name: Some("draft".into()), ..Default::default() });
+    bindings.insert("options", SlotBind { name: Some("menu.rows".into()), ..Default::default() });
+    let map = SlotMap::from_map(bindings);
     let json = serde_json::to_value(&map).unwrap();
     assert_eq!(json["value"]["name"], "draft");
     assert_eq!(json["options"]["name"], "menu.rows");
-    assert_eq!(map.bind("value").unwrap(), SlotBind { name: Some("draft".into()), default: Some(Value::Str("".into())), ..Default::default() });
+    assert_eq!(map.bind("value").unwrap().name.as_deref(), Some("draft"));
     let mut w = acc::Writer::new();
     acc::Encode::encode(&map, &mut w).unwrap();
     let bytes = w.into_vec();
@@ -23,11 +19,11 @@ fn channel_maps_are_ordered_dynamic_variant_maps_and_round_trip_acc_wire() {
     r.finish().unwrap();
     assert_eq!(back, map);
     // Map keys retain insertion order (Map<T> is ordered, like IndexMap).
-    let pairs = match &map.0 { Value::Map(p) => p, _ => panic!("map") };
-    assert_eq!(pairs[0].0, "value");
-    assert_eq!(pairs[1].0, "options");
+    assert_eq!(map.0.keys().collect::<Vec<_>>(), vec!["value", "options"]);
 
-    let dmap = DestMap::from_pairs(vec![("pick", bind_obj("menu.pick", ""))]);
+    let mut db = acc::Map::new();
+    db.insert("pick", DestBind { name: Some("menu.pick".into()), ..Default::default() });
+    let dmap = DestMap::from_map(db);
     assert_eq!(serde_json::to_value(&dmap).unwrap()["pick"]["name"], "menu.pick");
     let mut w = acc::Writer::new();
     acc::Encode::encode(&dmap, &mut w).unwrap();

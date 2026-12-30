@@ -442,8 +442,8 @@ pub struct Sink {
 pub struct SlotBind {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    #[serde(default, skip_serializing_if = "Scope::is_remote")]
-    pub scope: Scope,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<Scope>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
     pub path: Option<Value>,
@@ -467,27 +467,32 @@ pub struct DestBind {
     pub merge: bool,
 }
 
-/// A node's `slot` map: channel name → read binding. Temporary dynamic form (ADR 0117):
-/// `Value::Map` keeps key order and rides acc's variant layer until acc adds a typed `Map<T>`.
+/// A node's `slot` map: channel name → read binding. Typed ordered map (ADR 0117 / acc ADR-0021):
+/// `acc::Map<SlotBind>` keeps insertion order and encodes as a declared map cell.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "schema", schemars(with = "serde_json::Map<String, serde_json::Value>"))]
 #[serde(transparent)]
 #[derive(AccWire)]
-pub struct SlotMap(pub Value);
+pub struct SlotMap(pub acc::Map<SlotBind>);
 
-/// A node's `dest` map: event name → write binding. Temporary dynamic form (ADR 0117).
+/// A node's `dest` map: event name → write binding. Typed ordered map (ADR 0117 / acc ADR-0021).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "schema", schemars(with = "serde_json::Map<String, serde_json::Value>"))]
 #[serde(transparent)]
 #[derive(AccWire)]
-pub struct DestMap(pub Value);
+pub struct DestMap(pub acc::Map<DestBind>);
 
 impl SlotBind {
     /// Compatibility view for renderer hooks not yet migrated to `slot` maps.
     pub fn to_source(&self) -> Source {
-        Source { slot: self.name.clone(), scope: self.scope, path: self.path.clone(), default: self.default.clone() }
+        Source {
+            slot: self.name.clone(),
+            scope: self.scope.unwrap_or_default(),
+            path: self.path.clone(),
+            default: self.default.clone(),
+        }
     }
 }
 
@@ -499,25 +504,26 @@ impl DestBind {
 
 impl SlotMap {
     pub fn from_source(channel: &str, source: &Source) -> Self {
-        let bind = SlotBind {
-            name: source.slot.clone(),
-            scope: source.scope,
-            path: source.path.clone(),
-            default: source.default.clone(),
-        };
-        let json = serde_json::to_value(bind).unwrap_or_default();
-        Self::from_pairs(vec![(channel, crate::json::from_value(&json))])
+        let mut map = acc::Map::new();
+        map.insert(
+            channel,
+            SlotBind {
+                name: source.slot.clone(),
+                scope: (source.scope != Scope::Remote).then_some(source.scope),
+                path: source.path.clone(),
+                default: source.default.clone(),
+            },
+        );
+        Self(map)
     }
 
-    pub fn from_pairs(pairs: Vec<(&str, Value)>) -> Self {
-        Self(Value::Map(pairs.into_iter().map(|(k, v)| (k.into(), v)).collect()))
+    pub fn from_map(map: acc::Map<SlotBind>) -> Self {
+        Self(map)
     }
 
     /// Read one channel binding by its component channel name.
     pub fn bind(&self, channel: &str) -> Option<SlotBind> {
-        let Value::Map(pairs) = &self.0 else { return None };
-        let (_, v) = pairs.iter().find(|(k, _)| k == channel)?;
-        serde_json::from_value(crate::json::to_value(v)).ok()
+        self.0.get(channel).cloned()
     }
 
     pub fn to_source(&self, channel: &str) -> Option<Source> {
@@ -526,14 +532,12 @@ impl SlotMap {
 }
 
 impl DestMap {
-    pub fn from_pairs(pairs: Vec<(&str, Value)>) -> Self {
-        Self(Value::Map(pairs.into_iter().map(|(k, v)| (k.into(), v)).collect()))
+    pub fn from_map(map: acc::Map<DestBind>) -> Self {
+        Self(map)
     }
 
     pub fn bind(&self, event: &str) -> Option<DestBind> {
-        let Value::Map(pairs) = &self.0 else { return None };
-        let (_, v) = pairs.iter().find(|(k, _)| k == event)?;
-        serde_json::from_value(crate::json::to_value(v)).ok()
+        self.0.get(event).cloned()
     }
 
     pub fn to_sink(&self, event: &str) -> Option<Sink> {
@@ -1291,19 +1295,9 @@ impl Tiles {
     pub fn view_source(&self) -> Option<TileViewSource> {
         let slot = self.slot.as_ref()?;
         let Some(bind) = slot.bind("view") else { return None };
-        let explicit_scope = match &slot.0 {
-            Value::Map(pairs) => pairs
-                .iter()
-                .find(|(k, _)| k == "view")
-                .is_some_and(|(_, v)| match v {
-                    Value::Map(fields) => fields.iter().any(|(k, _)| k == "scope"),
-                    _ => false,
-                }),
-            _ => false,
-        };
         Some(TileViewSource {
             slot: bind.name,
-            scope: if explicit_scope { bind.scope } else { Scope::Local },
+            scope: bind.scope.unwrap_or(Scope::Local),
             path: bind.path,
             default: bind.default,
         })

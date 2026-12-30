@@ -38,12 +38,12 @@
           - chart-fill
         slot:
           data:
-          slot: fof_trend
+            name: fof_trend
         dest:
           value:
-          dest: fof_link
-          scope: local
-          merge: true
+            name: fof_link
+            scope: local
+            merge: true
       - type: tiles
         id: fof-table
         attrs:
@@ -1022,20 +1022,20 @@
           - chart-fill
         slot:
           data:
-          slot: fof_top
+            name: fof_top
         dest:
           value:
-          dest: fof/select
+            name: fof/select
       - type: chart
         attrs:
           class:
           - chart-fill
         slot:
           data:
-          slot: fof_dept
+            name: fof_dept
         dest:
           value:
-          dest: fof/select
+            name: fof/select
 - action: set
   slot: fof_trend
   data:

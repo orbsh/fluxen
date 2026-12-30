@@ -38,7 +38,7 @@
         tag: span
         slot:
           value:
-          default: ["2026-12-23T09:00:00Z", "2026-12-24T18:30:00Z"]
+            default: ["2026-12-23T09:00:00Z", "2026-12-24T18:30:00Z"]
         attrs:
           kind: {type: datetime, lang: zh, precision: minute, range: true}
       dest:
