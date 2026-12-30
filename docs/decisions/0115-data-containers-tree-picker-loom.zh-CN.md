@@ -31,7 +31,7 @@
    里统一改名为 `roles`。树形候选数据画成多级菜单，层级规则同前（路径前缀；数据容器带嵌套 children
    时按 children）。picker 的选中值仍是 `source`（`multiple` 时为列表）；options 是第二条数据通道。
 5. **命名清扫（待办）。**
-   - 行模板列表 `items` 改名 `roles`；模板的 `selector` 改名 `role`，`tiles` 字段的 `selectors` 一起核。
+   - 行模板列表 `items` 改名 `roles`——已落 `tiles`（协议 25）；`picker` 的 `items` 等 picker 那轮再说。模板的 `selector` 改名 `role` 仍待定：`attrs.selector` 是全节点共享属性（模板、字段、表头/entry 钩子都用），清扫范围要先定；`tiles` 字段的 `selectors`（格子的额外 class token）一并核。
    - 单个/多段显示值叫 **`chips`**：一个 chip 显示路径或选中值；显示可以只显示最后一段（`-1`）、
      全部（`0`）或第一段（`1`），由参数控制。有形的 `loom` 通过操作协议给 chips 画悬停 `×` 删除和
      `+` 添加；内部装饰/角色用同一套 selector/role 机制挂。

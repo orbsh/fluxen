@@ -1126,11 +1126,11 @@ pub struct Tiles {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[acc(children)]
     pub children: Option<Vec<Accrete>>,
-    /// Row templates (ADR 0020, revised by ADR 0090): one template per `selector`, plus one
-    /// default for rows that match none. A template is a node tree with an optional hole
+    /// Row templates, called roles (ADR 0115), one template per `selector`, plus one
+    /// default for rows that match none (ADR 0020, revised by ADR 0090). A template is a node tree with an optional hole
     /// (`{type: tiles}`); without a hole the row is appended after the template's own children.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub items: Option<Vec<Accrete>>,
+    pub roles: Option<Vec<Accrete>>,
     /// Where a tree-mode tiles sends its structural gestures (move/delete/check), the same
     /// sink contract as the retired-in-favour-of-this `tree` node (ADR 0115).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1435,7 +1435,7 @@ pub struct TreeView {
     pub children: Option<Vec<Accrete>>,
     /// Row templates, one per `selector` plus a default (ADR 0020).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub items: Option<Vec<Accrete>>,
+    pub roles: Option<Vec<Accrete>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

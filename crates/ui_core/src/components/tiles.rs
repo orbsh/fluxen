@@ -629,7 +629,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             source: accrete.source.clone(),
             sink: accrete.sink.clone(),
             children: accrete.children.clone(),
-            items: accrete.items.clone(),
+            roles: accrete.roles.clone(),
         };
         return crate::components::tree::tree_(tree, ctx, id);
     }
@@ -818,7 +818,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     // source they are the list, so a table written once still has rows. With a source the drawing
     // casts them into the slot at this first draw — ahead of any rows that arrived first — and from
     // then on the slot is the list, `[]` included.
-    let layout: RowLayout = accrete.items.clone().unwrap_or_default().into();
+    let layout: RowLayout = accrete.roles.clone().unwrap_or_default().into();
     let source = use_source_id(&accrete).cloned();
     let default_items: Arc<Vec<Arc<Accrete>>> = Arc::new(
         accrete
