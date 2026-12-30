@@ -2184,6 +2184,94 @@
         background-color: color-mix(in oklch, var(--fg) 8%, transparent);
     }
 
+    /* Tree rows in a 2D table (browser state): a row that holds child entries keeps its own
+       fields and shows a has-children glyph; the glyph opens the children as a table of the same
+       shape in the drill overlay. The overlay fills this tiles' box; hidden levels stay in the
+       DOM so returning keeps their state. */
+    .tiles:has(> .tiles-drill) > :not(.tiles-drill) {
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .tiles-row {
+        position: relative;
+    }
+
+    .tiles-row.has-children {
+        padding-right: 1.4em;
+    }
+
+    .tiles-row-drill {
+        position: absolute;
+        top: 50%;
+        right: 1px;
+        transform: translateY(-50%);
+        padding: 0 0.15em;
+        line-height: 1.1;
+        color: inherit;
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: var(--round);
+        cursor: zoom-in;
+        opacity: 0.65;
+    }
+
+    .tiles-row-drill:hover,
+    .tiles-row-drill:focus-visible {
+        opacity: 1;
+        border-color: var(--border-color);
+    }
+
+    .tiles-drill {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        overflow: hidden;
+        background: var(--surface, var(--bg, Canvas));
+    }
+
+    .tiles-drill-layer {
+        position: absolute;
+        inset: 1.6em 0 0 0;
+        overflow: auto;
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .tiles-drill-layer.top {
+        visibility: visible;
+        pointer-events: auto;
+        z-index: 1;
+    }
+
+    .tiles-drill-back {
+        position: absolute;
+        top: 0.3em;
+        left: 0.3em;
+        z-index: 3;
+        padding: 0 0.35em;
+        line-height: 1.3;
+        color: inherit;
+        background: transparent;
+        border: 1px solid var(--border-color);
+        border-radius: var(--round);
+        cursor: pointer;
+    }
+
+    .tiles-drill-title {
+        position: absolute;
+        top: 0.35em;
+        left: 2.4em;
+        z-index: 2;
+        font-size: 0.85em;
+        opacity: 0.7;
+        pointer-events: none;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: calc(100% - 3em);
+    }
+
     .tiles-filter {
         flex: 1 1 4rem;
         min-width: 4rem;

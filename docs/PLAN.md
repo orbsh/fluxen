@@ -463,6 +463,16 @@ Plan: ADR 0113 (en + zh); optional `FrameAttr.resize` field (backward compatible
 - [x] Browser e2e (stage 3116 + headless Chromium): frame height 200 → 280 after dragging the top handle up 80px (inline `height:280px`, max clamp 360), no console errors; rank notch computed 13×13, value 8px/700, color `--bg`, tint shadow present. `cargo check -p ui-core --target wasm32-unknown-unknown` and trunk release build pass.
 - [x] Docs: ADR 0113 en/zh, `llms{,.zh-CN}.md` frame `resize` and picker notch metrics synced. reSKILL local `.rx-task-rank .notch` override can be removed after vendoring a fluxen bundle with this ADR, and its chat frame can add `resize: {edge: top, min: 120}`.
 
+## Tree-row drill-down in a 2D table — 2026-12-30
+
+Design: ADR 0114 (en + zh); browser state only (no protocol bump).
+
+- [x] `ui_core::components::tiles`: a row holding child entries keeps its own fields and shows a `▸` glyph; child rows are not drawn inline; clicking the glyph drills into the children as a synthetic `tiles` of the same shape (fields/header/rules/templates, `source` and `id` cleared). Each tiles instance owns a drill stack, renders an overlay filling its box with all levels mounted (top visible), pops via Esc / back glyph / focus-aware innermost Esc handling.
+- [x] FLIP zoom transition on open (200ms) and pop (160ms), skipped under `prefers-reduced-motion`; `component.css` rules for `.tiles-row.has-children`, `.tiles-row-drill`, `.tiles-drill`, layers, back/title; `examples/yaml/45.tree-drill.yaml`; unit test `children_of_a_row_become_a_standalone_grid_of_the_same_shape`.
+- [x] Browser e2e (stage 3116 + headless chromium 9335, `examples/yaml/45.tree-drill.yaml`): 1 drill glyph, outer 2 inline rows, click glyph → overlay with 1 layer and 2 child rows, title `g1`, outer row computed visibility hidden; Esc → overlay gone, outer visibility restored; 0 console errors.
+- [ ] Design record only: ADR 0115 (container taxonomy, list forests, tree→tiles merge, picker options as children+slot, items→roles, chips, shaped loom) — decisions recorded, implementation pending.
+
+
 ## Pending checks — 2026-12-30
 
 - [ ] Default-value display: when a control has no value it draws a horizontal dash; it should show the declared default value instead. Uncertain and unverified — check before acting; recorded only, do not investigate now.

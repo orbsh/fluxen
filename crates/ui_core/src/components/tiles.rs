@@ -15,11 +15,11 @@
 //! that key, never by a position recomputed from the current list.
 
 use crate::Ctx;
-use crate::components::tiles_query::query_indices;
-use crate::row_template::{RowHost, RowLayout, apply_row_template};
-use crate::ctx::render_accrete;
 use crate::class::{common_traits, component_class, external_classes};
+use crate::components::tiles_query::query_indices;
+use crate::ctx::render_accrete;
 use crate::hooks::{self, use_source_id};
+use crate::row_template::{RowHost, RowLayout, apply_row_template};
 use accrete::classify::Classify;
 use accrete::{
     Accrete, AccreteOps, Align, Dir, Field, Header, HeaderSide, Indicator, Overflow, Rule, Scope,
@@ -47,6 +47,77 @@ struct TableLink {
 
 /// Header sort callback: cycles the generic `tiles.attrs.view` sort for one field.
 type SortClick = Arc<dyn Fn(&str) + Send + Sync>;
+
+/// A drill-down into a nested 2D table: the node drawn enlarged, a label for its back control, and
+/// the source cell's viewport rectangle for the zoom transition. Browser state only.
+#[derive(Clone, PartialEq)]
+struct DrillFrame {
+    node: Accrete,
+    label: String,
+    origin: (f64, f64, f64, f64),
+}
+
+/// Push a drill frame (node, label, source-rect) onto the tiles instance's drill stack.
+type DrillPush = Arc<dyn Fn(Accrete, String, (f64, f64, f64, f64)) + Send + Sync>;
+
+/// What a row needs to open its children as a drilled-down table.
+#[derive(Clone)]
+struct RowDrill {
+    node: Accrete,
+    label: String,
+    push: DrillPush,
+}
+
+fn event_rect(target: Option<web_sys::EventTarget>) -> Option<(f64, f64, f64, f64)> {
+    let el = target?.dyn_into::<web_sys::Element>().ok()?;
+    let r = el.get_bounding_client_rect();
+    Some((r.left(), r.top(), r.width(), r.height()))
+}
+
+/// Play the FLIP-style zoom for one drill layer (`leaving = false` grows it out of the source
+/// cell; `leaving = true` shrinks it back). Transform-only so the grid never reflows.
+fn animate_drill_layer(token: &str, index: usize, origin: (f64, f64, f64, f64), leaving: bool) {
+    let (x, y, w, h) = origin;
+    let layer_id = format!("{token}-layer-{index}");
+    let layer = format!("{layer_id:?}");
+    if leaving {
+        crate::dom::eval(&format!(
+            r#"(function(){{
+                var e = document.getElementById({layer});
+                if (!e) return;
+                if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                var t = e.getBoundingClientRect();
+                if (t.width <= 0 || t.height <= 0 || {w} <= 0 || {h} <= 0) return;
+                var sx = {w} / t.width, sy = {h} / t.height;
+                var dx = {x} - t.left, dy = {y} - t.top;
+                e.style.transformOrigin = '0 0';
+                e.animate([
+                    {{ transform: 'none', opacity: 1 }},
+                    {{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')', opacity: 0.85 }}
+                ], {{ duration: 160, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'both' }});
+            }})();"#
+        ));
+    } else {
+        crate::dom::eval(&format!(
+            r#"(function(){{
+                setTimeout(function(){{
+                    var e = document.getElementById({layer});
+                    if (!e) return;
+                    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                    var t = e.getBoundingClientRect();
+                    if (t.width <= 0 || t.height <= 0 || {w} <= 0 || {h} <= 0) return;
+                    var sx = {w} / t.width, sy = {h} / t.height;
+                    var dx = {x} - t.left, dy = {y} - t.top;
+                    e.style.transformOrigin = '0 0';
+                    e.animate([
+                        {{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')', opacity: 0.85 }},
+                        {{ transform: 'none', opacity: 1 }}
+                    ], {{ duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }});
+                }}, 0);
+            }})();"#
+        ));
+    }
+}
 
 /// The key of every item, in list order (ADR 0031 §4).
 ///
@@ -211,8 +282,12 @@ fn row_view(
     depth: usize,
     extra: &str,
     link: Option<(&str, &str)>,
+    drill: Option<RowDrill>,
 ) -> AnyView {
     let mut class = String::from("tiles-row");
+    if drill.is_some() {
+        class.push_str(" has-children");
+    }
     if depth > 0 {
         class.push_str(" tiles-child");
     }
@@ -230,7 +305,27 @@ fn row_view(
     } else {
         String::new()
     };
-    let row = div().class(class).style(style).child(cells);
+    let mut kids: Vec<AnyView> = cells;
+    if let Some(drill) = drill {
+        let RowDrill { node, label, push } = drill;
+        kids.push(
+            button()
+                .attr("type", "button")
+                .class("tiles-row-drill")
+                .attr("aria-label", "Open children")
+                .attr("title", "Open children")
+                .on(leptos::ev::click, move |ev: web_sys::MouseEvent| {
+                    ev.stop_propagation();
+                    ev.prevent_default();
+                    if let Some(rect) = event_rect(ev.current_target()) {
+                        push(node.clone(), label.clone(), rect);
+                    }
+                })
+                .child("▸")
+                .into_any(),
+        );
+    }
+    let row = div().class(class).style(style).child(kids);
     if let Some((slot, id)) = link {
         let click_ctx = ctx.clone();
         let click_slot = slot.to_string();
@@ -247,10 +342,7 @@ fn row_view(
             );
         })
         .on(leptos::ev::pointerenter, move |_| {
-            enter_ctx.merge_local(
-                &enter_slot,
-                serde_json::json!({"hover": enter_id.clone()}),
-            );
+            enter_ctx.merge_local(&enter_slot, serde_json::json!({"hover": enter_id.clone()}));
         })
         .on(leptos::ev::pointerleave, move |_| {
             leave_ctx.merge_local(&leave_slot, serde_json::json!({"hover": null}));
@@ -259,6 +351,17 @@ fn row_view(
     } else {
         row.into_any()
     }
+}
+
+/// The children of a row as a standalone grid of the same table: same fields/header/rules and
+/// row templates, default children replaced by these rows, no slot source, no DOM id (the outer
+/// table already owns its id).
+fn child_table(shell: &Tiles, children: &[&Accrete]) -> Accrete {
+    let mut sub = shell.clone();
+    sub.id = None;
+    sub.source = None;
+    sub.children = Some(children.iter().map(|c| (*c).clone()).collect());
+    Accrete::tiles(sub)
 }
 
 /// An entry as rows: its own row, then the rows of every field that holds entries, recursively
@@ -272,6 +375,8 @@ fn entry_rows(
     depth: usize,
     link: &TableLink,
     link_slot: Option<&str>,
+    drill: Option<&DrillPush>,
+    table: Option<&Tiles>,
 ) -> Vec<AnyView> {
     let mut nested: Vec<&Accrete> = Vec::new();
     let cells: Vec<AnyView> = fields
@@ -300,20 +405,27 @@ fn entry_rows(
             extra.push_str("hovered");
         }
     }
-    let row_link = link_slot.filter(|_| !id.is_empty()).map(|slot| (slot, id.as_str()));
-    let mut rows = vec![row_view(ctx, cells, state, depth, &extra, row_link)];
-    for child in nested {
-        rows.extend(entry_rows(
-            ctx,
-            child,
-            fields,
-            state,
-            depth + 1,
-            link,
-            link_slot,
-        ));
-    }
-    rows
+    let row_link = link_slot
+        .filter(|_| !id.is_empty())
+        .map(|slot| (slot, id.as_str()));
+    // Rows with child entries show their own fields and a has-children glyph; the glyph opens
+    // the children as a table of its own in the drill overlay. The children are not drawn inline
+    // as indented rows here.
+    let row_drill = match (table, drill, nested.is_empty()) {
+        (Some(shell), Some(push), false) => Some(RowDrill {
+            node: child_table(shell, &nested),
+            label: if id.is_empty() {
+                "children".to_string()
+            } else {
+                id.clone()
+            },
+            push: push.clone(),
+        }),
+        _ => None,
+    };
+    vec![row_view(
+        ctx, cells, state, depth, &extra, row_link, row_drill,
+    )]
 }
 
 /// The rule word as its own class token on the tiles root (ADR 0094): the token keeps the wire
@@ -397,12 +509,7 @@ fn head_view(
                     .into_any(),
             );
         }
-        layers.push(
-            div()
-                .class("tiles-hlayer group")
-                .child(cells)
-                .into_any(),
-        );
+        layers.push(div().class("tiles-hlayer group").child(cells).into_any());
     }
     let mut leaves: Vec<AnyView> = Vec::new();
     for field in fields {
@@ -414,10 +521,7 @@ fn head_view(
             .iter()
             .find(|key| key.field == field.key)
             .map(|key| key.order);
-        let mut class = format!(
-            "tiles-hcell leaf {} {align} {valign}",
-            header.selector
-        );
+        let mut class = format!("tiles-hcell leaf {} {align} {valign}", header.selector);
         if on_sort.is_some() {
             class.push_str(" sortable");
         }
@@ -427,9 +531,7 @@ fn head_view(
                 TileOrder::Desc => " sort-desc",
             });
         }
-        let base = div()
-            .class(class)
-            .attr("data-key", field.key.clone());
+        let base = div().class(class).attr("data-key", field.key.clone());
         if let Some(callback) = on_sort.clone() {
             let key = field.key.clone();
             let aria_sort = match order {
@@ -448,12 +550,7 @@ fn head_view(
             leaves.push(base.child(title).into_any());
         }
     }
-    layers.push(
-        div()
-            .class("tiles-hlayer leaf")
-            .child(leaves)
-            .into_any(),
-    );
+    layers.push(div().class("tiles-hlayer leaf").child(leaves).into_any());
     div().class("tiles-head").child(layers).into_any()
 }
 
@@ -591,9 +688,10 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     }
     if wall_mode {
         if let Some(attrs) = accrete.attrs.as_ref()
-            && matches!(attrs.dir, Some(d) if d != Dir::Row) {
-                tracing::warn!("tiles: attrs.min_column flows items row-major; ignoring attrs.dir");
-            }
+            && matches!(attrs.dir, Some(d) if d != Dir::Row)
+        {
+            tracing::warn!("tiles: attrs.min_column flows items row-major; ignoring attrs.dir");
+        }
     } else if grid_mode
         && accrete
             .attrs
@@ -683,10 +781,9 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             .collect();
         decls.push(format!("--tile-fields: {};", tracks.join(" ")));
     }
-    if wall_mode
-        && let Some(min) = min_column {
-            decls.push(format!("--tile-min-column: {min};"));
-        }
+    if wall_mode && let Some(min) = min_column {
+        decls.push(format!("--tile-min-column: {min};"));
+    }
     let style = if decls.is_empty() {
         None
     } else {
@@ -763,9 +860,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     });
     let view_override = RwSignal::new(None::<TileView>);
     let view_state: Memo<TileView> = Memo::new(move |_| {
-        if override_enabled
-            && let Some(view) = view_override.get()
-        {
+        if override_enabled && let Some(view) = view_override.get() {
             return view;
         }
         view_base.get()
@@ -841,7 +936,8 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                     if let Some(object) = payload.as_object_mut() {
                         object.insert(
                             "sort".into(),
-                            serde_json::to_value(&next.sort).unwrap_or_else(|_| Value::Array(Vec::new())),
+                            serde_json::to_value(&next.sort)
+                                .unwrap_or_else(|_| Value::Array(Vec::new())),
                         );
                     }
                     sort_ctx.merge_local(slot, payload);
@@ -876,9 +972,8 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                 .collect(),
         )
     });
-    let keys: Memo<Arc<Vec<String>>> = Memo::new(move |_| {
-        Arc::new(projected.get().iter().map(|(key, _)| key.clone()).collect())
-    });
+    let keys: Memo<Arc<Vec<String>>> =
+        Memo::new(move |_| Arc::new(projected.get().iter().map(|(key, _)| key.clone()).collect()));
     let index: Memo<Arc<HashMap<String, usize>>> =
         Memo::new(move |_| Arc::new(positions(&keys.get()[..])));
 
@@ -1027,6 +1122,160 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             .unwrap_or(true);
 
     let link_slot = view_writable_slot.clone();
+
+    // Nested 2D table drill-down (browser state only): a stack of nodes drawn enlarged inside
+    // this tiles' own box. Opening zooms the layer out of the source cell; Esc / the back glyph
+    // pops one level and zooms it back. No wire field and no slot: the nested table is already a
+    // `tiles` node sitting in a cell.
+    static DRILL_TOKEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let drill_token = format!(
+        "tiles-drill-{}",
+        DRILL_TOKEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
+    let drills: RwSignal<Vec<DrillFrame>> = RwSignal::new(Vec::new());
+    let drill_leaving = RwSignal::new(false);
+    let drill_push: Arc<dyn Fn(Accrete, String, (f64, f64, f64, f64)) + Send + Sync> = {
+        let drills = drills;
+        let token = drill_token.clone();
+        Arc::new(move |node, label, origin| {
+            let mut stack = drills.get_untracked();
+            stack.push(DrillFrame {
+                node,
+                label,
+                origin,
+            });
+            let index = stack.len() - 1;
+            drills.set(stack);
+            animate_drill_layer(&token, index, origin, false);
+            crate::dom::eval(&format!(
+                "setTimeout(function(){{var e=document.getElementById({id:?});if(e)e.focus();}},0);",
+                id = token
+            ));
+        })
+    };
+    let drill_pop_now: Arc<dyn Fn() + Send + Sync> = {
+        let drills = drills;
+        let token = drill_token.clone();
+        Arc::new(move || {
+            let mut stack = drills.get_untracked();
+            if stack.pop().is_some() {
+                let more = !stack.is_empty();
+                drills.set(stack);
+                if more {
+                    crate::dom::eval(&format!(
+                        "setTimeout(function(){{var e=document.getElementById({id:?});if(e)e.focus();}},0);",
+                        id = token
+                    ));
+                } else {
+                    crate::dom::eval(
+                        "setTimeout(function(){var o=document.querySelector('.tiles-drill');if(o)o.focus();},0);",
+                    );
+                }
+            }
+        })
+    };
+    let drill_pop: Arc<dyn Fn() + Send + Sync> = {
+        let drills = drills;
+        let leaving = drill_leaving;
+        let token = drill_token.clone();
+        let pop_now = drill_pop_now.clone();
+        Arc::new(move || {
+            let stack = drills.get_untracked();
+            let Some(frame) = stack.last() else {
+                return;
+            };
+            if leaving.get_untracked() {
+                return;
+            }
+            leaving.set(true);
+            let index = stack.len() - 1;
+            animate_drill_layer(&token, index, frame.origin, true);
+            let pop_now = pop_now.clone();
+            let _ = leptos::leptos_dom::helpers::set_timeout_with_handle(
+                move || {
+                    pop_now();
+                    leaving.set(false);
+                },
+                Duration::from_millis(160),
+            );
+        })
+    };
+    let esc = leptos::leptos_dom::helpers::window_event_listener(leptos::ev::keydown, {
+        let drills = drills;
+        let pop = drill_pop.clone();
+        let token = drill_token.clone();
+        move |ev: web_sys::KeyboardEvent| {
+            if ev.key() != "Escape" || drills.get_untracked().is_empty() {
+                return;
+            }
+            // Only the innermost open overlay answers Esc: focus sits on the overlay (or inside
+            // it), so the closest `.tiles-drill` names the instance that owns this level.
+            let owner = ev
+                .target()
+                .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                .and_then(|el| el.closest(".tiles-drill").ok().flatten())
+                .and_then(|el| el.id().into());
+            if owner.is_some_and(|id| id == token) {
+                ev.stop_immediate_propagation();
+                ev.prevent_default();
+                pop();
+            }
+        }
+    });
+    on_cleanup(move || esc.remove());
+    let drill_ctx: Option<DrillPush> = grid_mode.then(|| drill_push.clone());
+    let drill_overlay = {
+        let ctx_o = ctx.clone();
+        let token = drill_token.clone();
+        let pop = drill_pop.clone();
+        move || -> AnyView {
+            let stack = drills.get();
+            if stack.is_empty() {
+                return ().into_any();
+            }
+            let top = stack.len() - 1;
+            let layers: Vec<AnyView> = stack
+                .iter()
+                .enumerate()
+                .map(|(i, frame)| {
+                    let mut cls = String::from("tiles-drill-layer");
+                    if i == top {
+                        cls.push_str(" top");
+                    }
+                    div()
+                        .id(format!("{token}-layer-{i}"))
+                        .class(cls)
+                        .child(render_accrete(&ctx_o, &frame.node))
+                        .into_any()
+                })
+                .collect();
+            let label = stack.last().map(|f| f.label.clone()).unwrap_or_default();
+            let pop_label = pop.clone();
+            div()
+                .id(token.clone())
+                .class("tiles-drill")
+                .attr("role", "group")
+                .attr("aria-label", "Nested table")
+                .attr("tabindex", "-1")
+                .child(
+                    button()
+                        .attr("type", "button")
+                        .class("tiles-drill-back")
+                        .attr("aria-label", "Back to the outer table")
+                        .attr("title", "Back (Esc)")
+                        .on(leptos::ev::click, move |ev: web_sys::MouseEvent| {
+                            ev.stop_propagation();
+                            pop_label();
+                        })
+                        .child("‹"),
+                )
+                .child(span().class("tiles-drill-title").child(label))
+                .child(layers)
+                .into_any()
+        }
+    };
+
+    let table_shell = Arc::new(accrete.clone());
     (move || -> AnyView {
         // Subscribing to the item channel and the query projection: a static table subscribes to
         // nothing and renders once.
@@ -1045,6 +1294,8 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         let layout2 = layout.clone();
         let fields2 = fields.clone();
         let po = parent_owner.clone();
+        let drill3 = drill_ctx.clone();
+        let table3 = table_shell.clone();
         // Keyed list: the key set is diffed on every slot write, so a new item builds one node and
         // the items above it keep theirs. A row's content is a reactive closure in its own right,
         // so a merge updates that row in place.
@@ -1058,6 +1309,8 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                 let view = owner.with(|| {
                     let layout = layout2.clone();
                     let fields = fields2.clone();
+                    let drill_row = drill3.clone();
+                    let table_row = table3.clone();
                     let k2 = key.clone();
                     // Per-row memo: a slot write recomputes the row this key names, and nothing
                     // else. The lookup is a table read (key → position), not a scan.
@@ -1087,6 +1340,8 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                                 0,
                                 &link,
                                 link_slot.as_deref(),
+                                drill_row.as_ref(),
+                                Some(table_row.as_ref()),
                             )
                             .into_any();
                         }
@@ -1420,6 +1675,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             .child(head)
             .child(children)
             .child(bars)
+            .child(drill_overlay())
             .into_any()
     })
     .into_any()
@@ -1443,6 +1699,38 @@ mod tests {
 
     fn node(v: Value) -> Accrete {
         serde_json::from_value(v).unwrap()
+    }
+
+    #[test]
+    fn children_of_a_row_become_a_standalone_grid_of_the_same_shape() {
+        let shell: Tiles = serde_json::from_value(json!({
+            "type": "tiles",
+            "id": "outer",
+            "attrs": {"fields": [{"key": "name", "title": "Name"}]},
+            "source": {"slot": "orders"},
+            "children": [{"type": "entry", "id": "p"}]
+        }))
+        .unwrap();
+        let kid = node(json!({"type": "entry", "id": "c", "children": []}));
+        let sub = child_table(&shell, &[&kid]);
+        match sub {
+            Accrete::tiles(t) => {
+                assert!(t.id.is_none(), "the outer table owns its DOM id");
+                assert!(
+                    t.source.is_none(),
+                    "children are static rows, not the outer slot"
+                );
+                assert_eq!(t.children.as_ref().map(Vec::len), Some(1));
+                assert_eq!(
+                    t.attrs
+                        .as_ref()
+                        .and_then(|a| a.fields.as_ref())
+                        .map(Vec::len),
+                    Some(1)
+                );
+            }
+            _ => panic!("expected a tiles node"),
+        }
     }
 
     #[test]

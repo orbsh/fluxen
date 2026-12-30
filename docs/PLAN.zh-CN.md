@@ -461,6 +461,16 @@
 - [x] 浏览器 e2e（stage 3116 + headless Chromium）：拖拽上沿向上 80px 后 frame 高度 200 → 280（内联 `height:280px`，max 夹到 360），无 console 错误；rank notch 计算尺寸 13×13、数值 8px/700、颜色 `--bg`、tint 光晕存在。`cargo check -p ui-core --target wasm32-unknown-unknown` 与 trunk release 构建通过。
 - [x] 文档：ADR 0113 双语、`llms{,.zh-CN}.md` 同步 frame `resize` 与 picker notch 度量。reSKILL 可在 vendor 跟上本 ADR 后删除 `.rx-task-rank .notch` 本地覆写，并给对话 frame 加 `resize: {edge: top, min: 120}`。
 
+## 二维表格里的树行下钻 — 2026-12-30
+
+设计：ADR 0114（双语）；纯浏览器状态（不抬协议版本）。
+
+- [x] `ui_core::components::tiles`：带子 entry 的行保留自己的字段并显示 `▸` glyph；子行不再缩进画在表内；点击 glyph 把子 entry 作为同形状的合成 `tiles` 下钻（fields/表头/规则/模板沿用，清空 `source` 和 `id`）。每个 tiles 实例持有下钻栈，浮层填满自己的盒子，所有层级保留挂载（仅顶层可见）；Esc / 返回箭头回退，Esc 按焦点判断属于哪个实例（先关最内层）。
+- [x] 打开（200ms）和回退（160ms）的 FLIP 缩放过渡，`prefers-reduced-motion` 下跳过；`component.css` 加 `.tiles-row.has-children`、`.tiles-row-drill`、`.tiles-drill`、层级、返回/标题样式；`examples/yaml/45.tree-drill.yaml`；单测 `children_of_a_row_become_a_standalone_grid_of_the_same_shape`。
+- [x] 浏览器 e2e（stage 3116 + headless chromium 9335，`examples/yaml/45.tree-drill.yaml`）：1 个下钻 glyph、外层 2 行；点 glyph → 浮层 1 层 2 个子行、标题 `g1`、外层行 visibility hidden；Esc → 浮层消失、外层 visibility 恢复；console 错误 0。
+- [ ] 仅设计记录：ADR 0115（容器分类、列表森林、tree 并入 tiles、picker options 走 children+槽、items→roles、chips、有形的 loom）——决定已记，实现待做。
+
+
 ## 待查 — 2026-12-30
 
 - [ ] 默认值显示：控件没有值时画成一条横线，应该显示声明的默认值。不确定、未验证——动手前先查；这里只记下来，现在不查。

@@ -1,0 +1,46 @@
+# Tree rows in a 2D table: a row that holds child entries (a field whose direct children are
+# entries) keeps its own fields and shows a has-children glyph (▸). Clicking the glyph drills
+# into the children as a table of the same shape, enlarged inside the outer table's box with a
+# zoom transition; Esc or the back glyph returns one level. Browser state only: no wire field,
+# no slot.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    id: tree-drill-demo
+    attrs: {class: [box, gap-lg]}
+    children:
+    - type: text
+      source: {default: "Tree rows: click ▸ to drill into the children; Esc steps back."}
+    - type: tiles
+      id: tree-drill-outer
+      attrs:
+        fields:
+        - {key: name, title: Name, width: 8rem}
+        - {key: qty, title: Qty, width: 5rem, align: end}
+        - {key: items, title: Items}
+        header: {selector: th}
+      children:
+      - type: entry
+        id: g1
+        children:
+        - {type: text, attrs: {selector: name}, source: {default: alpha}}
+        - {type: text, attrs: {selector: qty}, source: {default: 1}}
+        - type: frame
+          attrs: {selector: items}
+          children:
+          - type: entry
+            id: g1-a
+            children:
+            - {type: text, attrs: {selector: name}, source: {default: one}}
+            - {type: text, attrs: {selector: qty}, source: {default: 10}}
+          - type: entry
+            id: g1-b
+            children:
+            - {type: text, attrs: {selector: name}, source: {default: two}}
+            - {type: text, attrs: {selector: qty}, source: {default: 20}}
+      - type: entry
+        id: g2
+        children:
+        - {type: text, attrs: {selector: name}, source: {default: beta}}
+        - {type: text, attrs: {selector: qty}, source: {default: 2}}
