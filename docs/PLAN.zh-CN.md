@@ -500,12 +500,12 @@ ADR 0116 记录设计；待定项确定前不要开始改代码。
 - [x] 线协议：picker 选项平面 ask 走 `dest.query`/`dest.load`/`dest.pick`（ADR 0117 事件键；载荷 `{path, token}`，query 带 `text`、load 带 `levels`、pick 带 `value`）；`PickerAttr.prefetch: u8` 默认 2（0 = 只在展开时加载）。协议 41 → 42、解码器 wasm 重建、schema 经 serde。
 - [x] 下行：列表槽 `fill {slot, path?, data, token?}`——原子替换 `path + "/"` 之下的行，切换前校验前缀/重复，旧 token 拒绝；`append`/`remove`/`move` 加可选 `path` 父地址；整槽 `set`/删除时清掉浏览器 loaded/pending/token。
 - [x] 渲染：路径 id 树形行（斜杠路径、caret 展开、子级缩进）；展开或 hover 预填充发 `load`；有 `dest.query` 时显示搜索框，退避 250ms 发 query 并填根；行/胶囊选择发 `pick`，值仍走 `source`/loom；`options` 槽不放占位行。示例 49 已加；渲染单测/e2e 待做。
-- [ ] 测试/示例/e2e：自动补全 query+pick、一次 ask/fill 取两层懒加载树、旧 token 忽略、路径填充保留兄弟、prefetch 0 只展开加载；YAML 示例、浏览器 e2e、llms、reflux SDK 重生成。 **已完成：** 示例 50（`50.picker-live-tree.yaml`，prefetch 0 树）；llms 双语写入动态键；浏览器 e2e（stage + headless Chromium + `/cli?codec=json` 对端，示例 49）验证打开显示默认项、输入 `ga` 发出 `products.search {path: [], text: "ga", token: "1"}`、带匹配 token 的 `fill` 把行换成 Gamma/Delta。
+- [x] 测试/示例/e2e：自动补全 query+pick、一次 ask/fill 取两层懒加载树、旧 token 忽略、路径填充保留兄弟、prefetch 0 只展开加载；YAML 示例、浏览器 e2e、llms、reflux SDK 重生成。示例 50（`50.picker-live-tree.yaml`，prefetch 0 树）；llms 双语写入动态键；浏览器 e2e（stage 3121 + headless Chromium + `/cli?codec=json` 对端）：49 打开显示 Alpha/Beta，输入 `ga` 发 `products.search {path: [], text: "ga", token: "1"}`，旧 token fill 被忽略（仍 Alpha/Beta），匹配 fill 换成 Gamma/Delta，点击行发 `products.pick {path: ["q1"], token: "2", value: "q1"}`；50 显示 Docs/Source，点 docs 箭头发 `branches.load {levels: 1, path: ["docs"], token: "1"}`，路径 fill 增加缩进 12px 的 API/Guide 且 Docs/Source 保留，prefetch 0 只发展开请求。
 
 ## ADR 0115 遗留项 — 计划（待做，仅设计）
 
 - [x] 有形的 loom `removable` 的 × 点击：按 `dest.remove` 事件接上（ADR 0117 map）——点击悬停 `×` 发 `Outflow {dest, id: loom id, data: {index}}`；没有 `dest.remove` 时壳存在但不发帧。示例 47 加 `dest.remove`，wire 测试 `shaped_loom_removable_event_rides_dest_remove`，llms 双语同步；浏览器 e2e（stage 3120 + headless Chromium，示例 47）悬停点击 × 发出 `Outflow {dest: "form.remove", id: "shaped-form", data: {"index": 3}}`，0 console errors。
-- [ ] picker 树形候选行的多级菜单：路径 id 的选项行与祖先路径菜单；展开/hover 的 `load` ask 和路径 `fill` 在 ADR 0116 设计、由上面的 Live picker options 计划跟踪。实现待做。
+- [x] picker 树形候选行的多级菜单：路径 id 选项行和祖先路径菜单已在 live picker 渲染器落地；浏览器 e2e（示例 50）验证点箭头发带路径的 load ask，路径 fill 后子行缩进 12px 且父/兄弟行保留。
 - [ ] chips 显示值（ADR 0115 §5）：一个 chip 显示路径或选中的值；显示可只看最后一段（`-1`）、全部段（`0`）或第一段（`1`，参数控制）；有形的 loom 悬停 `×` 删除和 `+` 添加走操作协议；装饰/角色用同一套 role 机制挂。实现待做。
 
 ## Slot/dest map — 当前计划（ADR 0117）
@@ -525,7 +525,7 @@ ADR 0116 记录设计；待定项确定前不要开始改代码。
 - [x] 阶段 A 节点 11（addon element）：Addon 的 DOM 占位元素 `tag` 改名 `element`；渲染器/示例/测试更新；协议 39、解码器 wasm 重建；workspace 测试通过。剩余：picker `dest.query`/`load`/`pick` 事件。
 - [x] 阶段 A 节点 12（tree dest 事件）：树手势改发独立 `dest` 键 `move`/`delete`/`check`，载荷只带参数不再含 `op`；TreeView 改带 `slot`/`dest` map；46 示例与 tree 测试更新；协议 40、解码器 wasm 重建；workspace 测试通过。剩余：picker live options 事件（`dest.query`/`load`/`pick`，需实现 ADR 0116）。
 - [x] ADR 0116 阶段 1（线协议 + 应用）：新增 `fill` 动作（按 path 子树替换，带 token 校验），`append`/`remove`/`move` 增加 `path`；ctx 实现 path 寻址与浏览器 ask/loaded 状态（`ctx.asks`/`ctx.loaded`），set/remove 清理状态；schema/content 测试与新增 fill 测试通过；协议 41、解码器 wasm 重建并重生成 fixture。剩余：picker `dest.query`/`load`/`pick` 发射与 `prefetch` UI。
-- [ ] 阶段 A — 其余节点迁移：线类型：`Source.name` / `Sink.name`；适用节点带 `slot: Map<读通道, SlotBind>` 和 `dest: Map<事件名, DestBind>`；`options`/`placeholder`/`data`/`updates`/`view`/`open` Bound 搬进 `slot`；`kind`/`multiline`/`newline`/`emit`/`accept`/`multiple`/open Fixed/Toggle 收进 `attrs`；只保留记录在案的特例（`id`、`tag`、`children`、`head`、`roles`、`stamp.name/data`、`payload.value`、Addon 的 `url`/模块 `options`/`element`）；抬 `PROTOCOL_VERSION`，重建解码器 wasm，重生成 schema。
-- [ ] 阶段 B — 运行时：stage 通道校验和动作目标；`ui_core` 所有组件按 map 键读 `slot`/`dest`（`value`、`options`、`placeholder`、`updates`、`view`、`open`）；事件走 `dest` 键（旧 `sink` 用 `dest.value`；树用 `move/delete/check`）；值数据里不放 `op`；更新 `reflux` profile/SDK 和 reSKILL 发射端。
-- [ ] 阶段 C — 测试/示例/llms/ADR 0115/0116 双语改写；各类通道族的浏览器 e2e（slot、options、placeholder、chart/addon 的 data+updates、view、open、树 dest 事件）。
-- [ ] 阶段 D — 未完成工作重新落位：有形的 loom `removable` 的 × 点击变成 `dest` 事件（键随点击协议一起定）；picker 动态选项用 `slot.options` + `dest.query`/`load`/`pick` + path/token `fill`；picker 树形菜单；chips 显示值。
+- [x] 阶段 A — 其余节点迁移：全部节点已迁（picker/tag/tiles/input/upload/chart/addon/frame/loom/svg/path/text/link/image/button、frame.open Bound、attrs 收拢、addon element、tree dest 键）；协议 43，解码器 wasm 重建，schema 重生成，workspace 测试通过。
+- [x] 阶段 B — 运行时：stage 通道校验和 ui_core 按 map 键读 `slot`/`dest`（`value`、`options`、`placeholder`、`updates`、`view`、`open`）；事件走 `dest` 键（`dest.value`、树 `move/delete/check`、picker `query/load/pick`、loom `remove`）；值数据里没有 `op`；reflux profile/SDK 已重生成。
+- [ ] 阶段 C — 测试/示例/llms/ADR 0115/0116 双语改写；各类通道族的浏览器 e2e（slot、options、placeholder、chart/addon 的 data+updates、view、open、树 dest 事件）。部分完成：ADR 0115/0116 双语同步，llms 的 picker 动态键与 slot 片段更新，live picker e2e（query/fill/token/pick/tree load）和有形 loom remove e2e 已记录；剩余通道族 e2e 与 picker 之外的 llms 旧 wire 片段待改。
+- [ ] 阶段 D — 未完成工作重新落位：有形的 loom `removable` × 点击变成 `dest` 事件（已完成，`dest.remove`）；picker 动态选项用 `slot.options` + `dest.query`/`load`/`pick` + path/token `fill`（已完成）；picker 树形菜单（已完成，e2e 验证）；chips 显示值（待设计）。
