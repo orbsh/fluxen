@@ -16,7 +16,7 @@ use accrete_macro::{ClassifyAccrete, ClassifyAttrs, ClassifyVariant};
 pub use acc::Value;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::fmt::Debug;
 
 #[cfg(feature = "ops")]
@@ -452,102 +452,45 @@ pub struct DestBind {
     pub merge: bool,
 }
 
-/// A node's `slot` map: channel name → read binding. Serialized as a JSON object; encoded in
-/// declared acc wire as count + key/value entries (declared acc has no generic map field).
+/// A node's `slot` map: channel name → read binding. Temporary dynamic form (ADR 0117):
+/// `Value::Map` keeps key order and rides acc's variant layer until acc adds a typed `Map<T>`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "schema", schemars(with = "serde_json::Map<String, serde_json::Value>"))]
 #[serde(transparent)]
-pub struct SlotMap(pub BTreeMap<String, SlotBind>);
+#[derive(AccWire)]
+pub struct SlotMap(pub Value);
 
-/// A node's `dest` map: event name → write binding.
+/// A node's `dest` map: event name → write binding. Temporary dynamic form (ADR 0117).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "schema", schemars(with = "serde_json::Map<String, serde_json::Value>"))]
 #[serde(transparent)]
-pub struct DestMap(pub BTreeMap<String, DestBind>);
+#[derive(AccWire)]
+pub struct DestMap(pub Value);
 
 impl SlotMap {
-    pub fn bind(&self, channel: &str) -> Option<&SlotBind> {
-        self.0.get(channel)
+    pub fn from_pairs(pairs: Vec<(&str, Value)>) -> Self {
+        Self(Value::Map(pairs.into_iter().map(|(k, v)| (k.into(), v)).collect()))
+    }
+
+    /// Read one channel binding by its component channel name.
+    pub fn bind(&self, channel: &str) -> Option<SlotBind> {
+        let Value::Map(pairs) = &self.0 else { return None };
+        let (_, v) = pairs.iter().find(|(k, _)| k == channel)?;
+        serde_json::from_value(crate::json::to_value(v)).ok()
     }
 }
 
 impl DestMap {
-    pub fn bind(&self, event: &str) -> Option<&DestBind> {
-        self.0.get(event)
+    pub fn from_pairs(pairs: Vec<(&str, Value)>) -> Self {
+        Self(Value::Map(pairs.into_iter().map(|(k, v)| (k.into(), v)).collect()))
     }
-}
 
-impl acc::Encode for SlotMap {
-    fn encode(&self, w: &mut acc::Writer) -> Result<(), acc::Error> {
-        w.put_usize(self.0.len());
-        for (key, bind) in &self.0 {
-            acc::Encode::encode(key, w)?;
-            acc::Encode::encode(bind, w)?;
-        }
-        Ok(())
-    }
-}
-
-impl acc::Decode for SlotMap {
-    fn decode(r: &mut acc::Reader<'_>) -> Result<Self, acc::Error> {
-        let n = r.get_usize()?;
-        let mut out = BTreeMap::new();
-        for _ in 0..n {
-            let key = <String as acc::Decode>::decode(r)?;
-            let bind = <SlotBind as acc::Decode>::decode(r)?;
-            out.insert(key, bind);
-        }
-        Ok(Self(out))
-    }
-}
-
-impl acc::Schema for SlotMap {
-    fn desc() -> &'static acc::TypeDesc {
-        static DESC: acc::TypeDesc = acc::TypeDesc {
-            name: "SlotMap",
-            is_enum: false,
-            children: false,
-            fields: &[],
-            variants: &[],
-        };
-        &DESC
-    }
-}
-
-impl acc::Encode for DestMap {
-    fn encode(&self, w: &mut acc::Writer) -> Result<(), acc::Error> {
-        w.put_usize(self.0.len());
-        for (key, bind) in &self.0 {
-            acc::Encode::encode(key, w)?;
-            acc::Encode::encode(bind, w)?;
-        }
-        Ok(())
-    }
-}
-
-impl acc::Decode for DestMap {
-    fn decode(r: &mut acc::Reader<'_>) -> Result<Self, acc::Error> {
-        let n = r.get_usize()?;
-        let mut out = BTreeMap::new();
-        for _ in 0..n {
-            let key = <String as acc::Decode>::decode(r)?;
-            let bind = <DestBind as acc::Decode>::decode(r)?;
-            out.insert(key, bind);
-        }
-        Ok(Self(out))
-    }
-}
-
-impl acc::Schema for DestMap {
-    fn desc() -> &'static acc::TypeDesc {
-        static DESC: acc::TypeDesc = acc::TypeDesc {
-            name: "DestMap",
-            is_enum: false,
-            children: false,
-            fields: &[],
-            variants: &[],
-        };
-        &DESC
+    pub fn bind(&self, event: &str) -> Option<DestBind> {
+        let Value::Map(pairs) = &self.0 else { return None };
+        let (_, v) = pairs.iter().find(|(k, _)| k == event)?;
+        serde_json::from_value(crate::json::to_value(v)).ok()
     }
 }
 
