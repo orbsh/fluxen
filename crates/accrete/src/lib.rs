@@ -16,7 +16,7 @@ use accrete_macro::{ClassifyAccrete, ClassifyAttrs, ClassifyVariant};
 pub use acc::Value;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Debug;
 
 #[cfg(feature = "ops")]
@@ -416,6 +416,139 @@ pub struct Sink {
     /// `Outflow {dest, id?, data}` event wrapper. Refused on a remote-only sink.
     #[serde(default, skip_serializing_if = "is_false")]
     pub merge: bool,
+}
+
+/// One read channel of the slot/dest map shape (ADR 0117): `name` is the slot name;
+/// absent `name` means the literal `default`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+#[derive(AccWire)]
+pub struct SlotBind {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Scope::is_remote")]
+    pub scope: Scope,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
+    pub path: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
+    pub default: Option<Value>,
+}
+
+/// One write channel of the slot/dest map shape (ADR 0117): `name` is the destination route;
+/// the emitting node keeps its own `id` outside this binding.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+#[derive(AccWire)]
+pub struct DestBind {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Scope::is_remote")]
+    pub scope: Scope,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub merge: bool,
+}
+
+/// A node's `slot` map: channel name → read binding. Serialized as a JSON object; encoded in
+/// declared acc wire as count + key/value entries (declared acc has no generic map field).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(transparent)]
+pub struct SlotMap(pub BTreeMap<String, SlotBind>);
+
+/// A node's `dest` map: event name → write binding.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(transparent)]
+pub struct DestMap(pub BTreeMap<String, DestBind>);
+
+impl SlotMap {
+    pub fn bind(&self, channel: &str) -> Option<&SlotBind> {
+        self.0.get(channel)
+    }
+}
+
+impl DestMap {
+    pub fn bind(&self, event: &str) -> Option<&DestBind> {
+        self.0.get(event)
+    }
+}
+
+impl acc::Encode for SlotMap {
+    fn encode(&self, w: &mut acc::Writer) -> Result<(), acc::Error> {
+        w.put_usize(self.0.len());
+        for (key, bind) in &self.0 {
+            acc::Encode::encode(key, w)?;
+            acc::Encode::encode(bind, w)?;
+        }
+        Ok(())
+    }
+}
+
+impl acc::Decode for SlotMap {
+    fn decode(r: &mut acc::Reader<'_>) -> Result<Self, acc::Error> {
+        let n = r.get_usize()?;
+        let mut out = BTreeMap::new();
+        for _ in 0..n {
+            let key = <String as acc::Decode>::decode(r)?;
+            let bind = <SlotBind as acc::Decode>::decode(r)?;
+            out.insert(key, bind);
+        }
+        Ok(Self(out))
+    }
+}
+
+impl acc::Schema for SlotMap {
+    fn desc() -> &'static acc::TypeDesc {
+        static DESC: acc::TypeDesc = acc::TypeDesc {
+            name: "SlotMap",
+            is_enum: false,
+            children: false,
+            fields: &[],
+            variants: &[],
+        };
+        &DESC
+    }
+}
+
+impl acc::Encode for DestMap {
+    fn encode(&self, w: &mut acc::Writer) -> Result<(), acc::Error> {
+        w.put_usize(self.0.len());
+        for (key, bind) in &self.0 {
+            acc::Encode::encode(key, w)?;
+            acc::Encode::encode(bind, w)?;
+        }
+        Ok(())
+    }
+}
+
+impl acc::Decode for DestMap {
+    fn decode(r: &mut acc::Reader<'_>) -> Result<Self, acc::Error> {
+        let n = r.get_usize()?;
+        let mut out = BTreeMap::new();
+        for _ in 0..n {
+            let key = <String as acc::Decode>::decode(r)?;
+            let bind = <DestBind as acc::Decode>::decode(r)?;
+            out.insert(key, bind);
+        }
+        Ok(Self(out))
+    }
+}
+
+impl acc::Schema for DestMap {
+    fn desc() -> &'static acc::TypeDesc {
+        static DESC: acc::TypeDesc = acc::TypeDesc {
+            name: "DestMap",
+            is_enum: false,
+            children: false,
+            fields: &[],
+            variants: &[],
+        };
+        &DESC
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

@@ -511,7 +511,8 @@ ADR 0116 记录设计；待定项确定前不要开始改代码。
 ## Slot/dest map — 当前计划（ADR 0117）
 
 所有节点一种通道形状：`slot` 和 `dest` map；`Source`/`Sink` 的目标键改 `name`；未完成任务在新基础上展开。不留别名，一次破坏式协议升级。
-- [ ] 阶段 A — 线类型：`Source.name` / `Sink.name`；适用节点带 `slot: Map<读通道, SlotBind>` 和 `dest: Map<事件名, DestBind>`；`options`/`placeholder`/`data`/`updates`/`view`/`open` Bound 搬进 `slot`；`kind`/`multiline`/`newline`/`emit`/`accept`/`multiple`/open Fixed/Toggle 收进 `attrs`；只保留记录在案的特例（`id`、`tag`、`children`、`head`、`roles`、`stamp.name/data`、`payload.value`、Addon 的 `url`/模块 `options`/`element`）；抬 `PROTOCOL_VERSION`，重建解码器 wasm，重生成 schema。
+- [x] 阶段 A 基础：accrete 里 `SlotBind`/`DestBind` + `SlotMap`/`DestMap` 类型；serde 是 JSON object，声明式 acc 线编码为 count + key/value 条目（acc 没有通用 map 字段），`SlotMap`/`DestMap` 手写 Encode/Decode/Schema；`crates/accrete/tests/channel_maps.rs` 通过。节点迁移仍待做。
+- [ ] 阶段 A — 节点迁移：线类型：`Source.name` / `Sink.name`；适用节点带 `slot: Map<读通道, SlotBind>` 和 `dest: Map<事件名, DestBind>`；`options`/`placeholder`/`data`/`updates`/`view`/`open` Bound 搬进 `slot`；`kind`/`multiline`/`newline`/`emit`/`accept`/`multiple`/open Fixed/Toggle 收进 `attrs`；只保留记录在案的特例（`id`、`tag`、`children`、`head`、`roles`、`stamp.name/data`、`payload.value`、Addon 的 `url`/模块 `options`/`element`）；抬 `PROTOCOL_VERSION`，重建解码器 wasm，重生成 schema。
 - [ ] 阶段 B — 运行时：stage 通道校验和动作目标；`ui_core` 所有组件按 map 键读 `slot`/`dest`（`value`、`options`、`placeholder`、`updates`、`view`、`open`）；事件走 `dest` 键（旧 `sink` 用 `dest.value`；树用 `move/delete/check`）；值数据里不放 `op`；更新 `reflux` profile/SDK 和 reSKILL 发射端。
 - [ ] 阶段 C — 测试/示例/llms/ADR 0115/0116 双语改写；各类通道族的浏览器 e2e（slot、options、placeholder、chart/addon 的 data+updates、view、open、树 dest 事件）。
 - [ ] 阶段 D — 未完成工作重新落位：有形的 loom `removable` 的 × 点击变成 `dest` 事件（键随点击协议一起定）；picker 动态选项用 `slot.options` + `dest.query`/`load`/`pick` + path/token `fill`；picker 树形菜单；chips 显示值。
