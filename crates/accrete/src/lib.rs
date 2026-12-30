@@ -702,7 +702,7 @@ impl classify::Classify for AddonAttrs {
 
 /// An in-place mount container for an external render module (ADR 0007, renamed to Addon).
 /// The core does not interpret `data` — payload semantics belong entirely to the module. The
-/// placeholder element is named by `tag`; its attributes are the dynamic `attrs` bag, applied
+/// placeholder element is named by `element`; its attributes are the dynamic `attrs` bag, applied
 /// verbatim. `data` and `sink` are the Accrete-side declaration of the two data directions.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -714,7 +714,7 @@ pub struct Addon {
     pub url: String,
     /// The placeholder element the host creates. Absent = `div`; `canvas` creates a canvas.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tag: Option<String>,
+    pub element: Option<String>,
     /// Dynamic DOM attributes, applied as-is to the placeholder. `id` is owned by the host and
     /// is ignored here; `class`/`style` are ordinary attributes, not typed size/class fields.
     #[serde(skip_serializing_if = "Option::is_none")]

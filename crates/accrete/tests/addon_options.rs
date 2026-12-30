@@ -70,7 +70,7 @@ fn addon_attrs_are_a_dynamic_bag() {
     let src = json!({
         "type": "addon",
         "url": "/assets/x.js",
-        "tag": "canvas",
+        "element": "canvas",
         "attrs": { "class": "chart", "aria-label": "chart" },
         "slot": {
             "data": { "name": "chart_data" },

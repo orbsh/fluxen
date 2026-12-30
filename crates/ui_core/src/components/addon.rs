@@ -38,7 +38,7 @@ pub fn addon_(accrete: Addon, ctx: &Ctx, id: String) -> AnyView {
     mount_module(
         &id,
         &accrete.url,
-        accrete.tag.as_deref().unwrap_or("div"),
+        accrete.element.as_deref().unwrap_or("div"),
         &style,
         attrs,
         source,
