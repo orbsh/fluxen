@@ -1,0 +1,25 @@
+# Live picker tree (ADR 0116/0117): path-keyed rows under options, prefetch disabled so
+# opening a branch is the only load; query/pick ride their own dest keys.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    id: picker-live-tree-demo
+    attrs: {class: [box, gap-lg]}
+    children:
+    - type: picker
+      id: picker-live-tree
+      tag: branch
+      attrs:
+        expand: true
+        prefetch: 0
+      slot:
+        value: {name: branch}
+        options: {name: branch-options}
+      dest:
+        query: {name: branches.search}
+        load: {name: branches.load}
+        pick: {name: branches.pick}
+      children:
+      - {type: text, id: docs, slot: {value: {default: Docs}}}
+      - {type: text, id: src, slot: {value: {default: Source}}}

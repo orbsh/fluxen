@@ -1,6 +1,6 @@
 # 0116 — 动态 picker 选项：ask、预填充与路径填充
 
-- 状态：已记录（设计；实现待做）
+- 状态：已实现（请求按 ADR 0117 的 dest map 形状；测试/e2e 进度见 PLAN）
 - 日期：2026-12-30
 
 ## 背景
@@ -10,7 +10,7 @@ picker 的候选行已经有统一的数据形状（ADR 0115 §4）：`children`
 ## 决策
 
 1. **选项只有一条数据平面；数据里不放请求占位。** `options` 槽里只放真实选项行。已加载标记、待处理 ask、请求 token 都是浏览器态，绝不变成数据里的行（不放 `{pending: true}` 这类标记）。服务端下发的树用路径 id：行的完整 id 就是路径（`a/b`），列表是森林没有合成根，节点 `a` 的子行就是 id 以 `a/` 开头的行（ADR 0115 §2–§3）。`children` 默认保持静态；槽第一次被写入后让位（一槽一主，ADR 0067）。
-2. **选项 ask 是 picker 上独立的上行通道。** picker 加选项平面的 sink（`ask`，`Sink` 形状字段），它的事件就是发往 `dest`（可选带 `id`）的普通 Outflow；其 `data` 带 `reason: query | load | pick`、`path`（key 段数组，空 = 根）、`token`（每个 picker 目标客户端单调递增），再按 reason 带 `text`（query）、`levels`（load）或 `value`（pick）。它不是字段值的出口：选中值仍照旧走 `source` 和所在 loom；ask 只驱动候选平面。
+2. **选项 ask 是 picker 上独立的上行通道。** picker 为每种 ask 声明一个 `dest` 键（`dest.query` / `dest.load` / `dest.pick`，ADR 0117）；事件是带 picker 可选 `id` 的普通 Outflow，`data` 带 `path`（key 段数组，空 = 根）、`token`（每个 picker 目标客户端单调递增），query 带 `text`，load 带 `levels`，pick 带 `value`。这不是字段值的出口：字段选中的值仍照旧走 `source` 和外层 loom；ask 只驱动候选平面。
 3. **三种 reason。** `query` 在可搜索菜单文本变化时发出，退避规则同字段 `emit`（默认 250 ms），回答填根列表。`load` 在未加载分支首次展开时发出；开启预填充时也由 hover/focus 意图触发，回答填该分支路径。`pick` 在做出选择时立刻发出，带上选中的 key（或 key 列表），这样即使 picker 不在一个 `change` 提交的 loom 里，服务端也能知道选中了什么；`source` 的值写入不变。
 4. **预填充层级是请求，不是承诺。** `PickerAttr.prefetch: u8`（树形菜单默认 2；`0` 关闭 hover/focus 预填充，只在显式展开时加载）决定 `load` ask 的 `levels`。一次 ask 向服务端要 `path` 以下 N 层，服务端应一次 `fill` 返回，这样鼠标滑到下一层时子节点已经在。服务端可以少返回；没覆盖到的分支展开时再 ask。预填充过的分支 hover 时不再发第二次 ask。
 5. **下行数据精确填到指定路径。** 新增列表槽动作 `fill`，参数为 `slot`、可选 `path`（父节点的完整 id 路径；缺省或空 = 根）、`data`（行）、可选 `token`。它原子替换父前缀（`path + "/"`）之下的行：`path` 这一行本身和兄弟节点不动；根填充替换整个根列表。所有来的行 id 必须在该前缀下，重复 id 拒绝；先校验再切换，被拒的 fill 不改树。带 `token` 时，只有匹配该 slot+path 最新待处理 ask 的 token 才生效；过期或乱序的回答忽略。
@@ -22,4 +22,4 @@ picker 的候选行已经有统一的数据形状（ADR 0115 §4）：`children`
 
 - 实现会改线协议（picker 的 `ask`、picker 的 `prefetch`、列表槽的 `fill` 和列表操作的可选 `path`），因此要抬 `content::PROTOCOL_VERSION`，重建解码器 wasm 并同步 schema/SDK。
 - 加载由协议驱动而不是数据驱动：`options` 槽里不放占位行、不放请求标记，数据平面保持确定，过期响应靠 token 拒绝。
-- 实现计划时仍待定：`fill` 是独立动作名还是带路径的 `set` 写法；未加载分支上表示“有子节点”的行形状（一个布尔数据事实，不是请求占位）。
+- 实现时已定：`fill` 是独立动作（不是带路径的 `set`）；分支用路径键行 id（`a/b`）表示有子节点，不另加布尔字段。

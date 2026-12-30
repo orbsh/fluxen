@@ -500,11 +500,11 @@ ADR 0116 记录设计；待定项确定前不要开始改代码。
 - [x] 线协议：picker 选项平面 ask 走 `dest.query`/`dest.load`/`dest.pick`（ADR 0117 事件键；载荷 `{path, token}`，query 带 `text`、load 带 `levels`、pick 带 `value`）；`PickerAttr.prefetch: u8` 默认 2（0 = 只在展开时加载）。协议 41 → 42、解码器 wasm 重建、schema 经 serde。
 - [x] 下行：列表槽 `fill {slot, path?, data, token?}`——原子替换 `path + "/"` 之下的行，切换前校验前缀/重复，旧 token 拒绝；`append`/`remove`/`move` 加可选 `path` 父地址；整槽 `set`/删除时清掉浏览器 loaded/pending/token。
 - [x] 渲染：路径 id 树形行（斜杠路径、caret 展开、子级缩进）；展开或 hover 预填充发 `load`；有 `dest.query` 时显示搜索框，退避 250ms 发 query 并填根；行/胶囊选择发 `pick`，值仍走 `source`/loom；`options` 槽不放占位行。示例 49 已加；渲染单测/e2e 待做。
-- [ ] 测试/示例/e2e：自动补全 query+pick、一次 ask/fill 取两层懒加载树、旧 token 忽略、路径填充保留兄弟、prefetch 0 只展开加载；YAML 示例、浏览器 e2e、llms、reflux SDK 重生成。
+- [ ] 测试/示例/e2e：自动补全 query+pick、一次 ask/fill 取两层懒加载树、旧 token 忽略、路径填充保留兄弟、prefetch 0 只展开加载；YAML 示例、浏览器 e2e、llms、reflux SDK 重生成。 **已完成：** 示例 50（`50.picker-live-tree.yaml`，prefetch 0 树）；llms 双语写入动态键；浏览器 e2e（stage + headless Chromium + `/cli?codec=json` 对端，示例 49）验证打开显示默认项、输入 `ga` 发出 `products.search {path: [], text: "ga", token: "1"}`、带匹配 token 的 `fill` 把行换成 Gamma/Delta。
 
 ## ADR 0115 遗留项 — 计划（待做，仅设计）
 
-- [x] 有形的 loom `removable` 的 × 点击：按 `dest.remove` 事件接上（ADR 0117 map）——点击悬停 `×` 发 `Outflow {dest, id: loom id, data: {index}}`；没有 `dest.remove` 时壳存在但不发帧。示例 47 加 `dest.remove`，wire 测试 `shaped_loom_removable_event_rides_dest_remove`，llms 双语同步。
+- [x] 有形的 loom `removable` 的 × 点击：按 `dest.remove` 事件接上（ADR 0117 map）——点击悬停 `×` 发 `Outflow {dest, id: loom id, data: {index}}`；没有 `dest.remove` 时壳存在但不发帧。示例 47 加 `dest.remove`，wire 测试 `shaped_loom_removable_event_rides_dest_remove`，llms 双语同步；浏览器 e2e（stage 3120 + headless Chromium，示例 47）悬停点击 × 发出 `Outflow {dest: "form.remove", id: "shaped-form", data: {"index": 3}}`，0 console errors。
 - [ ] picker 树形候选行的多级菜单：路径 id 的选项行与祖先路径菜单；展开/hover 的 `load` ask 和路径 `fill` 在 ADR 0116 设计、由上面的 Live picker options 计划跟踪。实现待做。
 - [ ] chips 显示值（ADR 0115 §5）：一个 chip 显示路径或选中的值；显示可只看最后一段（`-1`）、全部段（`0`）或第一段（`1`，参数控制）；有形的 loom 悬停 `×` 删除和 `+` 添加走操作协议；装饰/角色用同一套 role 机制挂。实现待做。
 
