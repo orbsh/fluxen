@@ -20,9 +20,9 @@ fn accrete(js: Value) -> Accrete {
 }
 
 fn default_of(b: &Accrete) -> Option<Value> {
-    b.get_source()
-        .and_then(|x| x.default.as_ref())
-        .map(accrete::json::to_value)
+    b.value_source()
+        .and_then(|x| x.default)
+        .map(|v| accrete::json::to_value(&v))
 }
 
 fn stamp(name: &str, data: Value) -> Accrete {
@@ -143,7 +143,7 @@ fn a_node_valued_field_takes_a_node() {
         &["cell"],
         &json!({
             "type": "frame",
-            "source": { "default": "$cell" }
+            "slot": { "value": { "default": "$cell" } }
         }),
     )
     .expect("registers");

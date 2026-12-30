@@ -167,9 +167,10 @@
         class:
         - --rail
         accept: {tag: snippet}
-      sink: {dest: pin}
 
 # ---- initial graph snapshot: crate layer ------------------------------------
+      dest:
+        value: {dest: pin}
 - action: set
   slot: graph
   data:

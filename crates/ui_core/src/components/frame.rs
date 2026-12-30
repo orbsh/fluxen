@@ -43,7 +43,7 @@ use wasm_bindgen::JsCast;
 /// The slot name and its scope (`bind.value.slot`/`bind.value.scope`), `None` when there is no binding.
 fn source_of(accrete: &Frame) -> Option<(Scope, String)> {
     accrete
-        .get_source()
+        .value_source()
         .and_then(|b| b.slot.clone().map(|s| (b.scope, s)))
 }
 
@@ -490,7 +490,7 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
             style.push_str(&format!("{k}: {v};\n"));
         }
     }
-    let is_target = attrs.accept.is_some() && accrete.sink.is_some();
+    let is_target = attrs.accept.is_some() && accrete.value_sink().is_some();
     if is_target {
         traits.push("drop".into());
     }
@@ -526,7 +526,7 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     let cargo = Accrete::frame(accrete.clone());
     // All three channel declarations move into the closure: attributes must be rebuilt on every rebuild (a closure cannot be cloned), and the frame itself
     // is gone after the return.
-    let sink = accrete.sink.clone();
+    let sink = accrete.value_sink();
     let draggable = attrs.draggable.clone();
     let accept = attrs.accept.clone();
     let press = gesture::new_press_slot();

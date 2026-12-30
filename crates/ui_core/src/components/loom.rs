@@ -332,12 +332,12 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
     // ADR 0064: the object slot this loom declared (values, not structure, value plane only —
     // ADR 0066: a server's record arrives as a node, not here). Its data path expression (ADR
     // 0106) is applied to the slot value before tag distribution.
-    let declared = accrete
-        .source
+    let declared_source = accrete.value_source();
+    let declared = declared_source
         .as_ref()
         .and_then(|b| b.slot.as_ref())
         .map(|name| ctx.slot_for_value(name));
-    let declared_path = accrete.source.as_ref().and_then(|b| b.path.clone());
+    let declared_path = declared_source.and_then(|b| b.path);
     let state = Arc::new(LoomState {
         fields,
         modes: attrs.submit.clone(),
@@ -347,7 +347,7 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
         // `-1` and "nothing said" are the same thing: no count to take from.
         remaining: RwSignal::new(sends.filter(|n| *n >= 0).unwrap_or(-1)),
         children: StoredValue::new(Vec::new()),
-        sink: accrete.get_sink().cloned(),
+        sink: accrete.value_sink(),
         id: node_id.clone(),
         parent: parent.clone(),
         mirror,

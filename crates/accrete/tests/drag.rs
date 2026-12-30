@@ -82,7 +82,7 @@ fn the_landing_owns_the_dest_and_its_own_id() {
         "type": "frame",
         "id": "rail",
         "attrs": { "accept": { "tag": "message" } },
-        "sink": { "dest": "pin" }
+        "dest": { "value": { "name": "pin" } }
     });
     let node: Accrete = serde_json::from_value(wire.clone()).unwrap();
     let f = frame(node.clone());
@@ -95,14 +95,14 @@ fn the_landing_owns_the_dest_and_its_own_id() {
     );
     // The dest is determined by the uplink slot name + the frame's id; no extra metadata is carried. A drop is a value flowing out, so this channel is
     // `sink` (ADR 0031 §2).
-    assert_eq!(f.get_sink().and_then(|b| b.dest.as_deref()), Some("pin"));
+    assert_eq!(f.value_sink().and_then(|b| b.dest), Some("pin".into()));
     assert_eq!(serde_json::to_value(&node).unwrap(), wire);
 }
 
 #[test]
 fn accept_without_a_tag_takes_any_cargo() {
     // Absent = take everything (no need to write it when there is only one landing); written means a closed-set comparison.
-    let wire = json!({ "type": "frame", "attrs": { "accept": {} }, "sink": { "dest": "pin" } });
+    let wire = json!({ "type": "frame", "attrs": { "accept": {} }, "dest": { "value": { "name": "pin" } } });
     let node: Accrete = serde_json::from_value(wire.clone()).unwrap();
     let f = frame(node.clone());
     assert_eq!(
@@ -122,16 +122,16 @@ fn a_frame_is_both_ends_and_reads_a_slot() {
         "type": "frame",
         "id": "slot1",
         "attrs": { "draggable": { "tag": "snippet" }, "accept": {}, "class": ["box"] },
-        "source": { "slot": "inbox" },
-        "sink": { "dest": "pin" },
+        "slot": { "value": { "name": "inbox" } },
+        "dest": { "value": { "name": "pin" } },
         "children": []
     });
     let node: Accrete = serde_json::from_value(wire.clone()).unwrap();
     let f = frame(node.clone());
     assert_eq!(
-        f.get_source().and_then(|b| b.slot.as_deref()),
-        Some("inbox")
+        f.value_source().and_then(|b| b.slot),
+        Some("inbox".into())
     );
-    assert_eq!(f.get_sink().and_then(|b| b.dest.as_deref()), Some("pin"));
+    assert_eq!(f.value_sink().and_then(|b| b.dest), Some("pin".into()));
     assert_eq!(serde_json::to_value(&node).unwrap(), wire);
 }

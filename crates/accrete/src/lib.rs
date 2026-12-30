@@ -1001,7 +1001,7 @@ pub struct Loom {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<LoomAttr>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sink: Option<Sink>,
+    pub dest: Option<DestMap>,
     /// An object slot whose values fill this loom's fields, one level at a time (ADR 0064): a field
     /// takes the value under its own `tag`, a nested loom takes the sub-object under its `tag`. It
     /// carries values, never structure — `children` stay the static shape they are. Absent = the
@@ -1011,7 +1011,7 @@ pub struct Loom {
     /// sink; a record that arrives from a server comes as a node, not here (ADR 0066), so `scope` on
     /// this channel has no remote half.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
+    pub slot: Option<SlotMap>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[acc(children)]
     pub children: Option<Vec<Accrete>>,
@@ -2354,12 +2354,12 @@ pub struct Frame {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<FrameAttr>,
+    /// ADR 0117 channel map: `value` (old source for body list slot).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
-    /// The landing uplink (ADR 0034): where a drop on this box goes — an event name or
-    /// a local slot, the same channel `dock` had.
+    pub slot: Option<SlotMap>,
+    /// ADR 0117 uplink map: `value` (old sink for drop gestures).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sink: Option<Sink>,
+    pub dest: Option<DestMap>,
     /// The always-visible head (ADR 0089): a summary line, a trigger, or a field label. Optional;
     /// the body is `children`/`source`. The head is never replaced by `source` and stays visible
     /// while `open` hides the body.

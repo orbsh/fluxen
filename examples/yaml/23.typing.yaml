@@ -15,15 +15,15 @@
     attrs: {class: [box, pad-x-sm, pad-y-sm, gap, gap-md]}
     children:
     - type: loom
-      sink: {dest: search}
       attrs: {submit: [change]}
       children:
       - type: input
         tag: q
         slot:
           placeholder: {default: "quiet for 250 ms"}
+      dest:
+        value: {dest: search}
     - type: loom
-      sink: {dest: preview}
       attrs: {submit: [change]}
       children:
       - type: input
@@ -31,8 +31,9 @@
         emit: {throttle: 50}
         slot:
           placeholder: {default: "at most one frame per 50 ms"}
+      dest:
+        value: {dest: preview}
     - type: loom
-      sink: {dest: every-key}
       attrs: {submit: [enter, change]}
       children:
       - type: input
@@ -40,3 +41,5 @@
         emit: {debounce: 0}
         slot:
           placeholder: {default: "every keystroke; Enter flushes anyway"}
+      dest:
+        value: {dest: every-key}

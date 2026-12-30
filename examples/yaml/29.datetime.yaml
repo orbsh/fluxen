@@ -13,7 +13,6 @@
       source: {default: "日期时间选择器 — 点、区间、精度（date / hour / minute / second）与界面语言（zh / en）。"}
     - type: loom
       attrs: {submit: [change]}
-      sink: {dest: datetime.pick}
       children:
       - type: picker
         tag: day
@@ -36,6 +35,8 @@
         slot:
           value:
           default: ["2026-12-23T09:00:00Z", "2026-12-24T18:30:00Z"]
+      dest:
+        value: {dest: datetime.pick}
     - type: text
       attrs: {class: [muted, text-sm]}
       source: {default: "选点：点日期弹出日历，精度高于日时点日期再弹时间滚轮；区间：两块面板并列。"}

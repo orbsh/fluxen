@@ -146,7 +146,7 @@ fn dead_end_drop(v: &serde_yaml::Value) -> Option<String> {
                 .get("attrs")
                 .and_then(|a| a.get("accept"))
                 .is_some_and(|a| !a.is_null());
-            if accepts && !m.contains_key("sink") {
+            if accepts && !m.contains_key("sink") && !m.contains_key("dest") {
                 let kind = m.get("type").and_then(|t| t.as_str()).unwrap_or("frame");
                 return Some(format!(
                     "node `{kind}` has `attrs.accept` but no `sink` — a drop that cannot \
@@ -625,7 +625,7 @@ fn pill_conflict(v: &serde_yaml::Value) -> Option<String> {
 fn remote_merge(v: &serde_yaml::Value) -> Option<String> {
     match v {
         serde_yaml::Value::Mapping(m) => {
-            if let Some(sink) = m.get("sink") {
+            if let Some(sink) = m.get("sink").or_else(|| m.get("dest").and_then(|d| d.get("value"))) {
                 let merge = sink.get("merge").and_then(|x| x.as_bool()).unwrap_or(false);
                 let scope = sink
                     .get("scope")
@@ -765,16 +765,16 @@ mod tests {
 
     #[test]
     fn merge_is_the_local_half_only() {
-        let ok = y("type: loom\nsink: {dest: cfg, scope: local, merge: true}\nchildren: []\n");
+        let ok = y("type: loom\ndest: {value: {name: cfg, scope: local, merge: true}}\nchildren: []\n");
         assert!(remote_merge(&ok).is_none());
-        let both = y("type: loom\nsink: {dest: cfg, scope: both, merge: true}\nchildren: []\n");
+        let both = y("type: loom\ndest: {value: {name: cfg, scope: both, merge: true}}\nchildren: []\n");
         assert!(remote_merge(&both).is_none());
-        let bad = y("type: loom\nsink: {dest: cfg, merge: true}\nchildren: []\n");
+        let bad = y("type: loom\ndest: {value: {name: cfg, merge: true}}\nchildren: []\n");
         assert!(
             remote_merge(&bad).is_some(),
             "remote-only merge must be refused"
         );
-        let remote = y("type: loom\nsink: {dest: cfg, scope: remote, merge: true}\nchildren: []\n");
+        let remote = y("type: loom\ndest: {value: {name: cfg, scope: remote, merge: true}}\nchildren: []\n");
         assert!(remote_merge(&remote).is_some());
     }
 

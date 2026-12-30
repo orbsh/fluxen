@@ -21,7 +21,6 @@
       source: {default: "标签输入框 — children 在盒内、键入区之前；菜单浮层盖住后面的文字。"}
     - type: loom
       attrs: {submit: [change]}
-      sink: {dest: tags.pick}
       children:
       - type: frame
         attrs: {place: anchor, direction: {h: left, v: bottom}, dismiss: true}
@@ -78,6 +77,8 @@
             kind: {type: text, candidates: [rust, wasm, acc]}
             slot:
               value: {default: ""}
+      dest:
+        value: {dest: tags.pick}
     - type: text
       source: {default: "这段字在菜单浮层下面：浮层画的是 surface + 圆角 + 阴影，不透明。"}
     - type: text

@@ -44,13 +44,14 @@
     children:
     - type: loom
       attrs: {role: qty, submit: [change]}
-      sink: {dest: '853736', scope: local}
       children:
       - type: input
         tag: qty
         kind: number
         slot:
           value: {default: 1}
+      dest:
+        value: {dest: '853736', scope: local}
     - type: image
       attrs: {role: image, desc: '853736', height: 2em}
       source:
@@ -72,13 +73,14 @@
     children:
     - type: loom
       attrs: {role: qty, submit: [change]}
-      sink: {dest: '56459', scope: local}
       children:
       - type: input
         tag: qty
         kind: number
         slot:
           value: {default: 1}
+      dest:
+        value: {dest: '56459', scope: local}
     - type: image
       attrs: {role: image, desc: '56459', height: 2em}
       source:
@@ -100,13 +102,14 @@
     children:
     - type: loom
       attrs: {role: qty, submit: [change]}
-      sink: {dest: '934900', scope: local}
       children:
       - type: input
         tag: qty
         kind: number
         slot:
           value: {default: 1}
+      dest:
+        value: {dest: '934900', scope: local}
     - type: image
       attrs: {role: image, desc: '934900', height: 2em}
       source:

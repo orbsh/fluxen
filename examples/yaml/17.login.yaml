@@ -20,7 +20,6 @@
     open: {slot: login_modal, scope: local}
     children:
     - type: loom
-      sink: {dest: login}
       attrs:
         submit: [enter, button]
       children:
@@ -49,6 +48,8 @@
           attrs:
             oneshot: false
           source: {default: 登录}
+      dest:
+        value: {dest: login}
 - action: append
   slot: chat
   data:
@@ -59,10 +60,11 @@
     children:
     - type: loom
       attrs: {submit: [enter]}
-      sink: {dest: login_modal, scope: local}
       children:
       - type: input
         tag: open
         slot:
           value:
           default: "回车打开登录框"
+      dest:
+        value: {dest: login_modal, scope: local}

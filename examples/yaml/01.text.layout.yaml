@@ -46,11 +46,12 @@ data:
         - type: text
           source: {default: lv 3}
   - type: loom
-    sink: {dest: message}
     attrs: {submit: [enter], class: [grow]}
     children:
     - type: input
       tag: message
+    dest:
+      value: {dest: message}
   - type: button
     source: {default: ok}
 

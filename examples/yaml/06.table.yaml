@@ -45,13 +45,14 @@
     children:
     - type: loom
       attrs: {role: qty, submit: [change]}
-      sink: {dest: s, scope: local}
       children:
       - type: input
         tag: qty
         kind: text
         slot:
           value: {default: '853736'}
+      dest:
+        value: {dest: s, scope: local}
     - type: text
       attrs: {role: name}
       source: {default: a1}
@@ -72,13 +73,14 @@
     children:
     - type: loom
       attrs: {role: qty, submit: [change]}
-      sink: {dest: b, scope: local}
       children:
       - type: input
         tag: qty
         kind: bool
         slot:
           value: {default: false}
+      dest:
+        value: {dest: b, scope: local}
     - type: text
       attrs: {role: name}
       source: {default: b1}
@@ -99,13 +101,14 @@
     children:
     - type: loom
       attrs: {role: qty, submit: [change]}
-      sink: {dest: n, scope: local}
       children:
       - type: input
         tag: qty
         kind: number
         slot:
           value: {default: 9}
+      dest:
+        value: {dest: n, scope: local}
     - type: text
       attrs: {role: name}
       source: {default: c1}

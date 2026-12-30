@@ -10,7 +10,7 @@
     clippy::panic_in_result_fn
 )]
 
-use accrete::{Accrete, Scope};
+use accrete::{Accrete, AccreteOps, Scope};
 use serde_json::json;
 
 fn source(js: serde_json::Value) -> accrete::Source {
@@ -232,7 +232,7 @@ fn a_value_can_be_local_now_and_mirrored_up() {
     // page and let the far side hear about it, without a third channel.
     let a: Accrete = serde_json::from_value(json!({
         "type": "loom",
-        "sink": {"dest": "island", "scope": "both"},
+        "dest": {"value": {"name": "island", "scope": "both"}},
         "children": [{
             "type": "picker",
             "tag": "page",
@@ -246,7 +246,7 @@ fn a_value_can_be_local_now_and_mirrored_up() {
     let Accrete::loom(b) = &a else {
         panic!("expected loom")
     };
-    let sink = b.sink.as_ref().unwrap();
+    let sink = b.value_sink().unwrap();
     assert_eq!(sink.dest.as_deref(), Some("island"));
     assert!(sink.scope.local() && sink.scope.remote());
     let Accrete::picker(s) = &b.children.as_ref().unwrap()[0] else {

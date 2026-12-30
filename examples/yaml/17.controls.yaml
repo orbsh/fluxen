@@ -18,7 +18,6 @@
         - flex
         - col
         submit: [change]
-      sink: {dest: __CONFIG__, scope: local, merge: true}
       children:
       - type: text
         source: {default: "volume — a slider, its interval in kind"}
@@ -55,3 +54,5 @@
         kind: number
         slot:
           value: {default: 3}
+      dest:
+        value: {dest: __CONFIG__, scope: local, merge: true}

@@ -23,7 +23,6 @@
     children:
     - type: loom
       tag: q
-      sink: {dest: compose.send}
       attrs: {submit: [enter, button], flatten: true, class: [grow]}
       children:
       - type: loom
@@ -65,3 +64,5 @@
               slot:
                 options: {slot: compose.rows, scope: remote}
                 value: {default: ""}
+      dest:
+        value: {dest: compose.send}

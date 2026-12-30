@@ -52,11 +52,13 @@ data:
       class:
       - box
       accept: {tag: message}
-    sink: {dest: pin}
+    dest:
+      value: {dest: pin}
   - type: frame
     id: trash
     attrs:
       class:
       - box
       accept: {tag: note}
-    sink: {dest: archive}
+    dest:
+      value: {dest: archive}
