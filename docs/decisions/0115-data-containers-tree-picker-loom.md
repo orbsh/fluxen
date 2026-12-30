@@ -34,7 +34,7 @@ the next unit does not rediscover them or mix the two kinds of container again.
    not drawn inline — the row keeps its own fields and shows a `▸` has-children glyph, clicking
    drills into the children as a table (ADR 0114). Checkbox state is a projection of row values
    (JSON Pointer), expansion is browser state, structural gestures leave via `sink`.
-4. **`picker` options use the tiles data-container shape.** Candidate rows come from `children`
+4. **`picker` options use the tiles data-container shape (landed, protocol 28; `children` default rows + `options` slot + `roles` templates; `kind.candidates` conflicts with explicit `children`).** Candidate rows come from `children`
    (default options) or the `options` list slot once written; row templates come from the same
    template mechanism renamed from `items` to `roles` across `tiles`, `picker` and the retired
    `tree`. Tree-shaped candidate data is rendered as a multi-level menu with the same hierarchy

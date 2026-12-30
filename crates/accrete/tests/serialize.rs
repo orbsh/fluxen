@@ -85,15 +85,12 @@ fn an_input_carries_inline_children_and_omits_the_absent_field() {
 /// ADR 0082: the dead `children` field on `Picker` is gone — a picker frame that still carries one
 /// is refused instead of being decoded and drawn as nothing.
 #[test]
-fn a_picker_no_longer_takes_children() {
-    for wire in [
-        json!({"type": "picker", "children": []}),
-        json!({"type": "picker", "children": [{"type": "text", "source": {"default": "x"}}]}),
-    ] {
-        let err = serde_json::from_value::<Accrete>(wire).unwrap_err();
-        assert!(
-            err.to_string().contains("unknown field `children`"),
-            "{err}"
-        );
-    }
+fn picker_takes_children_as_default_option_rows() {
+    let node: Accrete = serde_json::from_value(json!({
+        "type": "picker",
+        "children": [{"type": "text", "id": "a", "source": {"default": "A"}}]
+    }))
+    .expect("children are the default option rows (ADR 0115)");
+    let Accrete::picker(p) = node else { panic!("picker") };
+    assert_eq!(p.children.as_ref().map(Vec::len), Some(1));
 }

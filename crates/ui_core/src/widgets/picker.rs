@@ -70,6 +70,20 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     }
 
     let ctx = ctx.clone();
+    // ADR 0115: `children` are the default option rows, the same one-owner rule as tiles: cast
+    // them into the options slot at setup, so a write replaces them and an unwritten slot shows them.
+    if let Some(slot) = accrete.options.as_ref().and_then(|b| b.slot.as_ref()) {
+        let defaults: Arc<Vec<Arc<Accrete>>> = Arc::new(
+            accrete
+                .children
+                .clone()
+                .unwrap_or_default()
+                .into_iter()
+                .map(Arc::new)
+                .collect(),
+        );
+        let _ = ctx.cast_list(slot, || (*defaults).clone());
+    }
     let attrs = accrete.attrs.clone().unwrap_or_default();
     let folded = attrs.expand.unwrap_or(false);
     let sideways = matches!(attrs.dir, Some(Dir::Row) | Some(Dir::RowReverse));
@@ -1204,7 +1218,17 @@ fn option_rows(ctx: &Ctx, accrete: &Picker) -> Arc<Vec<Arc<Accrete>>> {
     // Reading `source` here was a bug: a page wrote rows into the slot it declared in `options` and
     // nothing ever arrived.
     if spelled.is_empty() {
-        bind_list(ctx, accrete.options.as_ref()).unwrap_or_default()
+        bind_list(ctx, accrete.options.as_ref()).unwrap_or_else(|| {
+            Arc::new(
+                accrete
+                    .children
+                    .clone()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(Arc::new)
+                    .collect(),
+            )
+        })
     } else {
         spelled
     }
@@ -1324,7 +1348,7 @@ fn row_views(
     only_chosen: bool,
 ) -> Vec<AnyView> {
     let option = option_rows(ctx, accrete);
-    let layout: RowLayout = accrete.items.clone().unwrap_or_default().into();
+    let layout: RowLayout = accrete.roles.clone().unwrap_or_default().into();
     let picked = chosen.get();
     let mut out: Vec<AnyView> = Vec::new();
     for (idx, child) in option.iter().enumerate() {

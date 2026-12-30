@@ -1935,12 +1935,18 @@ pub struct Picker {
     /// Second value: the option rows (list plane).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<Source>,
-    /// Row templates for menu rows (ADR 0090): a template per role, plus one default.
-    /// A template is a node tree with an optional hole (`{type: picker}`); no hole appends
-    /// the row after the template's own children. Applies to menu rows only, not the folded
-    /// face or `pill` segments.
+    /// Default option rows, the same shape as `tiles.children` (ADR 0115): shown while the
+    /// `options` list slot has never been written; once it is written the slot's rows win
+    /// (one owner, ADR 0067). Not the field's value (`source`) and not its templates (`roles`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub items: Option<Vec<Accrete>>,
+    #[acc(children)]
+    pub children: Option<Vec<Accrete>>,
+    /// Row templates for menu rows (ADR 0090), called roles (ADR 0115): a template per role,
+    /// plus one default. A template is a node tree with an optional hole (`{type: picker}`); no
+    /// hole appends the row after the template's own children. Applies to menu rows only, not the
+    /// folded face or `pill` segments.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roles: Option<Vec<Accrete>>,
 }
 
 /// An entry: a group of named data fields, as one item of a list — each field a child node whose

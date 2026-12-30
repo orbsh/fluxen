@@ -56,6 +56,9 @@ pub fn parse_yaml_to_frame(
         if let Some(msg) = tiles_conflict(&v) {
             return Err(crate::error::ParseError { msg });
         }
+        if let Some(msg) = candidates_children_conflict(&v) {
+            return Err(crate::error::ParseError { msg });
+        }
         if let Some(msg) = retired_stage(&v) {
             return Err(crate::error::ParseError { msg });
         }
@@ -512,6 +515,38 @@ fn flatten_conflict(v: &serde_yaml::Value) -> Option<String> {
             m.iter().find_map(|(_, val)| flatten_conflict(val))
         }
         serde_yaml::Value::Sequence(s) => s.iter().find_map(flatten_conflict),
+        _ => None,
+    }
+}
+
+/// ADR 0115: a picker's option rows have one shape — `children` (default) + `options` slot +
+/// `roles` templates; the closed word list `kind.candidates` is a shortcut for text menus and must
+/// not coexist with explicit `children` rows.
+fn candidates_children_conflict(v: &serde_yaml::Value) -> Option<String> {
+    match v {
+        serde_yaml::Value::Mapping(m) => {
+            if m.get("type").and_then(|t| t.as_str()) == Some("picker") {
+                let has_children = m
+                    .get("children")
+                    .and_then(|c| c.as_sequence())
+                    .is_some_and(|s| !s.is_empty());
+                let has_candidates = m
+                    .get("kind")
+                    .and_then(|k| k.as_mapping())
+                    .and_then(|k| k.get("candidates"))
+                    .and_then(|c| c.as_sequence())
+                    .is_some_and(|s| !s.is_empty());
+                if has_children && has_candidates {
+                    return Some(
+                        "picker option conflict: `kind.candidates` is the closed-word shortcut and \
+                         `children` are explicit option rows; give one"
+                            .into(),
+                    );
+                }
+            }
+            m.iter().find_map(|(_, val)| candidates_children_conflict(val))
+        }
+        serde_yaml::Value::Sequence(s) => s.iter().find_map(candidates_children_conflict),
         _ => None,
     }
 }

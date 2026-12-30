@@ -26,7 +26,7 @@
    （`a/b`），结构由前缀和列表顺序推导——现有的 tree 模式；(b) 二维网格的 `entry` 层级（字段的直接子节点
    是 entry），子行不画在表内——行保留自己的字段并显示 `▸` 有子级 glyph，点击把子级作为表格下钻
    （ADR 0114）。勾选状态是行值投影（JSON Pointer），展开是浏览器状态，结构手势走 `sink`。
-4. **`picker` 的 options 用 tiles 数据容器形状。** 候选行来自 `children`（默认选项）或 `options`
+4. **`picker` 的 options 用 tiles 数据容器形状（已落地，协议 28；`children` 默认行 + `options` 槽 + `roles` 模板；`kind.candidates` 与显式 `children` 冲突）。** 候选行来自 `children`（默认选项）或 `options`
    列表槽（写入后以槽为准）；行模板用同一套模板机制，`items` 在 `tiles`、`picker` 和退役的 `tree`
    里统一改名为 `roles`。树形候选数据画成多级菜单，层级规则同前（路径前缀；数据容器带嵌套 children
    时按 children）。picker 的选中值仍是 `source`（`multiple` 时为列表）；options 是第二条数据通道。

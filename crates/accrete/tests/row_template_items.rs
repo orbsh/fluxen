@@ -10,13 +10,13 @@
 use accrete::Accrete;
 
 #[test]
-fn picker_items_roundtrip() {
+fn picker_roles_roundtrip() {
     let src = r#"{
         "type": "picker",
         "tag": "cmd",
         "source": {"slot": "cmd.value"},
         "options": {"slot": "cmd.rows"},
-        "items": [
+        "roles": [
             {"type": "frame", "attrs": {"class": ["menu-row"]}, "children": [
                 {"type": "picker", "attrs": {"class": ["menu-main"]}},
                 {"type": "text", "source": {"default": "..."}}
@@ -30,15 +30,15 @@ fn picker_items_roundtrip() {
     let Accrete::picker(p) = &a else {
         panic!("expected a picker");
     };
-    assert_eq!(p.items.as_ref().map(Vec::len), Some(1));
+    assert_eq!(p.roles.as_ref().map(Vec::len), Some(1));
     let items = serde_json::to_value(&a).expect("to_value");
-    assert!(items["items"][0]["children"][0]["type"] == "picker");
+    assert!(items["roles"][0]["children"][0]["type"] == "picker");
 }
 
 #[test]
-fn picker_without_items_keeps_the_old_wire_shape() {
+fn picker_without_roles_keeps_the_old_wire_shape() {
     let src = r#"{"type":"picker","tag":"cmd","options":{"slot":"rows"}}"#;
     let a: Accrete = serde_json::from_str(src).expect("decode");
     let v = serde_json::to_value(&a).expect("to_value");
-    assert!(v.get("items").is_none(), "absent items must stay absent: {v}");
+    assert!(v.get("roles").is_none(), "absent roles must stay absent: {v}");
 }
