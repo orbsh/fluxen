@@ -1411,20 +1411,20 @@ pub enum Rule {
     InnerVertical,
 }
 
-/// A node editor over a list slot (ADR 0063). Rows are the items; a row's `id` is its path
-/// (`a/b`), and nesting is the path prefix — the list order is the sibling order. The tree owns no
-/// copy of the data: every structural gesture leaves as a path-based uplink on `sink`.
+/// The render-side view of a tree-mode `tiles` (ADR 0115). No longer a wire node: `tiles_`
+/// builds this from the tiles node and hands it to the tree renderer. Rows are the items; a row's
+/// `id` is its path (`a/b`), and nesting is the path prefix — the list order is the sibling
+/// order. The tree owns no copy of the data: every structural gesture leaves as a path-based
+/// uplink on `sink`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
-#[derive(AccWire)]
 #[cfg_attr(feature = "ops", ui_acrete(default_col = "true"))]
-pub struct Tree {
+pub struct TreeView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub attrs: Option<TreeAttr>,
+    pub attrs: Option<TreeViewAttr>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1432,7 +1432,6 @@ pub struct Tree {
     /// The default roots: a row's `id` is its path (`a/b`), so a static tree is written as the tree
     /// it is. The tree while the source's slot has never been written (ADR 0067).
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[acc(children)]
     pub children: Option<Vec<Accrete>>,
     /// Row templates, one per `selector` plus a default (ADR 0020).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1440,10 +1439,8 @@ pub struct Tree {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
-#[derive(AccWire)]
-pub struct TreeAttr {
+pub struct TreeViewAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     /// Which row template draws a row; absent falls back to the untagged template.
@@ -2238,10 +2235,6 @@ pub enum Accrete {
     /// what advances it. `rack` and `pages` were the same node with different steppers.
     #[ui_acrete(has_id = "true")]
     tiles(Tiles),
-    /// A node editor over a list slot (ADR 0063): rows nest by their path, and every structural
-    /// gesture (move, delete, check) leaves as an uplink on `sink`.
-    #[ui_acrete(has_id = "true")]
-    tree(Tree),
     /// An entry — the item a `tiles` with `fields` projects (ADR 0031 §4). Rendered on its own it
     /// is a block of its fields; the grid is what turns it into a row.
     entry(Entry),

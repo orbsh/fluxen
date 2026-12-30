@@ -14,18 +14,19 @@
 use accrete::{Accrete, AccreteOps};
 use serde_json::json;
 
-fn tree(node: Accrete) -> accrete::Tree {
+fn tree(node: Accrete) -> accrete::Tiles {
     match node {
-        Accrete::tree(t) => t,
-        other => panic!("expected tree, got {other:?}"),
+        Accrete::tiles(t) => t,
+        other => panic!("expected tiles, got {other:?}"),
     }
 }
 
 fn sample() -> serde_json::Value {
     json!({
-        "type": "tree",
+        "type": "tiles",
         "id": "org",
         "attrs": {
+            "tree": true,
             "selector": "row",
             "indent": "1.5rem",
             "guides": true,
@@ -68,7 +69,7 @@ fn the_whole_shape_decodes_and_round_trips() {
 
 #[test]
 fn a_bare_tree_serializes_without_the_optional_keys() {
-    let wire = json!({ "type": "tree", "id": "t1", "source": { "slot": "rows" } });
+    let wire = json!({ "type": "tiles", "attrs": { "tree": true }, "id": "t1", "source": { "slot": "rows" } });
     let node: Accrete = serde_json::from_value(wire.clone()).unwrap();
     assert_eq!(serde_json::to_value(&node).unwrap(), wire);
 }
@@ -77,7 +78,7 @@ fn a_bare_tree_serializes_without_the_optional_keys() {
 fn the_tree_carries_its_own_identity() {
     // A tree is a node the world addresses (the uplink's `id`), so identity is on the node.
     let node: Accrete = serde_json::from_value(json!({
-        "type": "tree", "id": "org", "source": { "slot": "rows" }
+        "type": "tiles", "attrs": { "tree": true }, "id": "org", "source": { "slot": "rows" }
     }))
     .unwrap();
     assert_eq!(node.get_id().as_deref(), Some("org"));
@@ -97,4 +98,10 @@ fn a_patch_lands_on_the_attributes() {
 fn a_patch_of_the_wrong_type_is_rejected() {
     let mut node: Accrete = serde_json::from_value(sample()).unwrap();
     assert!(node.replace_at("/attrs/indent", json!(3)).is_err());
+}
+
+#[test]
+fn the_retired_tree_wire_type_is_refused() {
+    let err = serde_json::from_value::<Accrete>(json!({ "type": "tree", "source": { "slot": "rows" } }));
+    assert!(err.is_err(), "ADR 0115: tree is a tiles mode, not a node type");
 }

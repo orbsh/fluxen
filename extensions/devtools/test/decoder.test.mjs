@@ -14,7 +14,7 @@ const hex = (s) => Uint8Array.from(Buffer.from(s, "hex"));
 // A three-action downlink frame (create frame + append row + patch row), printed by
 // `stage toacc` in fluxen/core: the same encoder the reflux SDK golden comes from.
 const DOWNLINK_FRAME = hex(
-  "0300000008018f082668690304726f7773012008027231018f08366f6e651604726f7773027231" +
+  "0300000008018e082668690304726f7773012008027231018e08366f6e651604726f7773027231" +
     "1a2f6368696c6472656e2f302f736f757263652f64656661756c74011621",
 );
 const DOWNLINK_VALUE = [

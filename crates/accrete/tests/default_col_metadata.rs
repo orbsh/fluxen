@@ -10,7 +10,7 @@
 
 use accrete::{
     Accrete, AccreteOps, Button, Entry, Frame, Input, Link, Loom, Path, Picker, Svg, Text, Tiles,
-    Tree, Upload,
+    TreeView, Upload,
 };
 
 #[test]
@@ -19,7 +19,7 @@ fn default_col_is_declared_on_the_component_types() {
     assert!(Entry::default().default_col());
     assert!(Text::default().default_col());
     assert!(Picker::default().default_col());
-    assert!(Tree::default().default_col());
+    assert!(TreeView::default().default_col());
 
     assert!(!Tiles::default().default_col());
     assert!(!Loom::default().default_col());

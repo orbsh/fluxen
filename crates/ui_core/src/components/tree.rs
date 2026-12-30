@@ -18,7 +18,7 @@ use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::use_source_id;
 use crate::row_template::{RowHost, apply_row_template};
 use accrete::classify::Classify;
-use accrete::{Accrete, AccreteOps, Sink, Tree};
+use accrete::{Accrete, AccreteOps, Sink, TreeView};
 use leptos::html::*;
 use leptos::prelude::*;
 use leptos::tachys::reactive_graph::OwnedView;
@@ -229,7 +229,7 @@ fn tree_drop_target(token: &str, x: f64, y: f64) -> Option<String> {
     Some(String::new())
 }
 
-pub fn tree_(accrete: Tree, ctx: &Ctx, id: String) -> AnyView {
+pub fn tree_(accrete: TreeView, ctx: &Ctx, id: String) -> AnyView {
     let ctx = ctx.clone();
     let attrs = accrete.attrs.clone().unwrap_or_default();
     let mut traits: Vec<String> = Vec::new();

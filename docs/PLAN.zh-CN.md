@@ -484,4 +484,4 @@
 - [x] 线上形状：`TilesAttr` 加树模式输入（`tree: bool` 显式开关，以及从 `TreeAttr` 带来的 `indent`、`guides`、`draggable`、`deletable`、`check`、`collapsed`），`Tiles` 加 `sink`；协议 22 → 23，devtools 解码器 wasm 已重建、解码器测试通过；`crates/accrete/tests/tiles.rs::tree_mode_attrs_and_sink_round_trip_on_tiles`。
 - [x] 渲染：`tiles_` 中 `attrs.tree` 为真时，用同一个 tiles 节点（同样的 children/source/items、树属性、sink）装配树视图并委托现有 tree 渲染；行仍按 id 路径（`a/b`）成层级，展开/勾选/拖拽/删除行为不变。二维网格的 entry 子级层级仍走 ADR 0114 的 glyph + 下钻。示例 `examples/yaml/46.tree-mode.yaml`；浏览器 e2e（stage 3117 + headless chromium 9336）：容器 `#tree-mode.tree`、4 条树行、缩进层级 0/1/1/0、0 错误。
 - [x] `Tree` 节点变体保留一个版本作为弃用别名；reSKILL 的 `/jobs` 与技能树帧已改成 `type: tiles` + `attrs.tree: true`（reflux SDK 按新 tiles 属性/sink 重新生成；reSKILL `test_skill_rbac` + `test_team_board` 通过）。
-- [ ] 退役 `Tree` 变体与 `TreeAttr`；同步示例、文档、llms、测试并跑 e2e。
+- [x] 退役 `Tree` 变体与 `TreeAttr`（线上拒绝 `type: tree`；只剩渲染侧的 `TreeView`/`TreeViewAttr`）；协议 23 → 24，解码器 wasm 重建且测试通过；reflux SDK 重新生成并去掉 `h.tree`；示例/文档/llms/测试同步；树模式 e2e 前一步已覆盖。

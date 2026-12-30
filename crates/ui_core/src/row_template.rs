@@ -70,7 +70,7 @@ impl RowHost {
         matches!(
             (self, node),
             (RowHost::Tiles, Accrete::tiles(_))
-                | (RowHost::Tree, Accrete::tree(_))
+                | (RowHost::Tree, Accrete::tiles(_))
                 | (RowHost::Picker, Accrete::picker(_))
         )
     }

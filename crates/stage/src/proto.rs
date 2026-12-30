@@ -107,7 +107,7 @@ fn has_retired_key(v: &serde_yaml::Value) -> bool {
 /// check would never see them get that far. Neither is `button`: its sink was a confirm-key marker, not a channel, and ADR 0039 §2
 /// dropped it — the enclosing loom's `submit` set is what names the timing.
 fn illegal_channel(v: &serde_yaml::Value) -> Option<String> {
-    const WRITERS: &[&str] = &["addon", "loom", "frame", "tree", "tag", "chart"];
+    const WRITERS: &[&str] = &["addon", "loom", "frame", "tag", "chart"];
     match v {
         serde_yaml::Value::Mapping(m) => {
             let kind = m.get("type").and_then(|t| t.as_str());
@@ -453,7 +453,7 @@ fn retired_template_body(v: &serde_yaml::Value) -> Option<String> {
 /// A `set` / `append` / `tmpl` payload is not a drawing: a node there may carry a value default on
 /// purpose — that is how a module's data rides in a slot (ADR 0059) — so the walk stops at those.
 fn container_source_default(v: &serde_yaml::Value) -> Option<String> {
-    const CONTAINERS: &[&str] = &["frame", "tiles", "tree"];
+    const CONTAINERS: &[&str] = &["frame", "tiles"];
     const PAYLOADS: &[&str] = &["set", "append", "tmpl"];
     match v {
         serde_yaml::Value::Mapping(m) => {

@@ -23,8 +23,8 @@ use crate::row_template::{RowHost, RowLayout, apply_row_template};
 use accrete::classify::Classify;
 use accrete::{
     Accrete, AccreteOps, Align, Dir, Field, Header, HeaderSide, Indicator, Overflow, Rule, Scope,
-    Source, Step, TileCompare, TileOrder, TilePredicate, TileSortKey, TileView, Tiles, Tree,
-    TreeAttr,
+    Source, Step, TileCompare, TileOrder, TilePredicate, TileSortKey, TileView, Tiles, TreeView,
+    TreeViewAttr,
 };
 use leptos::html::*;
 use leptos::leptos_dom::helpers::set_interval_with_handle;
@@ -614,9 +614,9 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     // rows. All tree attributes/sink come from the tiles node; `items` stays the row templates.
     if accrete.attrs.as_ref().is_some_and(|a| a.tree) {
         let a = accrete.attrs.clone().unwrap_or_default();
-        let tree = Tree {
+        let tree = TreeView {
             id: accrete.id.clone(),
-            attrs: Some(TreeAttr {
+            attrs: Some(TreeViewAttr {
                 class: a.class.clone(),
                 selector: a.selector.clone(),
                 indent: a.indent.clone(),
