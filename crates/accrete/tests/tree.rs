@@ -36,7 +36,7 @@ fn sample() -> serde_json::Value {
             "collapsed": ["acme/old"]
         },
         "slot": { "value": { "name": "org.rows" } },
-        "dest": { "value": { "name": "org.ops" } },
+        "dest": { "move": { "name": "org.ops" }, "delete": { "name": "org.ops" }, "check": { "name": "org.ops" } },
         "children": [
             { "type": "entry", "attrs": { "role": "row" }, "children": [
                 { "type": "text", "slot": {"value": { "default": "节点" }} }
@@ -55,10 +55,13 @@ fn the_whole_shape_decodes_and_round_trips() {
         t.value_source().and_then(|s| s.slot),
         Some("org.rows".into())
     );
-    assert_eq!(
-        t.value_sink().and_then(|s| s.dest),
-        Some("org.ops".into())
-    );
+    for event in ["move", "delete", "check"] {
+        assert_eq!(
+            t.dest.as_ref().and_then(|m| m.to_sink(event)).and_then(|s| s.dest),
+            Some("org.ops".into()),
+            "missing dest key {event}"
+        );
+    }
     let attrs = t.attrs.as_ref().unwrap();
     assert_eq!(attrs.indent.as_deref(), Some("1.5rem"));
     assert_eq!(attrs.check.as_deref(), Some("$.bind.value.default"));

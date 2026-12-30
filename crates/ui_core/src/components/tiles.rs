@@ -626,8 +626,8 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                 check: a.check.clone(),
                 collapsed: a.collapsed.clone(),
             }),
-            source: accrete.value_source(),
-            sink: accrete.value_sink(),
+            slot: accrete.slot.clone(),
+            dest: accrete.dest.clone(),
             children: accrete.children.clone(),
             roles: accrete.roles.clone(),
         };

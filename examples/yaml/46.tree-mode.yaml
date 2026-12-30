@@ -20,4 +20,6 @@
       - {type: text, id: a/y, slot: {value: {default: "a/y"}}}
       - {type: text, id: b, slot: {value: {default: "b"}}}
       dest:
-        value: {name: tree}
+        move: {name: tree}
+        delete: {name: tree}
+        check: {name: tree}

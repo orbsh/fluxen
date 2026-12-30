@@ -7,7 +7,7 @@
 //! Rows are the items of the list plane. A row's `id` is its path (`a/b`), so nesting is the path
 //! prefix and the list order is the sibling order: the tree derives structure and never stores it.
 //! Every structural gesture (drag, delete, check) leaves as one uplink on `sink`
-//! (`{op: "move" | "delete" | "check", ...}`); expansion is browser state and never goes on the
+//! (`dest` keys `move` / `delete` / `check`, pure arguments); expansion is browser state and never goes on the
 //! wire. The frame cargo session (ADR 0034) is deliberately not reused: that cargo is a subtree
 //! crossing containers, while a row is a path moving inside one data set.
 
@@ -261,7 +261,7 @@ pub fn tree_(accrete: TreeView, ctx: &Ctx, id: String) -> AnyView {
             None => Arc::clone(&default_roots),
         })
     };
-    let sink: Option<Sink> = accrete.sink.clone();
+    let dest = accrete.dest.clone();
     let tree_id = id.clone();
     // The tree's `id` addresses it in CSS as a class token; the same string is its DOM id, so a
     // reserved id is reachable with `getElementById` (frame, tiles and panel already do this).
@@ -291,11 +291,11 @@ pub fn tree_(accrete: TreeView, ctx: &Ctx, id: String) -> AnyView {
 
     let emit = {
         let ctx = ctx.clone();
-        let sink = sink.clone();
+        let dest = dest.clone();
         let tree_id = tree_id.clone();
-        move |payload: Value| {
-            if let Some(sink) = sink.as_ref() {
-                ctx.emit(sink, Some(tree_id.clone()), payload);
+        move |key: &str, payload: Value| {
+            if let Some(sink) = dest.as_ref().and_then(|m| m.to_sink(key)) {
+                ctx.emit(&sink, Some(tree_id.clone()), payload);
             }
         }
     };
@@ -441,7 +441,7 @@ pub fn tree_(accrete: TreeView, ctx: &Ctx, id: String) -> AnyView {
                                 .map(|el| el.checked())
                                 .unwrap_or(false);
                             let state = Check::from_checked(on);
-                            emit(json!({"op": "check", "path": path, "state": state.wire()}));
+                            emit("check", json!({"path": path, "state": state.wire()}));
                         })
                         .into_any_attr(),
                     )
@@ -469,7 +469,7 @@ pub fn tree_(accrete: TreeView, ctx: &Ctx, id: String) -> AnyView {
                     .add_any_attr(
                         leptos::ev::on(leptos::ev::click, move |ev: leptos::ev::MouseEvent| {
                             ev.stop_propagation();
-                            emit(json!({"op": "delete", "path": path}));
+                            emit("delete", json!({"path": path}));
                         })
                         .into_any_attr(),
                     )
@@ -600,7 +600,7 @@ pub fn tree_(accrete: TreeView, ctx: &Ctx, id: String) -> AnyView {
                                     && let Some(to_path) = tgt
                                     && let Some(to) = re_parent(&from, &to_path)
                                 {
-                                    emit(json!({"op": "move", "from": from, "to": to}));
+                                    emit("move", json!({"from": from, "to": to}));
                                 }
                             }
                             if let Some(el) = ev

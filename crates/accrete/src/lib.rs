@@ -1581,8 +1581,8 @@ pub enum Rule {
 /// The render-side view of a tree-mode `tiles` (ADR 0115). No longer a wire node: `tiles_`
 /// builds this from the tiles node and hands it to the tree renderer. Rows are the items; a row's
 /// `id` is its path (`a/b`), and nesting is the path prefix — the list order is the sibling
-/// order. The tree owns no copy of the data: every structural gesture leaves as a path-based
-/// uplink on `sink`.
+/// order. The tree owns no copy of the data: each structural gesture leaves on its own `dest`
+/// key (`move`, `delete`, `check`) with its arguments only — no `op` inside the payload.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "ops", derive(AccreteOps))]
 #[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
@@ -1593,9 +1593,9 @@ pub struct TreeView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<TreeViewAttr>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
+    pub slot: Option<SlotMap>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sink: Option<Sink>,
+    pub dest: Option<DestMap>,
     /// The default roots: a row's `id` is its path (`a/b`), so a static tree is written as the tree
     /// it is. The tree while the source's slot has never been written (ADR 0067).
     #[serde(skip_serializing_if = "Option::is_none")]
