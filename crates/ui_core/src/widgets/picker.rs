@@ -1,7 +1,7 @@
 use crate::Ctx;
 use crate::class::{common_traits, component_class, external_classes};
 use crate::ctx::render_accrete;
-use crate::hooks::{bind_list, field_changed, locked, use_source_untracked, value_of};
+use crate::hooks::{bind_list, field_changed, locked, value_of};
 use crate::rough;
 use crate::row_template::{RowHost, RowLayout, apply_row_template};
 use crate::top_layer::{next_anchor_name, top_layer_hide, top_layer_show};
@@ -16,6 +16,8 @@ use leptos::html::*;
 use leptos::prelude::*;
 use serde_json::{Value, to_value};
 use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use wasm_bindgen::JsCast;
 
 type NotchGetter = Arc<dyn Fn() -> Option<f64> + Send + Sync>;
@@ -90,6 +92,47 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let folded = attrs.expand.unwrap_or(false);
     let sideways = matches!(attrs.dir, Some(Dir::Row) | Some(Dir::RowReverse));
     let multiple = attrs.multiple.unwrap_or(false);
+    let options_slot = accrete.options_source().and_then(|b| b.slot);
+    let query_sink = accrete.query_sink();
+    let load_sink = accrete.load_sink();
+    let pick_sink = accrete.pick_sink();
+    let ask_counter = Arc::new(AtomicU64::new(1));
+    let ask: Arc<dyn Fn(&str, Vec<String>, bool, Value) + Send + Sync> = {
+        let ctx = ctx.clone();
+        let node_id = accrete.id.clone();
+        let options_slot = options_slot.clone();
+        let query_sink = query_sink.clone();
+        let load_sink = load_sink.clone();
+        let pick_sink = pick_sink.clone();
+        let ask_counter = Arc::clone(&ask_counter);
+        Arc::new(move |event: &str, path: Vec<String>, track: bool, args: Value| {
+            let sink = match event {
+                "query" => query_sink.as_ref(),
+                "load" => load_sink.as_ref(),
+                "pick" => pick_sink.as_ref(),
+                _ => None,
+            };
+            let Some(sink) = sink else { return };
+            let token = ask_counter.fetch_add(1, Ordering::Relaxed).to_string();
+            if track && let Some(slot) = &options_slot {
+                let key = (slot.clone(), path.clone());
+                ctx.asks.update(|m| {
+                    m.insert(key, token.clone());
+                });
+            }
+            let mut data = serde_json::json!({"path": path, "token": token});
+            if let Value::Object(extra) = args
+                && let Some(map) = data.as_object_mut()
+            {
+                for (k, v) in extra {
+                    map.insert(k, v);
+                }
+            }
+            ctx.emit(sink, node_id.clone(), data);
+        })
+    };
+    let expanded: RwSignal<std::collections::HashSet<String>> =
+        RwSignal::new(std::collections::HashSet::new());
 
     let mut own: Vec<String> = vec!["picker".into(), "menu".into()];
     if folded {
@@ -161,7 +204,10 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             .class(css_pill)
             .style("flex-direction: row; align-items: center;")
             .attr("aria-disabled", is_locked.clone())
-            .child(move || pill_views(&ctx_p, &accrete_p, &tag_p, chosen, field))
+            .child({
+                let ask_pill = Arc::clone(&ask);
+                move || pill_views(&ctx_p, &accrete_p, &tag_p, chosen, field, Arc::clone(&ask_pill))
+            })
             .child(layer)
             .into_any();
     }
@@ -199,6 +245,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         let ctx_c = ctx.clone();
         let tag_c = tag.clone();
         let auto_c = auto.clone();
+        let ask_pick = Arc::clone(&ask);
         Arc::new(move || {
             let Some(idx) = active.get_untracked() else {
                 return;
@@ -219,6 +266,9 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
                 &key,
                 label.as_deref(),
             );
+            let value = pack(&chosen.get_untracked(), multiple);
+            let path: Vec<String> = key.split('/').filter(|s| !s.is_empty()).map(String::from).collect();
+            ask_pick("pick", path, false, serde_json::json!({"value": value}));
             active.set(None);
         })
     };
@@ -292,10 +342,11 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             let accrete = accrete.clone();
             let tag = tag.clone();
             let auto = auto.clone();
+            let ask_summary = Arc::clone(&ask);
             move || {
                 row_views(
                     &ctx, &accrete, &tag, chosen, field, folded, multiple, open, active,
-                    auto.clone(), true,
+                    auto.clone(), true, expanded, Arc::clone(&ask_summary),
                 )
             }
         };
@@ -317,6 +368,8 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             let accrete = accrete.clone();
             let tag = tag.clone();
             let auto = auto.clone();
+            let ask_menu = Arc::clone(&ask);
+            let has_query = query_sink.is_some();
             // The fold is a box like any other: the default card (surface, corner and soft shadow) in the
             // plain skin, and the same box drawn by the pen under the skin (`is-card` is the stylesheet's
             // handle for exactly that swap). The menu is a top-layer popover anchored to this picker, so a
@@ -335,6 +388,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             move || {
                 open.get().then(|| {
                     let ctx_box = ctx.clone();
+                    let ask_menu = Arc::clone(&ask_menu);
                     div()
                         .class("picker-pop")
                         .attr("popover", "manual")
@@ -345,9 +399,10 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
                             div()
                                 .class("picker-menu is-card")
                                 .style(box_style.clone())
+                                .child(search_opt(&ctx, Arc::clone(&ask_menu), has_query))
                                 .child(row_views(
                                     &ctx, &accrete, &tag, chosen, field, folded, multiple, open,
-                                    active, auto.clone(), false,
+                                    active, auto.clone(), false, expanded, Arc::clone(&ask_menu),
                                 ))
                                 .child(rough::drawn_border(&ctx_box, None)),
                         )
@@ -420,11 +475,14 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         let accrete = accrete.clone();
         let tag = tag.clone();
         let auto = auto.clone();
+        let ask_plain = Arc::clone(&ask);
+        let ask_plain2 = Arc::clone(&ask_plain);
         div()
+            .child(search_opt(&ctx, Arc::clone(&ask_plain), query_sink.is_some()))
             .child(move || {
                 row_views(
                     &ctx, &accrete, &tag, chosen, field, folded, multiple, open, active,
-                    auto.clone(), false,
+                    auto.clone(), false, expanded, Arc::clone(&ask_plain2),
                 )
             })
             .into_any()
@@ -450,6 +508,8 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         let accrete = accrete.clone();
         let tag = tag.clone();
         let kd = keydown.clone();
+        let ask_plain = Arc::clone(&ask);
+        let ask_plain2 = Arc::clone(&ask_plain);
         div()
             .class(css.clone())
             .style(direction.to_string())
@@ -458,10 +518,11 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
             .attr("data-picker", "")
             .node_ref(root_ref)
             .on(ev::keydown, move |ev: web_sys::KeyboardEvent| kd(ev))
+            .child(search_opt(&ctx, Arc::clone(&ask_plain), query_sink.is_some()))
             .child(move || {
                 row_views(
                     &ctx, &accrete, &tag, chosen, field, folded, multiple, open, active,
-                    auto.clone(), false,
+                    auto.clone(), false, expanded, Arc::clone(&ask_plain2),
                 )
             })
             .child(layer)
@@ -1239,12 +1300,58 @@ fn option_rows(ctx: &Ctx, accrete: &Picker) -> Arc<Vec<Arc<Accrete>>> {
 /// The pill shape of a menu (ADR 0075): every option drawn as a segment on one horizontal track, the
 /// current one marked by a thumb that slides. The segments and the thumb are stable nodes whose
 /// classes/styles track `chosen`, so the movement is a CSS transition — not a rebuild per click.
+
+fn search_opt(ctx: &Ctx, ask: Arc<dyn Fn(&str, Vec<String>, bool, Value) + Send + Sync>, has_query: bool) -> AnyView {
+    if !has_query {
+        return span().into_any();
+    }
+    let ctx_q = ctx.clone();
+    let ask_q = Arc::clone(&ask);
+    let timer: Arc<Mutex<Option<leptos::leptos_dom::helpers::TimeoutHandle>>> =
+        Arc::new(Mutex::new(None));
+    let timer_ev = Arc::clone(&timer);
+    let timer_cb = Arc::clone(&timer);
+    input()
+        .r#type("search")
+        .class("picker-search")
+        .attr("placeholder", "Search…")
+        .on(ev::input, move |ev: web_sys::Event| {
+            let Some(el) = ev.target().and_then(|t| t.dyn_into::<web_sys::HtmlInputElement>().ok()) else {
+                return;
+            };
+            let text = el.value();
+            if let Ok(mut open) = timer_ev.lock()
+                && let Some(handle) = open.take()
+            {
+                handle.clear();
+            }
+            let timer_cb = Arc::clone(&timer_cb);
+            let ask_q = Arc::clone(&ask_q);
+            let ctx_q = ctx_q.clone();
+            if let Ok(handle) = leptos::leptos_dom::helpers::set_timeout_with_handle(
+                move || {
+                    if let Ok(mut open) = timer_cb.lock() {
+                        open.take();
+                    }
+                    let _ = &ctx_q;
+                    ask_q("query", Vec::new(), true, serde_json::json!({"text": text}));
+                },
+                std::time::Duration::from_millis(250),
+            ) && let Ok(mut open) = timer.lock()
+            {
+                *open = Some(handle);
+            }
+        })
+        .into_any()
+}
+
 fn pill_views(
     ctx: &Ctx,
     accrete: &Picker,
     tag: &Option<String>,
     chosen: RwSignal<Vec<String>>,
     field: Option<RwSignal<Value>>,
+    ask: Arc<dyn Fn(&str, Vec<String>, bool, Value) + Send + Sync>,
 ) -> AnyView {
     let option = option_rows(ctx, accrete);
     let keys: Vec<String> = option
@@ -1278,6 +1385,7 @@ fn pill_views(
         let key_class = key.clone();
         let key_pressed = key.clone();
         let locked_ctx = ctx.clone();
+        let ask_seg = Arc::clone(&ask);
         let label = render_accrete(ctx, child.as_ref());
         segs.push(
             button()
@@ -1321,6 +1429,8 @@ fn pill_views(
                             Some(accrete::Emit::IMMEDIATE),
                         );
                     }
+                    let path: Vec<String> = key_click.split('/').filter(|s| !s.is_empty()).map(String::from).collect();
+                    ask_seg("pick", path, false, serde_json::json!({"value": pack(&next, false)}));
                 })
                 .child(span().class("picker-pill-label").child(label))
                 .into_any(),
@@ -1348,10 +1458,16 @@ fn row_views(
     active: RwSignal<Option<usize>>,
     auto: Option<Autocomplete>,
     only_chosen: bool,
+    expanded: RwSignal<std::collections::HashSet<String>>,
+    ask: Arc<dyn Fn(&str, Vec<String>, bool, Value) + Send + Sync>,
 ) -> Vec<AnyView> {
     let option = option_rows(ctx, accrete);
     let layout: RowLayout = accrete.roles.clone().unwrap_or_default().into();
     let picked = chosen.get();
+    let expanded_set = expanded.get();
+    let load_enabled = accrete.load_sink().is_some();
+    let prefetch = accrete.prefetch();
+    let options_slot = accrete.options_source().and_then(|b| b.slot);
     let mut out: Vec<AnyView> = Vec::new();
     for (idx, child) in option.iter().enumerate() {
         let key = child.get_id().clone().unwrap_or_else(|| idx.to_string());
@@ -1359,6 +1475,15 @@ fn row_views(
         if only_chosen && !selected {
             continue;
         }
+        let segments: Vec<String> = key.split('/').filter(|s| !s.is_empty()).map(String::from).collect();
+        let depth = segments.len().saturating_sub(1);
+        let visible = (0..depth).all(|i| expanded_set.contains(&segments[..=i].join("/")));
+        if !visible {
+            continue;
+        }
+        let prefix = format!("{key}/");
+        let children_exist = option.iter().any(|c| c.get_id().as_deref().is_some_and(|id| id.starts_with(&prefix)));
+        let can_expand = load_enabled || children_exist;
         // Rows are shared, and `add_class` mutates: copy this row, not the whole list.
         let mut node = child.as_ref().clone();
         node.add_class("flex as-stretch");
@@ -1374,6 +1499,7 @@ fn row_views(
         let ctx_row = ctx.clone();
         let tag_row = tag.clone();
         let key_row = key.clone();
+        let segments_row = segments.clone();
         let auto_row = auto.clone();
         let _value = to_value(&key).unwrap_or_else(|_| Value::String(String::new()));
         let rendered = match layout.select(child.as_ref()) {
@@ -1388,72 +1514,148 @@ fn row_views(
         } else {
             "picker-row"
         };
+        let caret_view: AnyView = if can_expand {
+            let key_label = key.clone();
+            let key_caret = key.clone();
+            let segments_caret = segments.clone();
+            let ctx_caret = ctx.clone();
+            let ask_caret = Arc::clone(&ask);
+            let slot_caret = options_slot.clone();
+            let children_caret = children_exist;
+            let prefetch_caret = prefetch;
+            button()
+                .r#type("button")
+                .class("picker-caret")
+                .child(move || if expanded.get().contains(&key_label.clone()) { "▾" } else { "▸" })
+                .on(ev::click, move |ev: web_sys::MouseEvent| {
+                    ev.stop_propagation();
+                    ev.prevent_default();
+                    let opened = !expanded.get_untracked().contains(&key_caret);
+                    expanded.update(|set| {
+                        if opened {
+                            set.insert(key_caret.clone());
+                        } else {
+                            set.remove(&key_caret);
+                        }
+                    });
+                    if opened && !children_caret {
+                        let slot = slot_caret.clone().unwrap_or_default();
+                        let pair = (slot, segments_caret.clone());
+                        let loaded = ctx_caret.loaded.get_untracked().contains(&pair);
+                        let pending = ctx_caret.asks.get_untracked().contains_key(&pair);
+                        if !loaded && !pending {
+                            let levels = prefetch_caret.max(1);
+                            ask_caret(
+                                "load",
+                                segments_caret.clone(),
+                                true,
+                                serde_json::json!({"levels": levels}),
+                            );
+                        }
+                    }
+                })
+                .into_any()
+        } else {
+            span().into_any()
+        };
+        let ctx_hover = ctx.clone();
+        let ask_hover = Arc::clone(&ask);
+        let slot_hover = options_slot.clone();
+        let segments_hover = segments.clone();
+        let hover_enabled = load_enabled && prefetch > 0;
+        let children_hover = children_exist;
+        let prefetch_hover = prefetch;
+        let ask_pick = Arc::clone(&ask);
         let row = div()
             .class(row_class)
-            .attr("data-row-index", idx.to_string());
-        out.push(
-            row
-                .on(ev::mousedown, move |ev: web_sys::MouseEvent| {
-                    // ADR 0107: a click on a candidate must not move focus out of the field that
-                    // owns the menu (the editable control in a composite input, or the picker).
-                    // Controls inside a row template keep the browser's default: an input would
-                    // otherwise never take focus from a click (rename forms live in picker rows).
-                    if ev
-                        .target()
-                        .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
-                        .and_then(|el| {
-                            el.closest(
-                                "button, a, input, select, textarea, [contenteditable='true']",
-                            )
-                            .ok()
-                            .flatten()
-                        })
-                        .is_some()
-                    {
-                        return;
-                    }
-                    ev.prevent_default();
-                })
-                .on(ev::click, move |ev| {
-                    ev.stop_propagation();
-                    // ADR 0090: chrome inside a row template can hold its own controls; a click
-                    // that starts inside one of them acts on it and must not choose the row.
-                    if ev
-                        .target()
-                        .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
-                        .and_then(|el| {
-                            el.closest(
-                                "button, a, input, select, textarea, [contenteditable='true']",
-                            )
-                            .ok()
-                            .flatten()
-                        })
-                        .is_some()
-                    {
-                        return;
-                    }
-                    let label = ev
-                        .current_target()
-                        .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
-                        .and_then(|el| el.text_content())
-                        .map(|text| text.trim().to_string())
-                        .filter(|text| !text.is_empty());
-                    choose_picker_row(
-                        &ctx_row,
-                        &tag_row,
-                        field,
-                        multiple,
-                        chosen,
-                        open,
-                        folded,
-                        &auto_row,
-                        &key_row,
-                        label.as_deref(),
+            .attr("data-row-index", idx.to_string())
+            .style(format!("margin-left: {}px;", depth * 12))
+            .on(ev::mouseenter, move |_| {
+                if !hover_enabled || children_hover {
+                    return;
+                }
+                let slot = slot_hover.clone().unwrap_or_default();
+                let path = segments_hover.clone();
+                let pair = (slot, path.clone());
+                let loaded = ctx_hover.loaded.get_untracked().contains(&pair);
+                let pending = ctx_hover.asks.get_untracked().contains_key(&pair);
+                if !loaded && !pending {
+                    ask_hover(
+                        "load",
+                        path,
+                        true,
+                        serde_json::json!({"levels": prefetch_hover}),
                     );
-                })
-                .child(render_accrete(ctx, &rendered))
-                .into_any(),
-        );
+                }
+            })
+            .on(ev::mousedown, move |ev: web_sys::MouseEvent| {
+                // ADR 0107: a click on a candidate must not move focus out of the field that
+                // owns the menu (the editable control in a composite input, or the picker).
+                // Controls inside a row template keep the browser's default: an input would
+                // otherwise never take focus from a click (rename forms live in picker rows).
+                if ev
+                    .target()
+                    .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                    .and_then(|el| {
+                        el.closest(
+                            "button, a, input, select, textarea, [contenteditable='true']",
+                        )
+                        .ok()
+                        .flatten()
+                    })
+                    .is_some()
+                {
+                    return;
+                }
+                ev.prevent_default();
+            })
+            .on(ev::click, move |ev| {
+                ev.stop_propagation();
+                // ADR 0090: chrome inside a row template can hold its own controls; a click
+                // that starts inside one of them acts on it and must not choose the row.
+                if ev
+                    .target()
+                    .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                    .and_then(|el| {
+                        el.closest(
+                            "button, a, input, select, textarea, [contenteditable='true']",
+                        )
+                        .ok()
+                        .flatten()
+                    })
+                    .is_some()
+                {
+                    return;
+                }
+                let label = ev
+                    .current_target()
+                    .and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok())
+                    .and_then(|el| el.text_content())
+                    .map(|text| text.trim().to_string())
+                    .filter(|text| !text.is_empty());
+                choose_picker_row(
+                    &ctx_row,
+                    &tag_row,
+                    field,
+                    multiple,
+                    chosen,
+                    open,
+                    folded,
+                    &auto_row,
+                    &key_row,
+                    label.as_deref(),
+                );
+                let value = pack(&chosen.get_untracked(), multiple);
+                ask_pick(
+                    "pick",
+                    segments_row.clone(),
+                    false,
+                    serde_json::json!({"value": value}),
+                );
+            })
+            .child(caret_view)
+            .child(render_accrete(ctx, &rendered));
+        out.push(row.into_any());
     }
     if out.is_empty() && only_chosen {
         out.push(span().class("muted").child("—").into_any());

@@ -2125,6 +2125,10 @@ pub struct PickerAttr {
     /// below and start-aligned (the default); `{h: left, v: top}` opens above.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub direction: Option<Spot>,
+    /// Live-option prefetch depth (ADR 0116): `load` asks request this many levels below the
+    /// branch path; `0` disables hover/focus prefetch (expand-only). Absent = 2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prefetch: Option<u8>,
 }
 
 /// A picker (ADR 0031 §2): the field you cannot type into — a menu of option rows, one of which is the
@@ -2173,6 +2177,22 @@ impl Picker {
 
     pub fn emission(&self) -> Emit {
         self.attrs.as_ref().and_then(|a| a.emit).unwrap_or_default()
+    }
+
+    pub fn prefetch(&self) -> u8 {
+        self.attrs.as_ref().and_then(|a| a.prefetch).unwrap_or(2)
+    }
+
+    pub fn query_sink(&self) -> Option<Sink> {
+        self.dest.as_ref().and_then(|m| m.to_sink("query"))
+    }
+
+    pub fn load_sink(&self) -> Option<Sink> {
+        self.dest.as_ref().and_then(|m| m.to_sink("load"))
+    }
+
+    pub fn pick_sink(&self) -> Option<Sink> {
+        self.dest.as_ref().and_then(|m| m.to_sink("pick"))
     }
 
     /// The field's value channel (`slot.value`), in the old `Source` view renderer hooks use.

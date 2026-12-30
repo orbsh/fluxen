@@ -497,9 +497,9 @@ ADR 0115 决策 1：`loom` 是有形容器（盒），字段不再自己扛边�
 ## Live picker options — 计划（待做，仅设计）
 
 ADR 0116 记录设计；待定项确定前不要开始改代码。
-- [ ] 线协议：picker 选项平面 `ask` sink（Outflow 事件，带 `reason: query|load|pick`、`path`、`token`，按 reason 带 `text`/`levels`/`value`）；`PickerAttr.prefetch: u8` 默认 2（0 = 只在展开时加载）。抬协议版本、重建解码器 wasm、schema。
-- [ ] 下行：列表槽 `fill {slot, path?, data, token?}`——原子替换 `path + "/"` 之下的行，切换前校验前缀/重复，旧 token 拒绝；`append`/`remove`/`move` 加可选 `path` 父地址；整槽 `set`/删除时清掉浏览器 loaded/pending/token。
-- [ ] 渲染：路径 id 的树形菜单；展开或 hover/focus 且开启预填充时发 `load` ask；搜索文本退避发 query 并填根；`pick` ask 让服务端知道选择，值仍走 `source`/loom；`options` 槽不放占位行。
+- [x] 线协议：picker 选项平面 ask 走 `dest.query`/`dest.load`/`dest.pick`（ADR 0117 事件键；载荷 `{path, token}`，query 带 `text`、load 带 `levels`、pick 带 `value`）；`PickerAttr.prefetch: u8` 默认 2（0 = 只在展开时加载）。协议 41 → 42、解码器 wasm 重建、schema 经 serde。
+- [x] 下行：列表槽 `fill {slot, path?, data, token?}`——原子替换 `path + "/"` 之下的行，切换前校验前缀/重复，旧 token 拒绝；`append`/`remove`/`move` 加可选 `path` 父地址；整槽 `set`/删除时清掉浏览器 loaded/pending/token。
+- [x] 渲染：路径 id 树形行（斜杠路径、caret 展开、子级缩进）；展开或 hover 预填充发 `load`；有 `dest.query` 时显示搜索框，退避 250ms 发 query 并填根；行/胶囊选择发 `pick`，值仍走 `source`/loom；`options` 槽不放占位行。示例 49 已加；渲染单测/e2e 待做。
 - [ ] 测试/示例/e2e：自动补全 query+pick、一次 ask/fill 取两层懒加载树、旧 token 忽略、路径填充保留兄弟、prefetch 0 只展开加载；YAML 示例、浏览器 e2e、llms、reflux SDK 重生成。
 
 ## ADR 0115 遗留项 — 计划（待做，仅设计）

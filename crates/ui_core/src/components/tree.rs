@@ -18,7 +18,7 @@ use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::use_source_id;
 use crate::row_template::{RowHost, apply_row_template};
 use accrete::classify::Classify;
-use accrete::{Accrete, AccreteOps, Sink, TreeView};
+use accrete::{Accrete, AccreteOps, TreeView};
 use leptos::html::*;
 use leptos::prelude::*;
 use leptos::tachys::reactive_graph::OwnedView;

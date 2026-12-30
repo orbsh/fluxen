@@ -1,0 +1,25 @@
+# Live picker options (ADR 0116): options rows and three dest events (query/load/pick);
+# prefetch depth defaults to 2, 0 keeps loading expand-only.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    id: picker-live-demo
+    attrs: {class: [box, gap-lg]}
+    children:
+    - type: picker
+      id: picker-live
+      tag: choice
+      attrs:
+        expand: true
+        prefetch: 2
+      slot:
+        value: {name: choice}
+        options: {name: product-options}
+      dest:
+        query: {name: products.search}
+        load: {name: products.load}
+        pick: {name: products.pick}
+      children:
+      - {type: text, id: a, slot: {value: {default: Alpha}}}
+      - {type: text, id: b, slot: {value: {default: Beta}}}

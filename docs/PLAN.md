@@ -498,9 +498,9 @@ ADR 0115 decision 1: a `loom` is the shaped container (box) so fields stop ownin
 ## Live picker options — plan (pending, design only)
 
 ADR 0116 records the design; do not start code until its open items are settled.
-- [ ] Wire: picker option-plane `ask` sink (Outflow events with `reason: query|load|pick`, `path`, `token`, plus `text`/`levels`/`value`); `PickerAttr.prefetch: u8` default 2 (0 = expand-only). Protocol bump, decoder wasm, schema.
-- [ ] Downlink: list slot `fill {slot, path?, data, token?}` — atomic replace of rows strictly under `path + "/"`, prefix/duplicate validation before swap, latest-token guard; optional `path` parent address on `append`/`remove`/`move`; browser loaded/pending/token cleared on whole-slot `set`/remove.
-- [ ] Renderer: path-keyed tree menus; `load` ask on expand or hover/focus when prefetching; query debounce ask with root fill; `pick` ask so the server learns selection while value still flows through `source`/loom; no placeholder rows in `options`.
+- [x] Wire: picker option-plane asks ride `dest.query`/`dest.load`/`dest.pick` (ADR 0117 event keys; payload `{path, token}` plus `text` for query, `levels` for load, `value` for pick); `PickerAttr.prefetch: u8` default 2 (0 = expand-only). Protocol 41 → 42, decoder wasm rebuilt, schema via serde.
+- [x] Downlink: list slot `fill {slot, path?, data, token?}` — atomic replace of rows strictly under `path + "/"`, prefix/duplicate validation before swap, latest-token guard; optional `path` parent address on `append`/`remove`/`move`; browser loaded/pending/token cleared on whole-slot `set`/remove.
+- [x] Renderer: path-keyed tree rows (slash-path ids, caret expansion, child indentation); `load` ask on expand or hover when prefetching; query search input (when `dest.query` exists) debounced ask with root fill; `pick` ask on row/pill choice while value still flows through `source`/loom; no placeholder rows in `options`. Example 49 added; renderer unit/e2e still pending.
 - [ ] Tests/examples/e2e: autocomplete query+pick, two-level lazy tree in one ask/fill, stale token ignored, path fill preserves siblings, prefetch 0 expand-only; YAML examples, browser e2e, llms, reflux SDK regen.
 
 ## ADR 0115 leftovers — plan (pending, design only)

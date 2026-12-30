@@ -35,3 +35,27 @@ fn channel_maps_are_ordered_dynamic_variant_maps_and_round_trip_acc_wire() {
     let mut r = acc::Reader::new(&bytes);
     assert_eq!(<DestMap as acc::Decode>::decode(&mut r).unwrap(), dmap);
 }
+
+#[test]
+fn picker_live_channels_round_trip_and_prefetch_defaults_to_two() {
+    let a: accrete::Accrete = serde_json::from_value(serde_json::json!({
+        "type": "picker",
+        "id": "p",
+        "attrs": {"prefetch": 0},
+        "slot": {"options": {"name": "menu.rows"}},
+        "dest": {
+            "query": {"name": "menu.search"},
+            "load": {"name": "menu.load"},
+            "pick": {"name": "menu.pick"}
+        }
+    }))
+    .unwrap();
+    let accrete::Accrete::picker(p) = a else { panic!("not picker") };
+    assert_eq!(p.prefetch(), 0);
+    assert!(p.query_sink().is_some());
+    assert!(p.load_sink().is_some());
+    assert!(p.pick_sink().is_some());
+    let plain: accrete::Accrete = serde_json::from_value(serde_json::json!({"type": "picker"})).unwrap();
+    let accrete::Accrete::picker(plain) = plain else { panic!("not picker") };
+    assert_eq!(plain.prefetch(), 2);
+}
