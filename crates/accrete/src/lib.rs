@@ -1230,8 +1230,12 @@ pub struct Tiles {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<TilesAttr>,
+    /// ADR 0117 channel maps: `value` (old source) and `view` (old attrs.view).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
+    pub slot: Option<SlotMap>,
+    /// ADR 0117 uplink map: `value` (old sink for tree gestures).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dest: Option<DestMap>,
     /// The default items, one node per item: the list while the source's slot has never been
     /// written (ADR 0067 — one owner).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1242,10 +1246,38 @@ pub struct Tiles {
     /// (`{type: tiles}`); without a hole the row is appended after the template's own children.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub roles: Option<Vec<Accrete>>,
-    /// Where a tree-mode tiles sends its structural gestures (move/delete/check), the same
-    /// sink contract as the retired-in-favour-of-this `tree` node (ADR 0115).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sink: Option<Sink>,
+}
+
+impl Tiles {
+    pub fn value_source(&self) -> Option<Source> {
+        self.slot.as_ref().and_then(|m| m.to_source("value"))
+    }
+
+    pub fn value_sink(&self) -> Option<Sink> {
+        self.dest.as_ref().and_then(|m| m.to_sink("value"))
+    }
+
+    /// `slot.view` keeps the old local default scope when the binding does not spell `scope`.
+    pub fn view_source(&self) -> Option<TileViewSource> {
+        let slot = self.slot.as_ref()?;
+        let Some(bind) = slot.bind("view") else { return None };
+        let explicit_scope = match &slot.0 {
+            Value::Map(pairs) => pairs
+                .iter()
+                .find(|(k, _)| k == "view")
+                .is_some_and(|(_, v)| match v {
+                    Value::Map(fields) => fields.iter().any(|(k, _)| k == "scope"),
+                    _ => false,
+                }),
+            _ => false,
+        };
+        Some(TileViewSource {
+            slot: bind.name,
+            scope: if explicit_scope { bind.scope } else { Scope::Local },
+            path: bind.path,
+            default: bind.default,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -1305,12 +1337,6 @@ pub struct TilesAttr {
     /// refused at load. It is a state display, not an input — control stays `step` / timer / slot.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub indicator: Option<Indicator>,
-    /// Generic row query state (ADR 0108): sort keys, filter predicate and paging over the
-    /// `tiles` list. The value is read through the ordinary `Source` rules, with a local default
-    /// scope because view state is page-local unless a host publishes it; `default` carries the
-    /// initial view (or the whole literal when no `slot` is named). Absent = identity view.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub view: Option<TileViewSource>,
     /// Opt in to the tree mode (ADR 0115): rows nest by their path ids (`a/b`), with twisty
     /// expansion, guides, checks and optional drag/delete gestures. Absent/false = the ordinary
     /// list/grid.

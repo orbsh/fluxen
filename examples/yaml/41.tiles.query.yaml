@@ -19,6 +19,7 @@
         - {key: name, title: Name, width: 8rem}
         - {key: qty, title: Qty, width: 5rem, align: end}
         header: {role: th}
+      slot:
         view:
           default:
             # keep rows with qty >= 10, sort by qty descending, show the first page of 2

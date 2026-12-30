@@ -14,9 +14,10 @@
         tree: true
         guides: true
         indent: 1.2rem
-      sink: {dest: tree}
       children:
       - {type: text, id: a, source: {default: "a"}}
       - {type: text, id: a/x, source: {default: "a/x"}}
       - {type: text, id: a/y, source: {default: "a/y"}}
       - {type: text, id: b, source: {default: "b"}}
+      dest:
+        value: {dest: tree}

@@ -22,7 +22,6 @@ data:
       source: {slot: test-data, default: 123}
   - type: tiles
     attrs: {}
-    source: {slot: chat}
     roles:
     - type: frame
       attrs:
@@ -30,6 +29,8 @@ data:
         - box
         - is-border
         - is-shadow
+    slot:
+      value: {slot: chat}
   - type: frame
     children:
     - type: text

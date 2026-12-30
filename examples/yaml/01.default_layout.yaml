@@ -33,7 +33,6 @@ data:
       - ac-stretch
       - gap
       - scrolly
-    source: {slot: chat}
     roles:
     - type: frame
       attrs:
@@ -53,6 +52,8 @@ data:
         - is-shadow
         - nogrow
         - as-start
+    slot:
+      value: {slot: chat}
   - type: frame
     attrs:
       class:

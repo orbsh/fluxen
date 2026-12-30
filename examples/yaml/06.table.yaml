@@ -31,7 +31,8 @@
           - {key: note, title: Note}
           header: {role: --table-head, layers: 2}
           rules: [inner-horizontal]
-        source: {slot: table-rows}
+        slot:
+          value: {slot: table-rows}
     - type: button
       attrs:
         oneshot: false

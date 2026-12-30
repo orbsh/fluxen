@@ -30,7 +30,8 @@
             - {key: price, title: Price, width: 6rem, align: end}
             - {key: description, title: Description}
             header: {role: --goods-head}
-          source: {slot: goods}
+          slot:
+            value: {slot: goods}
       - type: button
         attrs:
           oneshot: true

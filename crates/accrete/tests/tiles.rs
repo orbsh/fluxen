@@ -31,7 +31,7 @@ fn tiles(src: &str) -> accrete::Tiles {
 /// stepping — which is the plain list a `rack` that omitted `view` always was.
 #[test]
 fn a_frame_that_says_nothing_lays_everything_out() {
-    let bare = tiles(r#"{"type":"tiles","source":{"slot":"chat"}}"#);
+    let bare = tiles(r#"{"type":"tiles","slot":{"value":{"name":"chat"}}}"#);
     let attrs = bare.attrs.unwrap_or_default();
     assert!(attrs.window.is_none(), "no window: everything is laid out");
     assert!(attrs.step.is_none(), "no clock, no external stepper");
@@ -43,7 +43,7 @@ fn a_frame_that_says_nothing_lays_everything_out() {
 fn a_page_is_a_window_of_one_stepped_by_a_slot() {
     let pager = tiles(
         r#"{"type":"tiles","attrs":{"window":{"size":1},"step":{"slot":"page"}},
-            "source":{"slot":"pages"}}"#,
+            "slot":{"value":{"name":"pages"}}}"#,
     );
     let attrs = pager.attrs.expect("attrs");
     assert_eq!(attrs.window, Some(Window { size: 1 }));
@@ -96,20 +96,20 @@ fn a_zero_width_window_is_refused() {
 #[test]
 fn the_defaults_do_not_appear_on_the_wire() {
     let n: Accrete =
-        serde_json::from_str(r#"{"type":"tiles","source":{"slot":"chat"}}"#).expect("decode");
+        serde_json::from_str(r#"{"type":"tiles","slot":{"value":{"name":"chat"}}}"#).expect("decode");
     assert_eq!(
         serde_json::to_value(&n).expect("encode"),
-        serde_json::json!({"type":"tiles","source":{"slot":"chat"}})
+        serde_json::json!({"type":"tiles","slot":{"value":{"name":"chat"}}})
     );
 
     let one: Accrete = serde_json::from_str(
-        r#"{"type":"tiles","attrs":{"window":{"size":1}},"source":{"slot":"pages"}}"#,
+        r#"{"type":"tiles","attrs":{"window":{"size":1}},"slot":{"value":{"name":"pages"}}}"#,
     )
     .expect("decode");
     assert_eq!(
         serde_json::to_value(&one).expect("encode"),
         serde_json::json!({"type":"tiles","attrs":{"window":{"size":1}},
-                           "source":{"slot":"pages"}})
+                           "slot":{"value":{"name":"pages"}}})
     );
 }
 
@@ -119,7 +119,7 @@ fn the_defaults_do_not_appear_on_the_wire() {
 #[test]
 fn the_old_stage_key_is_not_a_window() {
     let n: Accrete = serde_json::from_str(
-        r#"{"type":"tiles","attrs":{"stage":"one"},"source":{"slot":"chat"}}"#,
+        r#"{"type":"tiles","attrs":{"stage":"one"},"slot":{"value":{"name":"chat"}}}"#,
     )
     .expect("unknown attribute keys are dropped, not refused");
     match n {
@@ -146,7 +146,7 @@ fn the_retired_names_do_not_decode() {
 #[test]
 fn a_tile_layout_arrives_as_children() {
     let t = tiles(
-        r#"{"type":"tiles","source":{"slot":"chat"},
+        r#"{"type":"tiles","slot":{"value":{"name":"chat"}},
             "children":[{"type":"text","source":{"default":"x"}}]}"#,
     );
     assert_eq!(t.children.as_ref().map(|c| c.len()), Some(1));
@@ -176,7 +176,7 @@ fn the_four_directions_are_wire_words() {
 #[test]
 fn an_absent_direction_is_col_and_stays_off_the_wire() {
     let n: Accrete =
-        serde_json::from_str(r#"{"type":"tiles","source":{"slot":"chat"}}"#).expect("decode");
+        serde_json::from_str(r#"{"type":"tiles","slot":{"value":{"name":"chat"}}}"#).expect("decode");
     match &n {
         Accrete::tiles(t) => {
             assert_eq!(t.attrs.as_ref().and_then(|a| a.dir), None);
@@ -191,7 +191,7 @@ fn an_absent_direction_is_col_and_stays_off_the_wire() {
     }
     assert_eq!(
         serde_json::to_value(&n).expect("encode"),
-        serde_json::json!({"type":"tiles","source":{"slot":"chat"}})
+        serde_json::json!({"type":"tiles","slot":{"value":{"name":"chat"}}})
     );
 }
 
@@ -291,11 +291,11 @@ fn indicator_side_round_trips_and_stays_off_the_wire_when_absent() {
 #[test]
 fn follow_round_trips_and_stays_off_the_wire_when_absent() {
     let off = tiles(
-        r#"{"type":"tiles","attrs":{"follow":false},"source":{"slot":"chat"}}"#,
+        r#"{"type":"tiles","attrs":{"follow":false},"slot":{"value":{"name":"chat"}}}"#,
     );
     assert_eq!(off.attrs.expect("attrs").follow, Some(false));
     let bare: Accrete =
-        serde_json::from_str(r#"{"type":"tiles","source":{"slot":"chat"}}"#).expect("decode");
+        serde_json::from_str(r#"{"type":"tiles","slot":{"value":{"name":"chat"}}}"#).expect("decode");
     assert!(
         !serde_json::to_string(&bare).expect("encode").contains("follow"),
         "absent follow stays off the wire"
@@ -405,9 +405,12 @@ fn tiles_view_defaults_to_local_and_round_trips_query_state() {
         r#"{
             "type": "tiles",
             "attrs": {
-                "fields": [{"key": "name"}, {"key": "qty"}],
+                "fields": [{"key": "name"}, {"key": "qty"}]
+            },
+            "slot": {
+                "value": {"name": "rows"},
                 "view": {
-                    "slot": "table-view",
+                    "name": "table-view",
                     "default": {
                         "sort": [{"field": "qty", "order": "desc"}],
                         "filter": {"op": "and", "clauses": [
@@ -418,11 +421,10 @@ fn tiles_view_defaults_to_local_and_round_trips_query_state() {
                         "page_size": 20
                     }
                 }
-            },
-            "source": {"slot": "rows"}
+            }
         }"#,
     );
-    let view = t.attrs.expect("attrs").view.expect("view binding");
+    let view = t.view_source().expect("view binding");
     assert_eq!(view.slot.as_deref(), Some("table-view"));
     assert_eq!(view.scope, Scope::Local, "absent scope means page-local view state");
     let source = view.as_source();
@@ -470,7 +472,7 @@ fn min_column_round_trips_and_stays_off_the_wire_when_absent() {
 /// separate node kind; absent tree stays false/off the wire.
 #[test]
 fn tree_mode_attrs_and_sink_round_trip_on_tiles() {
-    let wire = r#"{"type":"tiles","attrs":{"tree":true,"indent":"1.2rem","guides":false,"draggable":true,"deletable":true,"check":"$.value","collapsed":["a"]},"sink":{"dest":"out"},"source":{"slot":"nodes"}}"#;
+    let wire = r#"{"type":"tiles","attrs":{"tree":true,"indent":"1.2rem","guides":false,"draggable":true,"deletable":true,"check":"$.value","collapsed":["a"]},"dest":{"value":{"name":"out"}},"slot":{"value":{"name":"nodes"}}}"#;
     let t = tiles(wire);
     let a = t.attrs.as_ref().expect("attrs");
     assert!(a.tree);
@@ -480,7 +482,7 @@ fn tree_mode_attrs_and_sink_round_trip_on_tiles() {
     assert_eq!(a.deletable, Some(true));
     assert_eq!(a.check.as_deref(), Some("$.value"));
     assert_eq!(a.collapsed.as_deref(), Some(&["a".to_string()][..]));
-    assert!(t.sink.is_some());
+    assert!(t.value_sink().is_some());
 
     let bare: Accrete =
         serde_json::from_str(r#"{"type":"tiles","source":{"slot":"rows"}}"#).expect("decode");

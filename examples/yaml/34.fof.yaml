@@ -58,6 +58,7 @@
             align: end
           header:
             role: --table-head
+        slot:
           view:
             slot: fof_link
             scope: local

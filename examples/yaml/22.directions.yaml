@@ -29,9 +29,10 @@
         - {key: name, title: Name}
         - {key: qty, title: Qty, width: 4rem, align: end}
         header: {role: --dir-table-head}
-      source: {slot: dir-table}
 
     # ---- 2. col-reverse: the same vertical list, run back up the screen (newest first) ----
+      slot:
+        value: {slot: dir-table}
     - type: text
       attrs: {class: [bold]}
       source: {default: 'dir: col-reverse — a vertical list, newest first'}
@@ -40,10 +41,11 @@
         class: [--dir-list]
         dir: col-reverse
         overflow: grow
-      source: {slot: dir-list}
 
     # ---- 3. row: items flow across, fields down each entry, header column on the left. Two layers
     # become two header COLUMNS (group, then leaf), because a layer is a line along the field axis ----
+      slot:
+        value: {slot: dir-list}
     - type: text
       attrs: {class: [bold]}
       source: {default: 'dir: row — items across, header column on the left'}
@@ -56,11 +58,12 @@
         - {key: price/retail, title: Retail}
         - {key: price/list, title: List}
         header: {role: --dir-wall-head, layers: 2}
-      source: {slot: dir-wall}
 
     # ---- 4. row-reverse: the strip read right to left. `overflow: wrap-reverse` mirrors the lines;
     # with no fields and no wrapping lines it has nothing to mirror — the line axis is only visible
     # when lines actually wrap ----
+      slot:
+        value: {slot: dir-wall}
     - type: text
       attrs: {class: [bold]}
       source: {default: 'dir: row-reverse — a horizontal strip, last item first'}
@@ -69,9 +72,10 @@
         class: [--dir-strip]
         dir: row-reverse
         overflow: wrap-reverse
-      source: {slot: dir-strip}
 
 # ---- 1. two entries for the table; the role names the field each child projects ----
+      slot:
+        value: {slot: dir-strip}
 - action: append
   slot: dir-table
   data:

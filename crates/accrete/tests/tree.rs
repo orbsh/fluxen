@@ -35,8 +35,8 @@ fn sample() -> serde_json::Value {
             "check": "$.bind.value.default",
             "collapsed": ["acme/old"]
         },
-        "source": { "slot": "org.rows" },
-        "sink": { "dest": "org.ops" },
+        "slot": { "value": { "name": "org.rows" } },
+        "dest": { "value": { "name": "org.ops" } },
         "children": [
             { "type": "entry", "attrs": { "role": "row" }, "children": [
                 { "type": "text", "source": { "default": "节点" } }
@@ -52,12 +52,12 @@ fn the_whole_shape_decodes_and_round_trips() {
     let t = tree(node.clone());
     assert_eq!(t.id.as_deref(), Some("org"));
     assert_eq!(
-        t.source.as_ref().and_then(|s| s.slot.as_deref()),
-        Some("org.rows")
+        t.value_source().and_then(|s| s.slot),
+        Some("org.rows".into())
     );
     assert_eq!(
-        t.sink.as_ref().and_then(|s| s.dest.as_deref()),
-        Some("org.ops")
+        t.value_sink().and_then(|s| s.dest),
+        Some("org.ops".into())
     );
     let attrs = t.attrs.as_ref().unwrap();
     assert_eq!(attrs.indent.as_deref(), Some("1.5rem"));
@@ -69,7 +69,7 @@ fn the_whole_shape_decodes_and_round_trips() {
 
 #[test]
 fn a_bare_tree_serializes_without_the_optional_keys() {
-    let wire = json!({ "type": "tiles", "attrs": { "tree": true }, "id": "t1", "source": { "slot": "rows" } });
+    let wire = json!({ "type": "tiles", "attrs": { "tree": true }, "id": "t1", "slot": { "value": { "name": "rows" } } });
     let node: Accrete = serde_json::from_value(wire.clone()).unwrap();
     assert_eq!(serde_json::to_value(&node).unwrap(), wire);
 }
@@ -78,7 +78,7 @@ fn a_bare_tree_serializes_without_the_optional_keys() {
 fn the_tree_carries_its_own_identity() {
     // A tree is a node the world addresses (the uplink's `id`), so identity is on the node.
     let node: Accrete = serde_json::from_value(json!({
-        "type": "tiles", "attrs": { "tree": true }, "id": "org", "source": { "slot": "rows" }
+        "type": "tiles", "attrs": { "tree": true }, "id": "org", "slot": { "value": { "name": "rows" } }
     }))
     .unwrap();
     assert_eq!(node.get_id().as_deref(), Some("org"));
@@ -102,6 +102,6 @@ fn a_patch_of_the_wrong_type_is_rejected() {
 
 #[test]
 fn the_retired_tree_wire_type_is_refused() {
-    let err = serde_json::from_value::<Accrete>(json!({ "type": "tree", "source": { "slot": "rows" } }));
+    let err = serde_json::from_value::<Accrete>(json!({ "type": "tree", "slot": { "value": { "name": "rows" } } }));
     assert!(err.is_err(), "ADR 0115: tree is a tiles mode, not a node type");
 }

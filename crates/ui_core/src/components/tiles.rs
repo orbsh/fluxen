@@ -360,7 +360,7 @@ fn row_view(
 fn child_table(shell: &Tiles, children: &[&Accrete]) -> Accrete {
     let mut sub = shell.clone();
     sub.id = None;
-    sub.source = None;
+    sub.slot = None;
     sub.children = Some(children.iter().map(|c| (*c).clone()).collect());
     Accrete::tiles(sub)
 }
@@ -626,8 +626,8 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                 check: a.check.clone(),
                 collapsed: a.collapsed.clone(),
             }),
-            source: accrete.source.clone(),
-            sink: accrete.sink.clone(),
+            source: accrete.value_source(),
+            sink: accrete.value_sink(),
             children: accrete.children.clone(),
             roles: accrete.roles.clone(),
         };
@@ -668,7 +668,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         .and_then(|a| a.fields.clone())
         .filter(|f| !f.is_empty());
     let header = accrete.attrs.as_ref().and_then(|a| a.header.clone());
-    let view_source = accrete.attrs.as_ref().and_then(|a| a.view.clone());
+    let view_source = accrete.view_source();
     let view_writable_slot = view_source.as_ref().and_then(|bind| {
         if bind.scope.local() {
             bind.slot.clone()
@@ -1741,7 +1741,7 @@ mod tests {
             Accrete::tiles(t) => {
                 assert!(t.id.is_none(), "the outer table owns its DOM id");
                 assert!(
-                    t.source.is_none(),
+                    t.slot.is_none(),
                     "children are static rows, not the outer slot"
                 );
                 assert_eq!(t.children.as_ref().map(Vec::len), Some(1));
