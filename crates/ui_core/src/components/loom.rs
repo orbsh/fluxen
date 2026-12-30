@@ -22,9 +22,9 @@ fn field_default(node: &Accrete) -> Value {
             Value::Null
         };
         return node
-            .get_source()
-            .and_then(|b| b.default.as_ref())
-            .map(accrete::json::to_value)
+            .value_source()
+            .and_then(|b| b.default)
+            .map(|v| accrete::json::to_value(&v))
             .unwrap_or(empty);
     }
     // A date-time picker's value is RFC 3339 text (a point) or a two-string array (a range); the
@@ -33,9 +33,9 @@ fn field_default(node: &Accrete) -> Value {
         && let Some(PickerKind::Stated(PickerStated::DateTime { range, .. })) = p.kind.as_ref()
     {
         let default = node
-            .get_source()
-            .and_then(|b| b.default.as_ref())
-            .map(accrete::json::to_value);
+            .value_source()
+            .and_then(|b| b.default)
+            .map(|v| accrete::json::to_value(&v));
         if *range {
             return match default {
                 Some(Value::Array(items))

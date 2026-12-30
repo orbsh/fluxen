@@ -328,9 +328,9 @@ pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
     let initial = match field {
         Some(sig) => sig.get_untracked(),
         None => accrete
-            .get_source()
-            .and_then(|b| b.default.as_ref())
-            .map(accrete::json::to_value)
+            .value_source()
+            .and_then(|b| b.default)
+            .map(|v| accrete::json::to_value(&v))
             .unwrap_or_else(|| empty.clone()),
     };
     let slot = RwSignal::new(initial);
@@ -367,7 +367,7 @@ pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
                 follow.slot.set(incoming);
             }
         });
-    } else if let Some(src) = accrete.get_source().cloned() {
+    } else if let Some(src) = accrete.value_source() {
         // Untagged = no uplink; follow its source slot like an untagged input does.
         let follow = ui.clone();
         Effect::new(move |_| {
@@ -394,7 +394,7 @@ pub fn upload_(accrete: Upload, ctx: &Ctx) -> AnyView {
     let accept = accrete.accept.clone().unwrap_or_default();
     let multi_attr = accrete.multiple;
 
-    let placeholder = accrete.placeholder.clone();
+    let placeholder = accrete.placeholder_source();
     let label_children = accrete.children.clone();
     let label_ctx = ctx.clone();
     let label = move || -> AnyView {

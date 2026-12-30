@@ -31,7 +31,7 @@
             horizontal: true
           tag: page
           slot:
-            source: {slot: page, scope: local}
+            value: {slot: page, scope: local}
             options: {slot: tabs}
     - type: text
       attrs:
@@ -99,7 +99,8 @@
       children:
       - type: input
         tag: doc_draft
-        source: {default: 草稿切页后还在（每一行都挂着）}
+        slot:
+          value: {default: 草稿切页后还在（每一行都挂着）}
       - type: button
         attrs:
           oneshot: false
@@ -110,5 +111,6 @@
     type: input
     id: about
     multiline: true
-    source:
-      default: "关于页：改这里的内容后切走再切回——每一行都挂着，输入保。"
+    slot:
+      value:
+        default: "关于页：改这里的内容后切走再切回——每一行都挂着，输入保。"

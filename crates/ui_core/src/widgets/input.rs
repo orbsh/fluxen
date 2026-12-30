@@ -578,12 +578,12 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
         // which a text field's is not (that is why a field otherwise takes its literal and never reads its own
         // slot — typing would be undone by the echo of what was just sent).
         None if is_switch => {
-            value_of(&ctx, accrete.get_source(), false).unwrap_or(Value::Bool(false))
+            value_of(&ctx, accrete.value_source().as_ref(), false).unwrap_or(Value::Bool(false))
         }
         None => accrete
-            .get_source()
-            .and_then(|b| b.default.as_ref())
-            .map(accrete::json::to_value)
+            .value_source()
+            .and_then(|b| b.default)
+            .map(|v| accrete::json::to_value(&v))
             .unwrap_or_else(|| default_option_jskind(&kind)),
     };
     let slot = RwSignal::new(initial);
@@ -597,7 +597,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     // Writing a switch is idempotent (checked = value), so following the slot costs no loop: the write lands in
     // the same place the read comes from and an equal value notifies nobody.
     if is_switch {
-        let src = accrete.get_source().cloned();
+        let src = accrete.value_source();
         let ctx2 = ctx.clone();
         Effect::new(move |_| {
             if let Some(v) = value_of(&ctx2, src.as_ref(), true) {
@@ -607,7 +607,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     } else if accrete.tag.is_none() {
         // Untagged = no uplink (ADR 0032 §2), so following the source slot cannot echo its own send; it is
         // a display, and it must show what the slot streams, not its literal forever.
-        let src = accrete.get_source().cloned();
+        let src = accrete.value_source();
         let ctx2 = ctx.clone();
         Effect::new(move |_| {
             if let Some(v) = value_of(&ctx2, src.as_ref(), true) {
@@ -704,7 +704,8 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
         }
     });
 
-    let placeholder = value_of(&ctx, accrete.placeholder.as_ref(), false)
+    let ph_src = accrete.placeholder_source();
+    let placeholder = value_of(&ctx, ph_src.as_ref(), false)
         .and_then(|d| d.as_str().map(String::from));
 
     let ty = kind.as_ref().map(|k| k.input_type()).unwrap_or("text");

@@ -38,11 +38,13 @@
             default: "**登录（示例）**\n\n任意账号密码即可：回车或点按钮把字段上行到 stage 控制台；点卡片外的模糊区关闭（清空槽），再回车重开。"
         - type: input
           tag: user
-          source: {default: ""}
+          slot:
+            value: {default: ""}
         - type: input
           tag: pass
           kind: password
-          source: {default: ""}
+          slot:
+            value: {default: ""}
         - type: button
           attrs:
             oneshot: false
@@ -61,5 +63,6 @@
       children:
       - type: input
         tag: open
-        source:
+        slot:
+          value:
           default: "回车打开登录框"

@@ -22,7 +22,6 @@
       children:
       - type: input
         tag: q
-        placeholder: {default: 搜索或输入…}
         children:
         - type: frame
           attrs: {class: [stack, gap-sm]}
@@ -41,6 +40,8 @@
               children:
               - type: text
                 source: {default: "发送"}
+        slot:
+          placeholder: {default: 搜索或输入…}
     - type: text
       attrs: {class: [muted, text-sm]}
       source: {default: "没有洞时仍按旧布局把 children 画在输入框之前；多于一个洞是声明错误，不猜测。"}

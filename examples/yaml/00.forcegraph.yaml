@@ -85,8 +85,9 @@
             - type: input
               tag: sketch
               kind: bool
-              source: {slot: __CONFIG__, path: $.sketch, scope: both}
     # ---- right column: message stream ---------------------------------------
+              slot:
+                value: {slot: __CONFIG__, path: $.sketch, scope: both}
     - type: frame
       attrs:
         class:

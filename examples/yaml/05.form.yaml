@@ -31,10 +31,12 @@ data:
       children:
       - type: input
         tag: name
-        source: {default: name}
+        slot:
+          value: {default: name}
       - type: input
         tag: age
-        source: {default: age}
+        slot:
+          value: {default: age}
     - type: frame
       attrs:
         horizontal: true

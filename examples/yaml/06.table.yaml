@@ -50,7 +50,8 @@
       - type: input
         tag: qty
         kind: text
-        source: {default: '853736'}
+        slot:
+          value: {default: '853736'}
     - type: text
       attrs: {role: name}
       source: {default: a1}
@@ -76,7 +77,8 @@
       - type: input
         tag: qty
         kind: bool
-        source: {default: false}
+        slot:
+          value: {default: false}
     - type: text
       attrs: {role: name}
       source: {default: b1}
@@ -102,7 +104,8 @@
       - type: input
         tag: qty
         kind: number
-        source: {default: 9}
+        slot:
+          value: {default: 9}
     - type: text
       attrs: {role: name}
       source: {default: c1}

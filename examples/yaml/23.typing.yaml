@@ -20,7 +20,8 @@
       children:
       - type: input
         tag: q
-        placeholder: {default: "quiet for 250 ms"}
+        slot:
+          placeholder: {default: "quiet for 250 ms"}
     - type: loom
       sink: {dest: preview}
       attrs: {submit: [change]}
@@ -28,7 +29,8 @@
       - type: input
         tag: q
         emit: {throttle: 50}
-        placeholder: {default: "at most one frame per 50 ms"}
+        slot:
+          placeholder: {default: "at most one frame per 50 ms"}
     - type: loom
       sink: {dest: every-key}
       attrs: {submit: [enter, change]}
@@ -36,4 +38,5 @@
       - type: input
         tag: q
         emit: {debounce: 0}
-        placeholder: {default: "every keystroke; Enter flushes anyway"}
+        slot:
+          placeholder: {default: "every keystroke; Enter flushes anyway"}

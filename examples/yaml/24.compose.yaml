@@ -42,7 +42,8 @@
             type: input
             tag: q
             emit: {debounce: 250}
-            placeholder: {default: 搜索}
+            slot:
+              placeholder: {default: 搜索}
             children:
             - type: frame
               attrs:
@@ -63,4 +64,4 @@
               tag: pick
               slot:
                 options: {slot: compose.rows, scope: remote}
-                source: {default: ""}
+                value: {default: ""}

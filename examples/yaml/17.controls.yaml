@@ -26,31 +26,32 @@
         tag: volume
         kind: {type: number, min: 0, max: 64, step: 1}
         slot:
-          source: {default: 32}
+          value: {default: 32}
       - type: text
         source: {default: "mute — a switch, checked IS the value"}
       - type: picker
         tag: mute
         kind: bool
         slot:
-          source: {default: true}
+          value: {default: true}
       - type: text
         source: {default: "flow — the same switch with its two words"}
       - type: picker
         tag: flow
         kind: {type: bool, labels: [off, on]}
         slot:
-          source: {default: false}
+          value: {default: false}
       - type: text
         source: {default: "stroke — a menu whose words travel in the frame"}
       - type: picker
         tag: stroke
         kind: {type: text, candidates: [solid, dashed, dotted]}
         slot:
-          source: {default: dashed}
+          value: {default: dashed}
       - type: text
         source: {default: "seats — a number box, stepped by the two buttons beside it"}
       - type: input
         tag: seats
         kind: number
-        source: {default: 3}
+        slot:
+          value: {default: 3}

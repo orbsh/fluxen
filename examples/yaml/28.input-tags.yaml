@@ -29,7 +29,8 @@
         head:
           type: input
           tag: q
-          placeholder: {default: 输入以搜索…}
+          slot:
+            placeholder: {default: 输入以搜索…}
           children:
           - type: frame
             attrs:
@@ -76,7 +77,7 @@
             tag: pick
             kind: {type: text, candidates: [rust, wasm, acc]}
             slot:
-              source: {default: ""}
+              value: {default: ""}
     - type: text
       source: {default: "这段字在菜单浮层下面：浮层画的是 surface + 圆角 + 阴影，不透明。"}
     - type: text

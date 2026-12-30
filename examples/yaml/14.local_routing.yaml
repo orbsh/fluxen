@@ -41,7 +41,7 @@
         - type: picker
           tag: chan
           slot:
-            source: {slot: chan, scope: local}
+            value: {slot: chan, scope: local}
             options: {slot: menu}
 - action: append
   slot: menu

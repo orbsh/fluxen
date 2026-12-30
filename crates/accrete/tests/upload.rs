@@ -23,7 +23,7 @@ fn an_upload_is_a_tagged_field_with_defaults() {
     assert_eq!(u.tag.as_deref(), Some("avatar"));
     assert!(!u.multiple);
     assert_eq!(u.accept, None);
-    assert_eq!(u.source, None);
+    assert_eq!(u.slot, None);
 }
 
 #[test]

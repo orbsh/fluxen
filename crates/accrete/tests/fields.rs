@@ -40,7 +40,7 @@ fn a_grid_round_trips_with_its_header_and_rows() {
             ],
             "header": {"role": "--goods-head", "layers": 2}
         },
-        "source": {"slot": "goods"},
+        "slot": {"value": {"name": "goods"}},
         "children": [
             {
                 "type": "entry",
@@ -49,7 +49,7 @@ fn a_grid_round_trips_with_its_header_and_rows() {
                     {"type": "loom", "attrs": {"role": "qty", "submit": ["change"]},
                      "sink": {"dest": "853736", "scope": "local"},
                      "children": [{"type": "input", "tag": "qty", "kind": "number",
-                                   "source": {"default": 1}}]},
+                                   "slot": {"value": {"default": 1}}}]},
                     {"type": "text", "attrs": {"role": "name"},
                      "source": {"default": "Honeywell 901 Mask Headband Color Box"}},
                     {"type": "text", "attrs": {"role": "price/retail"},
@@ -172,7 +172,7 @@ fn a_header_of_three_layers_does_not_decode() {
             "fields": [{"key": "qty"}],
             "header": {"role": "head", "layers": 3}
         },
-        "source": {"slot": "goods"}
+        "slot": {"value": {"name": "goods"}}
     });
     let err = serde_json::from_value::<Accrete>(bad).expect_err("layers: 3 must not decode");
     assert!(err.to_string().contains("1 or 2"), "{err}");
@@ -181,7 +181,7 @@ fn a_header_of_three_layers_does_not_decode() {
     let one = roundtrip(json!({
         "type": "tiles",
         "attrs": {"fields": [{"key": "qty"}], "header": {"role": "head", "layers": 1}},
-        "source": {"slot": "goods"}
+        "slot": {"value": {"name": "goods"}}
     }));
     let wire = serde_json::to_value(&one).expect("encode");
     assert!(

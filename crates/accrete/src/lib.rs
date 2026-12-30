@@ -1935,8 +1935,9 @@ pub struct Input {
     pub tag: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<ClassAttr>,
+    /// ADR 0117 channel maps: `value` (old source) and `placeholder`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
+    pub slot: Option<SlotMap>,
     /// What kind of field this is — the element type and the parse, one declaration (ADR 0032 §2: a field
     /// has one type, and it is not the read's or the write's). Named `kind` because `type` is the node's own
     /// discriminator on the wire. Absent = text.
@@ -1952,10 +1953,6 @@ pub struct Input {
     /// trigger. Ignored on single-line fields.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub newline: Option<EnterModifier>,
-    /// Second value: the placeholder text (literal or slot) — the channel
-    /// `textarea` used to carry on its own type.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub placeholder: Option<Source>,
     /// When this field's typing reaches the loom (ADR 0032 §8). Absent = `{debounce: 250}`, which is
     /// what makes a per-keystroke `submit: [change]` bearable; `{debounce: 0}` is a frame per letter.
     /// Timing, not addressing: `source`/`tag` say where the value lives, this says when it is heard.
@@ -1978,6 +1975,10 @@ impl Input {
     pub fn emission(&self) -> Emit {
         self.emit.unwrap_or_default()
     }
+
+    pub fn placeholder_source(&self) -> Option<Source> {
+        self.slot.as_ref().and_then(|m| m.to_source("placeholder"))
+    }
 }
 
 /// An upload field: a tagged field whose value is a file reference (ADR 0074). Like any field it
@@ -1998,12 +1999,9 @@ pub struct Upload {
     pub tag: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<ClassAttr>,
-    /// The current value (a record, or a list of records with `multiple`) and its prefill.
+    /// ADR 0117 channel maps: `value` (record/list + prefill) and `placeholder` (button label).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
-    /// The button label (literal or slot). Absent = "Upload".
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub placeholder: Option<Source>,
+    pub slot: Option<SlotMap>,
     /// Browser hint for the file picker (`accept` attribute); enforcement belongs to the host.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accept: Option<String>,
@@ -2015,6 +2013,12 @@ pub struct Upload {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[acc(children)]
     pub children: Option<Vec<Accrete>>,
+}
+
+impl Upload {
+    pub fn placeholder_source(&self) -> Option<Source> {
+        self.slot.as_ref().and_then(|m| m.to_source("placeholder"))
+    }
 }
 
 /// The shapes a `select` can take, all optional and all defaulting to the plain inline list (ADR 0049).

@@ -42,7 +42,6 @@
           - type: upload
             tag: doc
             accept: ".txt,.md"
-            placeholder: {default: fallback upload label}
             children:
             - type: frame
               attrs: {class: [flex, ac, gap]}
@@ -51,3 +50,5 @@
                 source: {default: "⇪"}
               - type: text
                 source: {default: upload with children}
+            slot:
+              placeholder: {default: fallback upload label}
