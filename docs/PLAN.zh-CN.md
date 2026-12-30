@@ -492,4 +492,4 @@ ADR 0115 决策 1：`loom` 是有形容器（盒），字段不再自己扛边�
 - [x] 线上形状：`LoomAttr` 加 `box: bool`（线上键 `box`，Rust 字段 `boxed`）和 `stack: bool`；不加 `head`/`tail` 节点字段。角色挂在子节点已有的 `role` 上：`tail`（只看直接子级）、`removable`（直接子级或下探一层）。协议 26 → 27，解码器 wasm 已重建、解码测试通过。
 - [x] 渲染：`.loom.boxed` 画边框/圆角/内边距，`.loom.stacked` 子项竖向排；直接子级 `role: tail` 加 `.loom-tail`（margin-auto 靠尾），`role: removable` 子级（或分组容器里下探一层找到的）套 `.loom-removable` + 悬停 `×` 按钮壳。不带开关/角色时保持原样。**未接**：`×` 点击行为（还没有 sink/op 决定）。
 - [x] CSS：`component.css` 新增 `.loom.boxed` / `.loom.stacked` / `.loom-tail` / `.loom-removable` 规则；不写内联 style；现有输入模板 stack trait 不动。
-- [ ] 测试/示例/llms/ADR 0115 同步，加 shaped-loom 示例并跑 e2e（待做）。
+- [x] 测试/示例/llms/ADR 0115 同步：`crates/accrete/tests/tiles.rs::shaped_loom_box_and_stack_round_trip_off_the_wire_when_absent`、`examples/yaml/47.loom-box.yaml`、llms 双语、ADR 0115。浏览器 e2e 还没跑。

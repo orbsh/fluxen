@@ -186,6 +186,7 @@ items:                   # 行模板（ADR 0020/0090）：每个 attrs.role 一�
 
 ### 表单
 
+有形的 loom（ADR 0115）加 `attrs.box: true`（卡片边 + 均匀内边距）和 `attrs.stack: true`（子项竖向排）；直接子节点 `attrs.role: "tail"` 靠尾部对齐，`attrs.role: "removable"` 的子节点（或分组容器里下探一层找到的）画出悬停 `×` 壳（点击事件还没接）。
 行为单位是 `loom`：它包住字段，把带 tag 的值打包成一个对象，并拥有出口、时机和预算。字段是 `input`、`picker` 或 `upload`；它带 `tag`（打包对象里的键）、`source`（显示什么），没有自己的出口。
 
 ```yaml

@@ -487,3 +487,14 @@ fn tree_mode_attrs_and_sink_round_trip_on_tiles() {
     let out = serde_json::to_string(&bare).expect("encode");
     assert!(!out.contains("tree") && !out.contains("indent") && !out.contains("sink"));
 }
+
+#[test]
+fn shaped_loom_box_and_stack_round_trip_off_the_wire_when_absent() {
+    let t: Accrete = serde_json::from_str(r#"{"type":"loom","attrs":{"box":true,"stack":true}}"#).unwrap();
+    let Accrete::loom(l) = t else { panic!("loom") };
+    let a = l.attrs.unwrap();
+    assert!(a.boxed && a.stack);
+    let bare: Accrete = serde_json::from_str(r#"{"type":"loom"}"#).unwrap();
+    let out = serde_json::to_string(&bare).unwrap();
+    assert!(!out.contains("box") && !out.contains("stack"));
+}

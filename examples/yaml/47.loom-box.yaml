@@ -1,0 +1,18 @@
+# Shaped loom (ADR 0115): attrs.box draws the card edge and padding, attrs.stack lays children
+# vertically; child roles mark the tail region and removable chrome.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    id: loom-box-demo
+    attrs: {class: [box, gap-lg]}
+    children:
+    - type: loom
+      id: shaped-form
+      attrs: {box: true, stack: true}
+      sink: {dest: form}
+      children:
+      - {type: input, tag: title, placeholder: {default: Title}}
+      - {type: input, tag: note, placeholder: {default: Note}}
+      - {type: button, source: {default: Save}, attrs: {role: tail}}
+      - {type: button, source: {default: Extra}, attrs: {role: removable}}

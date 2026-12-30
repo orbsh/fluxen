@@ -18,7 +18,7 @@ the next unit does not rediscover them or mix the two kinds of container again.
    layout container; its `options` is a second-value list slot, i.e. data-container semantics,
    and it is multi-valued. A `loom` is the third shape, a **shaped container** (box): optional
    border, uniform padding, stack layout, head/middle/tail regions, and normal field/source
-   binding inside; `input` should not own its own border/stack separately (the "form of a loom").
+   binding inside; `input` should not own its own border/stack separately (the "form of a loom"). Landed: `LoomAttr.box`/`stack` (wire keys `box`/`stack`), `role: tail` on a direct child, `role: removable` on a direct child or one level inside a grouping container (hover `×` shell; click op still open).
 2. **List slots are forests, with no single root.** A list slot holds `Vec<Accrete>`; each row is
    a normal node and may carry its own `children` block (acc v0.12) or entry children (2D grid).
    A tree is a forest, so no synthetic root node is needed. The content store needs no new

@@ -196,6 +196,7 @@ incremental deltas; `sink` receives the module's uplink. Children are not drawn.
 
 ### Forms
 
+A shaped loom (ADR 0115) adds `attrs.box: true` (card edge + uniform padding) and `attrs.stack: true` (children stacked vertically); a direct child with `attrs.role: "tail"` aligns at the tail, and `attrs.role: "removable"` on a child (or one level inside a grouping container) draws the hover `×` shell (its click op is not wired yet).
 The unit of behaviour is the `loom`: it wraps fields, packs their tagged values into one object, and owns
 the exit, timing and budget. A field is `input`, `picker` or `upload`; it carries `tag` (key in the packed
 object), `source` (what it shows) and no exit of its own.
