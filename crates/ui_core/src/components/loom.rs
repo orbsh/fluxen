@@ -7,7 +7,7 @@ use accrete::classify::Classify;
 use accrete::{Accrete, AccreteOps, Loom, PickerKind, PickerStated};
 use leptos::html::*;
 use leptos::prelude::*;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::sync::Arc;
 
 /// A field's initial value: `source.default` (what it shows), in the shape the field's own `kind` names.
@@ -437,26 +437,33 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
         node.borrow_children()
             .is_some_and(|kids| kids.iter().any(|k| k.get_role().as_deref() == Some("removable")))
     };
+    let remove_sink = accrete.dest.as_ref().and_then(|m| m.to_sink("remove"));
+    let loom_id = node_id.clone();
     let children: Vec<AnyView> = accrete
         .children
         .as_deref()
         .map(|s| {
             s.iter()
-                .map(|child| {
+                .enumerate()
+                .map(|(index, child)| {
                     let role = child.get_role().clone();
                     let view = render_accrete(&ctx, child);
                     if role.as_deref() == Some("removable") || one_level_removable(child) {
-                        div()
-                            .class("loom-removable")
-                            .child(view)
-                            .child(
-                                button()
-                                    .attr("type", "button")
-                                    .class("loom-remove")
-                                    .attr("aria-label", "Remove")
-                                    .child("×"),
-                            )
-                            .into_any()
+                        let ctx = ctx.clone();
+                        let id = loom_id.clone();
+                        let sink = remove_sink.clone();
+                        let remove = button()
+                            .attr("type", "button")
+                            .class("loom-remove")
+                            .attr("aria-label", "Remove")
+                            .on(leptos::ev::click, move |ev: leptos::ev::MouseEvent| {
+                                ev.stop_propagation();
+                                if let Some(sink) = &sink {
+                                    ctx.emit(sink, id.clone(), json!({"index": index}));
+                                }
+                            })
+                            .child("×");
+                        div().class("loom-removable").child(view).child(remove).into_any()
                     } else if role.as_deref() == Some("tail") {
                         div().class("loom-tail").child(view).into_any()
                     } else {

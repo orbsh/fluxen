@@ -17,3 +17,4 @@
       - {type: button, attrs: {role: removable}, slot: {value: {default: Extra}}}
       dest:
         value: {name: form}
+        remove: {name: form.remove}

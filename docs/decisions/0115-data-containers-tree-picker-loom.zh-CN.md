@@ -15,7 +15,7 @@
    `attrs.fields` 把它切成二维网格，行是 `entry`。`picker` 是值字段，不是布局容器；它的 `options`
    是第二值的列表槽，也就是数据容器语义，而且它支持多选。`loom` 是第三种形态：**有形容器**（盒）——
    可选边框、均匀内边距、stack 布局、头/中/尾三区，内部正常绑定字段/source；`input` 不应再单独
-   拥有边框/stack（「有形的 loom」）。已落地：`LoomAttr.box`/`stack`（线上键 `box`/`stack`）、直接子节点 `role: tail`、直接子节点或分组容器下一层内的 `role: removable`（悬停 `×` 壳；点击行为仍待定）。
+   拥有边框/stack（「有形的 loom」）。已落地：`LoomAttr.box`/`stack`（线上键 `box`/`stack`）、直接子节点 `role: tail`、直接子节点或分组容器下一层内的 `role: removable`（悬停 `×` 壳；有 `dest.remove` 时点击发索引事件）。
 2. **列表槽是森林，没有单一根。** 列表槽装 `Vec<Accrete>`；每行是普通节点，可以带自己的 `children`
    块（acc v0.12）或 entry 子节点（二维网格）。树就是森林，不需要合成根节点。content store 不需要新表：
    `set`/`append`/`remove`/`move` 照旧寻址顶层行；子树随行一起走，子树内部的修改走 JSON Pointer 的

@@ -500,3 +500,15 @@ fn shaped_loom_box_and_stack_round_trip_off_the_wire_when_absent() {
     let out = serde_json::to_string(&bare).unwrap();
     assert!(!out.contains("box") && !out.contains("stack"));
 }
+
+#[test]
+fn shaped_loom_removable_event_rides_dest_remove() {
+    let t: Accrete = serde_json::from_str(
+        r#"{"type":"loom","dest":{"value":{"name":"form"},"remove":{"name":"form.remove"}}}"#,
+    )
+    .unwrap();
+    let Accrete::loom(l) = t else { panic!("loom") };
+    let dest = l.dest.unwrap();
+    assert_eq!(dest.to_sink("remove").unwrap().dest.as_deref(), Some("form.remove"));
+    assert_eq!(dest.to_sink("value").unwrap().dest.as_deref(), Some("form"));
+}

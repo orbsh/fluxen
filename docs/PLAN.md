@@ -505,7 +505,7 @@ ADR 0116 records the design; do not start code until its open items are settled.
 
 ## ADR 0115 leftovers — plan (pending, design only)
 
-- [ ] Shaped loom `removable` × click: the hover shell is rendered (protocol 27) but the click action is not wired; it needs the sink/op decision first (ADR 0115 decision 1 open note). No implementation until that is settled.
+- [x] Shaped loom `removable` × click: wired as a `dest.remove` event (ADR 0117 maps) — clicking the hover `×` emits `Outflow {dest, id: loom id, data: {index}}`; no `dest.remove` leaves the shell inert. Example 47 carries `dest.remove`, wire test `shaped_loom_removable_event_rides_dest_remove`, llms both languages updated.
 - [ ] Picker tree-shaped candidate rows in a multi-level menu: path-keyed option rows and ancestor path menus; expansion/hover `load` asks and path `fill` are designed in ADR 0116 and tracked by the Live picker options plan above. Implementation pending.
 - [ ] Chips display value (ADR 0115 §5): one chip shows a path or selected value; display can show the last segment (`-1`), all segments (`0`), or the first (`1`) through a parameter; shaped-loom hover `×` delete and `+` add go through the operation protocol; decorations/roles attach by the same role mechanism. Implementation pending.
 

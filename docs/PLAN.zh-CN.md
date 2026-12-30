@@ -504,7 +504,7 @@ ADR 0116 记录设计；待定项确定前不要开始改代码。
 
 ## ADR 0115 遗留项 — 计划（待做，仅设计）
 
-- [ ] 有形的 loom `removable` 的 × 点击：悬停壳已渲染（协议 27），点击动作还没接；先要定 sink/op（ADR 0115 决策 1 的未接注记）。定下来之前不实现。
+- [x] 有形的 loom `removable` 的 × 点击：按 `dest.remove` 事件接上（ADR 0117 map）——点击悬停 `×` 发 `Outflow {dest, id: loom id, data: {index}}`；没有 `dest.remove` 时壳存在但不发帧。示例 47 加 `dest.remove`，wire 测试 `shaped_loom_removable_event_rides_dest_remove`，llms 双语同步。
 - [ ] picker 树形候选行的多级菜单：路径 id 的选项行与祖先路径菜单；展开/hover 的 `load` ask 和路径 `fill` 在 ADR 0116 设计、由上面的 Live picker options 计划跟踪。实现待做。
 - [ ] chips 显示值（ADR 0115 §5）：一个 chip 显示路径或选中的值；显示可只看最后一段（`-1`）、全部段（`0`）或第一段（`1`，参数控制）；有形的 loom 悬停 `×` 删除和 `+` 添加走操作协议；装饰/角色用同一套 role 机制挂。实现待做。
 
