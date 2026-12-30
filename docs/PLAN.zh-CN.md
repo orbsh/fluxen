@@ -493,3 +493,11 @@ ADR 0115 决策 1：`loom` 是有形容器（盒），字段不再自己扛边�
 - [x] 渲染：`.loom.boxed` 画边框/圆角/内边距，`.loom.stacked` 子项竖向排；直接子级 `role: tail` 加 `.loom-tail`（margin-auto 靠尾），`role: removable` 子级（或分组容器里下探一层找到的）套 `.loom-removable` + 悬停 `×` 按钮壳。不带开关/角色时保持原样。**未接**：`×` 点击行为（还没有 sink/op 决定）。
 - [x] CSS：`component.css` 新增 `.loom.boxed` / `.loom.stacked` / `.loom-tail` / `.loom-removable` 规则；不写内联 style；现有输入模板 stack trait 不动。
 - [x] 测试/示例/llms/ADR 0115 同步：`crates/accrete/tests/tiles.rs::shaped_loom_box_and_stack_round_trip_off_the_wire_when_absent`、`examples/yaml/47.loom-box.yaml`、llms 双语、ADR 0115。浏览器 e2e（stage 3118 + headless chromium 9337）：picker `children` 画出 2 个 `.picker-row`（`Alpha`/`Beta`）；shaped loom 根 `#shaped-form` 带 `boxed stacked`、1 个 `.loom-tail`、1 个 `.loom-removable > .loom-remove`、0 console 错误。CSS 选择器改成 `.case.boxed`/`.case.stacked`（loom 根的 own class 是 `case`，不是 `loom`）。
+
+## Live picker options — 计划（待做，仅设计）
+
+ADR 0116 记录设计；待定项确定前不要开始改代码。
+- [ ] 线协议：picker 选项平面 `ask` sink（Outflow 事件，带 `reason: query|load|pick`、`path`、`token`，按 reason 带 `text`/`levels`/`value`）；`PickerAttr.prefetch: u8` 默认 2（0 = 只在展开时加载）。抬协议版本、重建解码器 wasm、schema。
+- [ ] 下行：列表槽 `fill {slot, path?, data, token?}`——原子替换 `path + "/"` 之下的行，切换前校验前缀/重复，旧 token 拒绝；`append`/`remove`/`move` 加可选 `path` 父地址；整槽 `set`/删除时清掉浏览器 loaded/pending/token。
+- [ ] 渲染：路径 id 的树形菜单；展开或 hover/focus 且开启预填充时发 `load` ask；搜索文本退避发 query 并填根；`pick` ask 让服务端知道选择，值仍走 `source`/loom；`options` 槽不放占位行。
+- [ ] 测试/示例/e2e：自动补全 query+pick、一次 ask/fill 取两层懒加载树、旧 token 忽略、路径填充保留兄弟、prefetch 0 只展开加载；YAML 示例、浏览器 e2e、llms、reflux SDK 重生成。

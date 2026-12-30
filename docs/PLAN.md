@@ -494,3 +494,11 @@ ADR 0115 decision 1: a `loom` is the shaped container (box) so fields stop ownin
 - [x] Render: `.loom.boxed` draws border/radius/padding, `.loom.stacked` lays children vertically; a direct `role: tail` child gets `.loom-tail` (margin-auto end alignment), a `role: removable` child (or one-level descendant inside a group) gets `.loom-removable` + hover `×` button shell. No flags/roles = today's render. **Open:** `×` click behavior is not wired (no sink/op decision yet).
 - [x] CSS: `.loom.boxed` / `.loom.stacked` / `.loom-tail` / `.loom-removable` rules in `component.css`; no inline style; existing input-template stack trait untouched.
 - [x] Tests/examples/llms/ADR 0115 update: `crates/accrete/tests/tiles.rs::shaped_loom_box_and_stack_round_trip_off_the_wire_when_absent`, `examples/yaml/47.loom-box.yaml`, llms both languages, ADR 0115. Browser e2e (stage 3118 + headless chromium 9337): picker `children` renders 2 `.picker-row` rows (`Alpha`/`Beta`); shaped loom root `#shaped-form` carries `boxed stacked`, 1 `.loom-tail`, 1 `.loom-removable > .loom-remove`, 0 console errors. CSS fixed to target `.case.boxed`/`.case.stacked` (loom's own root class is `case`, not `loom`).
+
+## Live picker options — plan (pending, design only)
+
+ADR 0116 records the design; do not start code until its open items are settled.
+- [ ] Wire: picker option-plane `ask` sink (Outflow events with `reason: query|load|pick`, `path`, `token`, plus `text`/`levels`/`value`); `PickerAttr.prefetch: u8` default 2 (0 = expand-only). Protocol bump, decoder wasm, schema.
+- [ ] Downlink: list slot `fill {slot, path?, data, token?}` — atomic replace of rows strictly under `path + "/"`, prefix/duplicate validation before swap, latest-token guard; optional `path` parent address on `append`/`remove`/`move`; browser loaded/pending/token cleared on whole-slot `set`/remove.
+- [ ] Renderer: path-keyed tree menus; `load` ask on expand or hover/focus when prefetching; query debounce ask with root fill; `pick` ask so the server learns selection while value still flows through `source`/loom; no placeholder rows in `options`.
+- [ ] Tests/examples/e2e: autocomplete query+pick, two-level lazy tree in one ask/fill, stale token ignored, path fill preserves siblings, prefetch 0 expand-only; YAML examples, browser e2e, llms, reflux SDK regen.
