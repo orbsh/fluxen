@@ -471,7 +471,7 @@ pub struct DestBind {
 /// `acc::Map<SlotBind>` keeps insertion order and encodes as a declared map cell.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[cfg_attr(feature = "schema", schemars(with = "serde_json::Map<String, serde_json::Value>"))]
+#[cfg_attr(feature = "schema", schemars(with = "std::collections::BTreeMap<String, SlotBind>"))]
 #[serde(transparent)]
 #[derive(AccWire)]
 pub struct SlotMap(pub acc::Map<SlotBind>);
@@ -479,7 +479,7 @@ pub struct SlotMap(pub acc::Map<SlotBind>);
 /// A node's `dest` map: event name → write binding. Typed ordered map (ADR 0117 / acc ADR-0021).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[cfg_attr(feature = "schema", schemars(with = "serde_json::Map<String, serde_json::Value>"))]
+#[cfg_attr(feature = "schema", schemars(with = "std::collections::BTreeMap<String, DestBind>"))]
 #[serde(transparent)]
 #[derive(AccWire)]
 pub struct DestMap(pub acc::Map<DestBind>);
