@@ -35,7 +35,6 @@
             place: anchor
             dismiss: true
             direction: {h: left, v: bottom}
-          open: {slot: compose.menu, scope: remote}
           head:
             type: input
             tag: q
@@ -64,6 +63,8 @@
               slot:
                 options: {scope: remote, name: compose.rows}
                 value: {default: ""}
+          slot:
+            open: {scope: remote, name: compose.menu}
         dest:
           value: {name: compose.suggest}
       dest:

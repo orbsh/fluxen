@@ -17,7 +17,6 @@
     attrs:
       place: viewport
       dismiss: true
-    open: {slot: login_modal, scope: local}
     children:
     - type: loom
       attrs:
@@ -52,6 +51,8 @@
             value: {default: 登录}
       dest:
         value: {name: login}
+    slot:
+      open: {scope: local, name: login_modal}
 - action: append
   slot: chat
   data:

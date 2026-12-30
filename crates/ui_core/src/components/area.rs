@@ -173,7 +173,7 @@ pub fn frame_area(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     match attrs.place {
         Place::Inline => inline_area(accrete, ctx, id, attrs),
         Place::Anchor => anchor_area(accrete, ctx, id, attrs),
-        Place::Viewport => match accrete.open.clone() {
+        Place::Viewport => match accrete.open_state() {
             Some(Open::Toggle(t)) => drawer_area(accrete, ctx, id, attrs, t.toggle),
             Some(Open::Bound(src)) => modal_area(accrete, ctx, id, attrs, src),
             _ => {
@@ -197,7 +197,7 @@ fn inline_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
     let body = render_body(ctx, &accrete);
     let head = accrete.head.clone();
     let sketch = rough::border_layer(ctx, attrs.class.as_ref(), accrete.id.as_deref());
-    let plain = matches!(&accrete.open, None | Some(Open::Fixed(_)));
+    let plain = matches!(accrete.open_state(), None | Some(Open::Fixed(_)));
     if attrs.head_pos.is_some() && !plain {
         tracing::warn!("frame {id}: head_pos applies to inline frames without open only");
     }
@@ -216,7 +216,7 @@ fn inline_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
 
     // Always shown / fixed shown: head and body are ordinary children of the frame, unless
     // `head_pos` attaches the head to the frame border (ADR 0097).
-    match &accrete.open {
+    match accrete.open_state() {
         None | Some(Open::Fixed(true)) => {
             let view = div()
                 .id(id)
@@ -243,12 +243,12 @@ fn inline_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
     }
 
     // Local toggle or bound slot: head stays visible, body is hidden by style.
-    let toggle = match &accrete.open {
+    let toggle = match accrete.open_state() {
         Some(Open::Toggle(t)) => Some(RwSignal::new(t.toggle)),
         _ => None,
     };
-    let bound = match &accrete.open {
-        Some(Open::Bound(src)) => Some(bind_slot(src)),
+    let bound = match accrete.open_state() {
+        Some(Open::Bound(src)) => Some(bind_slot(&src)),
         _ => None,
     };
     if toggle.is_none() && head.is_none() {
@@ -330,12 +330,12 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
     let direction = spot.key();
     let dismiss = attrs.dismiss.unwrap_or(true);
 
-    let toggle = match &accrete.open {
+    let toggle = match accrete.open_state() {
         Some(Open::Toggle(t)) => Some(RwSignal::new(t.toggle)),
         _ => None,
     };
-    let bound = match &accrete.open {
-        Some(Open::Bound(src)) => Some(bind_slot(src)),
+    let bound = match accrete.open_state() {
+        Some(Open::Bound(src)) => Some(bind_slot(&src)),
         _ => None,
     };
     if toggle.is_none() && bound.is_none() {

@@ -85,7 +85,7 @@ fn the_vocab_dump_walks_every_nested_type_from_the_roots() {
         "Addon",
         "Input",
         "Picker",
-        "Source",
+        "SlotMap",
         "FrameAttr",
         "PositionAttr",
         "PosH",

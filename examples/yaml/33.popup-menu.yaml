@@ -19,7 +19,7 @@
         place: anchor
         direction: {h: left, v: top}
         dismiss: true
-      open: {toggle: false}
+        open: {toggle: false}
       head:
         type: text
         attrs: {class: [box, is-border, round, pad-x-sm, pad-y-sm]}

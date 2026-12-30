@@ -784,6 +784,16 @@ pub enum Open {
     Bound(Source),
 }
 
+/// Static `open` configuration (ADR 0117): Fixed/Toggle stay attrs, Bound moved to `slot.open`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(untagged)]
+#[derive(AccWire)]
+pub enum OpenAttr {
+    Fixed(bool),
+    Toggle(ToggleOpen),
+}
+
 /// Local toggle state (`open: {toggle: false}`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -2286,6 +2296,10 @@ pub struct FrameAttr {
     /// `viewport` only: where on the page it sits (`right: 1rem, top: 1rem`, …).
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub pos: Option<PositionAttr>,
+    /// Static visibility: `true`/`false` or `{toggle: initial}` (ADR 0117). A bound open state
+    /// lives in `slot.open`, not here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open: Option<OpenAttr>,
     /// `inline` only: where the head sits on the body border (`{h: left, v: top}` = top-left
     /// corner). Absent = the head stays in normal flow before the body (ADR 0097).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2382,16 +2396,29 @@ pub struct Frame {
     /// while `open` hides the body.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub head: Option<Box<Accrete>>,
-    /// The body's visibility state (ADR 0089). Absent = always shown. Explicit — never inferred
-    /// from whether the body content is empty.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub open: Option<Open>,
     /// The default content: the boxes drawn while the bound list slot holds nothing (ADR 0067 —
     /// one owner). A frame filled by the world is written empty here and gets every row as an
     /// action; a static frame pushes nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[acc(children)]
     pub children: Option<Vec<Accrete>>,
+}
+
+impl Frame {
+    pub fn open_source(&self) -> Option<Source> {
+        self.slot.as_ref().and_then(|m| m.to_source("open"))
+    }
+
+    /// Combined visibility state: `slot.open` (Bound) wins over static attrs.open.
+    pub fn open_state(&self) -> Option<Open> {
+        if let Some(src) = self.open_source() {
+            return Some(Open::Bound(src));
+        }
+        Some(match self.attrs.as_ref()?.open.as_ref()? {
+            OpenAttr::Fixed(v) => Open::Fixed(*v),
+            OpenAttr::Toggle(t) => Open::Toggle(*t),
+        })
+    }
 }
 
 /// A registered template, instantiated by name (ADR 0006). Renamed from `Template`

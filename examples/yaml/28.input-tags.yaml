@@ -25,7 +25,6 @@
       children:
       - type: frame
         attrs: {place: anchor, direction: {h: left, v: bottom}, dismiss: true}
-        open: {slot: tags.menu, scope: remote}
         head:
           type: input
           tag: q
@@ -86,6 +85,8 @@
             kind: {type: text, candidates: [rust, wasm, acc]}
             slot:
               value: {default: ""}
+        slot:
+          open: {scope: remote, name: tags.menu}
       dest:
         value: {name: tags.pick}
     - type: text

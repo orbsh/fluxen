@@ -10,7 +10,7 @@ data:
     - is-border
     - primary
     direction: {h: left, v: top}
-  open: {toggle: false}
+    open: {toggle: false}
   head:
     type: stamp
     name: cart

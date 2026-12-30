@@ -48,7 +48,7 @@
           class:
           - stage-corner
           place: anchor
-        open: {toggle: false}
+          open: {toggle: false}
         head:
           type: text
           attrs:

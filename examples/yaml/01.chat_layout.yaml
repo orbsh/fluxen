@@ -98,7 +98,6 @@ data:
             bottom: 0.2rem
             left: 1rem
             class: [--cart, box, is-border, is-shadow, primary]
-          open: {slot: cart}
           children:
           - type: stamp
             name: cart
@@ -114,6 +113,8 @@ data:
             - type: text
               slot:
                 value: {default: c}
+          slot:
+            open: {name: cart}
       - type: frame
         attrs:
           class:

@@ -457,7 +457,7 @@ pub fn frame_(accrete: Frame, ctx: &Ctx, id: String) -> AnyView {
     let attrs = accrete.attrs.clone().unwrap_or_default();
     let resize_cfg = attrs.resize.clone();
     if accrete.head.is_some()
-        || accrete.open.is_some()
+        || accrete.open_state().is_some()
         || attrs.place != accrete::Place::Inline
     {
         return crate::components::area::frame_area(accrete, &ctx, id);
