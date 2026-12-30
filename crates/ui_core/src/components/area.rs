@@ -125,9 +125,9 @@ fn read_payload(
         return match value.map(|a| (*a).clone()) {
             Some(node) => {
                 let out = node
-                    .get_source()
-                    .and_then(|v| v.default.as_ref())
-                    .map(accrete::json::to_value)
+                    .value_source()
+                    .and_then(|v| v.default)
+                    .map(|d| accrete::json::to_value(&d))
                     .unwrap_or_else(|| serde_json::to_value(&node).unwrap_or(Value::Null));
                 extract(out.clone(), path.as_ref()).unwrap_or(out)
             }

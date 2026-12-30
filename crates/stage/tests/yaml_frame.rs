@@ -26,7 +26,7 @@ slot: chat
 data:
   type: text
   id: m1
-  source: {default: hi}
+  slot: {value: {default: hi}}
 "#;
     // the file's single item is one element of the list — the list is the wire
     let frame = wire(src);

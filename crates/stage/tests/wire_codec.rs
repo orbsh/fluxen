@@ -119,7 +119,7 @@ fn set_payloads_use_the_typed_node_encoding_not_value_maps() {
         "children": [{
             "type": "text",
             "id": "title",
-            "source": {"default": "hi"}
+            "slot": {"value": {"default": "hi"}}
         }]
     }))
     .unwrap();
@@ -135,7 +135,7 @@ fn set_payloads_use_the_typed_node_encoding_not_value_maps() {
     ];
     let bytes = ActiveCodec::Acc.encode(&frame).unwrap();
     for name in [
-        "children", "source", "default", "scope", "type", "id", "attrs",
+        "children", "default", "scope", "type", "id", "attrs",
     ] {
         assert!(
             !bytes
@@ -207,7 +207,7 @@ fn a_stamp_action_carries_its_parameters_one_or_many_and_roundtrips() {
             "data": {
                 "action": "set",
                 "slot": "$slot",
-                "data": {"type": "text", "source": {"default": "$price"}}
+                "data": {"type": "text", "slot": {"value": {"default": "$price"}}}
             }
         },
         {"action": "stamp", "name": "price", "data": {"slot": "a", "price": "1"}},

@@ -15,7 +15,7 @@ use serde_json::json;
 fn attrs(v: serde_json::Value) -> LoomAttr {
     let a: Accrete = serde_json::from_value(json!({
         "type": "loom",
-        "sink": {"dest": "confirm"},
+        "dest": {"value": {"name": "confirm"}},
         "attrs": v,
         "children": [{"type": "input", "tag": "q"}]
     }))

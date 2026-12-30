@@ -47,15 +47,15 @@ fn a_grid_round_trips_with_its_header_and_rows() {
                 "id": "853736",
                 "children": [
                     {"type": "loom", "attrs": {"role": "qty", "submit": ["change"]},
-                     "sink": {"dest": "853736", "scope": "local"},
+                     "dest": {"value": {"name": "853736", "scope": "local"}},
                      "children": [{"type": "input", "tag": "qty", "attrs": {"kind": "number"},
                                    "slot": {"value": {"default": 1}}}]},
                     {"type": "text", "attrs": {"role": "name"},
-                     "source": {"default": "Honeywell 901 Mask Headband Color Box"}},
+                     "slot": {"value": {"default": "Honeywell 901 Mask Headband Color Box"}}},
                     {"type": "text", "attrs": {"role": "price/retail"},
-                     "source": {"default": "2.25"}},
+                     "slot": {"value": {"default": "2.25"}}},
                     {"type": "text", "attrs": {"role": "note"},
-                     "source": {"default": "Efficient filtration, headband design"}}
+                     "slot": {"value": {"default": "Efficient filtration, headband design"}}}
                 ]
             }
         ]

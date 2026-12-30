@@ -61,7 +61,7 @@ fn a_page_is_a_window_of_one_stepped_by_a_slot() {
 fn a_marquee_is_a_window_of_one_stepped_by_a_clock() {
     let notice = tiles(
         r#"{"type":"tiles","attrs":{"window":{"size":1},"step":{"timer":6000}},
-            "source":{"slot":"notice"}}"#,
+            "slot":{"value":{"name":"notice"}}}"#,
     );
     let attrs = notice.attrs.expect("attrs");
     assert_eq!(attrs.window, Some(Window { size: 1 }));
@@ -74,7 +74,7 @@ fn a_marquee_is_a_window_of_one_stepped_by_a_clock() {
 fn a_paged_table_is_a_window_of_n() {
     let page = tiles(
         r#"{"type":"tiles","attrs":{"window":{"size":20},"step":{"slot":"page"}},
-            "source":{"slot":"rows"}}"#,
+            "slot":{"value":{"name":"rows"}}}"#,
     );
     let attrs = page.attrs.expect("attrs");
     assert_eq!(attrs.window, Some(Window { size: 20 }));
@@ -133,7 +133,7 @@ fn the_old_stage_key_is_not_a_window() {
 #[test]
 fn the_retired_names_do_not_decode() {
     for old in ["rack", "pages"] {
-        let wire = format!(r#"{{"type":"{old}","source":{{"slot":"chat"}}}}"#);
+        let wire = format!(r#"{{"type":"{old}","slot":{{"value":{{"name":"chat"}}}}}}"#);
         assert!(
             serde_json::from_str::<Accrete>(&wire).is_err(),
             "`{old}` must not decode any more"
@@ -164,7 +164,7 @@ fn the_four_directions_are_wire_words() {
         ("col-reverse", accrete::Dir::ColReverse),
     ] {
         let t = tiles(&format!(
-            r#"{{"type":"tiles","attrs":{{"dir":"{word}"}},"source":{{"slot":"x"}}}}"#
+            r#"{{"type":"tiles","attrs":{{"dir":"{word}"}},"slot":{{"value":{{"name":"x"}}}}}}"#
         ));
         assert_eq!(t.attrs.expect("attrs").dir, Some(dir), "dir: {word}");
     }
@@ -205,7 +205,7 @@ fn the_geometry_overflow_has_four_words() {
         ("stack", Overflow::Stack),
     ] {
         let t = tiles(&format!(
-            r#"{{"type":"tiles","attrs":{{"overflow":"{word}"}},"source":{{"slot":"x"}}}}"#
+            r#"{{"type":"tiles","attrs":{{"overflow":"{word}"}},"slot":{{"value":{{"name":"x"}}}}}}"#
         ));
         assert_eq!(
             t.attrs.expect("attrs").overflow,
@@ -218,7 +218,7 @@ fn the_geometry_overflow_has_four_words() {
         "`nowrap` is not an overflow word"
     );
     let retired: Accrete = serde_json::from_str(
-        r#"{"type":"tiles","attrs":{"wrap":"wrap"},"source":{"slot":"x"}}"#,
+        r#"{"type":"tiles","attrs":{"wrap":"wrap"},"slot":{"value":{"name":"x"}}}"#,
     )
     .expect("unknown attribute keys are dropped, not refused");
     match retired {
@@ -234,21 +234,21 @@ fn the_geometry_overflow_has_four_words() {
 #[test]
 fn header_side_round_trips_and_stays_off_the_wire_when_absent() {
     let end = tiles(
-        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"role":"h","side":"end"}},"source":{"slot":"x"}}"#,
+        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"role":"h","side":"end"}},"slot":{"value":{"name":"x"}}}"#,
     );
     assert_eq!(
         end.attrs.expect("attrs").header.expect("header").side,
         Some(HeaderSide::End)
     );
     let start = tiles(
-        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"role":"h","side":"start"}},"source":{"slot":"x"}}"#,
+        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"role":"h","side":"start"}},"slot":{"value":{"name":"x"}}}"#,
     );
     assert_eq!(
         start.attrs.expect("attrs").header.expect("header").side,
         Some(HeaderSide::Start)
     );
     let bare: Accrete = serde_json::from_str(
-        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"role":"h"}},"source":{"slot":"x"}}"#,
+        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"role":"h"}},"slot":{"value":{"name":"x"}}}"#,
     )
     .expect("decode");
     assert!(
@@ -269,7 +269,7 @@ fn indicator_side_round_trips_and_stays_off_the_wire_when_absent() {
         ("right", Indicator::Right),
     ] {
         let t = tiles(&format!(
-            r#"{{"type":"tiles","attrs":{{"window":{{"size":1}},"indicator":"{word}"}},"source":{{"slot":"x"}}}}"#
+            r#"{{"type":"tiles","attrs":{{"window":{{"size":1}},"indicator":"{word}"}},"slot":{{"value":{{"name":"x"}}}}}}"#
         ));
         assert_eq!(
             t.attrs.expect("attrs").indicator,
@@ -278,7 +278,7 @@ fn indicator_side_round_trips_and_stays_off_the_wire_when_absent() {
         );
     }
     let bare: Accrete = serde_json::from_str(
-        r#"{"type":"tiles","attrs":{"window":{"size":1}},"source":{"slot":"x"}}"#,
+        r#"{"type":"tiles","attrs":{"window":{"size":1}},"slot":{"value":{"name":"x"}}}"#,
     )
     .expect("decode");
     assert!(
@@ -308,20 +308,20 @@ fn follow_round_trips_and_stays_off_the_wire_when_absent() {
 fn a_header_has_one_or_two_layers() {
     let two = tiles(
         r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],
-            "header":{"role":"h","layers":2}},"source":{"slot":"x"}}"#,
+            "header":{"role":"h","layers":2}},"slot":{"value":{"name":"x"}}}"#,
     );
     assert_eq!(two.attrs.expect("attrs").header.expect("header").layers, 2);
 
     let one = tiles(
         r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],
-            "header":{"role":"h"}},"source":{"slot":"x"}}"#,
+            "header":{"role":"h"}},"slot":{"value":{"name":"x"}}}"#,
     );
     let h = one.attrs.expect("attrs").header.expect("header");
     assert_eq!(h.layers, 1, "absent layers is one line, not zero");
     // One layer is the default, so it is not written out.
     let n: Accrete = serde_json::from_str(
         r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],
-            "header":{"role":"h","layers":1}},"source":{"slot":"x"}}"#,
+            "header":{"role":"h","layers":1}},"slot":{"value":{"name":"x"}}}"#,
     )
     .expect("decode");
     assert!(
@@ -359,7 +359,7 @@ fn the_four_rule_words_combine_freely() {
         ],
     ] {
         let wire = format!(
-            r#"{{"type":"tiles","attrs":{{"fields":[{{"key":"q"}}],"rules":[{}]}},"source":{{"slot":"x"}}}}"#,
+            r#"{{"type":"tiles","attrs":{{"fields":[{{"key":"q"}}],"rules":[{}]}},"slot":{{"value":{{"name":"x"}}}}}}"#,
             words
                 .iter()
                 .map(|w| format!("\"{w}\""))
@@ -382,7 +382,7 @@ fn the_four_rule_words_combine_freely() {
     }
 
     let bare: Accrete =
-        serde_json::from_str(r#"{"type":"tiles","source":{"slot":"x"}}"#).expect("decode");
+        serde_json::from_str(r#"{"type":"tiles","slot":{"value":{"name":"x"}}}"#).expect("decode");
     assert!(
         !serde_json::to_string(&bare).expect("encode").contains("rules"),
         "absent rules stay off the wire"
@@ -390,7 +390,7 @@ fn the_four_rule_words_combine_freely() {
 
     assert!(
         serde_json::from_str::<Accrete>(
-            r#"{"type":"tiles","attrs":{"rules":["grid"]},"source":{"slot":"x"}}"#
+            r#"{"type":"tiles","attrs":{"rules":["grid"]},"slot":{"value":{"name":"x"}}}"#
         )
         .is_err(),
         "an undefined rule word must not decode"
@@ -441,7 +441,7 @@ fn tiles_view_defaults_to_local_and_round_trips_query_state() {
     assert!(parsed.filter.is_some());
 
     let bare: Accrete =
-        serde_json::from_str(r#"{"type":"tiles","source":{"slot":"rows"}}"#).expect("decode");
+        serde_json::from_str(r#"{"type":"tiles","slot":{"value":{"name":"rows"}}}"#).expect("decode");
     assert!(
         !serde_json::to_string(&bare)
             .expect("encode")
@@ -454,12 +454,12 @@ fn tiles_view_defaults_to_local_and_round_trips_query_state() {
 /// stays off the wire when absent and round-trips as written.
 #[test]
 fn min_column_round_trips_and_stays_off_the_wire_when_absent() {
-    let wire = r#"{"type":"tiles","attrs":{"min_column":"22rem"},"source":{"slot":"cards"}}"#;
+    let wire = r#"{"type":"tiles","attrs":{"min_column":"22rem"},"slot":{"value":{"name":"cards"}}}"#;
     let t = tiles(wire);
     assert_eq!(t.attrs.expect("attrs").min_column.as_deref(), Some("22rem"));
 
     let bare: Accrete =
-        serde_json::from_str(r#"{"type":"tiles","source":{"slot":"cards"}}"#).expect("decode");
+        serde_json::from_str(r#"{"type":"tiles","slot":{"value":{"name":"cards"}}}"#).expect("decode");
     assert!(
         !serde_json::to_string(&bare)
             .expect("encode")
@@ -485,7 +485,7 @@ fn tree_mode_attrs_and_sink_round_trip_on_tiles() {
     assert!(t.value_sink().is_some());
 
     let bare: Accrete =
-        serde_json::from_str(r#"{"type":"tiles","source":{"slot":"rows"}}"#).expect("decode");
+        serde_json::from_str(r#"{"type":"tiles","slot":{"value":{"name":"rows"}}}"#).expect("decode");
     let out = serde_json::to_string(&bare).expect("encode");
     assert!(!out.contains("tree") && !out.contains("indent") && !out.contains("sink"));
 }

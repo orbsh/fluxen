@@ -73,7 +73,7 @@ fn mount(make: impl FnOnce() -> AnyView + 'static) -> web_sys::HtmlElement {
 
 fn slot_node(default: &str) -> Arc<Accrete> {
     Arc::new(
-        serde_json::from_value(json!({ "type": "text", "source": { "default": default } }))
+        serde_json::from_value(json!({ "type": "text", "slot": { "value": { "default": default } } }))
             .unwrap(),
     )
 }
@@ -105,7 +105,7 @@ async fn an_untagged_input_follows_the_slot_it_names() {
 
     let Accrete::input(node) = serde_json::from_value(json!({
         "type": "input",
-        "source": { "slot": "notice" }
+        "slot": { "value": { "name": "notice" } }
     }))
     .unwrap() else {
         panic!("expected an input")
@@ -172,7 +172,7 @@ async fn a_locked_loom_refuses_a_picker_row_click() {
                 serde_json::from_value(json!({
                     "type": "text",
                     "id": id,
-                    "source": { "default": id }
+                    "slot": { "value": { "default": id } }
                 }))
                 .unwrap(),
             )
@@ -189,7 +189,7 @@ async fn a_locked_loom_refuses_a_picker_row_click() {
     let Accrete::picker(node) = serde_json::from_value(json!({
         "type": "picker",
         "tag": "choice",
-        "source": { "slot": "nav", "default": "" }
+        "slot": { "value": { "name": "nav", "default": "" } }
     }))
     .unwrap() else {
         panic!("expected a picker")

@@ -136,9 +136,9 @@ fn mount_module(
                             .payload_value()
                             .map(accrete::json::to_value)
                             .or_else(|| {
-                                node.get_source()
-                                    .and_then(|b| b.default.as_ref())
-                                    .map(accrete::json::to_value)
+                                node.value_source()
+                                    .and_then(|b| b.default)
+                                    .map(|d| accrete::json::to_value(&d))
                             })
                             .unwrap_or_else(|| {
                                 serde_json::to_value(&node).unwrap_or(empty.clone())
@@ -446,9 +446,9 @@ fn mount_module(
                                         .payload_value()
                                         .map(accrete::json::to_value)
                                         .or_else(|| {
-                                            row.get_source()
-                                                .and_then(|b| b.default.as_ref())
-                                                .map(accrete::json::to_value)
+                                            row.value_source()
+                                                .and_then(|b| b.default)
+                                                .map(|d| accrete::json::to_value(&d))
                                         })
                                         .unwrap_or(Value::Null);
                                     let d = to_js(&delta);

@@ -193,8 +193,7 @@ async fn the_host_applies_only_update_rows() {
     let parsed: Accrete = serde_json::from_value(json!({
         "type": "addon",
         "url": url,
-        "data": { "default": { "spec": 1 } },
-        "updates": { "slot": "chart_updates" }
+        "slot": { "data": { "default": { "spec": 1 } }, "updates": { "name": "chart_updates" } }
     }))
     .unwrap();
     let Accrete::addon(node) = parsed else {
@@ -215,7 +214,7 @@ async fn the_host_applies_only_update_rows() {
     let row: Accrete = serde_json::from_value(json!({
         "type": "frame",
         "id": "u1",
-        "source": { "default": { "data": [{ "day": "09-18" }] } }
+        "slot": { "value": { "default": { "data": [{ "day": "09-18" }] } } }
     }))
     .unwrap();
     ctx.slot_for_list("chart_updates").set(ui_core::ListState {

@@ -1102,9 +1102,9 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
                         .payload_value()
                         .map(accrete::json::to_value)
                         .or_else(|| {
-                            row.get_source()
-                                .and_then(|source| source.default.as_ref())
-                                .map(accrete::json::to_value)
+                            row.value_source()
+                                .and_then(|source| source.default)
+                                .map(|d| accrete::json::to_value(&d))
                         })
                         .unwrap_or(serde_json::Value::Null);
                     let Ok(delta) = serde_json::from_value::<Delta>(value) else {

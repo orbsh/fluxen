@@ -147,7 +147,7 @@ pub fn use_source_untracked(ctx: &Ctx, accrete: &impl AccreteOps) -> Option<Valu
 /// The write channel (ADR 0031 §2: `sink` is where a value goes). None = the
 /// node does not write anywhere, so the caller keeps its local-only behaviour.
 pub fn use_target(ctx: Ctx, accrete: &impl AccreteOps) -> Option<impl Fn(Value)> {
-    let sink = accrete.get_sink().cloned()?;
+    let sink = accrete.value_sink()?;
     let id = node_id(accrete);
     Some(move |val| {
         let ctx = ctx.clone();

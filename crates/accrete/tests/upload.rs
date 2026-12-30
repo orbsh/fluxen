@@ -50,7 +50,7 @@ fn multiple_and_accept_are_optional_on_the_wire() {
 fn an_upload_field_refuses_unknown_keys_including_a_sink() {
     assert!(
         serde_json::from_value::<Accrete>(
-            json!({"type": "upload", "tag": "a", "sink": {"dest": "x"}})
+            json!({"type": "upload", "tag": "a", "dest": {"value": {"name": "x"}}})
         )
         .is_err(),
         "a field has no exit of its own"
