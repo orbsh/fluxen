@@ -1119,8 +1119,9 @@ pub struct Svg {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<SizeAttr>,
+    /// ADR 0117 channel map: `value`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
+    pub slot: Option<SlotMap>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[acc(children)]
     pub children: Option<Vec<Accrete>>,
@@ -1136,8 +1137,9 @@ pub struct Path {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<ClassAttr>,
+    /// ADR 0117 channel map: `value`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<Source>,
+    pub slot: Option<SlotMap>,
 }
 
 /// How much of the slot a `tiles` node puts on stage at once (ADR 0031 §4). Absent = every item is

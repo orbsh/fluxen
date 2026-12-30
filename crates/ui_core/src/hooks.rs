@@ -16,9 +16,10 @@ pub fn source(accrete: &impl AccreteOps) -> Option<&Source> {
 
 /// `source.default` — the literal, or the value to use while the slot is empty.
 pub fn use_default(accrete: &impl AccreteOps) -> Option<Value> {
-    source(accrete)
-        .and_then(|b| b.default.as_ref())
-        .map(accrete::json::to_value)
+    accrete
+        .value_source()
+        .and_then(|b| b.default)
+        .map(|v| accrete::json::to_value(&v))
 }
 
 /// The slot name of the primary read channel; None = a literal.
