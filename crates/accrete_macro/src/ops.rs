@@ -73,6 +73,16 @@ pub fn impl_accrete_ops(ast: &DeriveInput) -> syn::Result<TokenStream2> {
     } else {
         quote! { None }
     };
+    let value_source = if struct_has_field(ast, "slot") {
+        quote! { self.slot.as_ref().and_then(|m| m.to_source("value")) }
+    } else {
+        quote! { self.get_source().cloned() }
+    };
+    let value_sink = if struct_has_field(ast, "dest") {
+        quote! { self.dest.as_ref().and_then(|m| m.to_sink("value")) }
+    } else {
+        quote! { self.get_sink().cloned() }
+    };
     let default_col = acrete_flag(&ast.attrs, "default_col");
 
     Ok(quote! {
@@ -112,6 +122,12 @@ pub fn impl_accrete_ops(ast: &DeriveInput) -> syn::Result<TokenStream2> {
             }
             fn get_dest_map(&self) -> Option<&DestMap> {
                 #get_dest_map
+            }
+            fn value_source(&self) -> Option<Source> {
+                #value_source
+            }
+            fn value_sink(&self) -> Option<Sink> {
+                #value_sink
             }
         }
     })
@@ -172,6 +188,18 @@ pub fn impl_accrete_ops_variant(ast: &DeriveInput) -> syn::Result<TokenStream2> 
             fn get_dest_map(&self) -> Option<&DestMap> {
                 match self {
                     #(#name::#r(c) => { c.get_dest_map() }),*
+                }
+            }
+
+            fn value_source(&self) -> Option<Source> {
+                match self {
+                    #(#name::#r(c) => c.value_source()),*
+                }
+            }
+
+            fn value_sink(&self) -> Option<Sink> {
+                match self {
+                    #(#name::#r(c) => c.value_sink()),*
                 }
             }
 

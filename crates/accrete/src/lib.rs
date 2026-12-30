@@ -41,6 +41,14 @@ pub trait AccreteOps {
     fn get_sink(&self) -> Option<&Sink> {
         None
     }
+    /// ADR 0117 value/dest views: migrated nodes answer from `slot.value`/`dest.value`;
+    /// legacy nodes fall back to their `source`/`sink` fields.
+    fn value_source(&self) -> Option<Source> {
+        self.get_source().cloned()
+    }
+    fn value_sink(&self) -> Option<Sink> {
+        self.get_sink().cloned()
+    }
     /// The ADR 0117 channel maps; nodes migrated to `slot`/`dest` answer here.
     fn get_slot_map(&self) -> Option<&SlotMap> {
         None

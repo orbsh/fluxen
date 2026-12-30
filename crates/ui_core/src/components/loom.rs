@@ -66,9 +66,9 @@ fn field_default(node: &Accrete) -> Value {
         _ => (false, false),
     };
     let default = node
-        .get_source()
-        .and_then(|b| b.default.as_ref())
-        .map(accrete::json::to_value);
+        .value_source()
+        .and_then(|b| b.default)
+        .map(|v| accrete::json::to_value(&v));
     // serde_json has an infallible constructor for every JSON scalar, so the
     // default never needs a `to_value(..).unwrap()` round trip.
     if is_number {
