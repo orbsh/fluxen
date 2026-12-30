@@ -82,7 +82,7 @@ fn marked_template(
 /// refs; only its parent changes, so the template can nest the hole in any static layout.
 fn movable_control(marker: String, control: AnyView) -> AnyView {
     let hidden = NodeRef::<leptos::html::Span>::new();
-    let selector = format!(".{marker}");
+    let role = format!(".{marker}");
     Effect::new(move |_| {
         let Some(hidden_el) = hidden.get_untracked() else {
             return;
@@ -94,8 +94,8 @@ fn movable_control(marker: String, control: AnyView) -> AnyView {
         let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
             return;
         };
-        let Ok(Some(marker_el)) = doc.query_selector(&selector) else {
-            tracing::warn!("input hole: marker {selector} not found");
+        let Ok(Some(marker_el)) = doc.query_selector(&role) else {
+            tracing::warn!("input hole: marker {role} not found");
             return;
         };
         let Some(parent) = marker_el.parent_node() else {

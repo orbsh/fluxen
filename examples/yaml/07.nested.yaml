@@ -14,7 +14,7 @@
       - {key: qty, title: Qty, width: 5rem, align: end}
       - {key: amount, title: Amount, width: 7rem, align: end}
       # Two layers: `order/no` groups under `order`, `item/lines` under `item` - the key is the path.
-      header: {selector: --orders-head, layers: 2}
+      header: {role: --orders-head, layers: 2}
     source: {slot: orders}
 # ---- one order per entry; its `item/lines` field holds the line entries ----
 - action: append
@@ -24,28 +24,28 @@
     id: A-1001
     children:
     - type: text
-      attrs: {selector: order/no}
+      attrs: {role: order/no}
       source: {default: A-1001}
     - type: frame
-      attrs: {selector: item/lines}
+      attrs: {role: item/lines}
       children:
       - type: entry
         id: A-1001-1
         children:
         - type: text
-          attrs: {selector: qty}
+          attrs: {role: qty}
           source: {default: '2'}
         - type: text
-          attrs: {selector: amount}
+          attrs: {role: amount}
           source: {default: 4.50}
       - type: entry
         id: A-1001-2
         children:
         - type: text
-          attrs: {selector: qty}
+          attrs: {role: qty}
           source: {default: '1'}
         - type: text
-          attrs: {selector: amount}
+          attrs: {role: amount}
           source: {default: 33.83}
 - action: append
   slot: orders
@@ -54,17 +54,17 @@
     id: A-1002
     children:
     - type: text
-      attrs: {selector: order/no}
+      attrs: {role: order/no}
       source: {default: A-1002}
     - type: frame
-      attrs: {selector: item/lines}
+      attrs: {role: item/lines}
       children:
       - type: entry
         id: A-1002-1
         children:
         - type: text
-          attrs: {selector: qty}
+          attrs: {role: qty}
           source: {default: '12'}
         - type: text
-          attrs: {selector: amount}
+          attrs: {role: amount}
           source: {default: 0.31}

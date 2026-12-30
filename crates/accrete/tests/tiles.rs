@@ -234,21 +234,21 @@ fn the_geometry_overflow_has_four_words() {
 #[test]
 fn header_side_round_trips_and_stays_off_the_wire_when_absent() {
     let end = tiles(
-        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"selector":"h","side":"end"}},"source":{"slot":"x"}}"#,
+        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"role":"h","side":"end"}},"source":{"slot":"x"}}"#,
     );
     assert_eq!(
         end.attrs.expect("attrs").header.expect("header").side,
         Some(HeaderSide::End)
     );
     let start = tiles(
-        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"selector":"h","side":"start"}},"source":{"slot":"x"}}"#,
+        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"role":"h","side":"start"}},"source":{"slot":"x"}}"#,
     );
     assert_eq!(
         start.attrs.expect("attrs").header.expect("header").side,
         Some(HeaderSide::Start)
     );
     let bare: Accrete = serde_json::from_str(
-        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"selector":"h"}},"source":{"slot":"x"}}"#,
+        r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],"header":{"role":"h"}},"source":{"slot":"x"}}"#,
     )
     .expect("decode");
     assert!(
@@ -308,20 +308,20 @@ fn follow_round_trips_and_stays_off_the_wire_when_absent() {
 fn a_header_has_one_or_two_layers() {
     let two = tiles(
         r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],
-            "header":{"selector":"h","layers":2}},"source":{"slot":"x"}}"#,
+            "header":{"role":"h","layers":2}},"source":{"slot":"x"}}"#,
     );
     assert_eq!(two.attrs.expect("attrs").header.expect("header").layers, 2);
 
     let one = tiles(
         r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],
-            "header":{"selector":"h"}},"source":{"slot":"x"}}"#,
+            "header":{"role":"h"}},"source":{"slot":"x"}}"#,
     );
     let h = one.attrs.expect("attrs").header.expect("header");
     assert_eq!(h.layers, 1, "absent layers is one line, not zero");
     // One layer is the default, so it is not written out.
     let n: Accrete = serde_json::from_str(
         r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],
-            "header":{"selector":"h","layers":1}},"source":{"slot":"x"}}"#,
+            "header":{"role":"h","layers":1}},"source":{"slot":"x"}}"#,
     )
     .expect("decode");
     assert!(
@@ -335,7 +335,7 @@ fn a_header_has_one_or_two_layers() {
     assert!(
         serde_json::from_str::<Accrete>(
             r#"{"type":"tiles","attrs":{"fields":[{"key":"q"}],
-                "header":{"selector":"h","layers":3}}}"#
+                "header":{"role":"h","layers":3}}}"#
         )
         .is_err(),
         "layers: 3 must not decode"

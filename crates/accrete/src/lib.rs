@@ -426,7 +426,7 @@ pub struct ClassAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
     /// The container's own layout direction (same field as FrameAttr; ADR 0010 defect fix:
     /// previously only Case knew about horizontal, so the col class of select/rack could not be
     /// overridden by its own attrs — the parent case's horizontal only governed the parent div).
@@ -442,7 +442,7 @@ pub struct SizeAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub height: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -477,7 +477,7 @@ pub struct PositionAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub h: Option<PosH>,
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
@@ -837,7 +837,7 @@ pub struct LoomAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
     /// When to send. Absent = `[enter]`.
     #[serde(default, skip_serializing_if = "submit_is_default")]
     pub submit: SubmitSet,
@@ -969,7 +969,7 @@ pub struct GlyphAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
     /// Preset icon; absent = `thinking`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preset: Option<GlyphPreset>,
@@ -1126,7 +1126,7 @@ pub struct Tiles {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[acc(children)]
     pub children: Option<Vec<Accrete>>,
-    /// Row templates, called roles (ADR 0115), one template per `selector`, plus one
+    /// Row templates, called roles (ADR 0115), one template per `role`, plus one
     /// default for rows that match none (ADR 0020, revised by ADR 0090). A template is a node tree with an optional hole
     /// (`{type: tiles}`); without a hole the row is appended after the template's own children.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1145,7 +1145,7 @@ pub struct TilesAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
     /// Which way the ITEMS flow (ADR 0035), in flex's sense. `row` is a strip: items left to right,
     /// and each entry's fields run down it, in the grid's ROW axis. `col` (default) is a list: items
     /// top to bottom, each entry's fields across it, in the grid's COLUMN axis — the table every
@@ -1169,7 +1169,7 @@ pub struct TilesAttr {
     /// ENTRY and each field projects one of its children into a cell (ADR 0031 §4).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fields: Option<Vec<Field>>,
-    /// Absent = no header row. The cells carry `selector`, so the frame styles its own header.
+    /// Absent = no header row. The cells carry `role`, so the frame styles its own header.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub header: Option<Header>,
     /// Which straight rules the grid draws (ADR 0094). Absent or empty = no rules. Any subset of
@@ -1297,7 +1297,7 @@ fn is_zero_usize(value: &usize) -> bool {
     *value == 0
 }
 
-/// One sort key for a `tiles` query; `field` names a `fields[].key` in 2D mode or a selector /
+/// One sort key for a `tiles` query; `field` names a `fields[].key` in 2D mode or a role /
 /// data-path expression in either mode (ADR 0108).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -1433,7 +1433,7 @@ pub struct TreeView {
     /// it is. The tree while the source's slot has never been written (ADR 0067).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub children: Option<Vec<Accrete>>,
-    /// Row templates, one per `selector` plus a default (ADR 0020).
+    /// Row templates, one per `role` plus a default (ADR 0020).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub roles: Option<Vec<Accrete>>,
 }
@@ -1445,7 +1445,7 @@ pub struct TreeViewAttr {
     pub class: Option<Vec<String>>,
     /// Which row template draws a row; absent falls back to the untagged template.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
     /// One level of indent; a CSS length, `1rem` when absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub indent: Option<String>,
@@ -1478,7 +1478,7 @@ pub struct TagAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
     /// Text shown when the path is empty (default `＋`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<String>,
@@ -1514,7 +1514,7 @@ pub struct Tag {
     pub sink: Option<Sink>,
 }
 
-/// Attrs for the native FoF `chart` component: class and selector only. No inline style and no
+/// Attrs for the native FoF `chart` component: class and role only. No inline style and no
 /// opaque module options; chart styling comes from the payload/style tokens, and the FoF table
 /// view is a fluxen `tiles` concern (ADR 0108 / 0112).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -1526,7 +1526,7 @@ pub struct ChartAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
 }
 
 /// Native FoF chart (ADR 0112): fluxen owns the component and FoF core state; data is a `payload`
@@ -1553,7 +1553,7 @@ pub struct Chart {
 }
 
 /// One field of a grid (ADR 0031 §4). `key` names the entry field this field projects — the
-/// `attrs.selector` of one of the entry's children — and it is also what a two-row header derives
+/// `attrs.role` of one of the entry's children — and it is also what a two-row header derives
 /// its group from: split on `/`, everything before the last one is the group and the rest is the leaf
 /// (`price/retail` sits under `price`). Formatting has no spelling yet, so it is not implemented.
 ///
@@ -1612,14 +1612,14 @@ pub enum HeaderSide {
     End,
 }
 
-/// The header of a grid (ADR 0031 §4, ADR 0035): the cells carry `selector` — one hook for the whole
+/// The header of a grid (ADR 0031 §4, ADR 0035): the cells carry `role` — one hook for the whole
 /// header, since no header cell is a special element. `layers: 2` puts a group layer over a leaf
 /// layer, both read off the fields' keys; there is no second shape to say the same thing.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[derive(AccWire)]
 pub struct Header {
-    pub selector: String,
+    pub role: String,
     /// `1` (default) or `2`: how many LINES of header cells there are along the field axis. A
     /// direction word (`rows`) named where the header sat, which stopped being true the moment
     /// `dir: row` made the header a column; a layer is one line whatever axis it runs on.
@@ -1667,7 +1667,7 @@ pub struct ButtonAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -1697,7 +1697,7 @@ pub struct LinkAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
     /// The address, written as `<a href>`. A path (`/chat`) is followed by the host runtime as a
     /// page turn without a reload; anything else is left to the browser. The same value lets the
     /// runtime mark the link whose path is the page now showing (`aria-current="page"`).
@@ -1734,7 +1734,7 @@ pub struct ImageAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub desc: Option<String>,
     #[serde(default)]
@@ -1871,7 +1871,7 @@ pub struct PickerAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
     /// Whether the options fold away behind the current choice (`true`) or stand in the page as they are
     /// (the default). Open and closed is the renderer's own state — it never travels.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1928,7 +1928,7 @@ pub struct Picker {
     /// Second value: the option rows (list plane).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<Source>,
-    /// Row templates for menu rows (ADR 0090): a template per selector, plus one default.
+    /// Row templates for menu rows (ADR 0090): a template per role, plus one default.
     /// A template is a node tree with an optional hole (`{type: picker}`); no hole appends
     /// the row after the template's own children. Applies to menu rows only, not the folded
     /// face or `pill` segments.
@@ -1937,7 +1937,7 @@ pub struct Picker {
 }
 
 /// An entry: a group of named data fields, as one item of a list — each field a child node whose
-/// `attrs.selector` is the field's name (ADR 0031 §4 — an entry is the item of a `tiles` that has
+/// `attrs.role` is the field's name (ADR 0031 §4 — an entry is the item of a `tiles` that has
 /// `fields`).
 ///
 /// A field whose direct children are themselves entries holds a LIST of entries, which a grid draws
@@ -1961,7 +1961,7 @@ pub struct Entry {
     pub id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<ClassAttr>,
-    /// The fields. A child's `attrs.selector` is the field's name, so a field projects by that
+    /// The fields. A child's `attrs.role` is the field's name, so a field projects by that
     /// key rather than by position — reordering fields cannot move a value to another field.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[acc(children)]
@@ -2005,7 +2005,7 @@ pub struct TextAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
     /// Typing-cursor preset while text changes (`dot`, `bar`, `sparkle`, `ring`, `block`, `dots`);
@@ -2044,7 +2044,7 @@ pub struct FrameAttr {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub class: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub selector: Option<String>,
+    pub role: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub horizontal: Option<bool>,
     #[allow(non_camel_case_types)]

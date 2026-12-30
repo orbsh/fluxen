@@ -20,20 +20,20 @@
         - {key: name, title: Name, width: 7rem, valign: start}
         - {key: qty, title: Qty, width: 5rem, align: end, valign: center}
         - {key: note, title: Note, valign: end}
-        header: {selector: th}
+        header: {role: th}
       children:
       - type: entry
         id: a
         children:
-        - {type: text, attrs: {selector: name}, source: {default: alpha}}
-        - {type: text, attrs: {selector: qty}, source: {default: "12"}}
-        - {type: text, attrs: {selector: note}, source: {default: "first note"}}
+        - {type: text, attrs: {role: name}, source: {default: alpha}}
+        - {type: text, attrs: {role: qty}, source: {default: "12"}}
+        - {type: text, attrs: {role: note}, source: {default: "first note"}}
       - type: entry
         id: b
         children:
-        - {type: text, attrs: {selector: name}, source: {default: beta}}
-        - {type: text, attrs: {selector: qty}, source: {default: "345"}}
-        - {type: text, attrs: {selector: note}, source: {default: "second note"}}
+        - {type: text, attrs: {role: name}, source: {default: beta}}
+        - {type: text, attrs: {role: qty}, source: {default: "345"}}
+        - {type: text, attrs: {role: note}, source: {default: "second note"}}
     - type: tiles
       id: rules-transposed
       attrs:
@@ -42,15 +42,15 @@
         fields:
         - {key: name, title: Name, valign: start}
         - {key: qty, title: Qty, align: end, valign: end}
-        header: {selector: th}
+        header: {role: th}
       children:
       - type: entry
         id: c
         children:
-        - {type: text, attrs: {selector: name}, source: {default: gamma}}
-        - {type: text, attrs: {selector: qty}, source: {default: "7"}}
+        - {type: text, attrs: {role: name}, source: {default: gamma}}
+        - {type: text, attrs: {role: qty}, source: {default: "7"}}
       - type: entry
         id: d
         children:
-        - {type: text, attrs: {selector: name}, source: {default: delta}}
-        - {type: text, attrs: {selector: qty}, source: {default: "89"}}
+        - {type: text, attrs: {role: name}, source: {default: delta}}
+        - {type: text, attrs: {role: qty}, source: {default: "89"}}

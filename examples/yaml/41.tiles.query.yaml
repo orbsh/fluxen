@@ -3,7 +3,7 @@
 # this example uses the literal default form, a page can bind `slot` instead.
 # Filter first, then stable multi-key sort, then page; page_size: 0 means all rows and an
 # out-of-range page clamps to the last page. Rows keep their keys, so filter is a view, not a
-# deletion. `field` names a fields[].key here (in 1D mode it can be a nested selector or a
+# deletion. `field` names a fields[].key here (in 1D mode it can be a nested role or a
 # leading-$ data path expression over the row wire value).
 - action: create
   slot: ""
@@ -18,7 +18,7 @@
         fields:
         - {key: name, title: Name, width: 8rem}
         - {key: qty, title: Qty, width: 5rem, align: end}
-        header: {selector: th}
+        header: {role: th}
         view:
           default:
             # keep rows with qty >= 10, sort by qty descending, show the first page of 2
@@ -35,20 +35,20 @@
       - type: entry
         id: r1
         children:
-        - {type: text, attrs: {selector: name}, source: {default: alpha}}
-        - {type: text, attrs: {selector: qty}, source: {default: 5}}
+        - {type: text, attrs: {role: name}, source: {default: alpha}}
+        - {type: text, attrs: {role: qty}, source: {default: 5}}
       - type: entry
         id: r2
         children:
-        - {type: text, attrs: {selector: name}, source: {default: beta}}
-        - {type: text, attrs: {selector: qty}, source: {default: 20}}
+        - {type: text, attrs: {role: name}, source: {default: beta}}
+        - {type: text, attrs: {role: qty}, source: {default: 20}}
       - type: entry
         id: r3
         children:
-        - {type: text, attrs: {selector: name}, source: {default: gamma}}
-        - {type: text, attrs: {selector: qty}, source: {default: 12}}
+        - {type: text, attrs: {role: name}, source: {default: gamma}}
+        - {type: text, attrs: {role: qty}, source: {default: 12}}
       - type: entry
         id: r4
         children:
-        - {type: text, attrs: {selector: name}, source: {default: delta}}
-        - {type: text, attrs: {selector: qty}, source: {default: 30}}
+        - {type: text, attrs: {role: name}, source: {default: delta}}
+        - {type: text, attrs: {role: qty}, source: {default: 30}}

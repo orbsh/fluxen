@@ -1,5 +1,5 @@
 # A goods table (ADR 0031 §4): `tiles` + `fields`, no more table/thead/tbody/tr/th/td.
-# Every row of data is an `entry`, with the field name = the child node's `attrs.selector`; fields are projected by key only, never by position.
+# Every row of data is an `entry`, with the field name = the child node's `attrs.role`; fields are projected by key only, never by position.
 # Rows are appended into the `goods` slot, so adding or removing a row is a list operation, not a layout change.
 - action: append
   slot: chat
@@ -29,7 +29,7 @@
             - {key: name, title: Name}
             - {key: price, title: Price, width: 6rem, align: end}
             - {key: description, title: Description}
-            header: {selector: --goods-head}
+            header: {role: --goods-head}
           source: {slot: goods}
       - type: button
         attrs:
@@ -42,7 +42,7 @@
     id: '853736'
     children:
     - type: loom
-      attrs: {selector: qty, submit: [change]}
+      attrs: {role: qty, submit: [change]}
       sink: {dest: '853736', scope: local}
       children:
       - type: input
@@ -50,17 +50,17 @@
         kind: number
         source: {default: 1}
     - type: image
-      attrs: {selector: image, desc: '853736', height: 2em}
+      attrs: {role: image, desc: '853736', height: 2em}
       source:
         default: https://i.xinminghui.com/goods/202302/source_img/202302270408590.JPG
     - type: text
-      attrs: {selector: name}
+      attrs: {role: name}
       source: {default: Honeywell 901 Mask Headband Color Box}
     - type: text
-      attrs: {selector: price}
+      attrs: {role: price}
       source: {default: 2.25}
     - type: text
-      attrs: {selector: description}
+      attrs: {role: description}
       source: {default: 'Efficient filtration, headband design, comfortable to wear'}
 - action: append
   slot: goods
@@ -69,7 +69,7 @@
     id: '56459'
     children:
     - type: loom
-      attrs: {selector: qty, submit: [change]}
+      attrs: {role: qty, submit: [change]}
       sink: {dest: '56459', scope: local}
       children:
       - type: input
@@ -77,17 +77,17 @@
         kind: number
         source: {default: 1}
     - type: image
-      attrs: {selector: image, desc: '56459', height: 2em}
+      attrs: {role: image, desc: '56459', height: 2em}
       source:
         default: https://i.xinminghui.com/goods/202103/source_img/20210318040905696.jpg
     - type: text
-      attrs: {selector: name}
+      attrs: {role: name}
       source: {default: TECHGONG Medical Disposable Mask}
     - type: text
-      attrs: {selector: price}
+      attrs: {role: price}
       source: {default: 0.31}
     - type: text
-      attrs: {selector: description}
+      attrs: {role: description}
       source: {default: 'Medical grade protection, disposable use, convenient and hygienic'}
 - action: append
   slot: goods
@@ -96,7 +96,7 @@
     id: '934900'
     children:
     - type: loom
-      attrs: {selector: qty, submit: [change]}
+      attrs: {role: qty, submit: [change]}
       sink: {dest: '934900', scope: local}
       children:
       - type: input
@@ -104,15 +104,15 @@
         kind: number
         source: {default: 1}
     - type: image
-      attrs: {selector: image, desc: '934900', height: 2em}
+      attrs: {role: image, desc: '934900', height: 2em}
       source:
         default: https://i.xinminghui.com/goods/202501/source_img/202501150324492.png
     - type: text
-      attrs: {selector: name}
+      attrs: {role: name}
       source: {default: Simei Jia Disposable Activated Carbon Mask}
     - type: text
-      attrs: {selector: price}
+      attrs: {role: price}
       source: {default: 33.83}
     - type: text
-      attrs: {selector: description}
+      attrs: {role: description}
       source: {default: 'Activated carbon filtration, odor absorption, suitable for sensitive individuals'}

@@ -57,7 +57,7 @@
             width: 5rem
             align: end
           header:
-            selector: --table-head
+            role: --table-head
           view:
             slot: fof_link
             scope: local
@@ -72,17 +72,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-01'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.78'
         - type: entry
@@ -90,17 +90,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-01'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.85'
         - type: entry
@@ -108,17 +108,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-01'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.85'
         - type: entry
@@ -126,17 +126,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-02'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.82'
         - type: entry
@@ -144,17 +144,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-02'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.83'
         - type: entry
@@ -162,17 +162,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-02'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.78'
         - type: entry
@@ -180,17 +180,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-03'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.8'
         - type: entry
@@ -198,17 +198,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-03'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.76'
         - type: entry
@@ -216,17 +216,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-03'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.7'
         - type: entry
@@ -234,17 +234,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-04'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.74'
         - type: entry
@@ -252,17 +252,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-04'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.68'
         - type: entry
@@ -270,17 +270,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-04'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.65'
         - type: entry
@@ -288,17 +288,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-05'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.66'
         - type: entry
@@ -306,17 +306,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-05'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.62'
         - type: entry
@@ -324,17 +324,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-05'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.65'
         - type: entry
@@ -342,17 +342,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-06'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.6'
         - type: entry
@@ -360,17 +360,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-06'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.61'
         - type: entry
@@ -378,17 +378,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-06'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.7'
         - type: entry
@@ -396,17 +396,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-07'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.58'
         - type: entry
@@ -414,17 +414,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-07'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.66'
         - type: entry
@@ -432,17 +432,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-07'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.79'
         - type: entry
@@ -450,17 +450,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-08'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.62'
         - type: entry
@@ -468,17 +468,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-08'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.74'
         - type: entry
@@ -486,17 +486,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-08'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.86'
         - type: entry
@@ -504,17 +504,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-09'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.7'
         - type: entry
@@ -522,17 +522,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-09'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.82'
         - type: entry
@@ -540,17 +540,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-09'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.88'
         - type: entry
@@ -558,17 +558,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-10'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.78'
         - type: entry
@@ -576,17 +576,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-10'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.85'
         - type: entry
@@ -594,17 +594,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-10'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.85'
         - type: entry
@@ -612,17 +612,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-11'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.82'
         - type: entry
@@ -630,17 +630,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-11'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.83'
         - type: entry
@@ -648,17 +648,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-11'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.77'
         - type: entry
@@ -666,17 +666,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-12'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.8'
         - type: entry
@@ -684,17 +684,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-12'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.76'
         - type: entry
@@ -702,17 +702,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-12'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.69'
         - type: entry
@@ -720,17 +720,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-13'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.74'
         - type: entry
@@ -738,17 +738,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-13'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.68'
         - type: entry
@@ -756,17 +756,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-13'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.65'
         - type: entry
@@ -774,17 +774,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-14'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.66'
         - type: entry
@@ -792,17 +792,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-14'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.62'
         - type: entry
@@ -810,17 +810,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-14'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.65'
         - type: entry
@@ -828,17 +828,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-15'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: R&D
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.59'
         - type: entry
@@ -846,17 +846,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-15'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Marketing
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.62'
         - type: entry
@@ -864,17 +864,17 @@
           children:
           - type: text
             attrs:
-              selector: day
+              role: day
             source:
               default: '2026-12-15'
           - type: text
             attrs:
-              selector: dept
+              role: dept
             source:
               default: Operations
           - type: text
             attrs:
-              selector: avg
+              role: avg
             source:
               default: '3.71'
       - type: chart

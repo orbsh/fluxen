@@ -179,8 +179,8 @@ fn in_window(at: usize, start: usize, width: usize) -> bool {
     at >= start && at < start.saturating_add(width)
 }
 
-/// The child a field projects: the entry's child whose `selector` is the key. This is ADR 0020's
-/// rule reused — a selector already names a child among its siblings, and an entry's fields are
+/// The child a field projects: the entry's child whose `role` is the key. This is ADR 0020's
+/// rule reused — a role already names a child among its siblings, and an entry's fields are
 /// exactly that, so a field can address one without the vocabulary growing a second key.
 ///
 /// The first hit wins, the same rule `positions` follows: two fields with one name are one field, and
@@ -251,9 +251,9 @@ fn align_token(kind: &str, align: Align) -> String {
 /// missing value is a hole in the entry and drawing nothing is what a hole looks like.
 fn cell_view(ctx: &Ctx, value: Option<&Accrete>, field: &Field) -> AnyView {
     let mut class = String::from("tiles-cell");
-    for selector in field.selectors.iter().flatten() {
+    for role in field.selectors.iter().flatten() {
         class.push(' ');
-        class.push_str(selector);
+        class.push_str(role);
     }
     class.push(' ');
     class.push_str(&align_token("align", field.align.unwrap_or_default()));
@@ -465,7 +465,7 @@ fn direction_traits(dir: Dir) -> &'static [&'static str] {
 }
 
 /// The header: one layer of cells when `layers` is 1, a group layer over a leaf layer when it is 2.
-/// Every cell carries `header.selector` — that is the whole mechanism, since a header cell is not an
+/// Every cell carries `header.role` — that is the whole mechanism, since a header cell is not an
 /// element a frame can name (ADR 0031 §4).
 ///
 /// A layer is a line along the FIELD axis, so the group layer's spans and the leaf layer's
@@ -503,7 +503,7 @@ fn head_view(
             };
             cells.push(
                 div()
-                    .class(format!("tiles-hcell group {}", header.selector))
+                    .class(format!("tiles-hcell group {}", header.role))
                     .style(style)
                     .attr("data-group", group.clone())
                     .child(group)
@@ -522,7 +522,7 @@ fn head_view(
             .iter()
             .find(|key| key.field == field.key)
             .map(|key| key.order);
-        let mut class = format!("tiles-hcell leaf {} {align} {valign}", header.selector);
+        let mut class = format!("tiles-hcell leaf {} {align} {valign}", header.role);
         if on_sort.is_some() {
             class.push_str(" sortable");
         }
@@ -618,7 +618,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
             id: accrete.id.clone(),
             attrs: Some(TreeViewAttr {
                 class: a.class.clone(),
-                selector: a.selector.clone(),
+                role: a.role.clone(),
                 indent: a.indent.clone(),
                 guides: a.guides,
                 draggable: a.draggable,
@@ -1771,7 +1771,7 @@ mod tests {
         );
     }
 
-    /// An entry is a list of named fields: the name is the child's `selector`, so a field projects
+    /// An entry is a list of named fields: the name is the child's `role`, so a field projects
     /// by name and reordering the children cannot move a value into another field. A field whose
     /// children are ALL entries holds a list of them (the nested rows); a field that mixes entries
     /// and values stays a plain cell, because drawing half of it as hierarchy would hide the
@@ -1781,17 +1781,17 @@ mod tests {
         let entry = node(json!({
             "type": "entry",
             "children": [
-                {"type": "text", "attrs": {"selector": "name"},
+                {"type": "text", "attrs": {"role": "name"},
                  "source": {"default": "x"}},
-                {"type": "frame", "attrs": {"selector": "options"},
+                {"type": "frame", "attrs": {"role": "options"},
                  "children": [
                     {"type": "entry", "id": "a"},
                     {"type": "entry", "id": "b"}
                  ]},
-                {"type": "frame", "attrs": {"selector": "mixed"},
+                {"type": "frame", "attrs": {"role": "mixed"},
                  "children": [
                     {"type": "entry", "id": "c"},
-                    {"type": "text", "attrs": {"selector": "name"}}
+                    {"type": "text", "attrs": {"role": "name"}}
                  ]}
             ]
         }));
@@ -1819,8 +1819,8 @@ mod tests {
         let dup = node(json!({
             "type": "entry",
             "children": [
-                {"type": "text", "attrs": {"selector": "n"}, "source": {"default": "first"}},
-                {"type": "text", "attrs": {"selector": "n"}, "source": {"default": "second"}}
+                {"type": "text", "attrs": {"role": "n"}, "source": {"default": "first"}},
+                {"type": "text", "attrs": {"role": "n"}, "source": {"default": "second"}}
             ]
         }));
         assert_eq!(
@@ -1833,7 +1833,7 @@ mod tests {
 
         // An empty field is not a list either: `is_empty` would otherwise say "all entries" of
         // nothing and the row would vanish.
-        let empty = node(json!({"type": "frame", "attrs": {"selector": "e"}, "children": []}));
+        let empty = node(json!({"type": "frame", "attrs": {"role": "e"}, "children": []}));
         assert!(child_entries(&empty).is_empty());
     }
 

@@ -42,9 +42,9 @@ the next unit does not rediscover them or mix the two kinds of container again.
    value is its `source` (single or list when `multiple`); options are the second data channel.
 5. **Naming sweep (pending).**
    - `items` (the row-template list) becomes `roles` — landed on `tiles` (protocol 25); `picker` keeps
-     `items` until its own work. Renaming the template's `selector` to `role` is still open: `attrs.selector`
-     is a shared node attribute (templates, fields, header/entry hooks), so the sweep needs its scope
-     settled; `tiles`'s field `selectors` (extra cell class tokens) is checked in the same sweep.
+     `items` until its own work. The template's `selector` is renamed `role` — landed everywhere on the node attribute
+     (`attrs.selector` → `attrs.role`, shared by templates, fields, header/entry hooks, macros and trait
+     method `get_role`; protocol 26). `Field.selectors` (extra cell class tokens, not a role) stays as-is.
    - A single/multi-segment display value is **`chips`**: one chip shows a path or a selected
      value; the display can show only the last segment (`-1`), all segments (`0`), or the first
      (`1`) through a parameter. A shaped `loom` draws hover `×` delete and `+` add on chips

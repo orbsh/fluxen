@@ -28,7 +28,7 @@
         fields:
         - {key: name, title: Name}
         - {key: qty, title: Qty, width: 4rem, align: end}
-        header: {selector: --dir-table-head}
+        header: {role: --dir-table-head}
       source: {slot: dir-table}
 
     # ---- 2. col-reverse: the same vertical list, run back up the screen (newest first) ----
@@ -55,7 +55,7 @@
         - {key: name, title: Name}
         - {key: price/retail, title: Retail}
         - {key: price/list, title: List}
-        header: {selector: --dir-wall-head, layers: 2}
+        header: {role: --dir-wall-head, layers: 2}
       source: {slot: dir-wall}
 
     # ---- 4. row-reverse: the strip read right to left. `overflow: wrap-reverse` mirrors the lines;
@@ -71,7 +71,7 @@
         overflow: wrap-reverse
       source: {slot: dir-strip}
 
-# ---- 1. two entries for the table; the selector names the field each child projects ----
+# ---- 1. two entries for the table; the role names the field each child projects ----
 - action: append
   slot: dir-table
   data:
@@ -79,10 +79,10 @@
     id: row-a
     children:
     - type: text
-      attrs: {selector: name}
+      attrs: {role: name}
       source: {default: apples}
     - type: text
-      attrs: {selector: qty}
+      attrs: {role: qty}
       source: {default: '3'}
 - action: append
   slot: dir-table
@@ -91,10 +91,10 @@
     id: row-b
     children:
     - type: text
-      attrs: {selector: name}
+      attrs: {role: name}
       source: {default: pears}
     - type: text
-      attrs: {selector: qty}
+      attrs: {role: qty}
       source: {default: '12'}
 
 # ---- 2. a plain vertical list: no fields, no header, one node per item ----
@@ -116,13 +116,13 @@
     id: col-a
     children:
     - type: text
-      attrs: {selector: name}
+      attrs: {role: name}
       source: {default: apples}
     - type: text
-      attrs: {selector: price/retail}
+      attrs: {role: price/retail}
       source: {default: 2.25}
     - type: text
-      attrs: {selector: price/list}
+      attrs: {role: price/list}
       source: {default: 3.10}
 - action: append
   slot: dir-wall
@@ -131,13 +131,13 @@
     id: col-b
     children:
     - type: text
-      attrs: {selector: name}
+      attrs: {role: name}
       source: {default: pears}
     - type: text
-      attrs: {selector: price/retail}
+      attrs: {role: price/retail}
       source: {default: 1.90}
     - type: text
-      attrs: {selector: price/list}
+      attrs: {role: price/list}
       source: {default: 2.40}
 - action: append
   slot: dir-wall
@@ -146,13 +146,13 @@
     id: col-c
     children:
     - type: text
-      attrs: {selector: name}
+      attrs: {role: name}
       source: {default: plums}
     - type: text
-      attrs: {selector: price/retail}
+      attrs: {role: price/retail}
       source: {default: 0.75}
     - type: text
-      attrs: {selector: price/list}
+      attrs: {role: price/list}
       source: {default: 1.20}
 
 # ---- 4. three blocks side by side, read right to left ----

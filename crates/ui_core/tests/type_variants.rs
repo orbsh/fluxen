@@ -13,12 +13,12 @@
 const TRAIT: &str = include_str!("../../../assets/trait.css");
 const COMPONENT: &str = include_str!("../../../assets/component.css");
 
-/// The body of the rule whose selector is `selector`, by brace counting: the CSS is read as text,
+/// The body of the rule whose role is `role`, by brace counting: the CSS is read as text,
 /// so the nesting has to be followed rather than assumed.
-fn block(css: &str, selector: &str) -> String {
+fn block(css: &str, role: &str) -> String {
     let at = css
-        .find(selector)
-        .unwrap_or_else(|| panic!("{selector} is not in the sheet"));
+        .find(role)
+        .unwrap_or_else(|| panic!("{role} is not in the sheet"));
     let open = css[at..].find('{').expect("a rule opens") + at;
     let mut depth = 0usize;
     for (i, ch) in css[open..].char_indices() {
@@ -33,7 +33,7 @@ fn block(css: &str, selector: &str) -> String {
             _ => {}
         }
     }
-    panic!("{selector} is never closed");
+    panic!("{role} is never closed");
 }
 
 /// The declarations of one nested rule (`&.name { … }`) inside `text`.

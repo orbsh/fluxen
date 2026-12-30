@@ -11,7 +11,7 @@ use accrete::AccreteOps;
 use accrete::classify::Classify;
 use std::collections::HashMap;
 
-/// The row template table: selector-indexed templates plus one default (ADR 0020).
+/// The row template table: role-indexed templates plus one default (ADR 0020).
 #[derive(Debug, Clone, Default)]
 pub struct RowLayout {
     default: Option<Accrete>,
@@ -34,7 +34,7 @@ impl From<Vec<Accrete>> for RowLayout {
 }
 
 impl RowLayout {
-    /// The template for a row: its own `attrs.selector` hit, else the default, else none.
+    /// The template for a row: its own `attrs.role` hit, else the default, else none.
     pub fn select(&self, row: &Accrete) -> Option<Accrete> {
         if let Some(s) = row.get_selector()
             && let Some(i) = self.index.get(s)
@@ -190,7 +190,7 @@ mod tests {
             id: None,
             attrs: Some(TextAttr {
                 class: None,
-                selector: None,
+                role: None,
                 format: Some("plain".into()),
                 tail: None,
                 live: false,
@@ -256,11 +256,11 @@ mod tests {
     #[test]
     fn row_layout_matches_selector_then_default() {
         let layout: RowLayout = vec![
-            node(json!({"type":"frame","attrs":{"selector":"special"}})),
+            node(json!({"type":"frame","attrs":{"role":"special"}})),
             node(json!({"type":"frame","attrs":{"class":["default"]}})),
         ]
         .into();
-        let special = node(json!({"type":"text","attrs":{"selector":"special"}}));
+        let special = node(json!({"type":"text","attrs":{"role":"special"}}));
         let plain = node(json!({"type":"text","source":{"default":"x"}}));
         assert!(layout.select(&special).expect("special").get_selector().as_deref() == Some("special"));
         assert_eq!(

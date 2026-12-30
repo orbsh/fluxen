@@ -6,8 +6,8 @@ use syn::DeriveInput;
 pub fn impl_classify_attrs(ast: &DeriveInput) -> syn::Result<TokenStream2> {
     let name = &ast.ident;
 
-    let get_selector = if struct_has_field(ast, "selector") {
-        quote! { &self.selector }
+    let get_selector = if struct_has_field(ast, "role") {
+        quote! { &self.role }
     } else {
         quote! { &None }
     };

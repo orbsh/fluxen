@@ -786,18 +786,18 @@ mod tests {
 
     #[test]
     fn a_header_needs_fields() {
-        let bad = y("type: tiles\nattrs: {header: {selector: --head}}\n");
+        let bad = y("type: tiles\nattrs: {header: {role: --head}}\n");
         let msg = header_without_fields(&bad).expect("有 header 没有 fields 应当报错");
         assert!(msg.contains("fields"), "错误要说该补什么：{msg}");
 
         // An empty field list is no fields: nothing to derive a header cell from.
-        let empty = y("type: tiles\nattrs: {header: {selector: h}, fields: []}\n");
+        let empty = y("type: tiles\nattrs: {header: {role: h}, fields: []}\n");
         assert!(
             header_without_fields(&empty).is_some(),
             "空列表也算没有字段"
         );
 
-        let ok = y("type: tiles\nattrs: {header: {selector: h}, fields: [{key: qty}]}\n");
+        let ok = y("type: tiles\nattrs: {header: {role: h}, fields: [{key: qty}]}\n");
         assert!(header_without_fields(&ok).is_none(), "有字段才有表头");
     }
 
@@ -914,11 +914,11 @@ mod tests {
 
     #[test]
     fn the_old_header_rows_key_is_refused_by_name() {
-        let bad = y("type: tiles\nattrs: {header: {selector: h, rows: 2}, fields: [{key: q}]}\n");
+        let bad = y("type: tiles\nattrs: {header: {role: h, rows: 2}, fields: [{key: q}]}\n");
         let msg = retired_header_rows(&bad).expect("header.rows 应当报错");
         assert!(msg.contains("layers"), "错误要说新拼法：{msg}");
 
-        let ok = y("type: tiles\nattrs: {header: {selector: h, layers: 2}, fields: [{key: q}]}\n");
+        let ok = y("type: tiles\nattrs: {header: {role: h, layers: 2}, fields: [{key: q}]}\n");
         assert!(retired_header_rows(&ok).is_none(), "layers 是现在的拼法");
     }
 

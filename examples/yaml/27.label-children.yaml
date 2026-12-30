@@ -24,7 +24,7 @@
         - type: text
           source: {default: link with children}
       - type: loom
-        attrs: {submit: [button], selector: labelloom}
+        attrs: {submit: [button], role: labelloom}
         sink: {dest: probe.labels}
         children:
         - type: frame

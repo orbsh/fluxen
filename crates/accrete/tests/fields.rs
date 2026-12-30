@@ -38,7 +38,7 @@ fn a_grid_round_trips_with_its_header_and_rows() {
                  "valign": "start"},
                 {"key": "note", "selectors": ["muted", "wrap"]}
             ],
-            "header": {"selector": "--goods-head", "layers": 2}
+            "header": {"role": "--goods-head", "layers": 2}
         },
         "source": {"slot": "goods"},
         "children": [
@@ -46,15 +46,15 @@ fn a_grid_round_trips_with_its_header_and_rows() {
                 "type": "entry",
                 "id": "853736",
                 "children": [
-                    {"type": "loom", "attrs": {"selector": "qty", "submit": ["change"]},
+                    {"type": "loom", "attrs": {"role": "qty", "submit": ["change"]},
                      "sink": {"dest": "853736", "scope": "local"},
                      "children": [{"type": "input", "tag": "qty", "kind": "number",
                                    "source": {"default": 1}}]},
-                    {"type": "text", "attrs": {"selector": "name"},
+                    {"type": "text", "attrs": {"role": "name"},
                      "source": {"default": "Honeywell 901 Mask Headband Color Box"}},
-                    {"type": "text", "attrs": {"selector": "price/retail"},
+                    {"type": "text", "attrs": {"role": "price/retail"},
                      "source": {"default": "2.25"}},
-                    {"type": "text", "attrs": {"selector": "note"},
+                    {"type": "text", "attrs": {"role": "note"},
                      "source": {"default": "Efficient filtration, headband design"}}
                 ]
             }
@@ -87,7 +87,7 @@ fn a_grid_round_trips_with_its_header_and_rows() {
     );
 
     let header = attrs.header.as_ref().expect("header");
-    assert_eq!(header.selector, "--goods-head");
+    assert_eq!(header.role, "--goods-head");
     assert_eq!(header.layers, 2);
 
     // ADR 0050: `input` states a form, not a domain — its kind stays a bare word, and a number box
@@ -152,7 +152,7 @@ fn a_grid_round_trips_with_its_header_and_rows() {
     };
     assert!(p.kind.is_none(), "absent kind means the menu, not a slider");
 
-    // The row is a node of its own, and its fields are its children — one selector per field.
+    // The row is a node of its own, and its fields are its children — one role per field.
     let rows = t.children.as_ref().expect("children");
     assert_eq!(rows.len(), 1);
     let Accrete::entry(e) = &rows[0] else {
@@ -170,7 +170,7 @@ fn a_header_of_three_layers_does_not_decode() {
         "type": "tiles",
         "attrs": {
             "fields": [{"key": "qty"}],
-            "header": {"selector": "head", "layers": 3}
+            "header": {"role": "head", "layers": 3}
         },
         "source": {"slot": "goods"}
     });
@@ -180,7 +180,7 @@ fn a_header_of_three_layers_does_not_decode() {
     // 1 is the default and stays off the wire; 2 is the one value worth writing.
     let one = roundtrip(json!({
         "type": "tiles",
-        "attrs": {"fields": [{"key": "qty"}], "header": {"selector": "head", "layers": 1}},
+        "attrs": {"fields": [{"key": "qty"}], "header": {"role": "head", "layers": 1}},
         "source": {"slot": "goods"}
     }));
     let wire = serde_json::to_value(&one).expect("encode");

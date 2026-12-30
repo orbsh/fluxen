@@ -102,12 +102,12 @@ fn hidden(path: &str, closed: &HashSet<String>) -> bool {
     false
 }
 
-/// Which child template draws a row: `selector` picks one, an untagged template is the fallback.
+/// Which child template draws a row: `role` picks one, an untagged template is the fallback.
 fn select<'a>(templates: &'a [Accrete], node: &Accrete) -> Option<&'a Accrete> {
-    let selector = node.get_selector();
+    let role = node.get_selector();
     let mut fallback = None;
     for template in templates {
-        match (template.get_selector(), selector) {
+        match (template.get_selector(), role) {
             (Some(want), Some(have)) if want == have => return Some(template),
             (Some(_), _) => {}
             (None, _) => fallback = Some(template),

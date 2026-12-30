@@ -1,7 +1,7 @@
 # A table = `tiles` + `fields` (ADR 0031 §4): no `<table>`, hence no thead/tbody/tr/th/td.
-# Each row of data is an `entry`, and fields are named with `attrs.selector` (ADR 0020's rule: a selector
+# Each row of data is an `entry`, and fields are named with `attrs.role` (ADR 0020's rule: a role
 # singles out one child node among its siblings), and `fields`' `key` projects a field into a cell.
-# The header is not an element but a hook: `header: {selector, layers: 2}` puts that selector on every header cell;
+# The header is not an element but a hook: `header: {role, layers: 2}` puts that role on every header cell;
 # the two header rows grow out of the keys themselves — `price/retail` sits under the `price` group, and the group cell covers the columns beneath it.
 # `layers` rather than `rows`: when `dir: row` the header is a column, not a row (ADR 0035); this table is the default
 # `col` (elements flow top to bottom), so the header is still the row on top.
@@ -29,7 +29,7 @@
           - {key: price/retail, title: Retail, width: 6rem, align: end}
           - {key: price/list, title: List, width: 6rem, align: end}
           - {key: note, title: Note}
-          header: {selector: --table-head, layers: 2}
+          header: {role: --table-head, layers: 2}
           rules: [inner-horizontal]
         source: {slot: table-rows}
     - type: button
@@ -43,7 +43,7 @@
     id: '853736'
     children:
     - type: loom
-      attrs: {selector: qty, submit: [change]}
+      attrs: {role: qty, submit: [change]}
       sink: {dest: s, scope: local}
       children:
       - type: input
@@ -51,16 +51,16 @@
         kind: text
         source: {default: '853736'}
     - type: text
-      attrs: {selector: name}
+      attrs: {role: name}
       source: {default: a1}
     - type: text
-      attrs: {selector: price/retail}
+      attrs: {role: price/retail}
       source: {default: 2.25}
     - type: text
-      attrs: {selector: price/list}
+      attrs: {role: price/list}
       source: {default: a2}
     - type: text
-      attrs: {selector: note}
+      attrs: {role: note}
       source: {default: a3}
 - action: append
   slot: table-rows
@@ -69,7 +69,7 @@
     id: b
     children:
     - type: loom
-      attrs: {selector: qty, submit: [change]}
+      attrs: {role: qty, submit: [change]}
       sink: {dest: b, scope: local}
       children:
       - type: input
@@ -77,16 +77,16 @@
         kind: bool
         source: {default: false}
     - type: text
-      attrs: {selector: name}
+      attrs: {role: name}
       source: {default: b1}
     - type: text
-      attrs: {selector: price/retail}
+      attrs: {role: price/retail}
       source: {default: 0.31}
     - type: text
-      attrs: {selector: price/list}
+      attrs: {role: price/list}
       source: {default: b2}
     - type: text
-      attrs: {selector: note}
+      attrs: {role: note}
       source: {default: b3}
 - action: append
   slot: table-rows
@@ -95,7 +95,7 @@
     id: n
     children:
     - type: loom
-      attrs: {selector: qty, submit: [change]}
+      attrs: {role: qty, submit: [change]}
       sink: {dest: n, scope: local}
       children:
       - type: input
@@ -103,14 +103,14 @@
         kind: number
         source: {default: 9}
     - type: text
-      attrs: {selector: name}
+      attrs: {role: name}
       source: {default: c1}
     - type: text
-      attrs: {selector: price/retail}
+      attrs: {role: price/retail}
       source: {default: 33.83}
     - type: text
-      attrs: {selector: price/list}
+      attrs: {role: price/list}
       source: {default: c2}
     - type: text
-      attrs: {selector: note}
+      attrs: {role: note}
       source: {default: c3}

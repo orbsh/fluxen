@@ -27,7 +27,7 @@ fn sample() -> serde_json::Value {
         "id": "org",
         "attrs": {
             "tree": true,
-            "selector": "row",
+            "role": "row",
             "indent": "1.5rem",
             "guides": true,
             "draggable": true,
@@ -38,7 +38,7 @@ fn sample() -> serde_json::Value {
         "source": { "slot": "org.rows" },
         "sink": { "dest": "org.ops" },
         "children": [
-            { "type": "entry", "attrs": { "selector": "row" }, "children": [
+            { "type": "entry", "attrs": { "role": "row" }, "children": [
                 { "type": "text", "source": { "default": "节点" } }
             ]}
         ]

@@ -24,8 +24,8 @@ pub fn entry_(accrete: Entry, ctx: &Ctx) -> AnyView {
     div()
         .class(class)
         .attr(
-            "data-selector",
-            accrete.attrs.as_ref().and_then(|a| a.selector.clone()),
+            "data-role",
+            accrete.attrs.as_ref().and_then(|a| a.role.clone()),
         )
         .child(children)
         .into_any()

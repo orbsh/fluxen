@@ -19,28 +19,28 @@
         - {key: name, title: Name, width: 8rem}
         - {key: qty, title: Qty, width: 5rem, align: end}
         - {key: items, title: Items}
-        header: {selector: th}
+        header: {role: th}
       children:
       - type: entry
         id: g1
         children:
-        - {type: text, attrs: {selector: name}, source: {default: alpha}}
-        - {type: text, attrs: {selector: qty}, source: {default: 1}}
+        - {type: text, attrs: {role: name}, source: {default: alpha}}
+        - {type: text, attrs: {role: qty}, source: {default: 1}}
         - type: frame
-          attrs: {selector: items}
+          attrs: {role: items}
           children:
           - type: entry
             id: g1-a
             children:
-            - {type: text, attrs: {selector: name}, source: {default: one}}
-            - {type: text, attrs: {selector: qty}, source: {default: 10}}
+            - {type: text, attrs: {role: name}, source: {default: one}}
+            - {type: text, attrs: {role: qty}, source: {default: 10}}
           - type: entry
             id: g1-b
             children:
-            - {type: text, attrs: {selector: name}, source: {default: two}}
-            - {type: text, attrs: {selector: qty}, source: {default: 20}}
+            - {type: text, attrs: {role: name}, source: {default: two}}
+            - {type: text, attrs: {role: qty}, source: {default: 20}}
       - type: entry
         id: g2
         children:
-        - {type: text, attrs: {selector: name}, source: {default: beta}}
-        - {type: text, attrs: {selector: qty}, source: {default: 2}}
+        - {type: text, attrs: {role: name}, source: {default: beta}}
+        - {type: text, attrs: {role: qty}, source: {default: 2}}

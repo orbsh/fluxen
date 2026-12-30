@@ -44,7 +44,7 @@ data:
         - nogrow
         - as-end
         - primary
-        selector: ask
+        role: ask
     - type: frame
       attrs:
         class:

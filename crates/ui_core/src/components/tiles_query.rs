@@ -3,8 +3,8 @@
 //! Row identity never changes here: the query returns indices into the list in display order, and
 //! the renderer keeps the original key for every row. Filtering is a view, not a deletion.
 //!
-//! Field lookup is generic across the two shapes: a direct child selector (a 2D entry's
-//! `fields[].key`), a recursive selector for a nested card, or a leading-`$` data-path expression
+//! Field lookup is generic across the two shapes: a direct child role (a 2D entry's
+//! `fields[].key`), a recursive role for a nested card, or a leading-`$` data-path expression
 //! evaluated over the row's wire value (ADR 0106). Missing and null both compare as null for
 //! sorting; a missing field fails positive predicate comparisons, exactly like FoF's table.
 
@@ -262,7 +262,7 @@ mod tests {
         for (key, value) in fields.as_object().unwrap() {
             children.push(json!({
                 "type": "text",
-                "attrs": {"selector": key},
+                "attrs": {"role": key},
                 "source": {"default": value}
             }));
         }
@@ -341,11 +341,11 @@ mod tests {
     fn one_dimensional_rows_use_nested_selectors_and_paths() {
         let rows = vec![
             node(json!({"type": "frame", "children": [
-                {"type": "text", "attrs": {"selector": "price"}, "source": {"default": 3}},
+                {"type": "text", "attrs": {"role": "price"}, "source": {"default": 3}},
                 {"type": "text", "source": {"default": "x"}}
             ]})),
             node(json!({"type": "frame", "children": [
-                {"type": "text", "attrs": {"selector": "price"}, "source": {"default": 1}},
+                {"type": "text", "attrs": {"role": "price"}, "source": {"default": 1}},
                 {"type": "text", "source": {"default": "y"}}
             ]})),
         ];

@@ -77,7 +77,7 @@ data:
               - is-border
               - round
               - is-shadow
-              selector: ask
+              role: ask
           - type: frame
             attrs:
               class:
