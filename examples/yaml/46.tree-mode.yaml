@@ -1,0 +1,22 @@
+# Tree mode on tiles (ADR 0115): the same list data container renders path-id rows (a/b) with
+# tree chrome (guides, checks, expansion) when attrs.tree is true; the Tree node kind is being
+# retired in favour of this mode.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    id: tree-mode-demo
+    attrs: {class: [box, gap-lg]}
+    children:
+    - type: tiles
+      id: tree-mode
+      attrs:
+        tree: true
+        guides: true
+        indent: 1.2rem
+      sink: {dest: tree}
+      children:
+      - {type: text, id: a, source: {default: "a"}}
+      - {type: text, id: a/x, source: {default: "a/x"}}
+      - {type: text, id: a/y, source: {default: "a/y"}}
+      - {type: text, id: b, source: {default: "b"}}

@@ -477,3 +477,12 @@ Design: ADR 0114 (en + zh); browser state only (no protocol bump).
 
 - [ ] Default-value display: when a control has no value it draws a horizontal dash; it should show the declared default value instead. Uncertain and unverified — check before acting; recorded only, do not investigate now.
 
+
+## Tree mode in tiles — plan (pending)
+
+Order: this unit, then the roles/role naming sweep, then the shaped loom, then picker last. Before any picker work, re-discuss why `options` exists and where picker differs from `tiles` (recorded in ADR 0115 §4; do not start picker earlier).
+
+- [x] Wire: add tree mode inputs to `TilesAttr` (`tree: bool` opt-in, plus `indent`, `guides`, `draggable`, `deletable`, `check`, `collapsed` from `TreeAttr`) and `sink` to `Tiles`; protocol 22 → 23, devtools decoder wasm rebuilt, decoder tests OK; `crates/accrete/tests/tiles.rs::tree_mode_attrs_and_sink_round_trip_on_tiles`.
+- [x] Renderer: in `tiles_`, when `attrs.tree` is true, build the tree view from the tiles node (same children/source/items, tree attrs, sink) and delegate to the existing tree renderer; rows keep path-id hierarchy (`a/b`), expand/check/drag/delete behavior unchanged. 2D grid entry-children hierarchy keeps ADR 0114's glyph + drill. Example `examples/yaml/46.tree-mode.yaml`; browser e2e not yet run.
+- [ ] Keep the `Tree` node variant as a deprecated alias for one revision; migrate reSKILL `/jobs` and skills-tree frames from `type: tree` to `type: tiles` with `attrs.tree: true`.
+- [ ] Retire `Tree` variant and `TreeAttr`; update examples, docs, llms, tests; verify e2e.

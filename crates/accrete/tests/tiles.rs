@@ -465,3 +465,25 @@ fn min_column_round_trips_and_stays_off_the_wire_when_absent() {
         "absent min_column stays off the wire"
     );
 }
+
+/// ADR 0115: tree mode rides on the tiles node (attrs.tree + tree attributes, sink) instead of a
+/// separate node kind; absent tree stays false/off the wire.
+#[test]
+fn tree_mode_attrs_and_sink_round_trip_on_tiles() {
+    let wire = r#"{"type":"tiles","attrs":{"tree":true,"indent":"1.2rem","guides":false,"draggable":true,"deletable":true,"check":"$.value","collapsed":["a"]},"sink":{"dest":"out"},"source":{"slot":"nodes"}}"#;
+    let t = tiles(wire);
+    let a = t.attrs.as_ref().expect("attrs");
+    assert!(a.tree);
+    assert_eq!(a.indent.as_deref(), Some("1.2rem"));
+    assert_eq!(a.guides, Some(false));
+    assert_eq!(a.draggable, Some(true));
+    assert_eq!(a.deletable, Some(true));
+    assert_eq!(a.check.as_deref(), Some("$.value"));
+    assert_eq!(a.collapsed.as_deref(), Some(&["a".to_string()][..]));
+    assert!(t.sink.is_some());
+
+    let bare: Accrete =
+        serde_json::from_str(r#"{"type":"tiles","source":{"slot":"rows"}}"#).expect("decode");
+    let out = serde_json::to_string(&bare).expect("encode");
+    assert!(!out.contains("tree") && !out.contains("indent") && !out.contains("sink"));
+}

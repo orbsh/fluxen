@@ -112,7 +112,13 @@ fn illegal_channel(v: &serde_yaml::Value) -> Option<String> {
         serde_yaml::Value::Mapping(m) => {
             let kind = m.get("type").and_then(|t| t.as_str());
             if let Some(kind) = kind {
-                if m.contains_key("sink") && !WRITERS.contains(&kind) {
+                let tree_mode = kind == "tiles"
+                    && m.get("attrs")
+                        .and_then(|a| a.as_mapping())
+                        .and_then(|a| a.get(serde_yaml::Value::String("tree".into())))
+                        .and_then(|t| t.as_bool())
+                        .unwrap_or(false);
+                if m.contains_key("sink") && !WRITERS.contains(&kind) && !tree_mode {
                     return Some(format!(
                         "node `{kind}` has no `sink` channel — it only reads; \
                          move the value into `source:` or use a node that writes"
@@ -243,9 +249,7 @@ fn tiles_conflict(v: &serde_yaml::Value) -> Option<String> {
                 let min = attrs
                     .and_then(|a| a.get("min_column"))
                     .filter(|v| !v.is_null());
-                let rules = attrs
-                    .and_then(|a| a.get("rules"))
-                    .filter(|r| !r.is_null());
+                let rules = attrs.and_then(|a| a.get("rules")).filter(|r| !r.is_null());
                 if rules.is_some() && !fielded {
                     return Some(
                         "node `tiles` has `attrs.rules` without `attrs.fields` — rules are a \
@@ -587,10 +591,7 @@ fn remote_merge(v: &serde_yaml::Value) -> Option<String> {
     match v {
         serde_yaml::Value::Mapping(m) => {
             if let Some(sink) = m.get("sink") {
-                let merge = sink
-                    .get("merge")
-                    .and_then(|x| x.as_bool())
-                    .unwrap_or(false);
+                let merge = sink.get("merge").and_then(|x| x.as_bool()).unwrap_or(false);
                 let scope = sink
                     .get("scope")
                     .and_then(|x| x.as_str())
@@ -722,9 +723,8 @@ mod tests {
 
         // A slot payload is not a drawing: the frame that carries a module's data holds it in
         // `source.default` on purpose (ADR 0059).
-        let payload = y(
-            "action: set\nslot: graph\ndata:\n  type: frame\n  source: {default: {nodes: []}}\n",
-        );
+        let payload =
+            y("action: set\nslot: graph\ndata:\n  type: frame\n  source: {default: {nodes: []}}\n");
         assert!(container_source_default(&payload).is_none());
     }
 
@@ -735,7 +735,10 @@ mod tests {
         let both = y("type: loom\nsink: {dest: cfg, scope: both, merge: true}\nchildren: []\n");
         assert!(remote_merge(&both).is_none());
         let bad = y("type: loom\nsink: {dest: cfg, merge: true}\nchildren: []\n");
-        assert!(remote_merge(&bad).is_some(), "remote-only merge must be refused");
+        assert!(
+            remote_merge(&bad).is_some(),
+            "remote-only merge must be refused"
+        );
         let remote = y("type: loom\nsink: {dest: cfg, scope: remote, merge: true}\nchildren: []\n");
         assert!(remote_merge(&remote).is_some());
     }
@@ -817,10 +820,12 @@ mod tests {
 
     #[test]
     fn tiles_axes_refuse_contradictions_and_the_retired_wrap_key() {
-        let ok = y("type: tiles\nattrs: {min_column: 22rem, overflow: wrap}\nsource: {slot: cards}\n");
+        let ok =
+            y("type: tiles\nattrs: {min_column: 22rem, overflow: wrap}\nsource: {slot: cards}\n");
         assert!(tiles_conflict(&ok).is_none(), "{:?}", tiles_conflict(&ok));
 
-        let missing_overflow = y("type: tiles\nattrs: {min_column: 22rem}\nsource: {slot: cards}\n");
+        let missing_overflow =
+            y("type: tiles\nattrs: {min_column: 22rem}\nsource: {slot: cards}\n");
         let msg = tiles_conflict(&missing_overflow).expect("min_column needs overflow: wrap");
         assert!(msg.contains("overflow: wrap"), "{msg}");
 
@@ -867,23 +872,33 @@ mod tests {
         let msg = tiles_conflict(&rules_1d).expect("rules need fields");
         assert!(msg.contains("fields"), "{msg}");
 
-        let follow_window = y("type: tiles\nattrs: {window: {size: 1}, follow: false}\nsource: {slot: x}\n");
+        let follow_window =
+            y("type: tiles\nattrs: {window: {size: 1}, follow: false}\nsource: {slot: x}\n");
         let msg = tiles_conflict(&follow_window).expect("follow with window");
         assert!(msg.contains("follow") && msg.contains("window"), "{msg}");
 
-        let indicator_ok = y("type: tiles\nattrs: {window: {size: 1}, indicator: left}\nsource: {slot: x}\n");
-        assert!(tiles_conflict(&indicator_ok).is_none(), "{:?}", tiles_conflict(&indicator_ok));
+        let indicator_ok =
+            y("type: tiles\nattrs: {window: {size: 1}, indicator: left}\nsource: {slot: x}\n");
+        assert!(
+            tiles_conflict(&indicator_ok).is_none(),
+            "{:?}",
+            tiles_conflict(&indicator_ok)
+        );
 
         let indicator_no_window = y("type: tiles\nattrs: {indicator: bottom}\nsource: {slot: x}\n");
         let msg = tiles_conflict(&indicator_no_window).expect("indicator needs window");
         assert!(msg.contains("indicator") && msg.contains("window"), "{msg}");
 
-        let indicator_bad = y("type: tiles\nattrs: {window: {size: 1}, indicator: side}\nsource: {slot: x}\n");
+        let indicator_bad =
+            y("type: tiles\nattrs: {window: {size: 1}, indicator: side}\nsource: {slot: x}\n");
         let msg = tiles_conflict(&indicator_bad).expect("bad indicator side");
         assert!(msg.contains("indicator"), "{msg}");
 
         let nested = y("- type: tiles\n  attrs: {min_column: 22rem, dir: col}\n");
-        assert!(tiles_conflict(&nested).is_some(), "children are checked too");
+        assert!(
+            tiles_conflict(&nested).is_some(),
+            "children are checked too"
+        );
     }
 
     #[test]

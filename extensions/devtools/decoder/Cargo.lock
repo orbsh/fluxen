@@ -4,8 +4,8 @@ version = 4
 
 [[package]]
 name = "acc"
-version = "0.11.0"
-source = "git+https://github.com/orbsh/acc?branch=main#aa1594bc5848ba26ba78ea82175d304237a7b5f9"
+version = "0.12.1"
+source = "git+https://github.com/orbsh/acc?branch=main#43aec1904f939e7f94bf008c3899a97fe2a5c943"
 dependencies = [
  "ryu",
  "serde",
@@ -24,8 +24,8 @@ dependencies = [
 
 [[package]]
 name = "acc_derive"
-version = "0.11.0"
-source = "git+https://github.com/orbsh/acc?branch=main#aa1594bc5848ba26ba78ea82175d304237a7b5f9"
+version = "0.12.1"
+source = "git+https://github.com/orbsh/acc?branch=main#43aec1904f939e7f94bf008c3899a97fe2a5c943"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -34,7 +34,7 @@ dependencies = [
 
 [[package]]
 name = "accrete"
-version = "0.9.8"
+version = "0.10.1"
 dependencies = [
  "acc",
  "acc_derive",
@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "accrete_macro"
-version = "0.9.8"
+version = "0.10.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -54,7 +54,7 @@ dependencies = [
 
 [[package]]
 name = "content"
-version = "0.9.8"
+version = "0.10.1"
 dependencies = [
  "acc",
  "serde",

@@ -4,9 +4,9 @@ use schemars::JsonSchema;
 pub mod classify;
 #[cfg(feature = "classify")]
 use classify::Classify;
+pub mod path;
 #[cfg(feature = "ops")]
 pub mod template;
-pub mod path;
 use acc_derive::AccWire;
 #[cfg(any(feature = "ops", feature = "classify"))]
 use accrete_macro::AccreteOps;
@@ -1131,6 +1131,10 @@ pub struct Tiles {
     /// (`{type: tiles}`); without a hole the row is appended after the template's own children.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub items: Option<Vec<Accrete>>,
+    /// Where a tree-mode tiles sends its structural gestures (move/delete/check), the same
+    /// sink contract as the retired-in-favour-of-this `tree` node (ADR 0115).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sink: Option<Sink>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -1196,6 +1200,29 @@ pub struct TilesAttr {
     /// initial view (or the whole literal when no `slot` is named). Absent = identity view.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub view: Option<TileViewSource>,
+    /// Opt in to the tree mode (ADR 0115): rows nest by their path ids (`a/b`), with twisty
+    /// expansion, guides, checks and optional drag/delete gestures. Absent/false = the ordinary
+    /// list/grid.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub tree: bool,
+    /// Tree mode: one level of indent; a CSS length, `1rem` when absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub indent: Option<String>,
+    /// Tree mode: draw one guide line per level across the indent; `true` when absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guides: Option<bool>,
+    /// Tree mode: rows may be dragged onto another row (re-parent) or onto the background (root).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub draggable: Option<bool>,
+    /// Tree mode: draw a delete control per row; a click emits `{op: "delete", path}`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deletable: Option<bool>,
+    /// Tree mode: a JSON Pointer into a row node's wire shape; three-valued selection on parents.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub check: Option<String>,
+    /// Tree mode: initial closed paths; expansion is browser state and never goes on the wire.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collapsed: Option<Vec<String>>,
 }
 
 /// A view-state binding for `tiles.attrs.view` (ADR 0108). Same wire shape as `Source`, except

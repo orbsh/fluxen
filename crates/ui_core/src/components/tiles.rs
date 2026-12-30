@@ -23,7 +23,8 @@ use crate::row_template::{RowHost, RowLayout, apply_row_template};
 use accrete::classify::Classify;
 use accrete::{
     Accrete, AccreteOps, Align, Dir, Field, Header, HeaderSide, Indicator, Overflow, Rule, Scope,
-    Source, Step, TileCompare, TileOrder, TilePredicate, TileSortKey, TileView, Tiles,
+    Source, Step, TileCompare, TileOrder, TilePredicate, TileSortKey, TileView, Tiles, Tree,
+    TreeAttr,
 };
 use leptos::html::*;
 use leptos::leptos_dom::helpers::set_interval_with_handle;
@@ -609,6 +610,29 @@ fn parse_link(value: &Value) -> TableLink {
 /// a cursor. `window: {size: N}` is the same rule with N consecutive items starting at the cursor:
 /// the marquee, the page, and a page of rows are one thing.
 pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
+    // Tree mode (ADR 0115): the same data container, drawn by the tree renderer over path-id
+    // rows. All tree attributes/sink come from the tiles node; `items` stays the row templates.
+    if accrete.attrs.as_ref().is_some_and(|a| a.tree) {
+        let a = accrete.attrs.clone().unwrap_or_default();
+        let tree = Tree {
+            id: accrete.id.clone(),
+            attrs: Some(TreeAttr {
+                class: a.class.clone(),
+                selector: a.selector.clone(),
+                indent: a.indent.clone(),
+                guides: a.guides,
+                draggable: a.draggable,
+                deletable: a.deletable,
+                check: a.check.clone(),
+                collapsed: a.collapsed.clone(),
+            }),
+            source: accrete.source.clone(),
+            sink: accrete.sink.clone(),
+            children: accrete.children.clone(),
+            items: accrete.items.clone(),
+        };
+        return crate::components::tree::tree_(tree, ctx, id);
+    }
     let ctx = ctx.clone();
     // Rows get their owner from here: the subscriptions of a row outlive the render pass that
     // built it, so the node's own scope (not the caller's) is what they hang on.

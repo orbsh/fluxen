@@ -475,3 +475,13 @@
 
 - [ ] 默认值显示：控件没有值时画成一条横线，应该显示声明的默认值。不确定、未验证——动手前先查；这里只记下来，现在不查。
 
+
+## tiles 的树模式 — 计划（待做）
+
+顺序：本项 → roles/role 命名清扫 → 有形的 loom → picker 最后。开始任何 picker 工作之前，重新讨论为什么要有
+`options`、以及 picker 和 `tiles` 的区别（记在 ADR 0115 §4；不要提前动 picker）。
+
+- [x] 线上形状：`TilesAttr` 加树模式输入（`tree: bool` 显式开关，以及从 `TreeAttr` 带来的 `indent`、`guides`、`draggable`、`deletable`、`check`、`collapsed`），`Tiles` 加 `sink`；协议 22 → 23，devtools 解码器 wasm 已重建、解码器测试通过；`crates/accrete/tests/tiles.rs::tree_mode_attrs_and_sink_round_trip_on_tiles`。
+- [x] 渲染：`tiles_` 中 `attrs.tree` 为真时，用同一个 tiles 节点（同样的 children/source/items、树属性、sink）装配树视图并委托现有 tree 渲染；行仍按 id 路径（`a/b`）成层级，展开/勾选/拖拽/删除行为不变。二维网格的 entry 子级层级仍走 ADR 0114 的 glyph + 下钻。示例 `examples/yaml/46.tree-mode.yaml`；浏览器 e2e 尚未跑。
+- [ ] `Tree` 节点变体保留一个版本作为弃用别名；把 reSKILL 的 `/jobs` 与技能树帧从 `type: tree` 迁到 `type: tiles` + `attrs.tree: true`。
+- [ ] 退役 `Tree` 变体与 `TreeAttr`；同步示例、文档、llms、测试并跑 e2e。

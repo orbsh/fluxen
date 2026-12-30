@@ -165,6 +165,7 @@ items:                   # 行模板（ADR 0020/0090）：每个 attrs.selector 
 - **用层级代替合并单元格**：模型里没有 `colspan`/`rowspan`。如果一个 entry 子节点的直接子节点本身也是 entry，网格会把它们画成该行下面的子行——数据本身已经说明了归属关系；嵌套 `entry` = 缩进的子行。
 - **树行下钻（ADR 0114）**：带子 entry 的行保留自己的字段，行尾显示 `▸` glyph（`.tiles-row-drill`）；子行不再缩进画在表内。点击 glyph 把子 entry 画成同形状的表格（同样的 fields、表头、规则、行模板），在该 tiles 的盒子里放大展开（缩放过渡动画）；更深层级递归，Esc 或返回箭头回上一级。栈是纯浏览器状态（没有线上字段、没有槽），隐藏的层级仍留在 DOM 里，返回时状态不丢。单元格里嵌二维网格不是下钻对象。
 - **身份**：行通过 `data.id` 寻址（空字符串 = 位置键 `#n`，在插入时读取一次）；`append`/`remove`/`move` 按 `id` 寻址行。需要在删除/重排后保持身份的数据行要自带 `id`。
+- **树模式（ADR 0115）**：tiles 节点上写 `attrs: {tree: true, indent?, guides?, draggable?, deletable?, check?, collapsed?}` 加 `sink` 就把同一个列表画成树（行 id 按路径 `a/b` 成层级、展开、三态勾选、move/delete 走 sink）；独立的 `tree` 节点正被这个模式取代。
 - **Window/step**：没有 `window` 时铺开所有 item；`window: {size: N}` 最多把 N 个连续 item 放在台上，`step: {timer: ms}`（渲染器时钟）或 `{slot: "page"}`（外部槽）决定是哪些 item。这个上台选择是本地视图状态，从不是上行或删除；`step` 不带 `window` 是帧错误。`attrs.follow`（缺席 = true，显式 false 关闭）是无窗口滚动列表的自动尾部跟随策略；`follow` 与 `window` 同现在加载时拒绝。带窗口的 `tiles` 会在 `attrs.indicator`（`top`/`bottom` 默认/`left`/`right`）画内置分页细长条（每个条目/位置一条，高亮窗口第一个条目；只显示；样式由 CSS 变量 `--tiles-indicator-inset/gap/length/width/color/dim/offset` 调）；没有 `window` 的 `indicator` 加载时拒绝，目前也没有对外状态发布（控制仍走 `step`）。
 - 只装世界（world）行的容器应该不声明 `children`（或只用 `set [...]` 填一次）。
 
