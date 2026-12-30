@@ -3672,12 +3672,12 @@
 
 /* Shaped loom (ADR 0115): box is the card edge + uniform padding; stacked lays children
    vertically instead of the default single row. Tokens only, no inline style. */
-:where(.loom.boxed) {
+:where(.case.boxed) {
     border: 1px solid var(--border-color);
     border-radius: var(--radius, 10px);
     padding: 0.75rem;
 }
-:where(.loom.stacked) {
+:where(.case.stacked) {
     flex-direction: column;
     align-items: stretch;
 }
@@ -3685,7 +3685,7 @@
 :where(.loom-tail) {
     margin-left: auto;
 }
-:where(.loom.stacked) > .loom-tail {
+:where(.case.stacked) > .loom-tail {
     margin-left: 0;
     margin-top: auto;
 }

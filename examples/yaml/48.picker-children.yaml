@@ -1,0 +1,15 @@
+# Picker option rows use the tiles data-container shape (ADR 0115): children are the default
+# option rows while the options slot has never been written.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    id: picker-children-demo
+    attrs: {class: [box, gap-lg]}
+    children:
+    - type: picker
+      id: picker-children
+      tag: choice
+      children:
+      - {type: text, id: a, source: {default: Alpha}}
+      - {type: text, id: b, source: {default: Beta}}
