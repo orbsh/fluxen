@@ -51,10 +51,14 @@ children: [{...}, ...]  # 内容树 / 默认项 / 标签节点（按类型而定
 ```yaml
 slot:
   value: {name: intro}             # 具名槽读取；槽被写入时重渲染
-  value: {default: "untitled"}     # 字面量回退（不读槽）
   options: {name: rows}            # 其它按名字的通道：options/data/updates/view/open/placeholder
+  placeholder: {default: "type here"}  # 字面量回退（不读槽）
   local: {name: chan, scope: local, path: "$.data"}  # local 读 vals 表；scope: remote（默认）|local|both
 ```
+
+一个节点可以同时绑定多个通道；`slot` 里每个 key 是独立通道
+（`input` = `value` + `placeholder`，`picker` = `value` + `options`，`chart`/`addon` = `data` +
+`updates`，`frame` = `value` + `open`）。
 
 每个 `SlotBind` 接受 `name`（槽名）、`scope`（默认 `remote` / `local` / `both`）、`path`（数据路径/模板）和 `default`（槽为空时的字面量；容器上不允许）。通道键按节点类型固定：承载值的节点用 `value`，picker/tag 用 `options`，input/upload 用 `placeholder`，chart/addon 用 `data`/`updates`，tiles 用 `view`，frame 用 `open`，loom 的 `slot.value` 是它的本地对象填充。带具名通道的节点会在该槽被写入时自行重渲染。容器用 `children` 作为默认内容。
 

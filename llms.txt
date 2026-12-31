@@ -54,10 +54,14 @@ children: [{...}, ...]  # content tree / default items / label nodes (per type)
 ```yaml
 slot:
   value: {name: intro}             # named slot read; re-renders when the slot is written
-  value: {default: "untitled"}     # literal fallback (no slot read)
   options: {name: rows}            # another channel by name: options/data/updates/view/open/placeholder
+  placeholder: {default: "type here"}  # literal fallback (no slot read)
   local: {name: chan, scope: local, path: "$.data"}  # local reads vals table; scope: remote(default)|local|both
 ```
+
+A node may bind several channels at once; each key in `slot` is an independent channel
+(`input` = `value` + `placeholder`, `picker` = `value` + `options`, `chart`/`addon` = `data` +
+`updates`, `frame` = `value` + `open`).
 
 Each `SlotBind` accepts `name` (slot name), `scope` (`remote` default / `local` / `both`), `path` (data
 path/template) and `default` (literal while the slot is empty; refused on containers). Channel keys are
