@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.11.0 — 2026-12-31
+
+English:
+- Protocol 43/44 (wire protocol 22 → 44): node channel maps (`slot`/`dest` over `SlotBind`/`DestBind`) replace the flat `source`/`sink`/`options`/`placeholder`/`data`/`updates`/`view`/`open` fields; `attrs.selector` becomes `attrs.role` and the rendered row attribute becomes `data-role`; the `tree` node folds into `tiles` tree mode with `dest` gestures; `tiles`/`picker` row templates are `roles`; `addon` placeholder is `element`; picker live options/prefetch; shaped loom `box`/`stack` staging (`dest.remove`/`dest.add`); `fill` action and path-addressed list operations.
+- Protocol 44 adds the display-only `chips` node (`ChipAttr.part` = -1/0/1) and `h.chips`; examples `51.chips.yaml` and the Python `chips` builder follow.
+- Follow acc v0.12.2 (wire 12) and its children-block descriptor; examples and DevTools decoder rebuilt.
+
+中文：
+- 协议 43/44（线协议 22 → 44）：节点通道收拢为 `slot`/`dest` map（`SlotBind`/`DestBind`），取代平铺的 `source`/`sink`/`options`/`placeholder`/`data`/`updates`/`view`/`open` 字段；`attrs.selector` 改为 `attrs.role`，渲染出的行属性改为 `data-role`；`tree` 节点并入 `tiles` 树模式并改用 `dest` 手势；`tiles`/`picker` 行模板改叫 `roles`；`addon` 的占位字段改叫 `element`；picker 支持实时选项/prefetch；有形 loom 的 `box`/`stack` 暂存区（`dest.remove`/`dest.add`）；新增 `fill` 动作与按路径寻址的列表操作。
+- 协议 44 新增只显示的 `chips` 节点（`ChipAttr.part` = -1/0/1）与 `h.chips`；示例 `51.chips.yaml` 与 Python `chips` builder 同步。
+- 跟随 acc v0.12.2（wire 12）及 children-block descriptor；示例与 DevTools 解码器重建。
+
 ## v0.10.1 — 2026-12-29
 
 English:
