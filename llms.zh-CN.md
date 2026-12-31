@@ -67,7 +67,7 @@ dest:
   remove: {name: form.remove}      # 有形 loom 的 × 事件；键是事件名，载荷只有参数
 ```
 
-字段（`input`、`picker`、`upload`）自己没有 `dest`。出口归外层 `loom` 所有：字段带 `tag`（打包对象里的名字），由 loom 打包并发送它们。其它节点用 `dest` 键作事件名：`value`（旧的 sink）、tree 模式 tiles 的 `move`/`delete`/`check`、动态 picker 的 `query`/`load`/`pick`、有形 loom 的 `remove`。载荷数据只带参数，不再包一层 `op`。
+字段（`input`、`picker`、`upload`）自己没有 `dest`。出口归外层 `loom` 所有：字段带 `tag`（打包对象里的名字），由 loom 打包并发送它们。其它节点用 `dest` 键作事件名：`value`（旧的 sink）、tree 模式 tiles 的 `move`/`delete`/`check`、动态 picker 的 `query`/`load`/`pick`、有形 loom 暂存区的 `remove`/`add`。载荷数据只带参数，不再包一层 `op`。
 
 ## 3. 不是 HTML：用节点、槽和动作，不用标签和属性
 
@@ -171,6 +171,8 @@ roles:                   # 行模板（ADR 0020/0090）：每个 attrs.role 一�
 - **树模式（ADR 0115）**：tiles 节点上写 `attrs: {tree: true, indent?, guides?, draggable?, deletable?, check?, collapsed?}` 加 `dest: {move: {name: …}, delete: {name: …}, check: {name: …}}` 就把同一个列表画成树（行 id 按路径 `a/b` 成层级、展开、三态勾选）；原来的 `tree` 节点类型已退役（线上拒绝 `type: tree`）。事件载荷只有参数，没有 `op` 键。
 - **Window/step**：没有 `window` 时铺开所有 item；`window: {size: N}` 最多把 N 个连续 item 放在台上，`step: {timer: ms}`（渲染器时钟）或 `{slot: "page"}`（外部槽）决定是哪些 item。这个上台选择是本地视图状态，从不是上行或删除；`step` 不带 `window` 是帧错误。`attrs.follow`（缺席 = true，显式 false 关闭）是无窗口滚动列表的自动尾部跟随策略；`follow` 与 `window` 同现在加载时拒绝。带窗口的 `tiles` 会在 `attrs.indicator`（`top`/`bottom` 默认/`left`/`right`）画内置分页细长条（每个条目/位置一条，高亮窗口第一个条目；只显示；样式由 CSS 变量 `--tiles-indicator-inset/gap/length/width/color/dim/offset` 调）；没有 `window` 的 `indicator` 加载时拒绝，目前也没有对外状态发布（控制仍走 `step`）。
 - 只装世界（world）行的容器应该不声明 `children`（或只用 `set [...]` 填一次）。
+
+**`chips`** —— 显示值（ADR 0115 §5）：`slot.value` 是字符串数组（单个字符串在内部包装成单元素数组，没有单独的单值路径），画成分段按钮组，每个数组元素一个 `.chip` 段，绝不对字符串按 `/` 切分。`attrs.part` 选最后一段（`-1`）、全部（`0`）或第一段（`1`），默认 `0`。只显示：没有 `dest`、没有状态、没有悬停控件。把任何节点放进有形 loom 暂存区并挂 `role: removable`，由 loom 的 `dest.remove`（`{index}`）提供悬停 `×`；有形 loom 的 `dest.add` 画末尾 `+`（`Outflow {dest, id, data: {}}`）。商品卡片里的图片没进暂存区就没有删除语义。
 
 **`tag`** —— 带生产方级联菜单的路径值标签（ADR 0111；`docs/tag.zh-CN.md`）。
 `{type: tag, id, attrs: {class, role, placeholder, leaf_only, clearable}, slot: {value, options}, dest: {value}}`。

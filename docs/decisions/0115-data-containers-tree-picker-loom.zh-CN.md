@@ -15,7 +15,7 @@
    `attrs.fields` 把它切成二维网格，行是 `entry`。`picker` 是值字段，不是布局容器；它的 `options`
    是第二值的列表槽，也就是数据容器语义，而且它支持多选。`loom` 是第三种形态：**有形容器**（盒）——
    可选边框、均匀内边距、stack 布局、头/中/尾三区，内部正常绑定字段/source；`input` 不应再单独
-   拥有边框/stack（「有形的 loom」）。已落地：`LoomAttr.box`/`stack`（线上键 `box`/`stack`）、直接子节点 `role: tail`、直接子节点或分组容器下一层内的 `role: removable`（悬停 `×` 壳；有 `dest.remove` 时点击发索引事件）。
+   拥有边框/stack（「有形的 loom」）。已落地：`LoomAttr.box`/`stack`（线上键 `box`/`stack`）、直接子节点 `role: tail`、直接子节点或分组容器下一层内的 `role: removable`（悬停 `×` 壳；有 `dest.remove` 时点击发索引事件），以及 `dest.add`（末尾 `+`，发 `Outflow {dest, id, data: {}}`）。
 2. **列表槽是森林，没有单一根。** 列表槽装 `Vec<Accrete>`；每行是普通节点，可以带自己的 `children`
    块（acc v0.12）或 entry 子节点（二维网格）。树就是森林，不需要合成根节点。content store 不需要新表：
    `set`/`append`/`remove`/`move` 照旧寻址顶层行；子树随行一起走，子树内部的修改走 JSON Pointer 的
@@ -32,9 +32,7 @@
    时按 children）。picker 的选中值仍是 `source`（`multiple` 时为列表）；options 是第二条数据通道。
 5. **命名清扫（待办）。**
    - 行模板列表 `items` 改名 `roles`——已落 `tiles`（协议 25）；`picker` 的 `items` 等 picker 那轮再说。模板的 `selector` 已改名 `role`——全节点属性覆盖落地（`attrs.selector` → `attrs.role`，模板、字段、表头/entry 钩子、宏、trait 方法 `get_role` 统一；协议 26）。`Field.selectors`（格子的额外 class token，不是角色）保留不改。
-   - 单个/多段显示值叫 **`chips`**：一个 chip 显示路径或选中值；显示可以只显示最后一段（`-1`）、
-     全部（`0`）或第一段（`1`），由参数控制。有形的 `loom` 通过操作协议给 chips 画悬停 `×` 删除和
-     `+` 添加；内部装饰/角色用同一套 selector/role 机制挂。
+   - 显示值 **`chips`**：`slot.value` 是字符串数组（单个字符串在内部包装成单元素数组，没有单独的单值路径），显示成分段按钮组，每个数组元素一段，绝不对字符串按 `/` 切分。`attrs.part` 选最后一段（`-1`）、全部（`0`）或第一段（`1`），默认 `0`。`chips` 只显示——没有 `dest`、没有状态、没有悬停控件。删除/添加壳归有形的 `loom` 暂存区，走和任何其它子节点（图片、frame、chips）相同的 role 机制：子级（直接或分组内一层）的 `role: removable` 得到悬停 `×`，点击发 loom 的 `dest.remove`、载荷 `{index}`；loom 的 `dest.add` 画末尾 `+`，发 `Outflow {dest, id, data: {}}`。不在暂存 role 里的组件没有删除语义（商品卡片里的图片没有 `×`）。
    - `entry` 仍是 `tiles` 字段项的名字；格子里纯二维网格嵌套不是下钻对象。
 6. **协议影响。** 把本记录落成实现项时，退役 `tree` 变体、`items`/`selector` 改名 `roles`/`role`
    会改线上形状，需要抬 `content::PROTOCOL_VERSION` 并刷新解码器 wasm。`picker` options 改为

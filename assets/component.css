@@ -3486,7 +3486,36 @@
     }
 }
 
-    /* `tag` (ADR 0111): one outer pill (the shared frame), unboxed connected path segments, a
+    /* `chips` (ADR 0115 §5): a string array as a segmented button group; display only. */
+    .chips {
+        display: inline-flex;
+        align-items: stretch;
+        max-width: 100%;
+        min-width: 0;
+        border: 1px solid var(--border-color);
+        border-radius: var(--round, 7px);
+        overflow: hidden;
+        background: var(--wash);
+        color: var(--fg);
+        font-size: 0.85em;
+        line-height: 1.4;
+    }
+
+    .chips .chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        white-space: nowrap;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .chips .chip + .chip {
+        border-left: 1px solid var(--border-color);
+    }
+
+/* `tag` (ADR 0111): one outer pill (the shared frame), unboxed connected path segments, a
        drawn + and a hover-revealed drawn ×. Metrics match skiff's row tag control (18px pill,
        14px inner capsule, 10.5px text); the --tag-* custom properties let a host tune it. */
     .tag {
@@ -3706,3 +3735,25 @@
 :where(.loom-removable):focus-within > .loom-remove {
     opacity: 1;
 }
+
+    :where(.case) > .loom-add {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        padding: 0;
+        border: 1px solid var(--border-color);
+        border-radius: 50%;
+        background: transparent;
+        color: var(--muted-fg);
+        font: inherit;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    :where(.case) > .loom-add:hover {
+        color: var(--fg);
+        background: var(--wash);
+    }

@@ -1,0 +1,45 @@
+# Chips display value (ADR 0115 §5): slot.value is a string array shown as a segmented button
+# group; a single string is internal one-element array. No `/` splitting, no dest on chips.
+# Delete/add belong to the shaped loom staging area: role: removable gives hover × via
+# dest.remove; dest.add draws the trailing +. A product-card image without the role has no ×.
+- action: create
+  slot: ""
+  data:
+    type: frame
+    id: chips-demo
+    attrs: {class: [box, gap-lg]}
+    children:
+    - type: chips
+      id: chips-all
+      slot: {value: {default: [rust, wasm, acc]}}
+    - type: chips
+      id: chips-last
+      attrs: {part: -1}
+      slot: {value: {default: [rust, wasm, acc]}}
+    - type: chips
+      id: chips-first
+      attrs: {part: 1}
+      slot: {value: {default: [rust, wasm, acc]}}
+    - type: chips
+      id: chips-single
+      slot: {value: {default: solo}}
+    - type: frame
+      attrs: {class: [box, is-card, pad-x-sm, pad-y-sm, gap]}
+      children:
+      - type: image
+        slot: {value: {default: "/assets/loading.js"}}
+      - type: text
+        slot: {value: {default: "商品卡片里的图片：没有删除语义"}}
+    - type: loom
+      id: staged
+      attrs: {box: true, stack: true}
+      children:
+      - type: chips
+        attrs: {role: removable}
+        slot: {value: {default: [rust, wasm]}}
+      - type: image
+        attrs: {role: removable}
+        slot: {value: {default: "/assets/loading.js"}}
+      dest:
+        remove: {name: staged.remove}
+        add: {name: staged.add}

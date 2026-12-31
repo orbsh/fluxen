@@ -27,5 +27,7 @@ pub mod svg;
 pub use svg::{path_, svg_};
 pub mod glyph;
 pub use glyph::glyph_;
+pub mod chips;
+pub use chips::chips_;
 
 pub use crate::widgets::*;

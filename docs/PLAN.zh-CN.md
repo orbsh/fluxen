@@ -468,7 +468,7 @@
 - [x] `ui_core::components::tiles`：带子 entry 的行保留自己的字段并显示 `▸` glyph；子行不再缩进画在表内；点击 glyph 把子 entry 作为同形状的合成 `tiles` 下钻（fields/表头/规则/模板沿用，清空 `source` 和 `id`）。每个 tiles 实例持有下钻栈，浮层填满自己的盒子，所有层级保留挂载（仅顶层可见）；Esc / 返回箭头回退，Esc 按焦点判断属于哪个实例（先关最内层）。
 - [x] 打开（200ms）和回退（160ms）的 FLIP 缩放过渡，`prefers-reduced-motion` 下跳过；`component.css` 加 `.tiles-row.has-children`、`.tiles-row-drill`、`.tiles-drill`、层级、返回/标题样式；`examples/yaml/45.tree-drill.yaml`；单测 `children_of_a_row_become_a_standalone_grid_of_the_same_shape`。
 - [x] 浏览器 e2e（stage 3116 + headless chromium 9335，`examples/yaml/45.tree-drill.yaml`）：1 个下钻 glyph、外层 2 行；点 glyph → 浮层 1 层 2 个子行、标题 `g1`、外层行 visibility hidden；Esc → 浮层消失、外层 visibility 恢复；console 错误 0。
-- [x] ADR 0115 设计记录（容器分类、列表森林、tree 并入 tiles、picker options 走 children+槽、items→roles、chips、有形的 loom）：决定已记；实现已随协议 43 与通道/e2e 落地（树合并、roles/role、picker options、有形 loom 含 `dest.remove`、测试/动态/树 e2e）。只剩 `chips` 待设计，见第 510 行。
+- [x] ADR 0115 设计记录（容器分类、列表森林、tree 并入 tiles、picker options 走 children+槽、items→roles、chips、有形的 loom）：决定已记；实现已随协议 43 与通道/e2e 落地（树合并、roles/role、picker options、有形 loom 含 `dest.remove`、测试/动态/树 e2e）。各项已全部落地，含 `chips`（协议 44）。
 
 
 ## 待查 — 2026-12-30
@@ -506,7 +506,7 @@ ADR 0116 记录设计；待定项确定前不要开始改代码。
 
 - [x] 有形的 loom `removable` 的 × 点击：按 `dest.remove` 事件接上（ADR 0117 map）——点击悬停 `×` 发 `Outflow {dest, id: loom id, data: {index}}`；没有 `dest.remove` 时壳存在但不发帧。示例 47 加 `dest.remove`，wire 测试 `shaped_loom_removable_event_rides_dest_remove`，llms 双语同步；浏览器 e2e（stage 3120 + headless Chromium，示例 47）悬停点击 × 发出 `Outflow {dest: "form.remove", id: "shaped-form", data: {"index": 3}}`，0 console errors。
 - [x] picker 树形候选行的多级菜单：路径 id 选项行和祖先路径菜单已在 live picker 渲染器落地；浏览器 e2e（示例 50）验证点箭头发带路径的 load ask，路径 fill 后子行缩进 12px 且父/兄弟行保留。
-- [ ] chips 显示值（ADR 0115 §5）：一个 chip 显示路径或选中的值；显示可只看最后一段（`-1`）、全部段（`0`）或第一段（`1`，参数控制）；有形的 loom 悬停 `×` 删除和 `+` 添加走操作协议；装饰/角色用同一套 role 机制挂。实现待做。
+- [x] chips 显示值（ADR 0115 §5）：新增 `chips` 节点（`ChipsAttr {class, role, part}`），`slot.value` 是字符串数组（单字符串内部归一成单元素数组，一条路径），画成 `.chips` 分段按钮组，每项一个 `.chip`；`attrs.part` -1/0/1 选最后/全部/第一项（默认 0），不按 `/` 切分；只显示——没有 dest/状态/悬停。删除/添加壳归有形 loom 暂存区：`role: removable` 通过现有 `dest.remove` `{index}` 得到悬停 ×；新增 `dest.add` 画末尾 `.loom-add` +，发 `Outflow {dest, id, data: {}}`；暂存区外的商品卡片图片没有 ×。协议 43 → 44，解码器 wasm 重建，示例 51，accrete wire 测试（往返、part 校验、闭合 attrs），ui_core 单测，浏览器 e2e：5 组 chips 显示 `[rust,wasm,acc]`/`[acc]`/`[rust]`/`[solo]`/`[rust,wasm]`，暂存区 2 个 removable 壳 + 1 个 add，点 × 发 `staged.remove {index: 0}`，点 + 发 `staged.add {}`；llms/ADR 0115 双语同步。
 
 ## Slot/dest map — 当前计划（ADR 0117）
 
@@ -528,4 +528,4 @@ ADR 0116 记录设计；待定项确定前不要开始改代码。
 - [x] 阶段 A — 其余节点迁移：全部节点已迁（picker/tag/tiles/input/upload/chart/addon/frame/loom/svg/path/text/link/image/button、frame.open Bound、attrs 收拢、addon element、tree dest 键）；协议 43，解码器 wasm 重建，schema 重生成，workspace 测试通过。
 - [x] 阶段 B — 运行时：stage 通道校验和 ui_core 按 map 键读 `slot`/`dest`（`value`、`options`、`placeholder`、`updates`、`view`、`open`）；事件走 `dest` 键（`dest.value`、树 `move/delete/check`、picker `query/load/pick`、loom `remove`）；值数据里没有 `op`；reflux profile/SDK 已重生成。
 - [x] 阶段 C — 测试/示例/llms/ADR 0115/0116 双语改写；各类通道族的浏览器 e2e。已完成：llms.txt 与 llms.zh-CN.md 全文改写为 slot/dest map（示例、动作含 fill、frame open/attrs、tiles view/tree dest 键、tag/addon/loom/字段/picker/upload、patterns/pitfalls/chart）；测试夹具改为新 wire 形状；修掉 e2e 暴露的迁移通道读取 bug（`area.rs` 绑定 open 载荷、`addon.rs`/`chart.rs` update 行读 `value_source()`、`hooks.rs` value sink）。浏览器 e2e（stage + headless Chromium）：slot.value 具名写入、picker options 槽、input placeholder 槽、frame slot.open 绑定开/清、tree delete/check 的 `dest` 事件、tiles view 默认（2 行，页码 1/2）、addon data 宿主挂载、原生 chart data（3 个 chart 节点）。
-- [ ] 阶段 D — 未完成工作重新落位：有形的 loom `removable` × 点击变成 `dest` 事件（已完成，`dest.remove`）；picker 动态选项用 `slot.options` + `dest.query`/`load`/`pick` + path/token `fill`（已完成）；picker 树形菜单（已完成，e2e 验证）；chips 显示值（待设计）。
+- [x] 阶段 D — 有形的 loom `removable` × 点击变成 `dest` 事件（已完成，`dest.remove`）；picker 动态选项用 `slot.options` + `dest.query`/`load`/`pick` + path/token `fill`（已完成）；picker 树形菜单（已完成，e2e 验证）；chips 显示值（已完成，协议 44，e2e 验证）。

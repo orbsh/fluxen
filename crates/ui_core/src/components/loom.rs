@@ -438,6 +438,7 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
             .is_some_and(|kids| kids.iter().any(|k| k.get_role().as_deref() == Some("removable")))
     };
     let remove_sink = accrete.dest.as_ref().and_then(|m| m.to_sink("remove"));
+    let add_sink = accrete.dest.as_ref().and_then(|m| m.to_sink("add"));
     let loom_id = node_id.clone();
     let children: Vec<AnyView> = accrete
         .children
@@ -473,6 +474,24 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
                 .collect()
         })
         .unwrap_or_default();
+    let mut children = children;
+    if add_sink.is_some() {
+        let ctx = ctx.clone();
+        let id = loom_id.clone();
+        let sink = add_sink.clone();
+        let add = button()
+            .attr("type", "button")
+            .class("loom-add")
+            .attr("aria-label", "Add")
+            .on(leptos::ev::click, move |ev: leptos::ev::MouseEvent| {
+                ev.stop_propagation();
+                if let Some(sink) = &sink {
+                    ctx.emit(sink, id.clone(), json!({}));
+                }
+            })
+            .child("+");
+        children.push(add.into_any());
+    }
 
     // The sketch skin (ADR 0038 §4): only a container that asked for a border has this layer.
     let layer = rough::border_layer(

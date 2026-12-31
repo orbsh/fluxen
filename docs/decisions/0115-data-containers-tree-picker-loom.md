@@ -45,11 +45,7 @@ the next unit does not rediscover them or mix the two kinds of container again.
      `items` until its own work. The template's `selector` is renamed `role` — landed everywhere on the node attribute
      (`attrs.selector` → `attrs.role`, shared by templates, fields, header/entry hooks, macros and trait
      method `get_role`; protocol 26). `Field.selectors` (extra cell class tokens, not a role) stays as-is.
-   - A single/multi-segment display value is **`chips`**: one chip shows a path or a selected
-     value; the display can show only the last segment (`-1`), all segments (`0`), or the first
-     (`1`) through a parameter. A shaped `loom` draws hover `×` delete and `+` add on chips
-     through the operation protocol, and internal decorations/roles can be attached by the same
-     selector/role mechanism.
+   - A display value is **`chips`**: `slot.value` is a string array (a single string normalises to a one-element array internally; there is no separate single-value path) rendered as a segmented button group, one segment per array element, never splitting strings on `/`. `attrs.part` selects last (`-1`), all (`0`), or first (`1`) array entry; default `0`. `chips` is display only — no `dest`, no state, no hover controls. Delete/add chrome belongs to the shaped `loom` staging area and uses the same role mechanism as any other child (image, frame, chips): `role: removable` on a child (direct or one level inside a group) gives hover `×` emitting the loom's `dest.remove` with `{index}`; the loom's `dest.add` draws the trailing `+` and emits `Outflow {dest, id, data: {}}`. A component outside the staging role has no delete semantics (a product-card image has no `×`).
    - `entry` stays the name of a `tiles` field item; pure grid-inside-a-cell nesting is not a
      drill target.
 6. **Protocol impact.** Writing implementation items from this record changes wire shape when

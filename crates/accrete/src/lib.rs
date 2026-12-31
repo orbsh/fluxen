@@ -1167,6 +1167,55 @@ pub struct Path {
     pub slot: Option<SlotMap>,
 }
 
+/// A chips display value (ADR 0115 §5): a string array shown as a segmented button group.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(any(feature = "ops", feature = "classify"), derive(ClassifyAttrs))]
+#[serde(deny_unknown_fields)]
+#[derive(AccWire)]
+pub struct ChipsAttr {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub class: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    /// Which array parts to show: -1 last item, 0 all items, 1 first item (default 0).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "chips_part"
+    )]
+    #[cfg_attr(feature = "schema", schemars(range(min = -1, max = 1)))]
+    pub part: Option<i8>,
+}
+
+/// A string-array display value shown as a segmented button group (ADR 0115 §5). It is display
+/// only: remove/add chrome belongs to the shaped loom's staging area, never to this node.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[cfg_attr(feature = "ops", derive(AccreteOps))]
+#[cfg_attr(feature = "classify", derive(ClassifyAccrete))]
+#[derive(AccWire)]
+pub struct Chips {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attrs: Option<ChipsAttr>,
+    /// ADR 0117 channel map: `value` (string or string array).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slot: Option<SlotMap>,
+}
+
+impl Chips {
+    pub fn value_source(&self) -> Option<Source> {
+        self.slot.as_ref().and_then(|m| m.to_source("value"))
+    }
+
+    /// Displayed part: -1 last, 0 all, 1 first; default 0.
+    pub fn part(&self) -> i8 {
+        self.attrs.as_ref().and_then(|a| a.part).unwrap_or(0)
+    }
+}
+
 /// How much of the slot a `tiles` node puts on stage at once (ADR 0031 §4). Absent = every item is
 /// laid out, the way the frame's CSS says; `{size: 1}` = one at a time, occupying the whole area —
 /// the marquee, and also the page; `{size: N}` = a moving window of N consecutive items, which is
@@ -1187,6 +1236,17 @@ pub struct Window {
 
 /// A window narrower than one item is not a window: it would render an area that can never show
 /// anything the frame asked for.
+fn chips_part<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<i8>, D::Error> {
+    use serde::de::Error;
+    let value = Option::<i8>::deserialize(d)?;
+    if let Some(part) = value
+        && !(-1..=1).contains(&part)
+    {
+        return Err(D::Error::custom("chips part must be -1, 0 or 1"));
+    }
+    Ok(value)
+}
+
 fn size_at_least_one<'de, D: serde::Deserializer<'de>>(d: D) -> Result<usize, D::Error> {
     use serde::de::Error;
     match usize::deserialize(d)? {
@@ -2536,6 +2596,8 @@ pub enum Accrete {
     /// A native FoF chart (ADR 0112): in-process scene, state and interaction.
     #[ui_acrete(has_id = "true")]
     chart(Chart),
+    /// A string-array display value shown as a segmented button group (ADR 0115 §5).
+    chips(Chips),
 }
 
 #[cfg(feature = "ops")]

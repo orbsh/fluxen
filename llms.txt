@@ -78,7 +78,7 @@ dest:
 Fields (`input`, `picker`, `upload`) have no `dest` of their own. The enclosing `loom` owns the exit:
 fields carry `tag` (names inside the packed object), the loom packs and sends them. Other nodes use
 `dest` keys as event names: `value` (old sinks), `move`/`delete`/`check` on tree-mode tiles,
-`query`/`load`/`pick` on a live picker, and `remove` on a shaped loom. Payload data carries only arguments
+`query`/`load`/`pick` on a live picker, and `remove`/`add` on a shaped loom staging area. Payload data carries only arguments
 (no `op` wrapper).
 
 ## 3. Not HTML: nodes, slots and actions, not tags and attributes
@@ -183,6 +183,8 @@ roles:                   # row templates (ADR 0020/0090): one per attrs.role plu
 - **Tree mode (ADR 0115)**: `attrs: {tree: true, indent?, guides?, draggable?, deletable?, check?, collapsed?}` plus `dest: {move: {name: …}, delete: {name: …}, check: {name: …}}` on the tiles node draws the same list as a tree (path-id rows `a/b`, expansion, three-valued checks); the former `tree` node type is retired (the wire refuses `type: tree`). Events carry pure arguments, no `op` key.
 - **Window/step**: absent `window` lays out every item; `window: {size: N}` puts at most N consecutive items on stage, and `step: {timer: ms}` (renderer clock) or `{slot: "page"}` (external slot) chooses which ones. This stage choice is local view state, never an uplink or a deletion; `step` without `window` is a frame error. `attrs.follow` (absent = true, explicit false disables) is the automatic tail-follow policy for a window-less scrolling list; `follow` with `window` is refused at load. A windowed `tiles` draws built-in pager bars (one per item/position, the window's first item highlighted; display only) at `attrs.indicator` (`top`/`bottom` default/`left`/`right`); style via CSS variables `--tiles-indicator-inset/gap/length/width/color/dim/offset`; `indicator` without `window` is refused at load, and there is no outbound state publication yet (control stays `step`).
 - A container that must hold only world rows should declare no `children` (or be filled once with `set [...]`).
+
+**`chips`** — display value (ADR 0115 §5): `slot.value` is a string array (a single string is wrapped into a one-element array internally; no separate single-value path) drawn as a segmented button group, one `.chip` segment per item, never split on `/`. `attrs.part` selects last (`-1`), all (`0`), or first (`1`) array entry; default `0`. Display only: no `dest`, no state, no hover controls. Put any node into a shaped loom's staging area with `role: removable` to get hover `×` via the loom's `dest.remove` (`{index}`); a shaped loom with `dest.add` draws the trailing `+` (`Outflow {dest, id, data: {}}`). An image in a product card has no delete semantics until it is staged.
 
 **`tag`** — a path-valued tag with a producer-fed cascade menu (ADR 0111; `docs/tag.md`).
 `{type: tag, id, attrs: {class, role, placeholder, leaf_only, clearable}, slot: {value, options}, dest: {value}}`.
