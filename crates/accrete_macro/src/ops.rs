@@ -53,16 +53,6 @@ pub fn impl_accrete_ops(ast: &DeriveInput) -> syn::Result<TokenStream2> {
 
     // Channels are per-struct: a field that is not there is a channel the node
     // does not accept, and the default trait method says so.
-    let get_source = if struct_has_field(ast, "source") {
-        quote! { self.source.as_ref() }
-    } else {
-        quote! { None }
-    };
-    let get_sink = if struct_has_field(ast, "sink") {
-        quote! { self.sink.as_ref() }
-    } else {
-        quote! { None }
-    };
     let get_slot_map = if struct_has_field(ast, "slot") {
         quote! { self.slot.as_ref() }
     } else {
@@ -74,14 +64,14 @@ pub fn impl_accrete_ops(ast: &DeriveInput) -> syn::Result<TokenStream2> {
         quote! { None }
     };
     let value_source = if struct_has_field(ast, "slot") {
-        quote! { self.slot.as_ref().and_then(|m| m.to_source("value")) }
+        quote! { self.slot.as_ref().and_then(|m| m.bind("value")) }
     } else {
-        quote! { self.get_source().cloned() }
+        quote! { None }
     };
     let value_sink = if struct_has_field(ast, "dest") {
-        quote! { self.dest.as_ref().and_then(|m| m.to_sink("value")) }
+        quote! { self.dest.as_ref().and_then(|m| m.bind("value")) }
     } else {
-        quote! { self.get_sink().cloned() }
+        quote! { None }
     };
     let default_col = acrete_flag(&ast.attrs, "default_col");
 
@@ -111,22 +101,16 @@ pub fn impl_accrete_ops(ast: &DeriveInput) -> syn::Result<TokenStream2> {
             fn borrow_attrs_mut(&mut self) -> Option<&mut dyn Classify> {
                 #attrs_mut
             }
-            fn get_source(&self) -> Option<&Source> {
-                #get_source
-            }
-            fn get_sink(&self) -> Option<&Sink> {
-                #get_sink
-            }
             fn get_slot_map(&self) -> Option<&SlotMap> {
                 #get_slot_map
             }
             fn get_dest_map(&self) -> Option<&DestMap> {
                 #get_dest_map
             }
-            fn value_source(&self) -> Option<Source> {
+            fn value_source(&self) -> Option<SlotBind> {
                 #value_source
             }
-            fn value_sink(&self) -> Option<Sink> {
+            fn value_sink(&self) -> Option<DestBind> {
                 #value_sink
             }
         }
@@ -167,18 +151,6 @@ pub fn impl_accrete_ops_variant(ast: &DeriveInput) -> syn::Result<TokenStream2> 
                 }
             }
 
-            fn get_source(&self) -> Option<&Source> {
-                match self {
-                    #(#name::#r(c) => { c.get_source() }),*
-                }
-            }
-
-            fn get_sink(&self) -> Option<&Sink> {
-                match self {
-                    #(#name::#r(c) => { c.get_sink() }),*
-                }
-            }
-
             fn get_slot_map(&self) -> Option<&SlotMap> {
                 match self {
                     #(#name::#r(c) => { c.get_slot_map() }),*
@@ -191,13 +163,13 @@ pub fn impl_accrete_ops_variant(ast: &DeriveInput) -> syn::Result<TokenStream2> 
                 }
             }
 
-            fn value_source(&self) -> Option<Source> {
+            fn value_source(&self) -> Option<SlotBind> {
                 match self {
                     #(#name::#r(c) => c.value_source()),*
                 }
             }
 
-            fn value_sink(&self) -> Option<Sink> {
+            fn value_sink(&self) -> Option<DestBind> {
                 match self {
                     #(#name::#r(c) => c.value_sink()),*
                 }

@@ -1,5 +1,5 @@
 use crate::Ctx;
-use accrete::{Accrete, AccreteOps, Sink, Source};
+use accrete::{Accrete, AccreteOps, DestBind, SlotBind};
 use leptos::prelude::*;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 // here would fight it — `dir: row` has to be able to say row, whatever this function would add.
 
 /// The primary read channel (ADR 0031 §2: `source` is where a value comes from).
-pub fn source(accrete: &impl AccreteOps) -> Option<Source> {
+pub fn source(accrete: &impl AccreteOps) -> Option<SlotBind> {
     accrete.value_source()
 }
 
@@ -24,7 +24,7 @@ pub fn use_default(accrete: &impl AccreteOps) -> Option<Value> {
 
 /// The slot name of the primary read channel; None = a literal.
 pub fn use_source_id(accrete: &impl AccreteOps) -> Option<String> {
-    source(accrete).and_then(|b| b.slot)
+    source(accrete).and_then(|b| b.name)
 }
 
 /// A source slot rendered as rows (`ctx.list`). No slot = no rows, not "one row":
@@ -39,9 +39,9 @@ pub fn use_source_list(
 /// Same, for a named second channel (`select.options`, `pages.select`).
 pub fn bind_list(
     ctx: &Ctx,
-    bind: Option<&Source>,
+    bind: Option<&SlotBind>,
 ) -> Option<std::sync::Arc<Vec<std::sync::Arc<Accrete>>>> {
-    bind.and_then(|b| b.slot.as_ref())
+    bind.and_then(|b| b.name.as_ref())
         .map(|slot| ctx.slot_for_list(slot).get().rows)
 }
 
@@ -68,9 +68,9 @@ pub(crate) fn extract(v: Value, path: Option<&accrete::Value>) -> Option<Value> 
 ///
 /// `tracked == false` is for the initial display of a component that also
 /// emits: subscribing to a slot it writes would rebuild it from its own send.
-pub fn value_of(ctx: &Ctx, bind: Option<&Source>, tracked: bool) -> Option<Value> {
+pub fn value_of(ctx: &Ctx, bind: Option<&SlotBind>, tracked: bool) -> Option<Value> {
     let b = bind?;
-    let Some(slot) = &b.slot else {
+    let Some(slot) = &b.name else {
         return b.default.as_ref().map(accrete::json::to_value);
     };
     let read_data = |src: &str| -> Option<std::sync::Arc<Accrete>> {
@@ -90,13 +90,13 @@ pub fn value_of(ctx: &Ctx, bind: Option<&Source>, tracked: bool) -> Option<Value
     // The `vals` table decides first — MEMBER by member: a page that chose one member has not chosen the
     // others, so a path that misses here is not "no value", it is "the far side still decides this one"
     // (ADR 0038 §2 revised: options are ordinary values, and their precedence is the ordinary one).
-    if b.scope.local()
+    if b.local()
         && let Some(v) = read_val(slot)
         && let Some(v) = extract(v, b.path.as_ref())
     {
         return Some(v);
     }
-    if b.scope.remote()
+    if b.remote()
         && let Some(node) = read_data(slot)
     {
         return match b.path.as_ref() {
@@ -120,7 +120,7 @@ pub fn value_of(ctx: &Ctx, bind: Option<&Source>, tracked: bool) -> Option<Value
                 }
             }
             // Same-slot pass-through: the payload node's value first, then its source default,
-            // else our default (payload slots carry `Payload { value }`, not a Source default).
+            // else our default (payload slots carry `Payload { value }`, not a SlotBind default).
             None => node
                 .payload_value()
                 .map(accrete::json::to_value)
@@ -239,7 +239,7 @@ pub struct LoomState {
     pub remaining: RwSignal<i64>,
     /// Nested looms, so a reset travels down the same tree a pack travels up.
     pub children: StoredValue<Vec<std::sync::Arc<LoomState>>>,
-    pub sink: Option<Sink>,
+    pub sink: Option<DestBind>,
     /// This submission's instance id — not a field name.
     pub id: Option<String>,
     /// Enclosing loom, for `enter`/`button` bubbling.
@@ -253,7 +253,7 @@ pub struct LoomState {
     /// The object slot this loom declared itself. `None` means it takes the nearest one above it,
     /// or nothing at all.
     pub source: Option<crate::ctx::ValueSlot>,
-    /// The `Source.path` expression of the slot above (ADR 0106): evaluated on the slot's value
+    /// The `SlotBind.path` expression of the slot above (ADR 0106): evaluated on the slot's value
     /// before tag distribution. `None` = the value is used as it stands.
     pub source_path: Option<accrete::Value>,
     /// `attrs.flatten` (ADR 0072): this loom's own scope pulls the keys of its direct child looms.
@@ -651,8 +651,8 @@ mod tests {
                     sends,
                     remaining: RwSignal::new(sends.unwrap_or(-1)),
                     children: StoredValue::new(Vec::new()),
-                    sink: dest.map(|d| accrete::Sink {
-                        dest: Some(d.into()),
+                    sink: dest.map(|d| accrete::DestBind {
+                        name: Some(d.into()),
                         ..Default::default()
                     }),
                     id: None,

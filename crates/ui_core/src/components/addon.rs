@@ -1,7 +1,7 @@
 use crate::Ctx;
 use crate::class::component_class;
 use crate::hooks::extract;
-use accrete::{AccreteOps, Addon, Sink};
+use accrete::{AccreteOps, Addon, DestBind};
 use leptos::html::*;
 use leptos::prelude::*;
 use send_wrapper::SendWrapper;
@@ -33,7 +33,7 @@ pub fn addon_(accrete: Addon, ctx: &Ctx, id: String) -> AnyView {
     let (source, path, inline) = bind_value(accrete.data_source());
     let updates = accrete
         .updates_source()
-        .and_then(|u| u.slot.map(|slot| (u.scope, slot)));
+        .and_then(|u| u.name.map(|slot| (u.scope.unwrap_or_default(), slot)));
     let sink = accrete.value_sink();
     mount_module(
         &id,
@@ -54,15 +54,15 @@ pub fn addon_(accrete: Addon, ctx: &Ctx, id: String) -> AnyView {
 /// `source` → (scope, slot name, inline default). A literal keeps its default; a
 /// slot keeps its address, and the scope says which plane it is read from.
 fn bind_value(
-    b: Option<accrete::Source>,
+    b: Option<accrete::SlotBind>,
 ) -> (
     Option<(accrete::Scope, String)>,
     Option<accrete::Value>,
     Option<Value>,
 ) {
     match b {
-        Some(b) => match &b.slot {
-            Some(slot) => (Some((b.scope, slot.clone())), b.path.clone(), None),
+        Some(b) => match &b.name {
+            Some(slot) => (Some((b.scope.unwrap_or_default(), slot.clone())), b.path.clone(), None),
             None => (
                 None,
                 None,
@@ -106,7 +106,7 @@ fn mount_module(
     inline_default: Option<Value>,
     updates: Option<(accrete::Scope, String)>,
     options: Option<Value>,
-    sink: Option<Sink>,
+    sink: Option<DestBind>,
     ctx: &Ctx,
 ) -> AnyView {
     // Payload resolution: a literal default is used directly; with a slot, read the node in the slot (its source.default

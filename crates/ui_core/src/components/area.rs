@@ -12,7 +12,7 @@ use crate::ctx::render_accrete;
 use crate::hooks::extract;
 use crate::rough;
 use crate::top_layer::{next_anchor_name, top_layer_hide, top_layer_show};
-use accrete::{AccreteOps, Frame, FrameAttr, Open, Place, Source, Spot, SpotH, SpotV};
+use accrete::{AccreteOps, Frame, FrameAttr, Open, Place, SlotBind, Spot, SpotH, SpotV};
 use leptos::ev::{click, keydown};
 use leptos::html::*;
 use leptos::leptos_dom::helpers::window_event_listener;
@@ -72,17 +72,17 @@ fn head_view(accrete: &Frame, ctx: &Ctx) -> AnyView {
 /// `shown` → (local slot name, data slot name, inline default, path), the same `scope` rule as
 /// everywhere else (ADR 0031 §1).
 fn bind_slot(
-    bind: &Source,
+    bind: &SlotBind,
 ) -> (
     Option<String>,
     Option<String>,
     Option<Value>,
     Option<accrete::Value>,
 ) {
-    match &bind.slot {
-        Some(slot) if bind.scope.local() => (
+    match &bind.name {
+        Some(slot) if bind.local() => (
             Some(slot.clone()),
-            bind.scope.remote().then(|| slot.clone()),
+            bind.remote().then(|| slot.clone()),
             None,
             bind.path.clone(),
         ),
@@ -492,7 +492,7 @@ fn anchor_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr) -> AnyVi
 }
 
 /// Viewport bound: a modal whose existence follows a boolean slot. Dismiss clears the slot.
-fn modal_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr, src: Source) -> AnyView {
+fn modal_area(accrete: Frame, ctx: &Ctx, id: String, attrs: FrameAttr, src: SlotBind) -> AnyView {
     let dismiss = attrs.dismiss.unwrap_or(false);
     let css = component_class(
         "frame",

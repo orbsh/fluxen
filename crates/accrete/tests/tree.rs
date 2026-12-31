@@ -52,12 +52,12 @@ fn the_whole_shape_decodes_and_round_trips() {
     let t = tree(node.clone());
     assert_eq!(t.id.as_deref(), Some("org"));
     assert_eq!(
-        t.value_source().and_then(|s| s.slot),
+        t.value_source().and_then(|s| s.name),
         Some("org.rows".into())
     );
     for event in ["move", "delete", "check"] {
         assert_eq!(
-            t.dest.as_ref().and_then(|m| m.to_sink(event)).and_then(|s| s.dest),
+            t.dest.as_ref().and_then(|m| m.bind(event)).and_then(|s| s.name),
             Some("org.ops".into()),
             "missing dest key {event}"
         );

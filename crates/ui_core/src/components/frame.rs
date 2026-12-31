@@ -1,6 +1,6 @@
 //! Frame: the structural container, and the only shape of a data area (ADR 0027).
 //!
-//! There used to be two components here — `case` (draws children) and `placeholder` (when bound to a `Source` it
+//! There used to be two components here — `case` (draws children) and `placeholder` (when bound to a `SlotBind` it
 //! draws the tree in the slot, otherwise draws children). They are not two things: the implementation of `placeholder` is
 //! a superset of `case`, and the only difference is "whether a bound source reads the slot". Splitting them into two components amounts to asking
 //! the author to predict, while writing the layout, whether this block will later be filled with data — and static today, dynamic tomorrow, the type would have to
@@ -31,7 +31,7 @@ use crate::ctx::{render_accrete, render_children};
 use crate::gesture::{self, DragSignal, PressDrag, PressSlot};
 use crate::class::{common_traits, component_class, external_classes};
 use crate::rough;
-use accrete::{Accept, Accrete, AccreteOps, Frame, Scope, Sink};
+use accrete::{Accept, Accrete, AccreteOps, Frame, Scope, DestBind};
 use leptos::attr::any_attribute::AnyAttribute;
 use leptos::html::*;
 use leptos::prelude::*;
@@ -44,7 +44,7 @@ use wasm_bindgen::JsCast;
 fn source_of(accrete: &Frame) -> Option<(Scope, String)> {
     accrete
         .value_source()
-        .and_then(|b| b.slot.clone().map(|s| (b.scope, s)))
+        .and_then(|b| b.name.clone().map(|s| (b.scope.unwrap_or_default(), s)))
 }
 
 /// The tree a bound frame mirrors (ADR 0031 §1): `local`/`both` read the `vals` table and
@@ -88,7 +88,7 @@ fn accepts(accept: &Accept, cargo: &Accrete) -> bool {
 }
 
 /// What should come comes, what should not takes a placeholder (`()` produces no DOM attribute at all).
-/// Source and drop target are independent: a frame may only drag, only take, or be both.
+/// SlotBind and drop target are independent: a frame may only drag, only take, or be both.
 ///
 /// Pointer drag replaces HTML5 DnD for both mouse and touch (ADR 0078): one PressDrag recognizer
 /// drives the drag, pointer capture keeps the stream on the source, and the drop target under the
@@ -272,7 +272,7 @@ fn drag_attrs(
 fn frame_drop_emit(
     ctx: &Ctx,
     accept: &Option<Accept>,
-    sink: &Option<Sink>,
+    sink: &Option<DestBind>,
     id: &str,
     cargo: &Accrete,
 ) {

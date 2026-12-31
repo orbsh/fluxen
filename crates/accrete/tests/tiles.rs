@@ -397,7 +397,7 @@ fn the_four_rule_words_combine_freely() {
     );
 }
 
-/// ADR 0108: the view binding reuses the Source shape with a local default scope, and the view
+/// ADR 0108: the view binding reuses the SlotBind shape with a local default scope, and the view
 /// value is the FoF-compatible sort/filter/page vocabulary.
 #[test]
 fn tiles_view_defaults_to_local_and_round_trips_query_state() {
@@ -427,8 +427,8 @@ fn tiles_view_defaults_to_local_and_round_trips_query_state() {
     let view = t.view_source().expect("view binding");
     assert_eq!(view.slot.as_deref(), Some("table-view"));
     assert_eq!(view.scope, Scope::Local, "absent scope means page-local view state");
-    let source = view.as_source();
-    assert_eq!(source.scope, Scope::Local);
+    let source = view.as_bind();
+    assert_eq!(source.scope(), Scope::Local);
     assert!(source.path.is_none());
 
     let value = serde_json::to_value(view.default.as_ref().expect("default")).expect("encode");
@@ -509,6 +509,6 @@ fn shaped_loom_removable_event_rides_dest_remove() {
     .unwrap();
     let Accrete::loom(l) = t else { panic!("loom") };
     let dest = l.dest.unwrap();
-    assert_eq!(dest.to_sink("remove").unwrap().dest.as_deref(), Some("form.remove"));
-    assert_eq!(dest.to_sink("value").unwrap().dest.as_deref(), Some("form"));
+    assert_eq!(dest.bind("remove").unwrap().name.as_deref(), Some("form.remove"));
+    assert_eq!(dest.bind("value").unwrap().name.as_deref(), Some("form"));
 }

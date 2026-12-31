@@ -1,5 +1,5 @@
-//! ADR 0031 wire shape of one value, split by direction (ADR 0039): a read is a `Source`
-//! (`slot`, `scope`, `path`, `default`), a write is a `Sink` (`dest`, `scope`, `merge`; ADR 0106).
+//! ADR 0031 wire shape of one value, split by direction (ADR 0039): a read is a `SlotBind`
+//! (`slot`, `scope`, `path`, `default`), a write is a `DestBind` (`dest`, `scope`, `merge`; ADR 0106).
 //! The retired `kind` vocabulary must not decode, and neither direction may spell the other's
 //! address.
 #![allow(
@@ -13,29 +13,29 @@
 use accrete::{Accrete, AccreteOps, Scope};
 use serde_json::json;
 
-fn source(js: serde_json::Value) -> accrete::Source {
-    serde_json::from_value::<accrete::Source>(js).unwrap()
+fn slot_bind(js: serde_json::Value) -> accrete::SlotBind {
+    serde_json::from_value::<accrete::SlotBind>(js).unwrap()
 }
 
-fn sink(js: serde_json::Value) -> accrete::Sink {
-    serde_json::from_value::<accrete::Sink>(js).unwrap()
+fn dest_bind(js: serde_json::Value) -> accrete::DestBind {
+    serde_json::from_value::<accrete::DestBind>(js).unwrap()
 }
 
 #[test]
 fn a_slot_carries_its_scope_and_optional_path() {
-    let b = source(json!({"slot": "page", "scope": "local"}));
-    assert_eq!(b.slot.as_deref(), Some("page"));
-    assert_eq!(b.scope, Scope::Local);
+    let b = slot_bind(json!({"name": "page", "scope": "local"}));
+    assert_eq!(b.name.as_deref(), Some("page"));
+    assert_eq!(b.scope, Some(Scope::Local));
     assert_eq!(b.path, None);
 
-    let b = source(json!({"slot": "chan", "scope": "local", "path": "$.id"}));
-    assert_eq!(b.slot.as_deref(), Some("chan"));
+    let b = slot_bind(json!({"name": "chan", "scope": "local", "path": "$.id"}));
+    assert_eq!(b.name.as_deref(), Some("chan"));
     assert_eq!(
         b.path.as_ref().map(accrete::json::to_value),
         Some(json!("$.id"))
     );
     // A template is a JSON literal, not a string (ADR 0106).
-    let b = source(json!({"slot": "chan", "path": {"a": "$.b"}}));
+    let b = slot_bind(json!({"name": "chan", "path": {"a": "$.b"}}));
     assert_eq!(
         b.path.as_ref().map(accrete::json::to_value),
         Some(json!({"a": "$.b"}))
@@ -46,16 +46,16 @@ fn a_slot_carries_its_scope_and_optional_path() {
 fn an_absent_scope_is_remote() {
     // The default is the side that owns the session: a frame that says nothing
     // means "an ordinary slot", not "a page-local one".
-    let b = source(json!({"slot": "notice"}));
-    assert_eq!(b.scope, Scope::Remote);
-    assert!(b.scope.remote() && !b.scope.local());
+    let b = slot_bind(json!({"name": "notice"}));
+    assert_eq!(b.scope, None);
+    assert!(b.remote() && !b.local());
 }
 
 #[test]
 fn scope_is_a_closed_enum() {
     assert!(
-        serde_json::from_value::<accrete::Source>(json!({
-            "slot": "x", "scope": "nearby"
+        serde_json::from_value::<accrete::SlotBind>(json!({
+            "name": "x", "scope": "nearby"
         }))
         .is_err()
     );
@@ -66,19 +66,19 @@ fn the_retired_kinds_do_not_decode() {
     // ADR 0031: the address and the mode are one field each; `kind` is gone
     // and an unknown key is an error, not a silently different value.
     assert!(
-        serde_json::from_value::<accrete::Source>(json!({
-            "kind": "local", "slot": "page"
+        serde_json::from_value::<accrete::SlotBind>(json!({
+            "kind": "local", "name": "page"
         }))
         .is_err()
     );
     assert!(
-        serde_json::from_value::<accrete::Source>(json!({
+        serde_json::from_value::<accrete::SlotBind>(json!({
             "kind": "default", "default": "hi"
         }))
         .is_err()
     );
     assert!(
-        serde_json::from_value::<accrete::Source>(json!({
+        serde_json::from_value::<accrete::SlotBind>(json!({
             "source": "chan"
         }))
         .is_err()
@@ -88,16 +88,16 @@ fn the_retired_kinds_do_not_decode() {
 #[test]
 fn no_slot_means_the_default_is_the_value() {
     // A constant is not a third channel: with no address, `default` *is* the value.
-    let b = source(json!({"default": "untitled"}));
-    assert_eq!(b.slot, None);
+    let b = slot_bind(json!({"default": "untitled"}));
+    assert_eq!(b.name, None);
     assert_eq!(
         b.default.as_ref().map(accrete::json::to_value),
         Some(json!("untitled"))
     );
 
     // With an address it is the fallback while the slot is still empty.
-    let b = source(json!({"slot": "draft", "default": "untitled"}));
-    assert_eq!(b.slot.as_deref(), Some("draft"));
+    let b = slot_bind(json!({"name": "draft", "default": "untitled"}));
+    assert_eq!(b.name.as_deref(), Some("draft"));
     assert_eq!(
         b.default.as_ref().map(accrete::json::to_value),
         Some(json!("untitled"))
@@ -109,22 +109,22 @@ fn a_sink_names_a_dest_and_has_no_default() {
     // ADR 0023 chose `dest` for an uplink target and the outflow carries the same word, so a write says the
     // same thing the frame says. A write has no use for `default` — the shared struct made it expressible and
     // nothing read it, so it is gone with the struct.
-    let s = sink(json!({"dest": "message", "scope": "both"}));
-    assert_eq!(s.dest.as_deref(), Some("message"));
+    let s = dest_bind(json!({"name": "message", "scope": "both"}));
+    assert_eq!(s.name.as_deref(), Some("message"));
     assert!(s.scope.local() && s.scope.remote());
 
     assert!(
-        serde_json::from_value::<accrete::Sink>(json!({"dest": "x", "default": 1})).is_err(),
+        serde_json::from_value::<accrete::DestBind>(json!({"name": "x", "default": 1})).is_err(),
         "a sink must not carry a default"
     );
     assert!(
-        serde_json::from_value::<accrete::Sink>(json!({"slot": "x"})).is_err(),
+        serde_json::from_value::<accrete::DestBind>(json!({"slot": "x"})).is_err(),
         "a sink addresses a dest, not a slot"
     );
     // A sink without a dest is legal and means "no address"; a button no longer needs one at all
     // (ADR 0039 §2 amended) — the enclosing loom's `submit` names the timing.
-    let marker = sink(json!({}));
-    assert_eq!(marker.dest, None);
+    let marker = dest_bind(json!({}));
+    assert_eq!(marker.name, None);
 }
 
 #[test]
@@ -218,7 +218,7 @@ fn a_picker_says_read_and_options() {
     assert!(
         serde_json::from_value::<Accrete>(json!({
             "type": "picker",
-            "source": {"slot": "page", "scope": "local"},
+            "source": {"name": "page", "scope": "local"},
             "sink": {"dest": "page", "scope": "local"}
         }))
         .is_err(),
@@ -247,7 +247,7 @@ fn a_value_can_be_local_now_and_mirrored_up() {
         panic!("expected loom")
     };
     let sink = b.value_sink().unwrap();
-    assert_eq!(sink.dest.as_deref(), Some("island"));
+    assert_eq!(sink.name.as_deref(), Some("island"));
     assert!(sink.scope.local() && sink.scope.remote());
     let Accrete::picker(s) = &b.children.as_ref().unwrap()[0] else {
         panic!("expected picker")

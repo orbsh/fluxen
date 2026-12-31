@@ -294,7 +294,7 @@ pub fn tree_(accrete: TreeView, ctx: &Ctx, id: String) -> AnyView {
         let dest = dest.clone();
         let tree_id = tree_id.clone();
         move |key: &str, payload: Value| {
-            if let Some(sink) = dest.as_ref().and_then(|m| m.to_sink(key)) {
+            if let Some(sink) = dest.as_ref().and_then(|m| m.bind(key)) {
                 ctx.emit(&sink, Some(tree_id.clone()), payload);
             }
         }

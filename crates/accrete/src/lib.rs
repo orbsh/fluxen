@@ -33,28 +33,18 @@ pub trait AccreteOps {
     fn set_children(&mut self, accrete: Vec<Accrete>);
     fn borrow_attrs(&self) -> Option<&dyn Classify>;
     fn borrow_attrs_mut(&mut self) -> Option<&mut dyn Classify>;
-    /// The two channels (ADR 0031 §2). A node that accepts neither answers None,
-    /// which is what makes "a channel this node does not take" a frame error.
-    fn get_source(&self) -> Option<&Source> {
-        None
-    }
-    fn get_sink(&self) -> Option<&Sink> {
-        None
-    }
-    /// ADR 0117 value/dest views: migrated nodes answer from `slot.value`/`dest.value`;
-    /// legacy nodes fall back to their `source`/`sink` fields.
-    fn value_source(&self) -> Option<Source> {
-        self.get_source().cloned()
-    }
-    fn value_sink(&self) -> Option<Sink> {
-        self.get_sink().cloned()
-    }
-    /// The ADR 0117 channel maps; nodes migrated to `slot`/`dest` answer here.
+    /// The ADR 0117 channel maps; nodes answer from `slot`/`dest`.
     fn get_slot_map(&self) -> Option<&SlotMap> {
         None
     }
     fn get_dest_map(&self) -> Option<&DestMap> {
         None
+    }
+    fn value_source(&self) -> Option<SlotBind> {
+        self.get_slot_map().and_then(|m| m.bind("value"))
+    }
+    fn value_sink(&self) -> Option<DestBind> {
+        self.get_dest_map().and_then(|m| m.bind("value"))
     }
     fn get_id(&self) -> &Option<String>;
 }
@@ -387,52 +377,6 @@ impl Scope {
     }
 }
 
-/// The read direction of one value (ADR 0031 §1-2, ADR 0039): where it comes from, who is authoritative,
-/// which member of it, and what to show when there is none.
-///
-/// No `slot` means the value is a literal: `default` *is* the value (that is what the retired
-/// `kind: default` said). With a slot, `default` is what to use while the slot is still empty.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(deny_unknown_fields)]
-#[derive(AccWire)]
-pub struct Source {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub slot: Option<String>,
-    #[serde(default, skip_serializing_if = "Scope::is_remote")]
-    pub scope: Scope,
-    /// A data path expression over the slot's value (ADR 0106): a string expression (`$.a.b`) or a
-    /// JSON literal template (`{a: "$.b"}`) evaluated with `$` bound to the value the channel
-    /// carries. The shape belongs to the producer, the read adapts it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
-    pub path: Option<Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
-    pub default: Option<Value>,
-}
-
-/// The write direction of one value: where it goes, and who is authoritative about it. No `default` — a write
-/// has no use for a value it does not have.
-///
-/// `dest` is the word ADR 0023 chose for an uplink target, and it is what an outflow calls the same address
-/// (`Outflow { dest, id?, data }`), so the emit no longer translates between two names for one thing.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(deny_unknown_fields)]
-#[derive(AccWire)]
-pub struct Sink {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dest: Option<String>,
-    #[serde(default, skip_serializing_if = "Scope::is_remote")]
-    pub scope: Scope,
-    /// Local half only (ADR 0106): merge the payload object's members into the root of the `vals`
-    /// slot value (siblings kept; a `null` member removes that key), instead of storing the
-    /// `Outflow {dest, id?, data}` event wrapper. Refused on a remote-only sink.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub merge: bool,
-}
-
 /// One read channel of the slot/dest map shape (ADR 0117): `name` is the slot name;
 /// absent `name` means the literal `default`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -450,6 +394,21 @@ pub struct SlotBind {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "schema", schemars(with = "Option<serde_json::Value>"))]
     pub default: Option<Value>,
+}
+
+impl SlotBind {
+    /// Effective scope: absent means `remote` (ADR 0031 §1).
+    pub fn scope(&self) -> Scope {
+        self.scope.unwrap_or_default()
+    }
+
+    pub fn local(&self) -> bool {
+        self.scope().local()
+    }
+
+    pub fn remote(&self) -> bool {
+        self.scope().remote()
+    }
 }
 
 /// One write channel of the slot/dest map shape (ADR 0117): `name` is the destination route;
@@ -484,36 +443,10 @@ pub struct SlotMap(pub acc::Map<SlotBind>);
 #[derive(AccWire)]
 pub struct DestMap(pub acc::Map<DestBind>);
 
-impl SlotBind {
-    /// Compatibility view for renderer hooks not yet migrated to `slot` maps.
-    pub fn to_source(&self) -> Source {
-        Source {
-            slot: self.name.clone(),
-            scope: self.scope.unwrap_or_default(),
-            path: self.path.clone(),
-            default: self.default.clone(),
-        }
-    }
-}
-
-impl DestBind {
-    pub fn to_sink(&self) -> Sink {
-        Sink { dest: self.name.clone(), scope: self.scope, merge: self.merge }
-    }
-}
-
 impl SlotMap {
-    pub fn from_source(channel: &str, source: &Source) -> Self {
+    pub fn from_bind(channel: &str, bind: SlotBind) -> Self {
         let mut map = acc::Map::new();
-        map.insert(
-            channel,
-            SlotBind {
-                name: source.slot.clone(),
-                scope: (source.scope != Scope::Remote).then_some(source.scope),
-                path: source.path.clone(),
-                default: source.default.clone(),
-            },
-        );
+        map.insert(channel, bind);
         Self(map)
     }
 
@@ -525,10 +458,6 @@ impl SlotMap {
     pub fn bind(&self, channel: &str) -> Option<SlotBind> {
         self.0.get(channel).cloned()
     }
-
-    pub fn to_source(&self, channel: &str) -> Option<Source> {
-        self.bind(channel).map(|b| b.to_source())
-    }
 }
 
 impl DestMap {
@@ -538,10 +467,6 @@ impl DestMap {
 
     pub fn bind(&self, event: &str) -> Option<DestBind> {
         self.0.get(event).cloned()
-    }
-
-    pub fn to_sink(&self, event: &str) -> Option<Sink> {
-        self.bind(event).map(|b| b.to_sink())
     }
 }
 
@@ -738,11 +663,11 @@ pub struct Addon {
 }
 
 impl Addon {
-    pub fn data_source(&self) -> Option<Source> {
-        self.slot.as_ref().and_then(|m| m.to_source("data"))
+    pub fn data_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("data"))
     }
-    pub fn updates_source(&self) -> Option<Source> {
-        self.slot.as_ref().and_then(|m| m.to_source("updates"))
+    pub fn updates_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("updates"))
     }
 }
 
@@ -785,7 +710,7 @@ pub enum Open {
     /// A local switch, with its initial state.
     Toggle(ToggleOpen),
     /// A boolean read channel (literal default or slot).
-    Bound(Source),
+    Bound(SlotBind),
 }
 
 /// Static `open` configuration (ADR 0117): Fixed/Toggle stay attrs, Bound moved to `slot.open`.
@@ -1206,8 +1131,8 @@ pub struct Chips {
 }
 
 impl Chips {
-    pub fn value_source(&self) -> Option<Source> {
-        self.slot.as_ref().and_then(|m| m.to_source("value"))
+    pub fn value_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("value"))
     }
 
     /// Displayed part: -1 last, 0 all, 1 first; default 0.
@@ -1343,12 +1268,12 @@ pub struct Tiles {
 }
 
 impl Tiles {
-    pub fn value_source(&self) -> Option<Source> {
-        self.slot.as_ref().and_then(|m| m.to_source("value"))
+    pub fn value_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("value"))
     }
 
-    pub fn value_sink(&self) -> Option<Sink> {
-        self.dest.as_ref().and_then(|m| m.to_sink("value"))
+    pub fn value_sink(&self) -> Option<DestBind> {
+        self.dest.as_ref().and_then(|m| m.bind("value"))
     }
 
     /// `slot.view` keeps the old local default scope when the binding does not spell `scope`.
@@ -1446,7 +1371,7 @@ pub struct TilesAttr {
     pub collapsed: Option<Vec<String>>,
 }
 
-/// A view-state binding for `tiles.attrs.view` (ADR 0108). Same wire shape as `Source`, except
+/// A view-state binding for `tiles.attrs.view` (ADR 0108). Same wire shape as `SlotBind`, except
 /// that an omitted scope means `local` (view state belongs to the page by default).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -1485,11 +1410,11 @@ fn scope_is_local(scope: &Scope) -> bool {
 }
 
 impl TileViewSource {
-    /// Read the binding through the same channel vocabulary as any other `Source`.
-    pub fn as_source(&self) -> Source {
-        Source {
-            slot: self.slot.clone(),
-            scope: self.scope,
+    /// Read the binding through the same channel vocabulary as any other slot binding.
+    pub fn as_bind(&self) -> SlotBind {
+        SlotBind {
+            name: self.slot.clone(),
+            scope: Some(self.scope),
             path: self.path.clone(),
             default: self.default.clone(),
         }
@@ -1734,16 +1659,16 @@ pub struct Tag {
 }
 
 impl Tag {
-    pub fn value_source(&self) -> Option<Source> {
-        self.slot.as_ref().and_then(|m| m.to_source("value"))
+    pub fn value_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("value"))
     }
 
-    pub fn options_source(&self) -> Option<Source> {
-        self.slot.as_ref().and_then(|m| m.to_source("options"))
+    pub fn options_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("options"))
     }
 
-    pub fn value_sink(&self) -> Option<Sink> {
-        self.dest.as_ref().and_then(|m| m.to_sink("value"))
+    pub fn value_sink(&self) -> Option<DestBind> {
+        self.dest.as_ref().and_then(|m| m.bind("value"))
     }
 }
 
@@ -1786,11 +1711,11 @@ pub struct Chart {
 }
 
 impl Chart {
-    pub fn data_source(&self) -> Option<Source> {
-        self.slot.as_ref().and_then(|m| m.to_source("data"))
+    pub fn data_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("data"))
     }
-    pub fn updates_source(&self) -> Option<Source> {
-        self.slot.as_ref().and_then(|m| m.to_source("updates"))
+    pub fn updates_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("updates"))
     }
 }
 
@@ -2078,8 +2003,8 @@ impl Input {
         self.attrs.as_ref().and_then(|a| a.emit).unwrap_or_default()
     }
 
-    pub fn placeholder_source(&self) -> Option<Source> {
-        self.slot.as_ref().and_then(|m| m.to_source("placeholder"))
+    pub fn placeholder_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("placeholder"))
     }
 }
 
@@ -2138,8 +2063,8 @@ impl Upload {
         self.attrs.as_ref().is_some_and(|a| a.multiple)
     }
 
-    pub fn placeholder_source(&self) -> Option<Source> {
-        self.slot.as_ref().and_then(|m| m.to_source("placeholder"))
+    pub fn placeholder_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("placeholder"))
     }
 }
 
@@ -2237,26 +2162,26 @@ impl Picker {
         self.attrs.as_ref().and_then(|a| a.prefetch).unwrap_or(2)
     }
 
-    pub fn query_sink(&self) -> Option<Sink> {
-        self.dest.as_ref().and_then(|m| m.to_sink("query"))
+    pub fn query_sink(&self) -> Option<DestBind> {
+        self.dest.as_ref().and_then(|m| m.bind("query"))
     }
 
-    pub fn load_sink(&self) -> Option<Sink> {
-        self.dest.as_ref().and_then(|m| m.to_sink("load"))
+    pub fn load_sink(&self) -> Option<DestBind> {
+        self.dest.as_ref().and_then(|m| m.bind("load"))
     }
 
-    pub fn pick_sink(&self) -> Option<Sink> {
-        self.dest.as_ref().and_then(|m| m.to_sink("pick"))
+    pub fn pick_sink(&self) -> Option<DestBind> {
+        self.dest.as_ref().and_then(|m| m.bind("pick"))
     }
 
-    /// The field's value channel (`slot.value`), in the old `Source` view renderer hooks use.
-    pub fn value_source(&self) -> Option<Source> {
-        self.slot.as_ref().and_then(|m| m.to_source("value"))
+    /// The field's value channel (`slot.value`).
+    pub fn value_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("value"))
     }
 
     /// The candidate rows channel (`slot.options`).
-    pub fn options_source(&self) -> Option<Source> {
-        self.slot.as_ref().and_then(|m| m.to_source("options"))
+    pub fn options_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("options"))
     }
 }
 
@@ -2515,8 +2440,8 @@ pub struct Frame {
 }
 
 impl Frame {
-    pub fn open_source(&self) -> Option<Source> {
-        self.slot.as_ref().and_then(|m| m.to_source("open"))
+    pub fn open_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("open"))
     }
 
     /// Combined visibility state: `slot.open` (Bound) wins over static attrs.open.

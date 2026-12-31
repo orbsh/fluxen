@@ -76,7 +76,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let value_source = accrete.value_source();
     // ADR 0115: `children` are the default option rows, the same one-owner rule as tiles: cast
     // them into the options slot at setup, so a write replaces them and an unwritten slot shows them.
-    if let Some(slot) = accrete.options_source().and_then(|b| b.slot) {
+    if let Some(slot) = accrete.options_source().and_then(|b| b.name) {
         let defaults: Arc<Vec<Arc<Accrete>>> = Arc::new(
             accrete
                 .children
@@ -92,7 +92,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let folded = attrs.expand.unwrap_or(false);
     let sideways = matches!(attrs.dir, Some(Dir::Row) | Some(Dir::RowReverse));
     let multiple = attrs.multiple.unwrap_or(false);
-    let options_slot = accrete.options_source().and_then(|b| b.slot);
+    let options_slot = accrete.options_source().and_then(|b| b.name);
     let query_sink = accrete.query_sink();
     let load_sink = accrete.load_sink();
     let pick_sink = accrete.pick_sink();
@@ -1273,7 +1273,7 @@ fn option_rows(ctx: &Ctx, accrete: &Picker) -> Arc<Vec<Arc<Accrete>>> {
                     .map(|word| {
                         Arc::new(Accrete::text(accrete::Text {
                             id: Some(word.clone()),
-                            slot: Some(accrete::SlotMap::from_source("value", &accrete::Source {
+                            slot: Some(accrete::SlotMap::from_bind("value", accrete::SlotBind {
                                 default: Some(accrete::Value::Str(word.clone())),
                                 ..Default::default()
                             })),
@@ -1476,7 +1476,7 @@ fn row_views(
     let expanded_set = expanded.get();
     let load_enabled = accrete.load_sink().is_some();
     let prefetch = accrete.prefetch();
-    let options_slot = accrete.options_source().and_then(|b| b.slot);
+    let options_slot = accrete.options_source().and_then(|b| b.name);
     let mut out: Vec<AnyView> = Vec::new();
     for (idx, child) in option.iter().enumerate() {
         let key = child.get_id().clone().unwrap_or_else(|| idx.to_string());

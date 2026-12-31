@@ -335,7 +335,7 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
     let declared_source = accrete.value_source();
     let declared = declared_source
         .as_ref()
-        .and_then(|b| b.slot.as_ref())
+        .and_then(|b| b.name.as_ref())
         .map(|name| ctx.slot_for_value(name));
     let declared_path = declared_source.and_then(|b| b.path);
     let state = Arc::new(LoomState {
@@ -437,8 +437,8 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
         node.borrow_children()
             .is_some_and(|kids| kids.iter().any(|k| k.get_role().as_deref() == Some("removable")))
     };
-    let remove_sink = accrete.dest.as_ref().and_then(|m| m.to_sink("remove"));
-    let add_sink = accrete.dest.as_ref().and_then(|m| m.to_sink("add"));
+    let remove_sink = accrete.dest.as_ref().and_then(|m| m.bind("remove"));
+    let add_sink = accrete.dest.as_ref().and_then(|m| m.bind("add"));
     let loom_id = node_id.clone();
     let children: Vec<AnyView> = accrete
         .children

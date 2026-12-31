@@ -355,8 +355,8 @@ impl Ctx {
     /// cannot tell a remote write from an in-page emit (ADR 0010/0011);
     /// `remote` is the existing upward event; `both` does the two.
     /// False when the sink has no address — the caller keeps its own fallback.
-    pub fn emit(&self, sink: &accrete::Sink, id: Option<String>, payload: Value) -> bool {
-        let Some(dest) = sink.dest.clone() else {
+    pub fn emit(&self, sink: &accrete::DestBind, id: Option<String>, payload: Value) -> bool {
+        let Some(dest) = sink.name.clone() else {
             return false;
         };
         if sink.scope.local() {
@@ -1284,10 +1284,10 @@ mod slots {
     fn collect(accrete: &Accrete, out: &mut HashSet<String>) {
         // Both channels address a slot; which plane it lives in does not matter
         // to the cycle check, only that the read follows the slot.
-        if let Some(slot) = accrete.value_source().and_then(|b| b.slot) {
+        if let Some(slot) = accrete.value_source().and_then(|b| b.name) {
             out.insert(slot);
         }
-        if let Some(dest) = accrete.value_sink().and_then(|b| b.dest) {
+        if let Some(dest) = accrete.value_sink().and_then(|b| b.name) {
             out.insert(dest);
         }
         if let Accrete::frame(f) = accrete
@@ -2305,7 +2305,7 @@ mod slots_seam_tests {
             );
             let kept = ctx.slot_for_data("m13b_p").get_untracked().unwrap();
             assert_eq!(
-                kept.value_source().and_then(|b| b.slot),
+                kept.value_source().and_then(|b| b.name),
                 Some("m13b_q".into()),
                 "the refused patch must not have installed the self-reference"
             );

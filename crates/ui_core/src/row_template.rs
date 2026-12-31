@@ -195,7 +195,7 @@ mod tests {
                 tail: None,
                 live: false,
             }),
-            slot: Some(accrete::SlotMap::from_source("value", &accrete::Source {
+            slot: Some(accrete::SlotMap::from_bind("value", accrete::SlotBind {
                 default: Some(accrete::Value::Str(s.into())),
                 ..Default::default()
             })),

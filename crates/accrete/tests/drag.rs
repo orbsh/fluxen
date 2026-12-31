@@ -95,7 +95,7 @@ fn the_landing_owns_the_dest_and_its_own_id() {
     );
     // The dest is determined by the uplink slot name + the frame's id; no extra metadata is carried. A drop is a value flowing out, so this channel is
     // `sink` (ADR 0031 §2).
-    assert_eq!(f.value_sink().and_then(|b| b.dest), Some("pin".into()));
+    assert_eq!(f.value_sink().and_then(|b| b.name), Some("pin".into()));
     assert_eq!(serde_json::to_value(&node).unwrap(), wire);
 }
 
@@ -129,9 +129,9 @@ fn a_frame_is_both_ends_and_reads_a_slot() {
     let node: Accrete = serde_json::from_value(wire.clone()).unwrap();
     let f = frame(node.clone());
     assert_eq!(
-        f.value_source().and_then(|b| b.slot),
+        f.value_source().and_then(|b| b.name),
         Some("inbox".into())
     );
-    assert_eq!(f.value_sink().and_then(|b| b.dest), Some("pin".into()));
+    assert_eq!(f.value_sink().and_then(|b| b.name), Some("pin".into()));
     assert_eq!(serde_json::to_value(&node).unwrap(), wire);
 }

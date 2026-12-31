@@ -564,7 +564,7 @@ fn report(message: &str) {
 /// mount several regions, each on its own backend, and a page-wide handle silently belonged to whichever
 /// mount ran last. `hello`/`nav` are the page's own conversation — the page holds the handle it was given.
 ///
-/// Calls made while the connection is still opening are not lost: `emit` is a future, and gloo's `Sink::poll_ready`
+/// Calls made while the connection is still opening are not lost: `emit` is a future, and gloo's `DestBind::poll_ready`
 /// suspends while `readyState == 0` and wakes on `open`, so all this does is spawn.
 fn page_handle(ctx: Ctx) -> JsValue {
     let send = Closure::<dyn FnMut(JsValue, JsValue)>::new(move |name: JsValue, data: JsValue| {

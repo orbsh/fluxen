@@ -42,11 +42,11 @@ fn the_whole_tag_shape_round_trips() {
     let t = tag(node.clone());
     assert_eq!(t.id.as_deref(), Some("task:t1:tag:tree1"));
     assert_eq!(
-        t.value_sink().as_ref().and_then(|s| s.dest.as_deref()),
+        t.value_sink().as_ref().and_then(|s| s.name.as_deref()),
         Some("jobs.ops")
     );
     assert_eq!(
-        t.options_source().and_then(|s| s.slot),
+        t.options_source().and_then(|s| s.name),
         Some("jobs.tag.menu.t1.tree1".into())
     );
     assert_eq!(serde_json::to_value(&node).unwrap(), wire);

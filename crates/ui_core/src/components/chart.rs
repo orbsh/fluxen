@@ -595,7 +595,7 @@ fn paint(doc: &ChartDoc, canvas: &HtmlCanvasElement) {
 fn handle_pointer(
     doc: &Rc<RefCell<Option<ChartDoc>>>,
     ctx: &Ctx,
-    sink: &Option<accrete::Sink>,
+    sink: &Option<accrete::DestBind>,
     node_id: &Option<String>,
     pointer: PointerEvent,
     repaint: RwSignal<u64>,
@@ -662,7 +662,7 @@ fn handle_pointer(
 fn handle_wheel(
     doc: &Rc<RefCell<Option<ChartDoc>>>,
     ctx: &Ctx,
-    sink: &Option<accrete::Sink>,
+    sink: &Option<accrete::DestBind>,
     node_id: &Option<String>,
     x: f64,
     y: f64,
@@ -703,7 +703,7 @@ fn handle_wheel(
 fn handle_key(
     doc: &Rc<RefCell<Option<ChartDoc>>>,
     ctx: &Ctx,
-    sink: &Option<accrete::Sink>,
+    sink: &Option<accrete::DestBind>,
     node_id: &Option<String>,
     key: FofKey,
     extend: bool,
@@ -1091,7 +1091,7 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
         let cursor = Rc::new(std::cell::Cell::new(0usize));
         let cursor_effect = Rc::clone(&cursor);
         Effect::new(move |_| {
-            let Some(slot) = updates.slot.clone() else {
+            let Some(slot) = updates.name.clone() else {
                 return;
             };
             let rows = ctx.slot_for_list(&slot).get().rows;
@@ -1132,7 +1132,7 @@ pub fn chart_(accrete: Chart, ctx: &Ctx, id: String) -> AnyView {
     // a table sharing selection/hover); `selection` and `hover` members update the reader state.
     if let Some(sink) = accrete.value_sink()
         && sink.scope.local()
-        && let Some(slot) = sink.dest.clone()
+        && let Some(slot) = sink.name.clone()
     {
         let ctx = ctx.clone();
         let doc = Rc::clone(&doc);

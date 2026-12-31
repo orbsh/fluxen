@@ -23,7 +23,7 @@ use crate::row_template::{RowHost, RowLayout, apply_row_template};
 use accrete::classify::Classify;
 use accrete::{
     Accrete, AccreteOps, Align, Dir, Field, Header, HeaderSide, Indicator, Overflow, Rule, Scope,
-    Source, Step, TileCompare, TileOrder, TilePredicate, TileSortKey, TileView, Tiles, TreeView,
+    SlotBind, Step, TileCompare, TileOrder, TilePredicate, TileSortKey, TileView, Tiles, TreeView,
     TreeViewAttr,
 };
 use leptos::html::*;
@@ -844,7 +844,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
         })
     };
 
-    // Generic view query (ADR 0108): read the view state through the ordinary Source rules, then
+    // Generic view query (ADR 0108): read the view state through the ordinary SlotBind rules, then
     // apply filter -> stable sort -> page to the list. The raw keys are minted for every row; the
     // shown keys/rows are the query's projection, so a filtered-out row stays in the slot and
     // keeps its identity when it comes back.
@@ -856,7 +856,7 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     let view_ctx = ctx.clone();
     let view_raw: Memo<Option<Value>> = Memo::new(move |_| {
         let bind = view_source.as_ref()?;
-        let source = bind.as_source();
+        let source = bind.as_bind();
         hooks::value_of(&view_ctx, Some(&source), true)
     });
     let view_base: Memo<TileView> = Memo::new(move |_| {
@@ -1038,10 +1038,10 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
     if let Some(Step::Slot { slot: name }) = &step {
         // Read the way every other channel is read (ADR 0031 §1): a local assignment wins, and the
         // far side's slot is what is left when there is none.
-        let bind = Source {
-            slot: Some(name.clone()),
-            scope: Scope::Both,
-            ..Source::default()
+        let bind = SlotBind {
+            name: Some(name.clone()),
+            scope: Some(Scope::Both),
+            ..SlotBind::default()
         };
         let ctx2 = ctx.clone();
         Effect::new(
