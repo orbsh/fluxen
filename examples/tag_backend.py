@@ -3,7 +3,7 @@
 
 Run: python3 examples/tag_backend.py
 
-The component sends an Outflow `{dest, id?, data}` on its sink:
+The component sends an Outflow `{dest, id?, data}` on its dest:
     data = ["add", []]              open the root menu
     data = ["add", [1]]             select/drill node 1 (asks for its children)
     data = ["add", [1, 5]]          select/drill 1/5
@@ -11,7 +11,7 @@ The component sends an Outflow `{dest, id?, data}` on its sink:
 
 The backend finds the row/tree from `id` (example: `task:t1:tag:tree1`), updates its
 storage, and answers with a frame that writes the `options` and/or `value` data slots.
-Fluxen data-slot writes carry a node whose `source.default` is the payload.
+Fluxen data-slot writes carry a node whose `slot.value.default` is the payload.
 """
 
 from __future__ import annotations
@@ -29,8 +29,8 @@ CHILDREN: dict[int, list[tuple[int, str]]] = {
 
 
 def value_node(payload: Any) -> dict[str, Any]:
-    """Fluxen data slots carry a node; `source.default` is the slot's value (ADR 0012)."""
-    return {"type": "text", "source": {"default": payload}}
+    """Fluxen data slots carry a node; `slot.value.default` is the slot's value (ADR 0012)."""
+    return {"type": "text", "slot": {"value": {"default": payload}}}
 
 
 def set_frame(slot: str, payload: Any) -> dict[str, Any]:

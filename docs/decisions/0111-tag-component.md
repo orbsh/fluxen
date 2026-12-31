@@ -70,7 +70,7 @@ the same route: it is a native DOM component in `ui_core`, not an external modul
 ## Consequences
 
 - `content::PROTOCOL_VERSION` moves 20 → 21 and the DevTools decoder artifact is rebuilt.
-- Producers must send slot writes as data nodes (`{"type":"text","source":{"default": ...}}`) in
+- Producers must send slot writes as data nodes (`{"type":"text","slot":{"value":{"default": ...}}}`) in
   Fluxen's existing data-slot convention; `examples/tag_backend.py` shows the helper.
 - `tag` depends on the producer to validate paths and permissions; the component accepts any
   well-formed `option` tuple and only renders it.

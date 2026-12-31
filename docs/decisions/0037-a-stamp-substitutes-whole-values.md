@@ -32,7 +32,7 @@ data:
 A variable standing where children belong may take a list of nodes — `children: "$items"` is one
 hole, and the list that lands there is the whole list. `params` grows by that one name.
 
-`{"source": {"default": "共 $q 件"}}` is a **literal**, not a variable: a variable must be the
+`{"slot": {"value": {"default": "共 $q 件"}}}` is a **literal**, not a variable: a variable must be the
 entire value. `"$$name"` is the escape for a literal that genuinely starts with `$` — one
 branch, no nesting: `"$$q"` renders `$q`, and `"共 $q 件"` needs no escape at all because it is
 not a variable in the first place.

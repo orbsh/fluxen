@@ -100,13 +100,13 @@ mod tests {
 
     #[test]
     fn templates_are_data_and_a_bad_node_tree_is_a_mount_error() {
-        let good = r#"{"templates":[{"name":"row","data":{"type":"text","source":{"default":"ok"}}}]}"#;
+        let good = r#"{"templates":[{"name":"row","data":{"type":"text","slot":{"value":{"default":"ok"}}}}]}"#;
         let b = Boot::resolve(Some(&opts(good))).expect("good node template");
         assert_eq!(b.templates.len(), 1);
         assert_eq!(b.templates[0].name, "row");
 
         // An op template is stored as given and is not validated at mount.
-        let op = r#"{"templates":[{"name":"say","params":["text"],"data":{"action":"set","slot":"x","data":{"type":"text","source":{"default":"$text"}}}}]}"#;
+        let op = r#"{"templates":[{"name":"say","params":["text"],"data":{"action":"set","slot":"x","data":{"type":"text","slot":{"value":{"default":"$text"}}}}}]}"#;
         assert!(Boot::resolve(Some(&opts(op))).is_ok());
 
         let bad = r#"{"templates":[{"name":"bad","data":{"type":"not-a-node"}}]}"#;

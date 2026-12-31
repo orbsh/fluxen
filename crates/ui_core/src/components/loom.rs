@@ -558,7 +558,7 @@ mod tests {
                 "children": [{
                     "type": "loom",
                     "id": "login-42",
-                    "sink": {"dest": "notes", "scope": "local"},
+                    "dest": {"value": {"name": "notes", "scope": "local"}},
                     "children": [{"type": "input", "tag": "q"}]
                 }]
             }))

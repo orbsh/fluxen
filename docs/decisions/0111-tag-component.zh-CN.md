@@ -35,5 +35,5 @@ ADR 0063 已经把 `tree` 定为原生 DOM 组件（路径 C，无 JS 模块、�
 ## 后果
 
 - `content::PROTOCOL_VERSION` 从 20 升到 21，DevTools 解码器产物重建。
-- 生产方必须按 Fluxen 既有数据槽约定发送数据节点（`{"type":"text","source":{"default": ...}}`）写槽；`examples/tag_backend.py` 给出 helper。
+- 生产方必须按 Fluxen 既有数据槽约定发送数据节点（`{"type":"text","slot":{"value":{"default": ...}}}`）写槽；`examples/tag_backend.py` 给出 helper。
 - `tag` 依赖生产方校验路径和权限；组件接受任何格式正确的 `option` 元组，只负责渲染。

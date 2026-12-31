@@ -362,7 +362,7 @@ def text_node(slot, tail="block"):
     return {
         "type": "text",
         "attrs": {"format": "md", "tail": tail},
-        "source": {"slot": slot},
+        "slot": {"value": {"name": slot}},
     }
 
 
@@ -385,7 +385,7 @@ def pin_tile(slot, title):
             {
                 "type": "text",
                 "attrs": {"class": ["box", "is-border", "round", "nogrow"]},
-                "source": {"default": f"≡ drag \"{title}\" to the right"},
+                "slot": {"value": {"default": f"≡ drag \"{title}\" to the right"}},
             }
         ],
     }
@@ -398,9 +398,8 @@ def chart_node(node_id, slot):
     return {
         "type": "chart",
         "attrs": {"class": ["flex"]},
-        "data": {"slot": slot},
-        "updates": {"slot": f"{slot}_updates"},
-        "sink": {"dest": "fof/select"},
+        "slot": {"data": {"name": slot}, "updates": {"name": f"{slot}_updates"}},
+        "dest": {"value": {"name": "fof/select"}},
     }
 
 
@@ -417,7 +416,7 @@ def addon_node(url, slot, css_class, options=None):
         "type": "addon",
         "url": url,
         "attrs": {"class": css_class},
-        "data": {"slot": slot},
+        "slot": {"data": {"name": slot}},
     }
     # A module's private settings ride Addon.options (ADR 0017): the core moves bytes,
     # the module interprets them.
@@ -434,7 +433,7 @@ def editor_node(node_id, slot, css_class):
         "type": "addon",
         "url": EDITOR_URL,
         "attrs": {"class": css_class},
-        "data": {"slot": slot},
+        "slot": {"data": {"name": slot}},
     }
 
 
@@ -464,9 +463,9 @@ def frame_message():
                 text_node(SUMMARY, "gear"),
                 # the review form is static layout, not a module host: it rides a
                 # tiles so it can be appended when its turn comes (empty = nothing)
-                {"type": "tiles", "source": {"slot": REVIEW}},
+                {"type": "tiles", "slot": {"value": {"name": REVIEW}}},
                 text_node(SAY_CONTROLS, "ring"),
-                {"type": "tiles", "source": {"slot": CONTROLS}},
+                {"type": "tiles", "slot": {"value": {"name": CONTROLS}}},
                 text_node(SAY_CAR, "block"),
                 addon_node(SPLAT_URL, CAR_SLOT, SPLAT_CLASS),
                 text_node(SAY_SHOE, "gear"),
@@ -487,7 +486,7 @@ def frame_seed_text(slot):
     return {
         "action": "set",
         "slot": slot,
-        "data": {"type": "text", "source": {"default": ""}},
+        "data": {"type": "text", "slot": {"value": {"default": ""}}},
     }
 
 
@@ -523,7 +522,7 @@ def append_update(slot, update_id, value):
         "data": {
             "type": "frame",
             "id": update_id,
-            "source": {"default": value},
+            "slot": {"value": {"default": value}},
         },
     }
 
@@ -553,7 +552,7 @@ def frame_review_form():
         return {
             "type": "text",
             "attrs": {"selector": name, "format": "plain"},
-            "source": {"default": text},
+            "slot": {"value": {"default": text}},
         }
 
     def row(key, kind, default, name, dept, avg, note):
@@ -566,9 +565,9 @@ def frame_review_form():
                 "children": [
                     {
                         "type": "input",
-                        "attrs": {"selector": "score"},
-                        "source": {"default": default, "type": kind},
-                        "sink": {"slot": key, "scope": "local"},
+                        "tag": key,
+                        "attrs": {"selector": "score", "kind": kind},
+                        "slot": {"value": {"default": default}},
                     },
                     cell("name", name),
                     cell("dept", dept),
@@ -582,20 +581,20 @@ def frame_review_form():
         "action": "append",
         "slot": REVIEW,
         "data": {
-            "type": "bundle",
+            "type": "loom",
             "id": "review-form",
             "attrs": {"submit": ["enter", "button"]},
             # The uplink name, NOT the list slot it is appended to: a value whose
-            # `sink` names its own slot would render itself, and the renderer's
+            # `dest` names its own slot would render itself, and the renderer's
             # cycle guard drops such a row at the write (slots::note in ctx.rs).
-            "sink": {"slot": REVIEW_CHANNEL},
+            "dest": {"value": {"name": REVIEW_CHANNEL}},
             "children": [
                 {
                     "type": "text",
                     "attrs": {"format": "md"},
-                    "source": {"default":
+                    "slot": {"value": {"default":
                         "Review (the first column is editable, one field of each kind; on "
-                        "submit the whole table goes up as `review` and shows in the stage console)"},
+                        "submit the whole table goes up as `review` and shows in the stage console)"}},
                 },
                 {
                     "type": "frame",
@@ -608,15 +607,14 @@ def frame_review_form():
                                 "fields": fields,
                                 "header": {"selector": "--review-head"},
                             },
-                            "source": {"slot": REVIEW_ROWS},
+                            "slot": {"value": {"name": REVIEW_ROWS}},
                         }
                     ],
                 },
                 {
                     "type": "button",
                     "attrs": {"oneshot": False},
-                    "source": {"default": "submit review"},
-                    "sink": {},
+                    "slot": {"value": {"default": "submit review"}},
                 },
             ],
         },
@@ -643,12 +641,12 @@ def frame_controls():
     input_loom = {
         "type": "loom",
         "attrs": {"submit": ["change"]},
-        "sink": {"dest": CONTROLS_CHANNEL},
+        "dest": {"value": {"name": CONTROLS_CHANNEL}},
         "children": [
             {
                 "type": "input",
                 "tag": "q",
-                "placeholder": {"default": "type a filter…"},
+                "slot": {"placeholder": {"default": "type a filter…"}},
                 "children": [
                     {
                         "type": "frame",
@@ -657,13 +655,13 @@ def frame_controls():
                             {
                                 "type": "text",
                                 "attrs": {"class": ["muted", "nogrow", "text-sm"], "format": "plain"},
-                                "source": {"default": "filter"},
+                                "slot": {"value": {"default": "filter"}},
                             },
                             {
                                 "type": "loom",
                                 "id": "controls-input-clear",
                                 "attrs": {"submit": ["button"]},
-                                "sink": {"dest": "controls.clear"},
+                                "dest": {"value": {"name": "controls.clear"}},
                                 "children": [
                                     {
                                         "type": "button",
@@ -671,7 +669,7 @@ def frame_controls():
                                             {
                                                 "type": "text",
                                                 "attrs": {"format": "plain"},
-                                                "source": {"default": "×"},
+                                                "slot": {"value": {"default": "×"}},
                                             }
                                         ],
                                     }
@@ -686,29 +684,29 @@ def frame_controls():
     picker_loom = {
         "type": "loom",
         "attrs": {"submit": ["change"]},
-        "sink": {"dest": CONTROLS_CHANNEL},
+        "dest": {"value": {"name": CONTROLS_CHANNEL}},
         "children": [
             {
                 "type": "picker",
                 "tag": "day",
-                "kind": {"type": "datetime", "lang": "zh", "precision": "date"},
-                "source": {"default": "2026-12-23"},
+                "attrs": {"kind": {"type": "datetime", "lang": "zh", "precision": "date"}},
+                "slot": {"value": {"default": "2026-12-23"}},
             },
             {
                 "type": "picker",
                 "tag": "span",
-                "kind": {
+                "attrs": {"kind": {
                     "type": "datetime",
                     "lang": "en",
                     "precision": "minute",
                     "range": True,
-                },
-                "source": {
+                }},
+                "slot": {"value": {
                     "default": [
                         "2026-12-23T09:00:00Z",
                         "2026-12-24T18:30:00Z",
                     ]
-                },
+                }},
             },
         ],
     }
@@ -722,16 +720,16 @@ def frame_controls():
                 {
                     "type": "text",
                     "attrs": {"class": ["muted", "text-sm"], "format": "plain"},
-                    "source": {
-                        "default": "input with a button inside its field box — click × to send controls.clear"
+                    "slot": {
+                        "value": {"default": "input with a button inside its field box — click × to send controls.clear"}
                     },
                 },
                 input_loom,
                 {
                     "type": "text",
                     "attrs": {"class": ["muted", "text-sm"], "format": "plain"},
-                    "source": {
-                        "default": "date-time picker — point (zh, date) and range (en, minute)"
+                    "slot": {
+                        "value": {"default": "date-time picker — point (zh, date) and range (en, minute)"}
                     },
                 },
                 picker_loom,

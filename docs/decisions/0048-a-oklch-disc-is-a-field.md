@@ -30,7 +30,7 @@ freedom:
   is drawn at that lightness — so it is one slice of the space, not the whole space.
 
 ```json
-{"type": "disc", "tag": "accent", "attrs": {"light": 0.7}, "source": {"default": "0.7 0.12 200"}}
+{"type": "disc", "tag": "accent", "attrs": {"light": 0.7}, "slot": {"value": {"default": "0.7 0.12 200"}}}
 ```
 
 - **Its value is `"<light> <chroma> <hue>"`**: the written `L C H` triple, the same spelling the

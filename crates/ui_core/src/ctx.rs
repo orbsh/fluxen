@@ -1621,7 +1621,7 @@ mod slots_seam_tests {
                     serde_json::from_value(serde_json::json!({
                         "type": "text",
                         "id": format!("d{i}"),
-                        "source": {"default": format!("default {i}")},
+                        "slot": {"value": {"default": format!("default {i}")}},
                     }))
                     .unwrap(),
                 )

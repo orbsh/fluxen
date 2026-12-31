@@ -19,32 +19,32 @@
   sink: { dest: jobs.ops }        # add/delete 手势从这里发出
 ```
 
-- `source` 是当前路径：`[[id, name], ...]`。没有槽时 `default` 就是字面值。
-- `options` 是菜单通道。每次写入替换一级：
+- `slot.value` 是当前路径：`[[id, name], ...]`。没有槽时 `default` 就是字面值。
+- `slot.options` 是菜单通道。每次写入替换一级：
   `["option", <level>, [[id, name], ...]]`；`level` 从 1 开始（第 1 级 = 根节点，第 2 级 = 已选第 1 级节点的子节点……）。空选项列表关闭菜单。
-- `sink` 承载手势：每个手势一个 JSON 数组，放在 `Outflow.data`；组件的 `id` 是 `Outflow.id`。
+- `dest.value` 承载手势：每个手势一个 JSON 数组，放在 `Outflow.data`；组件的 `id` 是 `Outflow.id`。
 
 ## 手势与协议
 
 | 手势 | `Outflow.data` | 生产方回复 |
 |:--|:--|:--|
 | 点胶囊 / 点 `＋` | `["add", []]` | 向 `options` 槽写第 1 级选项 |
-| 点选项 `b` | `["add", [b]]` | 把关联更新为 `b`（生产方也可把新路径写入 `source`）；写第 2 级选项，叶子写 `[]` |
+| 点选项 `b` | `["add", [b]]` | 把关联更新为 `b`（生产方也可把新路径写入 `slot.value`）；写第 2 级选项，叶子写 `[]` |
 | 点选项 `[b, d]` | `["add", [b, d]]` | 更新为 `b/d`；写第 3 级选项或 `[]` |
-| 清除 `×` 或删除 | `["delete", [b, d]]` | 从行上删除该路径/前缀；写新的 `source` 路径并关闭菜单 |
+| 清除 `×` 或删除 | `["delete", [b, d]]` | 从行上删除该路径/前缀；写新的 `slot.value` 路径并关闭菜单 |
 
-生产方按上行 `id`（例如 `task:<job_id>:tag:<tree_id>`）找到行和标签树，校验权限和 scope，更新存储，然后回写 value/options 槽。Fluxen 的数据槽承载一个节点，其 `source.default` 是值，所以生产方发送：
+生产方按上行 `id`（例如 `task:<job_id>:tag:<tree_id>`）找到行和标签树，校验权限和 scope，更新存储，然后回写 value/options 槽。Fluxen 的数据槽承载一个节点，其 `slot.value.default` 是值，所以生产方发送：
 
 ```json
 [{"action": "set", "slot": "tag.options",
   "data": {"type": "text",
-           "source": {"default": ["option", 1, [[1, "团队"], [2, "个人"]]]}}},
+           "slot": {"value": {"default": ["option", 1, [[1, "团队"], [2, "个人"]]]}}}},
  {"action": "set", "slot": "tag.value",
   "data": {"type": "text",
-           "source": {"default": [[1, "团队"]]}}}]
+           "slot": {"value": {"default": [[1, "团队"]]}}}}]
 ```
 
-`level` 从 1 开始。点击中间节点会选中它并请求其子节点；叶子回复 `["option", level, []]` 关闭菜单。组件从不写 `source`；胶囊始终跟随生产方的值槽。
+`level` 从 1 开始。点击中间节点会选中它并请求其子节点；叶子回复 `["option", level, []]` 关闭菜单。组件从不写 `slot.value`；胶囊始终跟随生产方的值槽。
 
 ## 后端对接示例
 

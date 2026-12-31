@@ -16,16 +16,18 @@ module URL, no asset directory.
     placeholder: "＋"             # aria-label/title on the drawn add mark (not rendered as text)
     leaf_only: false             # true: capsule shows only the leaf name
     clearable: true              # draw the × clear control when a path is set
-  source: { slot: tag.value, default: [[1, "团队"], [2, "设计"]] }
-  options: { slot: tag.options }  # producer writes ["option", level, [[id, name], ...]]
-  sink: { dest: jobs.ops }        # add/delete gestures leave here
+  slot:
+    value: { name: tag.value, default: [[1, "团队"], [2, "设计"]] }
+    options: { name: tag.options }  # producer writes ["option", level, [[id, name], ...]]
+  dest:
+    value: { name: jobs.ops }       # add/delete gestures leave here
 ```
 
-- `source` is the current path: `[[id, name], ...]`. Without a slot its `default` is the literal.
-- `options` is the menu channel. Each write replaces one level:
+- `slot.value` is the current path: `[[id, name], ...]`. Without a slot its `default` is the literal.
+- `slot.options` is the menu channel. Each write replaces one level:
   `["option", <level>, [[id, name], ...]]`; `level` is 1-based (level 1 = roots, level 2 =
   children of the selected level-1 node, ...). An empty option list closes the menu.
-- `sink` carries the gesture: one JSON array per gesture, in the `Outflow.data` field; the
+- `dest.value` carries the gesture: one JSON array per gesture, in the `Outflow.data` field; the
   component's `id` is the `Outflow.id`.
 
 ## Gestures and protocol
@@ -33,26 +35,26 @@ module URL, no asset directory.
 | gesture | `Outflow.data` | producer response |
 |:--|:--|:--|
 | open capsule / click `＋` | `["add", []]` | write level 1 options to `options` slot |
-| click option `b` | `["add", [b]]` | update the association to `b` (the producer may also write the new path to `source`); write level 2 options, or `[]` for a leaf |
+| click option `b` | `["add", [b]]` | update the association to `b` (the producer may also write the new path to `slot.value`); write level 2 options, or `[]` for a leaf |
 | click option `[b, d]` | `["add", [b, d]]` | update to `b/d`; write level 3 options or `[]` |
-| clear `×` or delete | `["delete", [b, d]]` | remove the path/prefix from the row; write the new `source` path and close the menu |
+| clear `×` or delete | `["delete", [b, d]]` | remove the path/prefix from the row; write the new `slot.value` path and close the menu |
 
 The producer identifies the row and tree from the uplink `id` (for example
 `task:<job_id>:tag:<tree_id>`), validates permissions and scope, updates its storage, and writes
-the value/options slots back. Data slots in Fluxen carry a node whose `source.default` is the value,
+the value/options slots back. Data slots in Fluxen carry a node whose `slot.value.default` is the value,
 so the producer writes:
 
 ```json
 [{"action": "set", "slot": "tag.options",
   "data": {"type": "text",
-           "source": {"default": ["option", 1, [[1, "团队"], [2, "个人"]]]}}},
+           "slot": {"value": {"default": ["option", 1, [[1, "团队"], [2, "个人"]]]}}}},
  {"action": "set", "slot": "tag.value",
   "data": {"type": "text",
-           "source": {"default": [[1, "团队"]]}}}]
+           "slot": {"value": {"default": [[1, "团队"]]}}}}]
 ```
 
 `level` is 1-based. Clicking an intermediate node selects it and asks for its children; a leaf
-answers with `["option", level, []]` which closes the menu. The component never writes `source`;
+answers with `["option", level, []]` which closes the menu. The component never writes `slot.value`;
 the capsule always follows the producer's value slot.
 
 ## Backend integration example

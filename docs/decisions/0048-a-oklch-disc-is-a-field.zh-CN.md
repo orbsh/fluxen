@@ -22,7 +22,7 @@
   不是整个空间。
 
 ```json
-{"type": "disc", "tag": "accent", "attrs": {"light": 0.7}, "source": {"default": "0.7 0.12 200"}}
+{"type": "disc", "tag": "accent", "attrs": {"light": 0.7}, "slot": {"value": {"default": "0.7 0.12 200"}}}
 ```
 
 - **它的值是 `"<light> <chroma> <hue>"`**：写出来的 `L C H` 三元组，和颜色成员本来就是同一种拼法。于是成员
