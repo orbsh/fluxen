@@ -1631,6 +1631,18 @@
         transform: scale(1);
     }
 
+    input[type="checkbox"]:indeterminate::before {
+        content: "";
+        width: 0.65em;
+        height: 0.15em;
+        clip-path: none;
+        transform: scale(1);
+        transform-origin: center;
+        border-radius: 0.08em;
+        box-shadow: inset 1em 1em var(--primary);
+        background-color: var(--bg);
+    }
+
     input[type="checkbox"]:focus {
         border: 0.15em solid var(--primary);
         outline: var(--focus-width) solid var(--border-color);

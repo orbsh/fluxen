@@ -16,7 +16,7 @@ This adds one node, `tree`, as a sibling of `tiles`. It is the first of the "edi
   attrs:
     selector: row            # which child template draws a row
     indent: 1rem             # one level (default)
-    guides: true             # per-level guide lines (default true)
+    guides: false            # per-level guide lines (default false)
     draggable: true          # rows may be dragged
     deletable: true          # rows carry a delete control
     check: $.bind.value.default   # optional tri-state checkbox, a pointer into a row's value
@@ -61,11 +61,11 @@ A click writes only `F` or `T`; `H` is derived and never persisted. Clicking a p
 
 A tree without `attrs.check` draws no box at all. That is the whole switch: scenarios that select nothing (a pure outline, a read-only structure) leave the key out, and there is no separate `checkable`.
 
-## The default look is an IDE file tree
+## The default look is a plain tree
 
-The indent is a spacer, not padding: its width is `depth × indent`, and guide lines are drawn across it one per level, so the levels read as columns. Row spacing is the row's own `padding-block`, not a gap between rows, so guide lines run unbroken down a subtree. `guides: false` drops the lines and leaves plain indentation.
+The indent is a spacer, not padding: its width is `depth × indent`, leaving plain indentation with no guide lines. `guides: true` draws one vertical line per level across the indent (row spacing is the row's own `padding-block`, not a gap, so guides run unbroken down a subtree); `guides` defaults to false.
 
-There are no elbow connectors (`├─`, `└─`). An elbow says "this is the last child", which needs sibling-continuation state that a flat, path-derived row list does not carry — and the editors this copies (VS Code, JetBrains) draw vertical guides without elbows too. Rows keep their hover/focus treatment and the disclosure triangle; everything else is the template's.
+There are no elbow connectors (`├─`, `└─`). Rows keep their hover/focus treatment and a small filled grey disclosure triangle with rounded corners (pointing down when open, right when closed); the checkbox's partial state `H` is a short dash in the box. Everything else is the template's.
 
 **Row templates work like `tiles`' `children`.** Each entry is a shell whose own `children` are replaced by exactly the row node; `selector` picks the template, and an unselected row falls back to the default template. The mechanism is copied, not the grid: the tree's children are stacked, not tiled.
 

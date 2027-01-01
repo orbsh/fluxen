@@ -1354,7 +1354,7 @@ pub struct TilesAttr {
     /// Tree mode: one level of indent; a CSS length, `1rem` when absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub indent: Option<String>,
-    /// Tree mode: draw one guide line per level across the indent; `true` when absent.
+    /// Tree mode: draw one guide line per level across the indent; `false` when absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guides: Option<bool>,
     /// Tree mode: rows may be dragged onto another row (re-parent) or onto the background (root).
@@ -1595,7 +1595,7 @@ pub struct TreeViewAttr {
     /// One level of indent; a CSS length, `1rem` when absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub indent: Option<String>,
-    /// Draw one guide line per level across the indent; `true` when absent (the IDE file-tree look).
+    /// Draw one guide line per level across the indent; `false` when absent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guides: Option<bool>,
     /// Rows may be dragged onto another row (re-parent) or onto the background (root).

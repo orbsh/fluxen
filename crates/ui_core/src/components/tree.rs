@@ -12,9 +12,9 @@
 //! crossing containers, while a row is a path moving inside one data set.
 
 use crate::Ctx;
+use crate::class::{common_traits, component_class, external_classes};
 use crate::ctx::render_accrete;
 use crate::gesture::{self, DragSignal, PressDrag};
-use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::use_source_id;
 use crate::row_template::{RowHost, apply_row_template};
 use accrete::classify::Classify;
@@ -234,7 +234,12 @@ pub fn tree_(accrete: TreeView, ctx: &Ctx, id: String) -> AnyView {
     let attrs = accrete.attrs.clone().unwrap_or_default();
     let mut traits: Vec<String> = Vec::new();
     common_traits(&accrete, &mut traits);
-    let class = component_class("tree", "tree", &traits.join(" "), &external_classes(&accrete));
+    let class = component_class(
+        "tree",
+        "tree",
+        &traits.join(" "),
+        &external_classes(&accrete),
+    );
 
     let source = use_source_id(&accrete);
     // Templates come from `items`; `children` are the default roots, written as the tree they are
@@ -287,7 +292,7 @@ pub fn tree_(accrete: TreeView, ctx: &Ctx, id: String) -> AnyView {
     let check = attrs.check.clone();
     let draggable = attrs.draggable.unwrap_or(false);
     let deletable = attrs.deletable.unwrap_or(false);
-    let guides = attrs.guides.unwrap_or(true);
+    let guides = attrs.guides.unwrap_or(false);
 
     let emit = {
         let ctx = ctx.clone();
@@ -404,10 +409,11 @@ pub fn tree_(accrete: TreeView, ctx: &Ctx, id: String) -> AnyView {
             // Disclosure: the one control the container itself draws on the left.
             let twisty: AnyView = if row.has_children {
                 let path = row.path.clone();
-                        button()
+                button()
                     .attr("type", "button")
                     .class("tree-twisty")
                     .attr("aria-label", if open { "收起" } else { "展开" })
+                    .attr("aria-expanded", if open { "true" } else { "false" })
                     .add_any_attr(
                         leptos::ev::on(leptos::ev::click, move |ev: leptos::ev::MouseEvent| {
                             ev.stop_propagation();
@@ -415,7 +421,17 @@ pub fn tree_(accrete: TreeView, ctx: &Ctx, id: String) -> AnyView {
                         })
                         .into_any_attr(),
                     )
-                    .child(if open { "▾" } else { "▸" })
+                    .child(
+                        leptos::svg::svg()
+                            .attr("class", "tree-twisty-mark")
+                            .attr("viewBox", "0 0 10 10")
+                            .attr("aria-hidden", "true")
+                            .attr("focusable", "false")
+                            .child(leptos::svg::path().attr(
+                                "d",
+                                "M2.3 3.1 H7.7 C8.5 3.1 8.9 4.0 8.4 4.6 L5.7 7.8 C5.3 8.2 4.7 8.2 4.3 7.8 L1.6 4.6 C1.1 4.0 1.5 3.1 2.3 3.1 Z",
+                            )),
+                    )
                     .into_any()
             } else {
                 span().class("tree-twisty tree-twisty-empty").into_any()
@@ -451,10 +467,12 @@ pub fn tree_(accrete: TreeView, ctx: &Ctx, id: String) -> AnyView {
 
             // The row itself: the template is a shell whose children are replaced by the node.
             let content = match select(&templates, row.node.as_ref()) {
-                Some(template) => match apply_row_template(template, row.node.as_ref(), RowHost::Tree) {
-                    Some(shell) => render_accrete(&ctx, &shell),
-                    None => render_accrete(&ctx, row.node.as_ref()),
-                },
+                Some(template) => {
+                    match apply_row_template(template, row.node.as_ref(), RowHost::Tree) {
+                        Some(shell) => render_accrete(&ctx, &shell),
+                        None => render_accrete(&ctx, row.node.as_ref()),
+                    }
+                }
                 None => render_accrete(&ctx, row.node.as_ref()),
             };
             let row_view = row_view.child(div().class("tree-label").child(content));
