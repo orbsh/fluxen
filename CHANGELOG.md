@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.11.3 — 2027-01-01
+
+English:
+- `color` picker: `slot.placeholder` is a read-only default reference; empty value shows the default as a muted dashed ghost (`data-state="unset"`, face `is-unset`), an explicit value equal to the default after displayed rounding is `is-default` (solid + muted dot), and other explicit values are `is-custom` (solid + primary dot).
+- Menu pickers: `slot.placeholder` names a default option key; a folded picker with no value shows that option row as a muted ghost (`data-state="unset"`), an explicit default key is `is-default`, and another key is `is-custom`; the trigger carries the state class and a dot. No more `—` placeholder for an unset folded picker with a default.
+
+中文：
+- `color` picker：`slot.placeholder` 作为只读默认参考；值为空时把默认值画成 muted 虚线幽灵（`data-state="unset"`、face `is-unset`），显式值按显示精度归约后等于默认值为 `is-default`（实色 + 灰点），其它显式值为 `is-custom`（实色 + 主色点）。
+- 菜单 picker：`slot.placeholder` 命名默认选项 key；没有值的折叠 picker 把该选项行画成 muted 幽灵（`data-state="unset"`），显式等于默认 key 为 `is-default`，其它 key 为 `is-custom`；trigger 带状态类和圆点。有默认值的折叠 picker 不再用 `—` 占位。
+
 ## v0.11.2 — 2027-01-01
 
 English:
