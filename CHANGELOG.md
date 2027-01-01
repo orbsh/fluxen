@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.11.5 — 2027-01-01
+
+English:
+- Touch hold-to-edit surface (ADR 0120; PLAN 66 in progress): on touch, rest on a value row for 250 ms and drag horizontally to preview; lifting commits the field once with `Emit::IMMEDIATE`, and `pointercancel` restores the previous value. Implemented for the picker slider (the whole row maps `min..max` with step quantizing; the native range is guarded during touch so contact cannot jump it), the number stepper (10 px per unit) and the colour field (vertical 40 px channel cycling over L/C/H, horizontal edits the active channel). The top-layer `touch-surface` card opens 12 px above the touch point without moving the read shape. Pointer type is read per event (ADR 0079); mouse and pen are unchanged, and a quick tap still clicks (the colour panel opens).
+
+中文：
+- 触屏按住编辑输入面（ADR 0120；PLAN 66 进行中）：触屏上按住数值行 250 ms 后水平拖动预览，松手以 `Emit::IMMEDIATE` 写一次字段提交，`pointercancel` 恢复原值。已用于 picker 滑杆（整行映射 `min..max` 并按 step 量化；触摸期间保护原生 range，触点不会跳值）、数字步进器（每 10 px 一个单位）和颜色字段（垂直 40 px 在 L/C/H 间循环选通道，水平改当前通道）。顶层 `touch-surface` 卡片开在触点上方 12 px，读形态保持矩形不变。指针类型按事件判断（ADR 0079）；鼠标和笔不变，快速点击仍走点击（颜色面板打开）。
+
 ## v0.11.4 — 2027-01-01
 
 English:
