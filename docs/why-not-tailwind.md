@@ -70,7 +70,7 @@ Components are wrapped in `:where()`, so their specificity starts at zero. A pag
 
 Tailwind has no components. A tree with guide lines, a stepper, a switch, a numeric interval selector — each is dozens of nested elements and tool classes, written again by every team that needs one.
 
-The primitives here are the protocol's nouns. `.tree` draws its guides from `--depth`, `.stepper`, `.switch` and `.interval` are controls with structure, and `.tiles.cols` uses CSS subgrid: one track list declared once, so a header and every row line up without JavaScript measuring anything.
+The primitives here are the protocol's nouns. `.tree` indents by `--tree-indent` (guide lines are optional), `.stepper`, `.switch` and `.interval` are controls with structure, and `.tiles.cols` uses CSS subgrid: one track list declared once, so a header and every row line up without JavaScript measuring anything.
 
 ## 8. Types where a bad value would otherwise leak
 

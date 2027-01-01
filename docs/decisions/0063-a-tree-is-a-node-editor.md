@@ -38,7 +38,7 @@ The producer rewrites the list (or the rows' ids) and the tree redraws. There is
 
 **Expansion is browser state.** `collapsed` seeds a set of closed paths; toggling a row writes only that set. Collapsing is not a data change and does not go on the wire — the producer's rows are all present either way.
 
-**The checkbox is a projection, not a field of the tree.** `attrs.check` is a JSON Pointer into the row node's wire shape (the same vocabulary ADR 0005 uses for patches). The tree reads the value at that pointer, draws the box, and emits `{op: "check"}`; the producer writes the new value back into its row. A tree without `check` draws no box, and an item may carry any other control in its template. The box is three-valued, which the next section decides.
+**The checkbox is a projection, not a field of the tree.** `attrs.check` is a JSON Pointer into the row node's wire shape (the same vocabulary ADR 0005 uses for patches). The tree reads the value at that pointer, draws the box, and emits a check event on `dest.check` with `{path, state}`; the producer writes the new value back into its row. A tree without `check` draws no box, and an item may carry any other control in its template. The box is three-valued, which the next section decides.
 
 ## The box is three-valued
 
@@ -56,7 +56,7 @@ Equal inputs keep their value and disagreement is `H`, so `H` absorbs. A leaf sh
 A click writes only `F` or `T`; `H` is derived and never persisted. Clicking a partial parent selects the whole subtree, clicking a full one clears it. One click is one op, on the row that was clicked — the renderer never emits an op per row and never rewrites the list itself; the producer applies the state down the subtree:
 
 ```json
-{"op": "check", "path": "acme/old", "state": "T"}
+{"path": "acme/old", "state": "T"}
 ```
 
 A tree without `attrs.check` draws no box at all. That is the whole switch: scenarios that select nothing (a pure outline, a read-only structure) leave the key out, and there is no separate `checkable`.

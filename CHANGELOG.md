@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.11.2 — 2027-01-01
+
+English:
+- `tree`: `guides` defaults to false; the twisty is a small filled rounded grey triangle (down open, right closed); partial checks (`H`) render as an `indeterminate` dash.
+- `.loom.chips` / `.loom.chips.round` compact capsule shell; removable chips strip their inner frames; picker submenu caret is flat chrome; multi-channel slot/dest maps documented.
+
+中文：
+- `tree`：`guides` 缺省为 false；展开箭头改为小号实心灰色圆角三角（开朝下、关朝右）；部分选中态（`H`）显示 `indeterminate` 短横线。
+- 新增 `.loom.chips` / `.loom.chips.round` 紧凑胶囊壳；可删 chips 去内框；picker 子菜单箭头改扁平菜单件；多通道 slot/dest map 文档补齐。
+
+## v0.11.1 — 2026-12-31
+
+English:
+- Protocol 43/44 channel maps are exercised end to end; examples migrated to `slot`/`dest`; legacy `Source`/`Sink` compatibility structs removed.
+
+中文：
+- 协议 43/44 的通道 map 端到端验证；示例迁到 `slot`/`dest`；移除旧的 `Source`/`Sink` 兼容结构。
+
 ## v0.11.0 — 2026-12-31
 
 English:

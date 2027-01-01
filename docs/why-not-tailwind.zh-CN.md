@@ -70,7 +70,7 @@ Tailwind 的自由度就是它的产品：成百上千个阶梯，每一步都�
 
 Tailwind 没有组件。带参考线的树、步进器、开关、刻度选择器——每一个都是几十层嵌套元素加工具类，每个团队都要重写一遍。
 
-这里的原语是协议的词。`.tree` 从 `--depth` 画出自己的参考线，`.stepper`、`.switch`、`.interval` 是自带结构的控件；`.tiles.cols` 用 CSS 子网格：一份轨道表声明一次，表头与每一行自动对齐，不需要 JavaScript 去量任何东西。
+这里的原语是协议的词。`.tree` 按 `--tree-indent` 缩进（引导线可选），`.stepper`、`.switch`、`.interval` 是自带结构的控件；`.tiles.cols` 用 CSS 子网格：一份轨道表声明一次，表头与每一行自动对齐，不需要 JavaScript 去量任何东西。
 
 ## 8. 类型，让坏值无处可漏
 
