@@ -1679,8 +1679,17 @@
 
     /* The open colour panel is an opaque copy of the face; the face header stays laid out but
        invisible so its swatch/text cannot peek through the panel's rounded corners. */
-    .picker.color:has(.color-panel) > .color-face > .color-head {
+    .picker.color:has(> .color-face .color-panel) > .color-face > .color-head {
         visibility: hidden;
+    }
+
+    /* Touch colour editing keeps the same panel above the finger; the row chosen by vertical
+       motion is highlighted without changing the panel's layout. */
+    .color-panel .color-row.touch-active {
+        background-color: var(--wash);
+        border-radius: calc(var(--round) / 2);
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
     }
 
     /* Colour field display states, derived by the component from value + default reference:
@@ -3410,22 +3419,6 @@
         background: var(--primary);
     }
 
-    .touch-surface-channels {
-        display: flex;
-        align-items: baseline;
-        gap: 10px;
-        font-family: var(--mono, ui-monospace, monospace);
-        font-variant-numeric: tabular-nums;
-    }
-
-    .touch-surface-channel {
-        color: var(--muted-fg);
-    }
-
-    .touch-surface-channel.is-active {
-        color: var(--fg);
-        font-weight: 600;
-    }
 }
 
 @layer utilities {

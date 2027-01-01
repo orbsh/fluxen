@@ -150,6 +150,53 @@ pub fn drag_channel(
     (channel, value)
 }
 
+/// Which axis a movement belongs to under the 45-degree diagonal boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DragAxis {
+    /// Within ±45° of horizontal (including the diagonal itself).
+    Horizontal,
+    /// Steeper than 45°: within ±45° of vertical.
+    Vertical,
+}
+
+/// Classify one movement vector with the 45-degree diagonal boundaries. The horizontal wedge is
+/// `|dx| >= |dy|`; the vertical wedge is the rest. A per-event delta keeps a horizontal drag
+/// stable even when the finger drifts vertically between samples.
+pub fn drag_axis(dx: f64, dy: f64) -> DragAxis {
+    if dx.abs() >= dy.abs() {
+        DragAxis::Horizontal
+    } else {
+        DragAxis::Vertical
+    }
+}
+
+/// Accumulate vertical travel and advance the active channel one step per `step` pixels,
+/// wrapping at both ends. The leftover distance stays in `accum` so a slow drag feels continuous.
+pub fn advance_channel(
+    active: usize,
+    accum: f64,
+    dy: f64,
+    step: f64,
+    channels: usize,
+) -> (usize, f64) {
+    if channels <= 1 {
+        return (0, 0.0);
+    }
+    let step = step.max(1.0);
+    let mut total = accum + dy;
+    let mut shift = 0i32;
+    while total >= step {
+        total -= step;
+        shift += 1;
+    }
+    while total <= -step {
+        total += step;
+        shift -= 1;
+    }
+    let next = (active as i32 + shift).rem_euclid(channels as i32) as usize;
+    (next, total)
+}
+
 /// Callbacks from the recognizer into a widget.
 #[derive(Clone)]
 pub struct TouchHooks {
@@ -533,9 +580,7 @@ pub fn guard_native_range(root: NodeRef<leptos::html::Div>) {
     });
 }
 
-/// The top-layer surface above the finger. It never enters the row's layout, so the read shape
-/// (number, swatch, literal) keeps its rect while the surface is open.
-pub fn surface(state: TouchState, body: AnyView) -> AnyView {
+fn surface_with(state: TouchState, body: AnyView) -> AnyView {
     let root = NodeRef::<leptos::html::Div>::new();
     Effect::new(move |_| {
         let Some(el) = root.get_untracked() else {
@@ -556,12 +601,30 @@ pub fn surface(state: TouchState, body: AnyView) -> AnyView {
             format!(
                 "position: fixed; inset: auto; left: {x}px; top: {y}px; \
                  transform: translate(-50%, calc(-100% - {SURFACE_GAP}px)); \
-                 margin: 0; border: 0; padding: 0; background: transparent; overflow: visible;"
+                 margin: 0; border: 0; padding: 0; background: transparent; overflow: visible; \
+                 pointer-events: none;"
             )
         })
         .node_ref(root)
-        .child(leptos::html::div().class("touch-surface-card").child(body))
+        .child(body)
         .into_any()
+}
+
+/// The compact top-layer surface above the finger (slider/stepper). It never enters the row's
+/// layout, so the read shape (number, swatch, literal) keeps its rect while the surface is open.
+pub fn surface(state: TouchState, body: AnyView) -> AnyView {
+    surface_with(
+        state,
+        leptos::html::div()
+            .class("touch-surface-card")
+            .child(body)
+            .into_any(),
+    )
+}
+
+/// The bare top-layer host for a control that brings its own card (the colour panel).
+pub fn surface_bare(state: TouchState, body: AnyView) -> AnyView {
+    surface_with(state, body)
 }
 
 #[cfg(test)]
@@ -618,6 +681,24 @@ mod tests {
         assert_eq!(drag_steps(3.0, 24.0, 10.0), 5.0);
         assert_eq!(drag_steps(3.5, 16.0, 10.0), 5.5);
         assert_eq!(drag_steps(3.0, -40.0, 10.0), -1.0);
+    }
+
+    #[test]
+    fn the_diagonal_boundaries_split_motion_into_horizontal_and_vertical() {
+        assert_eq!(drag_axis(10.0, 4.0), DragAxis::Horizontal);
+        assert_eq!(drag_axis(-10.0, 4.0), DragAxis::Horizontal);
+        assert_eq!(drag_axis(4.0, 10.0), DragAxis::Vertical);
+        assert_eq!(drag_axis(10.0, 10.0), DragAxis::Horizontal);
+        assert_eq!(drag_axis(-9.0, 10.0), DragAxis::Vertical);
+        assert_eq!(drag_axis(0.0, 0.0), DragAxis::Horizontal);
+    }
+
+    #[test]
+    fn vertical_travel_advances_channels_and_wraps_with_leftover() {
+        assert_eq!(advance_channel(0, 0.0, 45.0, 40.0, 3), (1, 5.0));
+        assert_eq!(advance_channel(0, 0.0, -45.0, 40.0, 3), (2, -5.0));
+        assert_eq!(advance_channel(2, 5.0, -95.0, 40.0, 3), (0, -10.0));
+        assert_eq!(advance_channel(1, 0.0, 10.0, 40.0, 3), (1, 10.0));
     }
 
     #[test]

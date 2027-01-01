@@ -20,7 +20,7 @@ use crate::Ctx;
 use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::{field_changed, locked, node_id, value_of};
 use crate::rough;
-use crate::touch::{self, TouchHooks, TouchState};
+use crate::touch::{self, DragAxis, TouchHooks, TouchState};
 use accrete::Picker;
 use leptos::ev;
 use leptos::html::*;
@@ -198,6 +198,7 @@ fn row_view(
     terms: RwSignal<(f64, f64, f64)>,
     has_value: RwSignal<bool>,
     texts: [RwSignal<String>; 3],
+    active_channel: Option<RwSignal<usize>>,
     index: usize,
 ) -> AnyView {
     let (name, min, max, step) = ROWS[index];
@@ -246,7 +247,10 @@ fn row_view(
     };
 
     div()
-        .class("color-row flex row")
+        .class(move || match active_channel {
+            Some(active) if active.get() == index => "color-row touch-active flex row",
+            _ => "color-row flex row",
+        })
         .attr("data-term", name)
         // The bar each slider paints is one rule in `trait.css` (`.color-row[data-term=…]`), so the chart
         // module's copy of this panel — plain JS, no renderer involved — gets the same bars by carrying the
@@ -305,6 +309,54 @@ fn row_view(
                     }
                 }),
         )
+        .into_any()
+}
+
+/// The shared colour panel body: the normal pointer panel and the touch panel draw the exact
+/// same card; only the host position and the optional active-row highlight differ.
+#[allow(clippy::too_many_arguments)]
+fn panel_view(
+    ctx: &Ctx,
+    accrete: &Picker,
+    tag: &Option<String>,
+    field: Option<RwSignal<Value>>,
+    terms: RwSignal<(f64, f64, f64)>,
+    has_value: RwSignal<bool>,
+    texts: [RwSignal<String>; 3],
+    default_terms: Option<(f64, f64, f64)>,
+    active_channel: Option<RwSignal<usize>>,
+) -> AnyView {
+    let rows: Vec<AnyView> = (0..3)
+        .map(|i| {
+            row_view(
+                ctx,
+                accrete,
+                tag,
+                field,
+                terms,
+                has_value,
+                texts,
+                active_channel,
+                i,
+            )
+        })
+        .collect();
+    div()
+        .class("color-panel is-card")
+        // Uniform padding keeps the head and the rows inside the rounded corners; the face header
+        // stays hidden while the pointer panel is open, so the panel's own copy is the only one.
+        .style(
+            "display: flex; flex-direction: column; gap: 6px; padding: 8px; \
+             min-width: 240px; background: var(--surface); border-radius: var(--round);",
+        )
+        .child(header_view(terms, has_value, default_terms))
+        .child(
+            div()
+                .class("color-rows")
+                .style("display: flex; flex-direction: column; gap: 4px;")
+                .child(rows),
+        )
+        .child(rough::drawn_border(ctx, None))
         .into_any()
 }
 
@@ -461,8 +513,9 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let touch_origin_has = RwSignal::new(start.is_some());
     let touch_span = RwSignal::new(160.0);
     let touch_active_channel = RwSignal::new(0usize);
-    let touch_last_channel = RwSignal::new(0usize);
-    let touch_channel_anchor = RwSignal::new(0.0);
+    let touch_last_dx = RwSignal::new(0.0);
+    let touch_last_dy = RwSignal::new(0.0);
+    let touch_channel_accum = RwSignal::new(0.0);
     let touch_work = RwSignal::new(seed);
     let touch_hooks = TouchHooks {
         start: {
@@ -471,8 +524,9 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
             let origin_has = touch_origin_has;
             let span = touch_span;
             let active = touch_active_channel;
-            let last = touch_last_channel;
-            let anchor = touch_channel_anchor;
+            let last_dx = touch_last_dx;
+            let last_dy = touch_last_dy;
+            let accum = touch_channel_accum;
             let work = touch_work;
             Arc::new(move || {
                 let width = root
@@ -486,8 +540,9 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
                 origin_has.set(has);
                 work.set(current);
                 active.set(0);
-                last.set(0);
-                anchor.set(0.0);
+                last_dx.set(0.0);
+                last_dy.set(0.0);
+                accum.set(0.0);
                 open.set(false);
                 pinned.set(false);
             })
@@ -495,44 +550,64 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
         delta: {
             let span = touch_span;
             let active = touch_active_channel;
-            let last = touch_last_channel;
-            let anchor = touch_channel_anchor;
+            let last_dx = touch_last_dx;
+            let last_dy = touch_last_dy;
+            let accum = touch_channel_accum;
             let work = touch_work;
             Arc::new(move |dx, dy| {
-                let (channel, _) = touch::drag_channel(0.0, 0.0, dy, 1.0, 0.0, 1.0, 3);
-                let (mut l, mut c, mut h) = work.get_untracked();
-                if channel != last.get_untracked() {
-                    last.set(channel);
-                    anchor.set(dx);
-                    active.set(channel);
+                // Classify each movement segment by its 45-degree diagonal wedge: horizontal edits
+                // the active slider, vertical advances the highlighted slider. Per-event deltas
+                // keep vertical drift from flipping a horizontal drag into a channel switch.
+                let step_dx = dx - last_dx.get_untracked();
+                let step_dy = dy - last_dy.get_untracked();
+                last_dx.set(dx);
+                last_dy.set(dy);
+                if step_dx.abs() < f64::EPSILON && step_dy.abs() < f64::EPSILON {
+                    return;
                 }
-                let (base, min, max) = match channel {
-                    0 => (l, 0.0, 1.0),
-                    1 => (c, 0.0, MAX_CHROMA),
-                    _ => (h, 0.0, 360.0),
-                };
-                let delta_x = dx - anchor.get_untracked();
-                let mut value = touch::drag_value(
-                    base,
-                    delta_x,
-                    span.get_untracked(),
-                    min,
-                    max,
-                    None,
-                );
-                if channel == 2 {
-                    value = wrap_hue(value);
+                match touch::drag_axis(step_dx, step_dy) {
+                    DragAxis::Horizontal => {
+                        let channel = active.get_untracked();
+                        let (mut l, mut c, mut h) = work.get_untracked();
+                        let (base, min, max) = match channel {
+                            0 => (l, 0.0, 1.0),
+                            1 => (c, 0.0, MAX_CHROMA),
+                            _ => (h, 0.0, 360.0),
+                        };
+                        let mut value = touch::drag_value(
+                            base,
+                            step_dx,
+                            span.get_untracked(),
+                            min,
+                            max,
+                            None,
+                        );
+                        if channel == 2 {
+                            value = wrap_hue(value);
+                        }
+                        match channel {
+                            0 => l = value,
+                            1 => c = value,
+                            _ => h = value,
+                        }
+                        work.set((l, c, h));
+                        terms.set((l, c, h));
+                        has_value.set(true);
+                        active.set(channel);
+                        texts[channel].set(num(channel, value));
+                    }
+                    DragAxis::Vertical => {
+                        let (channel, rest) = touch::advance_channel(
+                            active.get_untracked(),
+                            accum.get_untracked(),
+                            step_dy,
+                            touch::CHANNEL_STEP_PX,
+                            3,
+                        );
+                        accum.set(rest);
+                        active.set(channel);
+                    }
                 }
-                match channel {
-                    0 => l = value,
-                    1 => c = value,
-                    _ => h = value,
-                }
-                work.set((l, c, h));
-                terms.set((l, c, h));
-                has_value.set(true);
-                active.set(channel);
-                texts[channel].set(num(channel, value));
             })
         },
         commit: {
@@ -572,40 +647,17 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
             })
         },
     };
-    let touch_body = div()
-        .child(
-            div()
-                .class("touch-surface-top")
-                .child(span().class("touch-surface-label").child("color"))
-                .child(
-                    span()
-                        .class("touch-surface-value")
-                        .child(move || {
-                            let (l, c, h) = terms.get();
-                            literal(l, c, h)
-                        }),
-                ),
-        )
-        .child(
-            div()
-                .class("touch-surface-channels")
-                .child(
-                    (0..3)
-                        .map(|i| {
-                            span()
-                                .class(move || {
-                                    if touch_active_channel.get() == i {
-                                        "touch-surface-channel is-active"
-                                    } else {
-                                        "touch-surface-channel"
-                                    }
-                                })
-                                .child(move || format!("{} {}", ROWS[i].0, texts[i].get()))
-                        })
-                        .collect::<Vec<_>>(),
-                ),
-        )
-        .into_any();
+    let touch_panel = panel_view(
+        &ctx,
+        &accrete,
+        &tag,
+        field,
+        terms,
+        has_value,
+        texts,
+        default_terms,
+        Some(touch_active_channel),
+    );
     {
         let on_key = window_event_listener(ev::keydown, move |e| {
             if open.get_untracked() && e.key() == "Escape" {
@@ -638,9 +690,6 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
         let tag = tag.clone();
         move || {
             open.get().then(|| {
-                let rows: Vec<AnyView> = (0..3)
-                    .map(|i| row_view(&ctx, &accrete, &tag, field, terms, has_value, texts, i))
-                    .collect();
                 div()
                     // The card's CONTENT box starts exactly where the face is, not its border box: offset by the
                     // border width so the head inside the card lands on the head in the flow. Without this the copy
@@ -652,25 +701,17 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
                     // A click inside the panel must not reach the face's toggle, or picking a value would
                     // unpin the panel and the first mouse-leave would close it mid-drag.
                     .on(ev::click, |e| e.stop_propagation())
-                    .child(
-                        div()
-                            .class("color-panel is-card")
-                            // Uniform padding keeps the head and the rows inside the rounded corners;
-                            // the face header goes hidden by CSS while the panel is open, so the panel's
-                            // own copy is the only one on screen.
-                            .style(
-                                "display: flex; flex-direction: column; gap: 6px; padding: 8px; \
-                                 min-width: 240px; background: var(--surface); border-radius: var(--round);",
-                            )
-                            .child(header_view(terms, has_value, default_terms))
-                            .child(
-                                div()
-                                    .class("color-rows")
-                                    .style("display: flex; flex-direction: column; gap: 4px;")
-                                    .child(rows),
-                            )
-                            .child(rough::drawn_border(&ctx, None)),
-                    )
+                    .child(panel_view(
+                        &ctx,
+                        &accrete,
+                        &tag,
+                        field,
+                        terms,
+                        has_value,
+                        texts,
+                        default_terms,
+                        None,
+                    ))
                     .into_any()
             })
         }
@@ -743,7 +784,7 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
                 // padding the field itself carries must not come between them
                 .child(panel),
         )
-        .child(touch::surface(touch_state, touch_body))
+        .child(touch::surface_bare(touch_state, touch_panel))
         .into_any()
 }
 
