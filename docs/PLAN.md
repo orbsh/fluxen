@@ -535,3 +535,7 @@ One channel shape for every node: `slot` and `dest` maps; `Source`/`Sink` target
 
 - [x] Loom root own class `case` → `loom` (ADR 0118); `component.css` `.loom` selectors, `loom.rs`, `trait.css` comment, test assertions and current llms/docs updated. Legacy ADR 0091/0093/0105 remain historical records.
 - [x] `.loom.chips` compact shell and `.loom.chips.round` capsule in `component.css`; inner `.chips`/`.button`/`.tag` frames stripped; `loom_layout` test covers the rules. No wire/schema change.
+
+## Stack trait on a shaped loom — 2027-01-01
+
+- [x] ADR 0119 en/zh; `component.css` stack selectors accept `.loom` alongside `.input-box` (container `input-box`, row/column breakpoint, multiline stacking); `crates/ui_core/tests/loom_layout.rs` pins the combined selectors. No wire change.

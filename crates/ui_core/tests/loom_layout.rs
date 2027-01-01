@@ -40,4 +40,12 @@ fn loom_defaults_to_content_size_and_grow_is_opt_in() {
         COMPONENT.contains("& .picker-caret {"),
         "the picker submenu caret must be flat menu chrome"
     );
+    assert!(
+        COMPONENT.contains(":where(.input-box, .loom):has(> .stack)")
+            && COMPONENT.contains(":where(.input-box, .loom) > .stack > .stack-actions")
+            && COMPONENT.contains(
+                ":where(.loom) > .stack:has(textarea[data-multiline=\"true\"])"
+            ),
+        "a shaped loom is a stack container too: the trait must cover input boxes and looms"
+    );
 }

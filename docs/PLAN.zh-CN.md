@@ -529,3 +529,7 @@ ADR 0116 记录设计；待定项确定前不要开始改代码。
 - [x] 阶段 B — 运行时：stage 通道校验和 ui_core 按 map 键读 `slot`/`dest`（`value`、`options`、`placeholder`、`updates`、`view`、`open`）；事件走 `dest` 键（`dest.value`、树 `move/delete/check`、picker `query/load/pick`、loom `remove`）；值数据里没有 `op`；reflux profile/SDK 已重生成。
 - [x] 阶段 C — 测试/示例/llms/ADR 0115/0116 双语改写；各类通道族的浏览器 e2e。已完成：llms.txt 与 llms.zh-CN.md 全文改写为 slot/dest map（示例、动作含 fill、frame open/attrs、tiles view/tree dest 键、tag/addon/loom/字段/picker/upload、patterns/pitfalls/chart）；测试夹具改为新 wire 形状；修掉 e2e 暴露的迁移通道读取 bug（`area.rs` 绑定 open 载荷、`addon.rs`/`chart.rs` update 行读 `value_source()`、`hooks.rs` value sink）。浏览器 e2e（stage + headless Chromium）：slot.value 具名写入、picker options 槽、input placeholder 槽、frame slot.open 绑定开/清、tree delete/check 的 `dest` 事件、tiles view 默认（2 行，页码 1/2）、addon data 宿主挂载、原生 chart data（3 个 chart 节点）。
 - [x] 阶段 D — 有形的 loom `removable` × 点击变成 `dest` 事件（已完成，`dest.remove`）；picker 动态选项用 `slot.options` + `dest.query`/`load`/`pick` + path/token `fill`（已完成）；picker 树形菜单（已完成，e2e 验证）；chips 显示值（已完成，协议 44，e2e 验证）。
+
+## 有形的 loom 支持 stack trait — 2027-01-01
+
+- [x] ADR 0119 中英；`component.css` 的 stack 选择器在 `.input-box` 之外接受 `.loom`（`input-box` 容器、横纵断点、多行折叠）；`crates/ui_core/tests/loom_layout.rs` 钉住合并选择器。无 wire 变更。

@@ -2006,20 +2006,21 @@
         }
     }
 
-    /* Input-template stack trait (ADR 0101): the input field's box is the size container; a
-       template root marked `.stack` lays its content and its `.stack-actions` group in one row
-       while the box is at least the breakpoint, and stacks them (content above, actions below)
-       below it. The trait owns both contracts: the action group is one direct child marked
-       `.stack-actions` (kept in a non-wrapping row), and the breakpoint is a container query on
-       the field box (`24rem`, the same number as `tiles` stack). A plain single-layer frame has
-       no outer box to query, so this trait is scoped to the `.input-box` container rather than
-       pretending a bare frame can query itself. */
-    :where(.input-box):has(> .stack) {
+    /* Stack trait (ADR 0101, extended by ADR 0119): the box owning the layout is the size
+       container — an input field's `.input-box`, or a shaped `.loom` whose visible box owns the
+       border/padding (ADR 0115, "the form of a loom"). A direct child marked `.stack` lays its
+       content and its `.stack-actions` group in one row while the box is at least the breakpoint,
+       and stacks them (content above, actions below) below it. The trait owns both contracts: the
+       action group is one direct child marked `.stack-actions` (kept in a non-wrapping row), and
+       the breakpoint is a container query on the box (`24rem`, the same number as `tiles` stack).
+       A plain single-layer frame has no outer box to query, so the trait names the owning box
+       rather than pretending a bare frame can query itself. */
+    :where(.input-box, .loom):has(> .stack) {
         container-type: inline-size;
         container-name: input-box;
     }
 
-    :where(.input-box) > .stack {
+    :where(.input-box, .loom) > .stack {
         display: flex;
         flex: 1 1 auto;
         flex-direction: row;
@@ -2028,7 +2029,7 @@
         min-width: 0;
     }
 
-    :where(.input-box) > .stack > :not(.stack-actions) {
+    :where(.input-box, .loom) > .stack > :not(.stack-actions) {
         flex: 1 1 auto;
         min-width: 0;
     }
@@ -2036,11 +2037,11 @@
     /* The row field takes the remaining width rather than its content width: with
        `field-sizing: content`, a long line would grow the textarea sideways instead of wrapping,
        so the multiline mark never saw the wrap and the stack flipped on every keystroke. */
-    :where(.input-box) > .stack > .input-inner {
+    :where(.input-box, .loom) > .stack > .input-inner {
         width: 0;
     }
 
-    :where(.input-box) > .stack > .stack-actions {
+    :where(.input-box, .loom) > .stack > .stack-actions {
         display: flex;
         flex: 0 0 auto;
         flex-direction: row;
@@ -2055,19 +2056,26 @@
     }
 
     @container input-box (max-width: 24rem) {
-        :where(.input-box) > .stack {
+        :where(.input-box, .loom) > .stack {
             flex-direction: column;
             align-items: stretch;
         }
 
-        :where(.input-box) > .stack > .input-inner {
+        :where(.input-box, .loom) > .stack > .input-inner {
             flex: 0 0 auto;
             width: auto;
             align-self: stretch;
             min-width: 0;
         }
 
-        :where(.input-box) > .stack > .stack-actions {
+        :where(.loom) > .stack > :not(.stack-actions) {
+            flex: 0 0 auto;
+            width: auto;
+            align-self: stretch;
+            min-width: 0;
+        }
+
+        :where(.input-box, .loom) > .stack > .stack-actions {
             align-self: flex-end;
         }
     }
@@ -2088,6 +2096,22 @@
     }
 
     :where(.input-box) > .stack:has(textarea.input-inner[data-multiline="true"]) > .stack-actions {
+        align-self: flex-end;
+    }
+
+    :where(.loom) > .stack:has(textarea[data-multiline="true"]) {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    :where(.loom) > .stack:has(textarea[data-multiline="true"]) > :not(.stack-actions) {
+        flex: 0 0 auto;
+        width: auto;
+        align-self: stretch;
+        min-width: 0;
+    }
+
+    :where(.loom) > .stack:has(textarea[data-multiline="true"]) > .stack-actions {
         align-self: flex-end;
     }
 

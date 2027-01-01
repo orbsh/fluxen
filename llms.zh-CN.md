@@ -195,7 +195,7 @@ roles:                   # 行模板（ADR 0020/0090）：每个 attrs.role 一�
 
 ### 表单
 
-有形的 loom（ADR 0115）加 `attrs.box: true`（卡片边 + 均匀内边距）、`attrs.stack: true`（子项竖向排），以及通过 `classes: [chips]` / `[chips, round]` 使用的紧凑 chip 壳（ADR 0118：只保留一层紧贴内层的边，内部 `chips`/`button`/`tag` 自己的框去掉，`round` 给出胶囊圆角）；直接子节点 `attrs.role: "tail"` 靠尾部对齐，`attrs.role: "removable"` 的子节点（或分组容器里下探一层找到的）画出悬停 `×` 壳；有 `dest.remove` 绑定时点击发 `{dest, id, data: {index}}`（没有则只是壳，不发帧）。
+有形的 loom（ADR 0115）加 `attrs.box: true`（卡片边 + 均匀内边距）、`attrs.stack: true`（子项竖向排），以及通过 `classes: [chips]` / `[chips, round]` 使用的紧凑 chip 壳（ADR 0118：只保留一层紧贴内层的边，内部 `chips`/`button`/`tag` 自己的框去掉，`round` 给出胶囊圆角）；直接子节点 `attrs.role: "tail"` 靠尾部对齐，`attrs.role: "removable"` 的子节点（或分组容器里下探一层找到的）画出悬停 `×` 壳；有 `dest.remove` 绑定时点击发 `{dest, id, data: {index}}`（没有则只是壳，不发帧）。有形的 loom 带直接 `.stack` 子节点时也是 stack 容器（ADR 0119）：同一套 `.stack`/`.stack-actions` 响应式横纵排和 `textarea[data-multiline="true"]` 规则生效，loom 根作为 `input-box` 容器。
 行为单位是 `loom`：它包住字段，把带 tag 的值打包成一个对象，并拥有出口、时机和预算。字段是 `input`、`picker` 或 `upload`；它带 `tag`（打包对象里的键）、`slot.value`（显示什么），没有自己的出口。
 
 ```yaml
