@@ -2128,7 +2128,8 @@ pub struct Picker {
     pub tag: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<PickerAttr>,
-    /// ADR 0117 channel maps: `value` (old source) and `options` (candidate rows).
+    /// ADR 0117 channel maps: `value` (old source), `options` (candidate rows), and for the
+    /// colour kind `placeholder` (the default/preview triple).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slot: Option<SlotMap>,
     /// ADR 0117 uplink event map (query/load/pick reserved for ADR 0116).
@@ -2182,6 +2183,12 @@ impl Picker {
     /// The candidate rows channel (`slot.options`).
     pub fn options_source(&self) -> Option<SlotBind> {
         self.slot.as_ref().and_then(|m| m.bind("options"))
+    }
+
+    /// The default/preview channel (`slot.placeholder`); the colour kind displays it as the
+    /// ghost value while `value` is empty and compares against it for the set-to-default state.
+    pub fn placeholder_source(&self) -> Option<SlotBind> {
+        self.slot.as_ref().and_then(|m| m.bind("placeholder"))
     }
 }
 

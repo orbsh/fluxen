@@ -23,6 +23,10 @@ ADR 0048 的 `disc` 是 `oklch` 平面上的一个盘，128×128。用下来的�
 6. **悬浮只对指针成立**，所以点击与聚焦同样打开面板（ADR 0026 的教训：状态不能只活在 `:hover` 里）；`Escape` 与点外部关闭。两条关闭的腿都挂在 window 上（与 `panel` 同一个做法，`components/panel.rs`）：外面的一次点击可以落在任何地方，而 `Escape` 只送到有焦点的元素——悬浮打开的面板什么都不聚焦，监听挂在面板自己身上就永远收不到。面板内部的点击不冒泡到方片的开关，否则拖一次滑块就把面板解了钉，鼠标一离开就关。
 7. 写回的精度沿用现在的 `triple()`：`L`、`C` 两位小数，`H` 取整。输入框显示同一精度，但允许中途输入更多位（见代价最后一条）。**`H` 的两端都在**：`360` 保持 `360`，不回折成 `0`——回折会让滑块一拖到末端就跳回起点，而值经过 loom 回来时 `terms_of` 会再折一次，等于跳两遍；只有轮外的值（`400`、`-40`）才 wrap。
 
+## 默认参考与三个显示态（2027-01-01）
+
+`slot.placeholder` 是颜色 kind 的只读默认/预览通道。有了它，字段从「显式值 + 默认参考」两个输入推导三个显示态，不需要生产方传状态标志：值为空是 `is-unset`，face 把默认值画成幽灵态（字面量 muted、半透明虚线方片）；非空值按 picker 的显示精度归约后等于 placeholder 是 `is-default`（实色 + 灰色圆点）；其它显式值是 `is-custom`（实色 + 主色圆点）。根节点带 `data-state`（`unset` / `default` / `custom`）。没有 placeholder 时空格子保持原来的 `—`。默认值永远不写进 `slot.value`：空与非空就是「是否设置」这一位。
+
 ## 代价
 
 - **一次改名加一次手势换代**：reflux 的 builder `h.disc(light=…)` 签名要改（`light` 没了，初值走 `source.default`），`examples/{zh,en}/demo_settings.py` 与 `tools/gate_settings.py`（它按角度与半径点盘）一起重写；`DESIGN.md`、`HANDOFF.md`、reflux ADR 0001 §9 三处提到盘的地方都要改。

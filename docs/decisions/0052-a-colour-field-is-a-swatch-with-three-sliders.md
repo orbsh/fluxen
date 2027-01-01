@@ -71,6 +71,10 @@ ADR 0048's `disc` was a disc on the `oklch` plane, 128×128. Two conclusions fro
    back through the loom would be wrapped again by `terms_of`, which is two jumps; only values
    outside the circle (`400`, `-40`) wrap.
 
+## Default reference and three display states (2027-01-01)
+
+`slot.placeholder` is a read-only default/preview channel for the colour kind. With it, the field derives three display states from two inputs — the explicit value and the default reference — without the producer passing state flags. Empty value is `is-unset`: the face draws the default as a ghost (muted literal, translucent dashed swatch). A non-empty value that equals the placeholder after the picker's display rounding is `is-default` (solid value + muted dot); any other explicit value is `is-custom` (solid value + primary dot). The root carries `data-state` (`unset` / `default` / `custom`). Without a placeholder the empty face keeps the old `—`. The default is never written into `slot.value`: empty vs non-empty remains the set bit.
+
 ## What it costs
 
 - **One rename plus one generation of gestures**: reflux's builder signature `h.disc(light=…)` has

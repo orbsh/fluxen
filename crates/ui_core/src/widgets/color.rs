@@ -88,26 +88,84 @@ pub fn literal(light: f64, chroma: f64, hue: f64) -> String {
     )
 }
 
-fn chip_style(has_value: bool, light: f64, chroma: f64, hue: f64) -> String {
+/// The colour field's three display states: no value (default shown as a ghost), an explicit
+/// value that equals the provided default reference, or an explicit custom value.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ColorState {
+    Unset,
+    Default,
+    Custom,
+}
+
+impl ColorState {
+    fn class(self) -> &'static str {
+        match self {
+            ColorState::Unset => "is-unset",
+            ColorState::Default => "is-default",
+            ColorState::Custom => "is-custom",
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            ColorState::Unset => "unset",
+            ColorState::Default => "default",
+            ColorState::Custom => "custom",
+        }
+    }
+}
+
+/// Compare colours the way the field writes and shows them: the panel rounds L/C to two decimals
+/// and H to whole degrees, so `0.84 0.12 92.82` and the picker's `0.84 0.12 93` are the same shown value.
+fn same_terms(a: (f64, f64, f64), b: (f64, f64, f64)) -> bool {
+    triple(a.0, a.1, a.2) == triple(b.0, b.1, b.2)
+}
+
+fn color_state(
+    has_value: bool,
+    terms: (f64, f64, f64),
+    default: Option<(f64, f64, f64)>,
+) -> ColorState {
+    if !has_value {
+        return ColorState::Unset;
+    }
+    match default {
+        Some(d) if same_terms(terms, d) => ColorState::Default,
+        _ => ColorState::Custom,
+    }
+}
+
+fn chip_style(state: ColorState, has_default: bool, light: f64, chroma: f64, hue: f64) -> String {
     let base = "width: 16px; height: 16px; border-radius: 4px; flex: 0 0 auto;";
-    if has_value {
-        format!("{base} background: {};", literal(light, chroma, hue))
-    } else {
-        format!(
+    match state {
+        ColorState::Unset if has_default => format!(
+            "{base} background: color-mix(in oklab, {} 38%, transparent); \
+             border: var(--border-width) dashed var(--border-color); box-sizing: border-box;",
+            literal(light, chroma, hue)
+        ),
+        ColorState::Unset => format!(
             "{base} box-shadow: inset 0 0 0 1px var(--border-width) var(--border-style) var(--border-color);"
-        )
+        ),
+        _ => format!("{base} background: {};", literal(light, chroma, hue)),
     }
 }
 
 /// The header: the swatch and the literal. It appears twice — once in the page, once inside the open panel —
 /// and both read the same signals, so the panel really is the whole block lifting rather than a menu.
-fn header_view(terms: RwSignal<(f64, f64, f64)>, has_value: RwSignal<bool>) -> AnyView {
+fn header_view(
+    terms: RwSignal<(f64, f64, f64)>,
+    has_value: RwSignal<bool>,
+    default_terms: Option<(f64, f64, f64)>,
+) -> AnyView {
     div()
         .class("color-head flex row")
         .style("align-items: center; gap: 6px; min-height: 20px;")
         .child(move || {
             let (l, c, h) = terms.get();
-            div().style(chip_style(has_value.get(), l, c, h)).into_any()
+            let state = color_state(has_value.get(), (l, c, h), default_terms);
+            div()
+                .style(chip_style(state, default_terms.is_some(), l, c, h))
+                .into_any()
         })
         .child(
             span()
@@ -118,7 +176,7 @@ fn header_view(terms: RwSignal<(f64, f64, f64)>, has_value: RwSignal<bool>) -> A
                 )
                 .child(move || {
                     let (l, c, h) = terms.get();
-                    if has_value.get() {
+                    if has_value.get() || default_terms.is_some() {
                         literal(l, c, h)
                     } else {
                         "—".to_string()
@@ -272,7 +330,10 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
             .unwrap_or(Value::Null),
     };
     let start = initial.as_str().and_then(terms_of);
-    let seed = start.unwrap_or((DEFAULT_LIGHT, 0.0, 0.0));
+    let default_text = value_of(&ctx, accrete.placeholder_source().as_ref(), false)
+        .and_then(|v| v.as_str().map(str::to_string));
+    let default_terms = default_text.as_deref().and_then(terms_of);
+    let seed = start.or(default_terms).unwrap_or((DEFAULT_LIGHT, 0.0, 0.0));
 
     let terms = RwSignal::new(seed);
     let has_value = RwSignal::new(start.is_some());
@@ -297,7 +358,15 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
                     texts[2].set(num(2, h));
                     has_value.set(true);
                 }
-                None if text.is_empty() => has_value.set(false),
+                None if text.is_empty() => {
+                    has_value.set(false);
+                    if let Some(default) = default_terms {
+                        terms.set(default);
+                        texts[0].set(num(0, default.0));
+                        texts[1].set(num(1, default.1));
+                        texts[2].set(num(2, default.2));
+                    }
+                }
                 None => {}
             }
         });
@@ -316,7 +385,15 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
                         texts[2].set(num(2, h));
                         has_value.set(true);
                     }
-                    None if text.is_empty() => has_value.set(false),
+                    None if text.is_empty() => {
+                        has_value.set(false);
+                        if let Some(default) = default_terms {
+                            terms.set(default);
+                            texts[0].set(num(0, default.0));
+                            texts[1].set(num(1, default.1));
+                            texts[2].set(num(2, default.2));
+                        }
+                    }
                     None => {}
                 }
             }
@@ -419,7 +496,7 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
                                 "display: flex; flex-direction: column; gap: 6px; padding: 8px; \
                                  min-width: 240px; background: var(--surface); border-radius: var(--round);",
                             )
-                            .child(header_view(terms, has_value))
+                            .child(header_view(terms, has_value, default_terms))
                             .child(
                                 div()
                                     .class("color-rows")
@@ -463,6 +540,9 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let face_layer = rough::drawn_border(&ctx, None);
     div()
         .class(css)
+        .attr("data-state", move || {
+            color_state(has_value.get(), terms.get(), default_terms).name()
+        })
         .attr("aria-disabled", is_locked)
         .attr("id", node_id)
         .attr("tabindex", "0")
@@ -475,9 +555,14 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
         .on(ev::blur, focus_out)
         .child(
             div()
-                .class("color-face")
+                .class(move || {
+                    format!(
+                        "color-face {}",
+                        color_state(has_value.get(), terms.get(), default_terms).class()
+                    )
+                })
                 .style("position: relative;")
-                .child(header_view(terms, has_value))
+                .child(header_view(terms, has_value, default_terms))
                 .child(face_layer)
                 // anchored to the FACE, not to the field: the card's job is to land on the head, and any
                 // padding the field itself carries must not come between them
@@ -496,7 +581,7 @@ fn input_value(e: &web_sys::Event) -> String {
 
 #[cfg(test)]
 mod color_tests {
-    use super::{MAX_CHROMA, literal, terms_of, triple};
+    use super::{ColorState, MAX_CHROMA, color_state, literal, terms_of, triple};
 
     #[test]
     fn the_value_it_packs_is_a_triple() {
@@ -524,5 +609,22 @@ mod color_tests {
     fn the_end_of_the_hue_bar_is_not_its_start() {
         assert_eq!(terms_of("0.5 0.1 360"), Some((0.5, 0.1, 360.0)));
         assert_eq!(triple(0.5, 0.1, 360.0), "0.50 0.10 360");
+    }
+
+    #[test]
+    fn colour_states_follow_presence_and_the_default_reference() {
+        let default = terms_of("0.84 0.12 92.82").unwrap();
+        assert_eq!(
+            color_state(false, default, Some(default)),
+            ColorState::Unset
+        );
+        let picked = terms_of("0.84 0.12 93").unwrap();
+        assert_eq!(
+            color_state(true, picked, Some(default)),
+            ColorState::Default
+        );
+        let custom = terms_of("0.55 0.2 250").unwrap();
+        assert_eq!(color_state(true, custom, Some(default)), ColorState::Custom);
+        assert_eq!(color_state(true, custom, None), ColorState::Custom);
     }
 }
