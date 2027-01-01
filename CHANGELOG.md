@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.11.7 — 2027-01-01
+
+English:
+- Every touch preview surface follows the touch point on every move and stays clamped inside the viewport edges (4 px margin): the slider card, the number-stepper card and the colour panel stay 12 px above the finger and pin to the nearest edge instead of leaving the screen.
+
+中文：
+- 每个触屏预览面都随触点每次移动跟随，并被夹在视口边缘内（留 4 px 边距）：滑杆卡片、数字步进器卡片和颜色面板始终位于手指上方 12 px，靠近屏幕边缘时顶在边缘而不会出界。
+
 ## v0.11.6 — 2027-01-01
 
 English:
