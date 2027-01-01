@@ -1470,6 +1470,31 @@
             border-radius: var(--round);
         }
 
+        /* Folded menu pickers derive the same three display states as colour fields from
+           value + slot.placeholder default key: ghost = unset, muted dot = explicit default,
+           primary dot = explicit custom key. */
+        &.folded[data-state="unset"] .picker-trigger {
+            color: var(--muted-fg);
+        }
+
+        .picker-state-mark {
+            display: none;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            flex: 0 0 auto;
+        }
+
+        &.folded[data-state="default"] .picker-trigger .picker-state-mark {
+            display: inline-block;
+            background-color: var(--muted-fg);
+        }
+
+        &.folded[data-state="custom"] .picker-trigger .picker-state-mark {
+            display: inline-block;
+            background-color: var(--primary);
+        }
+
         /* A slider and a switch are the same node under another kind (ADR 0050 §three), and neither is
            a column of rows: the handle is the value and the readout is its spelling. The `> * > *` hover
            above is written for menu rows, so both opt out of it — a range input has no hover state of its

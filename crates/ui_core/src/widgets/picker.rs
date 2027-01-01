@@ -32,6 +32,32 @@ type Notch = Arc<dyn Fn(NotchGetter, bool) -> AnyView + Send + Sync>;
 ///   own state: it is a gesture, not a value, so it never travels.
 /// - `dir` — the rows run `row` (a row of buttons) or `col` (the default list).
 /// - `multiple` — several keys may be chosen; the field then packs the list of them instead of one.
+/// The menu picker's colour-like display state: no choice, the default reference key, or a custom key.
+fn picker_display_state(chosen: &[String], default_key: Option<&str>) -> &'static str {
+    if chosen.is_empty() {
+        "unset"
+    } else if default_key.is_some_and(|default| chosen.len() == 1 && chosen[0] == default) {
+        "default"
+    } else {
+        "custom"
+    }
+}
+
+fn picker_state_class(state: &str) -> &'static str {
+    match state {
+        "unset" => "is-unset",
+        "default" => "is-default",
+        _ => "is-custom",
+    }
+}
+
+/// The read-only default/preview key supplied through `slot.placeholder` (absent = none).
+fn picker_placeholder_key(ctx: &Ctx, accrete: &Picker) -> Option<String> {
+    value_of(ctx, accrete.placeholder_source().as_ref(), false)
+        .and_then(|value| value.as_str().map(str::to_string))
+        .filter(|key| !key.is_empty())
+}
+
 pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
     // ADR 0050 §three: `kind` names the COMPONENT, not a form of one. A switch is not a menu with two
     // rows and a slider is not a menu of numbers, so neither goes through the row machinery below.
@@ -156,6 +182,7 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         tag.as_ref()
             .and_then(|t| ctx.loom.as_ref().and_then(|b| b.field(t)))
     };
+    let default_key = picker_placeholder_key(&ctx, &accrete);
 
     // Initial value read untracked (same reason as `input_`: a component that emits must not subscribe to the
     // slot its own send writes).
@@ -444,14 +471,22 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         on_cleanup(move || esc.remove());
         div()
             .style(format!("position: relative; anchor-name: {anchor};"))
-            .child(
+            .child({
+                let default_trigger = default_key.clone();
                 div()
-                    .class("picker-trigger flex row as-stretch")
+                    .class(move || {
+                        let state = picker_display_state(&chosen.get(), default_trigger.as_deref());
+                        format!(
+                            "picker-trigger flex row as-stretch {}",
+                            picker_state_class(state)
+                        )
+                    })
                     .style("align-items: center; gap: 6px; cursor: pointer;")
                     .on(ev::click, toggle)
                     .child(summary)
-                    .child(span().class("muted").child(arrow)),
-            )
+                    .child(span().class("picker-state-mark"))
+                    .child(span().class("muted").child(arrow))
+            })
             .child(move || {
                 open.get().then(|| {
                     div()
@@ -490,9 +525,13 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
 
     if folded {
         let kd = keydown.clone();
+        let default_root = default_key.clone();
         div()
             .class(css.clone())
             .style(direction.to_string())
+            .attr("data-state", move || {
+                picker_display_state(&chosen.get(), default_root.as_deref())
+            })
             .attr("aria-disabled", is_locked.clone())
             .attr("tabindex", "0")
             .attr("data-picker", "")
@@ -510,9 +549,13 @@ pub fn picker_(accrete: Picker, ctx: &Ctx) -> AnyView {
         let kd = keydown.clone();
         let ask_plain = Arc::clone(&ask);
         let ask_plain2 = Arc::clone(&ask_plain);
+        let default_root = default_key.clone();
         div()
             .class(css.clone())
             .style(direction.to_string())
+            .attr("data-state", move || {
+                picker_display_state(&chosen.get(), default_root.as_deref())
+            })
             .attr("aria-disabled", is_locked.clone())
             .attr("tabindex", "0")
             .attr("data-picker", "")
@@ -1472,7 +1515,15 @@ fn row_views(
 ) -> Vec<AnyView> {
     let option = option_rows(ctx, accrete);
     let layout: RowLayout = accrete.roles.clone().unwrap_or_default().into();
-    let picked = chosen.get();
+    let picked_raw = chosen.get();
+    let ghost_default = (only_chosen && picked_raw.is_empty())
+        .then(|| picker_placeholder_key(ctx, accrete))
+        .flatten();
+    let ghost = ghost_default.is_some();
+    let picked = ghost_default
+        .as_ref()
+        .map(|default| vec![default.clone()])
+        .unwrap_or(picked_raw);
     let expanded_set = expanded.get();
     let load_enabled = accrete.load_sink().is_some();
     let prefetch = accrete.prefetch();
@@ -1502,7 +1553,12 @@ fn row_views(
         let row_active = active.get() == Some(idx);
         if only_chosen {
             // The face of a folded select is a readout, not a menu: it does not choose anything.
-            out.push(div().child(render_accrete(ctx, &node)).into_any());
+            let rendered = render_accrete(ctx, &node);
+            out.push(if ghost {
+                div().class("picker-ghost").child(rendered).into_any()
+            } else {
+                div().child(rendered).into_any()
+            });
             continue;
         }
         let ctx_row = ctx.clone();
@@ -1667,7 +1723,10 @@ fn row_views(
         out.push(row.into_any());
     }
     if out.is_empty() && only_chosen {
-        out.push(span().class("muted").child("—").into_any());
+        match ghost_default {
+            Some(default) => out.push(span().class("muted").child(default).into_any()),
+            None => out.push(span().class("muted").child("—").into_any()),
+        }
     }
     out
 }
@@ -1797,7 +1856,10 @@ pub fn clicked(keys: &[String], key: &str, multiple: bool) -> Vec<String> {
 
 #[cfg(test)]
 mod picker_tests {
-    use super::{clicked, display_number, keys_of, next_active, pack};
+    use super::{
+        clicked, display_number, keys_of, next_active, pack, picker_display_state,
+        picker_state_class,
+    };
     use serde_json::{Value, json};
 
     /// ADR 0107: Tab and Shift+Tab walk the rows and wrap; without an active row the first move
@@ -1839,6 +1901,17 @@ mod picker_tests {
         assert_eq!(pack(&["a".into(), "b".into()], true), json!(["a", "b"]));
         assert_eq!(pack(&["a".into(), "b".into()], false), json!("a"));
         assert_eq!(pack(&[], false), json!(""));
+    }
+
+    #[test]
+    fn picker_states_follow_presence_and_the_default_key() {
+        assert_eq!(picker_display_state(&[], Some("solid")), "unset");
+        assert_eq!(picker_display_state(&["solid".into()], Some("solid")), "default");
+        assert_eq!(picker_display_state(&["dashed".into()], Some("solid")), "custom");
+        assert_eq!(picker_display_state(&["solid".into()], None), "custom");
+        assert_eq!(picker_state_class("unset"), "is-unset");
+        assert_eq!(picker_state_class("default"), "is-default");
+        assert_eq!(picker_state_class("custom"), "is-custom");
     }
 
     #[test]

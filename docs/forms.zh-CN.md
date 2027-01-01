@@ -51,6 +51,8 @@
 
 `type: color` 还是同一个节点：它挑的是一个 `L C H` 三元组，打包成一个字符串，于是 picker 和值仍是一件事，下游也不必知道经过了一个取色器。`slot.placeholder` 可以携带默认三元组：`slot.value` 为空时色块正面把默认值画成幽灵态（字面量 muted、半透明虚线方片），根节点带 `data-state="unset"`、face 带 `is-unset`；显式值按显示精度归约后等于 placeholder 时为 `is-default`（实色 + 灰色圆点）；其它显式值为 `is-custom`（实色 + 主色圆点）。没有 placeholder 时空格子保持原来的 `—` 外观。
 
+菜单 picker 的 `slot.placeholder` 命名默认选项 key（例如 `solid`）。折叠 picker 没有值时，trigger 把该选项行画成 muted 幽灵（`data-state="unset"`、trigger `is-unset`），而不是 `—`；显式值等于默认 key 时是 `data-state="default"` + 灰色圆点，其它显式 key 是 `data-state="custom"` + 主色圆点。没有 placeholder 时空中 trigger 保留 `—`。
+
 `type: datetime` 是日期时间字段（ADR 0085）。`lang` 选日历文字（缺省 `zh` / `en`），`precision` 选从日到秒的精度（`date` / `hour` / `minute` / `second`，缺省 `second`），`range: true` 并列画两块面板（起点与终点）。值是 RFC 3339 文本——点是单条字符串，区间是 `[start, end]`。`kind` 就是"这是日期时间"的声明；由严格 RFC 3339 解析器检查文本（完整日期 `YYYY-MM-DD`，或带 `Z`/`±HH:MM` 的完整时间戳），解析不了就当作空，绝不猜日期。点击打开 top-layer 日历（头部用内联 SVG chevron 按钮切年/月：年为双箭头、月为单箭头，形状不受字体影响；一行显示已选或今天的日期与星期、星期行、六周网格）；精度高于日时，点日期还会弹出可滚动单选滚轮（时/分/秒）的时间面板。选中即写字段并立即发送；`date` 精度的点在点日期后关闭面板。区间的空值是 `[]`，点的空值是 `""`。
 
 打包时的空值只有一条规则——**字段的 kind 决定空值长什么样，别的都不决定**：
