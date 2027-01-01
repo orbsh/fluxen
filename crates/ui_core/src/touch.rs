@@ -22,6 +22,8 @@ pub const HOLD_MS: f64 = 250.0;
 pub const SLOP_PX: f64 = 8.0;
 /// Gap between the touch point and the bottom of the surface opened above it.
 pub const SURFACE_GAP: f64 = 12.0;
+/// Keep the floating surface this far inside the viewport edges when the finger gets close.
+pub const SURFACE_EDGE_MARGIN: f64 = 4.0;
 /// Vertical travel that selects the next channel in a multi-dimensional value.
 pub const CHANNEL_STEP_PX: f64 = 40.0;
 
@@ -197,6 +199,25 @@ pub fn advance_channel(
     (next, total)
 }
 
+/// Place a floating preview surface above the touch point without letting it leave the
+/// viewport: horizontally centred on the finger, vertically 12 px above it, then clamped to
+/// the viewport edges. Returns the surface's top-left corner in fixed coordinates.
+pub fn place_surface(
+    point_x: f64,
+    point_y: f64,
+    width: f64,
+    height: f64,
+    view_width: f64,
+    view_height: f64,
+) -> (f64, f64) {
+    let margin = SURFACE_EDGE_MARGIN;
+    let max_left = (view_width - width - margin).max(margin);
+    let max_top = (view_height - height - margin).max(margin);
+    let left = (point_x - width / 2.0).clamp(margin, max_left);
+    let top = (point_y - SURFACE_GAP - height).clamp(margin, max_top);
+    (left, top)
+}
+
 /// Callbacks from the recognizer into a widget.
 #[derive(Clone)]
 pub struct TouchHooks {
@@ -366,6 +387,9 @@ pub fn attrs(
                     (hooks.start)();
                 }
                 TouchSignal::Move(dx, dy) => {
+                    // The preview surface is anchored above the finger and follows every move;
+                    // the gesture keeps the card out of the finger's occlusion area.
+                    state.point.set(Some((x, y)));
                     (hooks.delta)(dx, dy);
                 }
                 TouchSignal::Cancel => {
@@ -582,12 +606,17 @@ pub fn guard_native_range(root: NodeRef<leptos::html::Div>) {
 
 fn surface_with(state: TouchState, body: AnyView) -> AnyView {
     let root = NodeRef::<leptos::html::Div>::new();
+    let size = RwSignal::new((0.0, 0.0));
     Effect::new(move |_| {
         let Some(el) = root.get_untracked() else {
             return;
         };
         if state.active.get() {
             top_layer_show(&el);
+            let rect = el.get_bounding_client_rect();
+            if rect.width() > 0.0 || rect.height() > 0.0 {
+                size.set((rect.width(), rect.height()));
+            }
         } else {
             top_layer_hide(&el);
         }
@@ -598,9 +627,24 @@ fn surface_with(state: TouchState, body: AnyView) -> AnyView {
         .attr("data-touch-surface", "")
         .style(move || {
             let (x, y) = state.point.get().unwrap_or((0.0, 0.0));
+            let (w, h) = size.get();
+            let (view_w, view_h) = web_sys::window()
+                .map(|win| {
+                    (
+                        win.inner_width()
+                            .ok()
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(0.0),
+                        win.inner_height()
+                            .ok()
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(0.0),
+                    )
+                })
+                .unwrap_or((0.0, 0.0));
+            let (left, top) = place_surface(x, y, w, h, view_w, view_h);
             format!(
-                "position: fixed; inset: auto; left: {x}px; top: {y}px; \
-                 transform: translate(-50%, calc(-100% - {SURFACE_GAP}px)); \
+                "position: fixed; inset: auto; left: {left}px; top: {top}px; \
                  margin: 0; border: 0; padding: 0; background: transparent; overflow: visible; \
                  pointer-events: none;"
             )
@@ -691,6 +735,21 @@ mod tests {
         assert_eq!(drag_axis(10.0, 10.0), DragAxis::Horizontal);
         assert_eq!(drag_axis(-9.0, 10.0), DragAxis::Vertical);
         assert_eq!(drag_axis(0.0, 0.0), DragAxis::Horizontal);
+    }
+
+    #[test]
+    fn the_floating_surface_stays_inside_the_viewport() {
+        // Centred above the finger when there is room.
+        let (left, top) = place_surface(390.0, 143.0, 243.0, 118.0, 780.0, 493.0);
+        assert!((left - 268.5).abs() < 0.001);
+        assert!((top - 13.0).abs() < 0.001);
+        // Near the edges the surface pins to the viewport margin instead of leaving the screen.
+        let (left, _) = place_surface(20.0, 300.0, 180.0, 40.0, 780.0, 493.0);
+        assert_eq!(left, SURFACE_EDGE_MARGIN);
+        let (left, _) = place_surface(770.0, 300.0, 180.0, 40.0, 780.0, 493.0);
+        assert_eq!(left, 780.0 - 180.0 - SURFACE_EDGE_MARGIN);
+        let (_, top) = place_surface(200.0, 20.0, 180.0, 80.0, 780.0, 493.0);
+        assert_eq!(top, SURFACE_EDGE_MARGIN);
     }
 
     #[test]
