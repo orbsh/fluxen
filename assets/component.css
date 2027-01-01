@@ -169,7 +169,7 @@
     /* A loom is an interaction scope, not a layout box: it sits in its parent at content size
        (0 0 auto) even though it is also a flex row for its fields. A page that wants the group to
        take the row's free space adds the `grow` trait. ADR 0105. */
-    :where(.case) {
+    :where(.loom) {
         flex: 0 0 auto;
         min-width: 0;
     }
@@ -177,14 +177,14 @@
     /* A field that is a direct child of a loom takes the row's free width and may shrink below its
        intrinsic width; without this an input + button loom overflows a narrow grid/flex cell and
        squeezes its button to nothing. Buttons keep their own size as loom controls. */
-    :where(.case) > .input > input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
-    :where(.case) > .input > textarea {
+    :where(.loom) > .input > input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+    :where(.loom) > .input > textarea {
         flex: 1 1 0;
         width: 0;
         min-width: 0;
     }
 
-    :where(.case) > .button {
+    :where(.loom) > .button {
         flex: 0 0 auto;
     }
 
@@ -3701,20 +3701,80 @@
 
 /* Shaped loom (ADR 0115): box is the card edge + uniform padding; stacked lays children
    vertically instead of the default single row. Tokens only, no inline style. */
-:where(.case.boxed) {
+:where(.loom.boxed) {
     border: 1px solid var(--border-color);
     border-radius: var(--radius, 10px);
     padding: 0.75rem;
 }
-:where(.case.stacked) {
+:where(.loom.stacked) {
     flex-direction: column;
     align-items: stretch;
 }
 
+/* Chips shell (ADR 0118): one compact shell owns the edge, radius, padding and gap; inner
+   chips/buttons/tags drop their own frames. `.round` turns the shell and its items into a pill. */
+.loom.chips {
+    --chips-pad: 2px;
+    --chips-gap: 2px;
+    --chips-radius: var(--round, 7px);
+    --chips-item-radius: max(0px, calc(var(--chips-radius) - var(--chips-pad)));
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    width: fit-content;
+    max-width: 100%;
+    gap: var(--chips-gap);
+    padding: var(--chips-pad);
+    overflow: visible;
+    border: 1px solid var(--border-color);
+    border-radius: var(--chips-radius);
+    background: var(--wash);
+    font-size: 0.85em;
+    line-height: 1.4;
+}
+
+.loom.chips > .chips,
+.loom.chips > .button,
+.loom.chips > .tag {
+    flex: 0 0 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 1px 7px;
+    border: 0;
+    border-radius: var(--chips-item-radius);
+    background: transparent;
+    box-shadow: none;
+}
+
+.loom.chips > .chips {
+    overflow: visible;
+    max-width: none;
+    font-size: inherit;
+    line-height: inherit;
+}
+
+.loom.chips > .chips .chip {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: inherit;
+}
+
+.loom.chips .chip + .chip {
+    border-left: 0;
+}
+
+.loom.chips.round {
+    --chips-radius: 999px;
+    --chips-item-radius: 999px;
+    padding-inline: 3px;
+}
+
+
 :where(.loom-tail) {
     margin-left: auto;
 }
-:where(.case.stacked) > .loom-tail {
+:where(.loom.stacked) > .loom-tail {
     margin-left: 0;
     margin-top: auto;
 }
@@ -3736,7 +3796,7 @@
     opacity: 1;
 }
 
-    :where(.case) > .loom-add {
+    :where(.loom) > .loom-add {
         flex: 0 0 auto;
         display: inline-flex;
         align-items: center;
@@ -3753,7 +3813,7 @@
         cursor: pointer;
     }
 
-    :where(.case) > .loom-add:hover {
+    :where(.loom) > .loom-add:hover {
         color: var(--fg);
         background: var(--wash);
     }

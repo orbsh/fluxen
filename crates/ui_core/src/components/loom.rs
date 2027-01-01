@@ -272,7 +272,7 @@ pub fn loom_(accrete: Loom, ctx: &Ctx) -> AnyView {
     // An `id` is a class token for CSS and a DOM id for addressing (tiles and panel do both);
     // a reserved id (`reflux:*`) is read back with `getElementById`.
     let dom_id = node_id.clone();
-    let mut own: Vec<String> = vec!["case".into()];
+    let mut own: Vec<String> = vec!["loom".into()];
     if let Some(id) = &accrete.id {
         own.push(id.clone());
     }

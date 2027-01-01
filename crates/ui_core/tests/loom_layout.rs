@@ -9,16 +9,16 @@ const COMPONENT: &str = include_str!("../../../assets/component.css");
 #[test]
 fn loom_defaults_to_content_size_and_grow_is_opt_in() {
     assert!(
-        COMPONENT.contains(":where(.case) {\n        flex: 0 0 auto;\n        min-width: 0;"),
+        COMPONENT.contains(":where(.loom) {\n        flex: 0 0 auto;\n        min-width: 0;"),
         "component.css must give the loom root a shrinkable content-sized default"
     );
     assert!(
-        COMPONENT.contains(":where(.case) > .input > input:not(")
+        COMPONENT.contains(":where(.loom) > .input > input:not(")
             && COMPONENT.contains("flex: 1 1 0;\n        width: 0;\n        min-width: 0;"),
         "a direct field in a loom must flex and shrink; a button keeps its size"
     );
     assert!(
-        COMPONENT.contains(":where(.case) > .button {\n        flex: 0 0 auto;"),
+        COMPONENT.contains(":where(.loom) > .button {\n        flex: 0 0 auto;"),
         "loom buttons must not shrink"
     );
     assert!(
@@ -30,4 +30,8 @@ fn loom_defaults_to_content_size_and_grow_is_opt_in() {
     let nogrow = TRAIT.find("&.nogrow").expect("nogrow trait");
     let grow = TRAIT.find("&.grow").expect("grow trait");
     assert!(grow > nogrow, "grow must come after nogrow so it wins when both appear");
+    assert!(
+        COMPONENT.contains(".loom.chips {") && COMPONENT.contains(".loom.chips.round {"),
+        "component.css must carry the compact chips shell and its round modifier"
+    );
 }
