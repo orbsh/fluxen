@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.11.4 — 2027-01-01
+
+English:
+- A shaped `loom` is a stack container too (ADR 0119): a `.loom` with a direct `.stack` child gets the responsive stack trait (24rem column switch and `textarea[data-multiline="true"]` stacking); the appended `chips`/`tag`/shaped-loom rules are back inside `@layer components` so product stylesheet overrides apply.
+- A freshly mounted tail-follow viewport opens at the tail (ADR 0099 amendment): remounting a list (for example switching conversations) lands at its bottom, while scrolling up inside a mounted viewport still stops following.
+
+中文：
+- 有形的 `loom` 也是 stack 容器（ADR 0119）：带直接 `.stack` 子节点的 `.loom` 获得响应式 stack trait（24rem 列切换和 `textarea[data-multiline="true"]` 折叠）；末尾追加的 `chips`/`tag`/shaped-loom 规则收回 `@layer components`，产品样式表覆盖恢复生效。
+- 新挂载的跟随尾部视口从尾部开始（ADR 0099 修订）：重新挂载列表（如切换会话）落到底部，已挂载视口里向上滚动仍停止跟随。
+
 ## v0.11.3 — 2027-01-01
 
 English:
