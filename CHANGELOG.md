@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.11.6 — 2027-01-01
+
+English:
+- Touch colour editing reuses the pointer colour panel above the finger (same `.color-panel is-card` with head, three L/C/H rows and rough border), replacing the compact channel list. Movement is classified per segment by the 45-degree diagonal boundaries: horizontal (`|dx| >= |dy|`) edits the active slider, steeper vertical advances the highlighted row in 40 px steps with wrap; the active row carries `.touch-active`. The pointer panel's face-header hiding rule is scoped to the pointer panel so the touch panel does not hide the read header.
+
+中文：
+- 颜色触屏编辑在手指上方复用指针颜色面板（同一个 `.color-panel is-card`，带表头、三条 L/C/H 行与手绘边框），取代紧凑通道列表。移动按每段位移的 45° 对角线分界：水平（`|dx| >= |dy|`）改当前滑杆，更陡的垂直移动以 40 px 步进循环高亮选择滑杆行；当前行带 `.touch-active`。指针面板隐藏 face 表头的规则限定在指针面板内，触屏面板不会隐藏读形态表头。
+
 ## v0.11.5 — 2027-01-01
 
 English:
