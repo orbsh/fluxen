@@ -24,9 +24,9 @@ pill form.
    or protocol change.
 2. **`.loom.chips` is a compact shell in `component.css`.** The outer loom owns the only border,
    background, radius, padding and gap (`--chips-pad: 2px`, `--chips-gap: 2px`,
-   `--chips-radius: var(--round, 7px)`); direct `.chips`, `.button` and `.tag` children lose their
-   own border/background/shadow, inherit the inner radius and sit tight; `.loom.chips .chip + .chip`
-   drops its divider. `overflow: visible` keeps the removable `×` outside the edge.
+   `--chips-radius: var(--round, 7px)`); direct `.chips`, `.button` and `.tag` children (including
+   those wrapped in `.loom-removable`) lose their own border/background/shadow, inherit the inner
+   radius and sit tight; `.loom.chips .chip + .chip` drops its divider. `overflow: visible` keeps the removable `×` outside the edge.
 3. **`.loom.chips.round`** sets both `--chips-radius` and `--chips-item-radius` to `999px` and a
    slightly tighter inline padding: shell and inner items become one pill capsule.
 4. The shell belongs in `component.css`, not `trait.css` (which has no component selectors) and

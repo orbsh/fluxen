@@ -3734,8 +3734,11 @@
 }
 
 .loom.chips > .chips,
+.loom.chips > .loom-removable > .chips,
 .loom.chips > .button,
-.loom.chips > .tag {
+.loom.chips > .loom-removable > .button,
+.loom.chips > .tag,
+.loom.chips > .loom-removable > .tag {
     flex: 0 0 auto;
     min-height: 0;
     margin: 0;
@@ -3746,14 +3749,15 @@
     box-shadow: none;
 }
 
-.loom.chips > .chips {
+.loom.chips > .chips,
+.loom.chips > .loom-removable > .chips {
     overflow: visible;
     max-width: none;
     font-size: inherit;
     line-height: inherit;
 }
 
-.loom.chips > .chips .chip {
+.loom.chips .chips .chip {
     padding: 0;
     border: 0;
     background: transparent;
