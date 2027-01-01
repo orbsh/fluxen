@@ -33,3 +33,4 @@ stack trait 的尺寸容器是拥有布局的那个盒：`.input-box`（输入�
 - 带直接 `.stack` 子节点的有形 loom 获得响应式横排/纵排与多行折叠；没有 `.stack-actions` 的 `.stack` 仍会堆叠，但不会自动归组操作。
 - 现有输入模板规则和容器名不变；页面无需改动。
 - 测试：`crates/ui_core/tests/loom_layout.rs` 钉住合并后的选择器和 loom 多行规则。
+- `component.css` 末尾追加的 shaped-loom/chips/tag 规则现在位于 `@layer components` 内；之前这段未入层拖尾会盖过产品样式表（reSKILL 的 `.loom.rx-composer-field` 圆角、边框和内边距被 `.loom.boxed` 覆盖），现已收回到层内。

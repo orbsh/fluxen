@@ -533,3 +533,7 @@ ADR 0116 记录设计；待定项确定前不要开始改代码。
 ## 有形的 loom 支持 stack trait — 2027-01-01
 
 - [x] ADR 0119 中英；`component.css` 的 stack 选择器在 `.input-box` 之外接受 `.loom`（`input-box` 容器、横纵断点、多行折叠）；`crates/ui_core/tests/loom_layout.rs` 钉住合并选择器。无 wire 变更。
+
+## component.css 层尾 — 2027-01-01
+
+- [x] 末尾 `@layer utilities` 之后追加的 `chips`/`tag`/shaped-loom 规则没入层，按层叠顺序盖过产品样式表（reSKILL composer 的 `.loom.rx-composer-field` 圆角/内边距/边框被 `.loom.boxed` 覆盖）。把这段拖尾包回 `@layer components { ... }`；reSKILL 的 round token 圆角和毛玻璃盒覆盖恢复生效。

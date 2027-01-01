@@ -54,3 +54,6 @@ loom already carries `box`. The existing input-template stack trait is untouched
 - Existing input templates keep the same rules and container name; no page changes required.
 - Tests: `crates/ui_core/tests/loom_layout.rs` pins the combined selectors and the loom multiline
   rule.
+- `component.css`'s appended shaped-loom/chips/tag block lives inside `@layer components`; an
+  unlayered tail previously beat product stylesheets (reSKILL's `.loom.rx-composer-field` radius,
+  border and padding were overridden by `.loom.boxed`), so that tail is wrapped back in the layer.

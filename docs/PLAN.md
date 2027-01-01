@@ -539,3 +539,7 @@ One channel shape for every node: `slot` and `dest` maps; `Source`/`Sink` target
 ## Stack trait on a shaped loom — 2027-01-01
 
 - [x] ADR 0119 en/zh; `component.css` stack selectors accept `.loom` alongside `.input-box` (container `input-box`, row/column breakpoint, multiline stacking); `crates/ui_core/tests/loom_layout.rs` pins the combined selectors. No wire change.
+
+## Component.css layer tail — 2027-01-01
+
+- [x] The appended `chips`/`tag`/shaped-loom rules after the final `@layer utilities` block were unlayered and beat product stylesheets by cascade order (reSKILL composer `.loom.rx-composer-field` radius/padding/border were overridden by `.loom.boxed`). Wrapped the tail in `@layer components { ... }`; reSKILL's round-token radius and frosted box overrides now win.

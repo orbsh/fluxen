@@ -3609,6 +3609,7 @@
     }
 }
 
+@layer components {
     /* `chips` (ADR 0115 §5): a string array as a segmented button group; display only. */
     .chips {
         display: inline-flex;
@@ -3951,3 +3952,4 @@
         color: var(--fg);
         background: var(--wash);
     }
+}
