@@ -11,7 +11,7 @@
 ## 决定
 
 1. **loom 根的组件基础类改为 `loom`**（DOM class 列表里的 `.loom`），取代旧的 `case` 组件词。`component.css` 选择器和 `trait.css` 的 `grow` 注释都用 `.loom`；`loom.rs` 发 `loom` 而不是 `case`；当前文档/llms 和测试同步。不改 wire、schema 或协议。
-2. **`.loom.chips` 是 `component.css` 里的紧凑外壳。** 外层 loom 独占边框、背景、圆角、内边距和间距（`--chips-pad: 2px`、`--chips-gap: 2px`、`--chips-radius: var(--round, 7px)`）；直接子节点 `.chips`、`.button`、`.tag`（包括包在 `.loom-removable` 里的）去掉自己的边框/背景/阴影，继承内层圆角，紧贴排列；`.loom.chips .chip + .chip` 去掉分隔线。`overflow: visible` 让可删的 `×` 能伸到边缘外。
+2. **`.loom.chips` 是 `component.css` 里的紧凑外壳。** 外层 loom 独占边框、背景、圆角、内边距和间距（`--chips-pad: 2px`、`--chips-gap: 2px`、`--chips-radius: var(--round, 7px)`）；直接子节点 `.chips`、`.button`、`.tag`（包括包在 `.loom-removable` 里的）去掉自己的边框/背景/阴影，继承内层圆角，紧贴排列；`.loom.chips .chip + .chip` 去掉分隔线。`overflow: visible` 让可删的 `×` 能伸到边缘外；包在 `.loom-removable` 里的可删项用 `--chips-item-bg`（`var(--bg)`）画内层胶囊。picker 的子菜单指示 `.picker-caret` 同样按扁平 chrome 处理，只在 hover/focus 时给 wash。
 3. **`.loom.chips.round`** 把 `--chips-radius` 和 `--chips-item-radius` 都设为 `999px`，并略收紧横向内边距：外壳和内部项合成一个大圆角胶囊。
 4. 外壳放 `component.css`，不放 `trait.css`（那里不能出现组件选择器）；`core.css` 已经不存在（ADR 0095 改名）。选择器限定在 `.loom` 下，避免和已有的 `.chips` 显示节点类冲突。
 

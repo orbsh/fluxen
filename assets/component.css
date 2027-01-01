@@ -1434,6 +1434,34 @@
             border-radius: var(--round);
         }
 
+        /* A submenu caret is a menu chrome control, not a button: flat, and only its
+           hover/focus wash hints at the press. */
+        & .picker-caret {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.5em;
+            height: 1.5em;
+            margin-left: auto;
+            padding: 0;
+            border: 0;
+            border-radius: var(--round);
+            background: transparent;
+            box-shadow: none;
+            color: var(--muted-fg);
+            font: inherit;
+            font-size: 0.8em;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        & .picker-caret:hover,
+        & .picker-caret:focus-visible {
+            background: var(--wash);
+            color: var(--fg);
+        }
+
         /* ADR 0107: the row Tab/Shift+Tab moved onto (before Enter accepts it). The state lives on
            the row wrapper so row templates can style the outer surface, not only inner content. */
         & .picker-row.active {
@@ -3718,6 +3746,7 @@
     --chips-gap: 2px;
     --chips-radius: var(--round, 7px);
     --chips-item-radius: max(0px, calc(var(--chips-radius) - var(--chips-pad)));
+    --chips-item-bg: var(--bg);
     display: inline-flex;
     align-items: center;
     flex-wrap: wrap;
@@ -3755,6 +3784,12 @@
     max-width: none;
     font-size: inherit;
     line-height: inherit;
+}
+
+.loom.chips > .loom-removable > .chips,
+.loom.chips > .loom-removable > .button,
+.loom.chips > .loom-removable > .tag {
+    background: var(--chips-item-bg);
 }
 
 .loom.chips .chips .chip {

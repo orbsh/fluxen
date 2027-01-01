@@ -31,7 +31,13 @@ fn loom_defaults_to_content_size_and_grow_is_opt_in() {
     let grow = TRAIT.find("&.grow").expect("grow trait");
     assert!(grow > nogrow, "grow must come after nogrow so it wins when both appear");
     assert!(
-        COMPONENT.contains(".loom.chips {") && COMPONENT.contains(".loom.chips.round {"),
-        "component.css must carry the compact chips shell and its round modifier"
+        COMPONENT.contains(".loom.chips {")
+            && COMPONENT.contains(".loom.chips.round {")
+            && COMPONENT.contains(".loom.chips > .loom-removable > .chips,"),
+        "component.css must carry the compact chips shell, its inner capsule and its round modifier"
+    );
+    assert!(
+        COMPONENT.contains("& .picker-caret {"),
+        "the picker submenu caret must be flat menu chrome"
     );
 }
