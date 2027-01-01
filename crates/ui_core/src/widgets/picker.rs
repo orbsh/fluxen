@@ -5,6 +5,7 @@ use crate::hooks::{bind_list, field_changed, locked, value_of};
 use crate::rough;
 use crate::row_template::{RowHost, RowLayout, apply_row_template};
 use crate::top_layer::{next_anchor_name, top_layer_hide, top_layer_show};
+use crate::touch::{self, TouchHooks, TouchState};
 use crate::widgets::autocomplete::{self, Autocomplete, PickerDriver};
 use crate::widgets::color::color_;
 use accrete::{
@@ -659,6 +660,102 @@ fn slider_(accrete: Picker, ctx: &Ctx, min: f64, max: f64, step: Option<f64>) ->
         }
     };
 
+    // Touch (PLAN 66): hold anywhere on the row, drag horizontally to preview the value in the
+    // top-layer surface above the finger, lift to write the loom's copy once. A mouse or pen never
+    // enters this path — pointerType is read per event (ADR 0079).
+    let touch_state = TouchState::new();
+    let touch_origin = RwSignal::new(initial);
+    let touch_span = RwSignal::new(120.0);
+    let touch_root = NodeRef::<Div>::new();
+    touch::guard_native_range(touch_root);
+    let touch_enabled = {
+        let ctx = ctx.clone();
+        Arc::new(move || !locked(ctx.loom.as_ref()))
+    };
+    let touch_hooks = TouchHooks {
+        start: {
+            let root = touch_root;
+            let origin = touch_origin;
+            let span = touch_span;
+            Arc::new(move || {
+                let width = root
+                    .get_untracked()
+                    .map(|el| el.get_bounding_client_rect().width())
+                    .unwrap_or(0.0);
+                span.set(width.max(120.0));
+                origin.set(slot.get_untracked());
+            })
+        },
+        delta: {
+            let origin = touch_origin;
+            let span = touch_span;
+            Arc::new(move |dx, _dy| {
+                let value = touch::drag_value(
+                    origin.get_untracked(),
+                    dx,
+                    span.get_untracked(),
+                    min,
+                    max,
+                    step,
+                );
+                slot.set(value);
+            })
+        },
+        commit: {
+            let ctx = ctx.clone();
+            let tag = tag.clone();
+            let origin = touch_origin;
+            Arc::new(move || {
+                let value = slot.get_untracked();
+                if (value - origin.get_untracked()).abs() <= f64::EPSILON {
+                    return;
+                }
+                if locked(ctx.loom.as_ref()) {
+                    return;
+                }
+                if let (Some(sig), Some(name)) = (field, tag.as_ref()) {
+                    sig.set(Value::from(value));
+                    field_changed(
+                        &ctx,
+                        ctx.loom.as_ref(),
+                        name,
+                        Some(accrete::Emit::IMMEDIATE),
+                    );
+                }
+            })
+        },
+        cancel: {
+            let origin = touch_origin;
+            Arc::new(move || slot.set(origin.get_untracked()))
+        },
+    };
+    let touch_body = div()
+        .child(
+            div()
+                .class("touch-surface-top")
+                .child(span().class("touch-surface-label").child("value"))
+                .child(
+                    span()
+                        .class("touch-surface-value")
+                        .child(move || display_number(slot.get())),
+                ),
+        )
+        .child(
+            div().class("touch-surface-track").child(
+                span()
+                    .class("touch-surface-fill")
+                    .style(move || {
+                        let fraction = if (max - min).abs() > f64::EPSILON {
+                            ((slot.get() - min) / (max - min)).clamp(0.0, 1.0)
+                        } else {
+                            0.0
+                        };
+                        format!("width: {:.1}%;", fraction * 100.0)
+                    }),
+            ),
+        )
+        .into_any();
+
     let disabled_ctx = ctx.clone();
     let el = input()
         .r#type("range")
@@ -688,13 +785,21 @@ fn slider_(accrete: Picker, ctx: &Ctx, min: f64, max: f64, step: Option<f64>) ->
     let class = component_class(
         "picker",
         "picker slider",
-        "flex",
+        "touch-edit flex",
         &external_classes(&accrete),
     );
     div()
         .class(class)
+        .node_ref(touch_root)
+        .add_any_attr(touch::attrs(
+            touch_state,
+            touch_hooks,
+            touch_enabled,
+            None,
+        ))
         .child(el)
         .child(readout)
+        .child(touch::surface(touch_state, touch_body))
         .child(layer)
         .into_any()
 }

@@ -20,12 +20,14 @@ use crate::Ctx;
 use crate::class::{common_traits, component_class, external_classes};
 use crate::hooks::{field_changed, locked, node_id, value_of};
 use crate::rough;
+use crate::touch::{self, TouchHooks, TouchState};
 use accrete::Picker;
 use leptos::ev;
 use leptos::html::*;
 use leptos::leptos_dom::helpers::window_event_listener;
 use leptos::prelude::*;
 use serde_json::Value;
+use std::sync::Arc;
 use wasm_bindgen::JsCast;
 
 /// Lightness a field starts at when it has no value yet: mid grey, one term already in the panel.
@@ -311,6 +313,7 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let node_id = node_id(&accrete);
     let mut traits: Vec<String> = vec!["flex".into()];
     common_traits(&accrete, &mut traits);
+    traits.push("touch-edit".into());
     let css = component_class("picker", "picker color", &traits.join(" "), &external_classes(&accrete));
 
     let tag = accrete.tag.clone().filter(|t| !t.is_empty());
@@ -344,6 +347,7 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
     ];
     let open = RwSignal::new(false);
     let pinned = RwSignal::new(false);
+    let touch_state = TouchState::new();
 
     // The shown value follows the loom's copy, so a reset lands here too.
     if let Some(sig) = field {
@@ -410,6 +414,9 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let hover_in = {
         let ctx = ctx.clone();
         move |_| {
+            if touch_state.pressed.get_untracked() || touch_state.active.get_untracked() {
+                return;
+            }
             if !locked(ctx.loom.as_ref()) {
                 open.set(true);
             }
@@ -423,6 +430,9 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let toggle_pin = {
         let ctx = ctx.clone();
         move |_| {
+            if touch_state.take_click() {
+                return;
+            }
             if locked(ctx.loom.as_ref()) {
                 return;
             }
@@ -440,6 +450,162 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
     // can land anywhere, and `Escape` only reaches a focused element — hovering opens this panel without
     // focusing anything, so a keydown listener on the panel itself never fired.
     let root = NodeRef::<Div>::new();
+    // Touch (PLAN 66): hold the field to edit its three channels with a two-dimensional gesture.
+    // Horizontal motion changes the active channel, vertical motion wraps L/C/H; the preview stays
+    // local until lift commits the triple once. The read shape never moves (top-layer surface).
+    let touch_enabled = {
+        let ctx = ctx.clone();
+        Arc::new(move || !locked(ctx.loom.as_ref()))
+    };
+    let touch_origin_terms = RwSignal::new(seed);
+    let touch_origin_has = RwSignal::new(start.is_some());
+    let touch_span = RwSignal::new(160.0);
+    let touch_active_channel = RwSignal::new(0usize);
+    let touch_last_channel = RwSignal::new(0usize);
+    let touch_channel_anchor = RwSignal::new(0.0);
+    let touch_work = RwSignal::new(seed);
+    let touch_hooks = TouchHooks {
+        start: {
+            let root = root;
+            let origin_terms = touch_origin_terms;
+            let origin_has = touch_origin_has;
+            let span = touch_span;
+            let active = touch_active_channel;
+            let last = touch_last_channel;
+            let anchor = touch_channel_anchor;
+            let work = touch_work;
+            Arc::new(move || {
+                let width = root
+                    .get_untracked()
+                    .map(|el| el.get_bounding_client_rect().width())
+                    .unwrap_or(0.0);
+                span.set(width.max(160.0));
+                let current = terms.get_untracked();
+                let has = has_value.get_untracked();
+                origin_terms.set(current);
+                origin_has.set(has);
+                work.set(current);
+                active.set(0);
+                last.set(0);
+                anchor.set(0.0);
+                open.set(false);
+                pinned.set(false);
+            })
+        },
+        delta: {
+            let span = touch_span;
+            let active = touch_active_channel;
+            let last = touch_last_channel;
+            let anchor = touch_channel_anchor;
+            let work = touch_work;
+            Arc::new(move |dx, dy| {
+                let (channel, _) = touch::drag_channel(0.0, 0.0, dy, 1.0, 0.0, 1.0, 3);
+                let (mut l, mut c, mut h) = work.get_untracked();
+                if channel != last.get_untracked() {
+                    last.set(channel);
+                    anchor.set(dx);
+                    active.set(channel);
+                }
+                let (base, min, max) = match channel {
+                    0 => (l, 0.0, 1.0),
+                    1 => (c, 0.0, MAX_CHROMA),
+                    _ => (h, 0.0, 360.0),
+                };
+                let delta_x = dx - anchor.get_untracked();
+                let mut value = touch::drag_value(
+                    base,
+                    delta_x,
+                    span.get_untracked(),
+                    min,
+                    max,
+                    None,
+                );
+                if channel == 2 {
+                    value = wrap_hue(value);
+                }
+                match channel {
+                    0 => l = value,
+                    1 => c = value,
+                    _ => h = value,
+                }
+                work.set((l, c, h));
+                terms.set((l, c, h));
+                has_value.set(true);
+                active.set(channel);
+                texts[channel].set(num(channel, value));
+            })
+        },
+        commit: {
+            let ctx = ctx.clone();
+            let tag = tag.clone();
+            let origin_terms = touch_origin_terms;
+            let origin_has = touch_origin_has;
+            Arc::new(move || {
+                let (l, c, h) = touch_work.get_untracked();
+                let changed = !same_terms((l, c, h), origin_terms.get_untracked())
+                    || (has_value.get_untracked() && !origin_has.get_untracked());
+                if !changed || locked(ctx.loom.as_ref()) {
+                    return;
+                }
+                if let (Some(sig), Some(name)) = (field, tag.as_ref()) {
+                    sig.set(Value::String(triple(l, c, h)));
+                    field_changed(
+                        &ctx,
+                        ctx.loom.as_ref(),
+                        name,
+                        Some(accrete::Emit::IMMEDIATE),
+                    );
+                }
+            })
+        },
+        cancel: {
+            let origin_terms = touch_origin_terms;
+            let origin_has = touch_origin_has;
+            Arc::new(move || {
+                let (l, c, h) = origin_terms.get_untracked();
+                let has = origin_has.get_untracked();
+                terms.set((l, c, h));
+                has_value.set(has);
+                texts[0].set(num(0, l));
+                texts[1].set(num(1, c));
+                texts[2].set(num(2, h));
+            })
+        },
+    };
+    let touch_body = div()
+        .child(
+            div()
+                .class("touch-surface-top")
+                .child(span().class("touch-surface-label").child("color"))
+                .child(
+                    span()
+                        .class("touch-surface-value")
+                        .child(move || {
+                            let (l, c, h) = terms.get();
+                            literal(l, c, h)
+                        }),
+                ),
+        )
+        .child(
+            div()
+                .class("touch-surface-channels")
+                .child(
+                    (0..3)
+                        .map(|i| {
+                            span()
+                                .class(move || {
+                                    if touch_active_channel.get() == i {
+                                        "touch-surface-channel is-active"
+                                    } else {
+                                        "touch-surface-channel"
+                                    }
+                                })
+                                .child(move || format!("{} {}", ROWS[i].0, texts[i].get()))
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+        )
+        .into_any();
     {
         let on_key = window_event_listener(ev::keydown, move |e| {
             if open.get_untracked() && e.key() == "Escape" {
@@ -515,6 +681,9 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
     let focus_in = {
         let ctx = ctx.clone();
         move |_| {
+            if touch_state.pressed.get_untracked() {
+                return;
+            }
             if !locked(ctx.loom.as_ref()) {
                 open.set(true);
             }
@@ -553,6 +722,12 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
         .on(ev::click, toggle_pin)
         .on(ev::focus, focus_in)
         .on(ev::blur, focus_out)
+        .add_any_attr(touch::attrs(
+            touch_state,
+            touch_hooks,
+            touch_enabled,
+            Some("button, .color-panel, input"),
+        ))
         .child(
             div()
                 .class(move || {
@@ -568,6 +743,7 @@ pub fn color_(accrete: Picker, ctx: &Ctx) -> AnyView {
                 // padding the field itself carries must not come between them
                 .child(panel),
         )
+        .child(touch::surface(touch_state, touch_body))
         .into_any()
 }
 

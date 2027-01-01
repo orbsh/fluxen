@@ -72,3 +72,14 @@ So "does the person see the message they sent" is answered by: yes, because the 
 2. Speak the drawing BEFORE working — otherwise a slow call looks like "nothing happened after I sent it", and a failed one looks like "I sent it and it vanished".
 3. Key every frame of one exchange with the same id (a turn's `turn`), so a client can hang the rest of that exchange on the row it already has.
 4. Speak only what a person needs to read (gravity ADR-0010: a tool call's arguments and result stay in the log; at most a title and a status reach the screen).
+
+## 7. Touch: hold to enter, drag to preview, lift to commit
+
+A finger has no hover, so "enter the write shape" gets a different verb: rest on the value for a quarter of a second. Read as a rule, the device only changes how the edit is entered and when it is committed; the shape being edited does not change (ADR 0120).
+
+- **Enter on a hold, not on contact.** A press that moves past a small slop before the deadline is the list scrolling; a press that stays still past 250 ms opens the input surface. Writing on contact would make every scroll attempt edit a value.
+- **The surface opens above the touch point with a gap.** The finger covers what is below it, and the touch sensor and display share that layer: a control drawn under the fingertip can be neither seen nor touched. The read shape keeps its place; the surface is a top-layer card that never enters the row's layout.
+- **A drag is a preview; lifting is the commit.** While the finger moves, the row and the surface show the value that would be written; nothing leaves the client. Lifting writes the field once; cancelling restores the previous value. A completed hold swallows the compatibility click, while a quick tap keeps its ordinary click (the colour panel still opens on a tap).
+- **The whole row is the target for a one-dimensional value.** Horizontal motion maps across the row width (or a fixed unit per step for a stepper), not a four-pixel slider thumb. A native range input must be kept from taking its own touch action at contact, or the value jumps before the hold is decided.
+- **Multiple channels fold into a two-dimensional gesture.** Horizontal motion edits the active channel, vertical motion selects one (the colour field's L/C/H). Four stacked sliders would take half the screen; the fold is revisited if the channel count changes.
+- **Touch is read per pointer event.** Hybrid devices switch between finger and mouse; the pointerType of the event decides which path runs (ADR 0079), never a boot-time device flag. Capability CSS (`@media (pointer: coarse)`, `.touch-edit`) only sizes targets and protects the gesture space.

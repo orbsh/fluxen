@@ -1910,6 +1910,15 @@
         touch-action: manipulation;
     }
 
+    /* Touch hold-to-edit rows (PLAN 66): the browser keeps vertical list scrolling until the
+       hold recognizer claims the gesture; horizontal panning never competes with value drags. */
+    .touch-edit {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+        touch-action: pan-y;
+    }
+
 }
 
 /* ---- Page classes: the geometry the examples name by class ---------------------------

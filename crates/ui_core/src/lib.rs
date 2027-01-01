@@ -39,6 +39,7 @@ pub mod op_tmpl;
 pub mod render;
 pub mod row_template;
 pub mod rough;
+pub mod touch;
 pub(crate) mod top_layer;
 pub mod widgets;
 

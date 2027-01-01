@@ -3360,6 +3360,72 @@
         color: var(--error);
         font-size: 0.85em;
     }
+
+    /* Touch hold-to-edit surface (PLAN 66): the finger opens this card in the top layer above
+       the touch point; it never enters the row's layout, so the read shape keeps its rect. */
+    .touch-surface-card {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 180px;
+        max-width: min(280px, 80vw);
+        padding: 8px 10px;
+        background: var(--surface);
+        border: var(--border-width) solid var(--border-color);
+        border-radius: var(--round);
+        box-shadow: 0 8px 24px var(--shadow-ink);
+        pointer-events: none;
+        user-select: none;
+        font-size: 12px;
+        color: var(--fg);
+    }
+
+    .touch-surface-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .touch-surface-label {
+        color: var(--muted-fg);
+    }
+
+    .touch-surface-value {
+        font-family: var(--mono, ui-monospace, monospace);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .touch-surface-track {
+        height: 4px;
+        border-radius: 2px;
+        background: var(--wash);
+        overflow: hidden;
+    }
+
+    .touch-surface-fill {
+        display: block;
+        height: 100%;
+        background: var(--primary);
+    }
+
+    .touch-surface-channels {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        font-family: var(--mono, ui-monospace, monospace);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .touch-surface-channel {
+        color: var(--muted-fg);
+    }
+
+    .touch-surface-channel.is-active {
+        color: var(--fg);
+        font-weight: 600;
+    }
 }
 
 @layer utilities {
@@ -3584,7 +3650,7 @@
        sizing) is for a different widget. These top-layer hosts are positioned and painted by the
        component's own inline geometry and classes, so the neutral values go back here — in
        `reset`, the weakest layer, so `.box` / `.primary` / utilities still win over them. */
-    :is(.layer, .panel-viewport, .popup > .body, .picker-pop, .tag-pop, .tag-scrim)[popover] {
+    :is(.layer, .panel-viewport, .popup > .body, .picker-pop, .tag-pop, .tag-scrim, .touch-surface)[popover] {
         margin: 0;
         border: 0;
         padding: 0;

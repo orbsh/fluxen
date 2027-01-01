@@ -3,6 +3,7 @@ use crate::class::{common_traits, external_classes, inner_class, root_class};
 use crate::ctx::render_children;
 use crate::hooks::{enter_pressed, field_changed, locked, value_of};
 use crate::rough;
+use crate::touch::{self, TouchHooks, TouchState};
 use accrete::{Accrete, AccreteOps, Input, InputKind, Text, TextAttr};
 use leptos::ev;
 use leptos::html::*;
@@ -552,7 +553,7 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     };
     let stepper_css = inner_class(
         "stepper",
-        "flex",
+        "touch-edit flex",
         hole_classes.as_deref().unwrap_or(&[]),
     );
 
@@ -807,8 +808,69 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
     // finger can hit. Two buttons, in the order the number line runs — minus, then plus — and only
     // where the kind is a number: a text field has nothing to count.
     if is_number {
+        // Touch (PLAN 66): hold the row to open a top-layer surface and drag horizontally; the
+        // preview updates the box, lifting writes the loom's copy once. Buttons keep their click.
+        let touch_state = TouchState::new();
+        let touch_origin = RwSignal::new(Value::Null);
+        let touch_enabled = {
+            let ctx = ctx.clone();
+            Arc::new(move || !locked(ctx.loom.as_ref()))
+        };
+        let touch_hooks = TouchHooks {
+            start: {
+                let origin = touch_origin;
+                Arc::new(move || origin.set(slot.get_untracked()))
+            },
+            delta: {
+                let origin = touch_origin;
+                Arc::new(move |dx, _dy| {
+                    let base = origin.get_untracked().as_f64().unwrap_or(0.0);
+                    let next = touch::drag_steps(base, dx, 10.0);
+                    slot.set(Value::from(next));
+                })
+            },
+            commit: {
+                let ctx = ctx.clone();
+                let tag = tag.clone();
+                let origin = touch_origin;
+                Arc::new(move || {
+                    let planned = slot.get_untracked();
+                    if planned == origin.get_untracked() || locked(ctx.loom.as_ref()) {
+                        return;
+                    }
+                    if let (Some(sig), Some(name)) = (field, tag.as_ref()) {
+                        sig.set(planned);
+                        field_changed(
+                            &ctx,
+                            ctx.loom.as_ref(),
+                            name,
+                            Some(accrete::Emit::IMMEDIATE),
+                        );
+                    }
+                })
+            },
+            cancel: {
+                let origin = touch_origin;
+                Arc::new(move || slot.set(origin.get_untracked()))
+            },
+        };
+        let touch_body = div()
+            .class("touch-surface-top")
+            .child(span().class("touch-surface-label").child("value"))
+            .child(
+                span()
+                    .class("touch-surface-value")
+                    .child(move || display_of(&slot.get())),
+            )
+            .into_any();
         let stepper = div()
             .class(stepper_css.clone())
+            .add_any_attr(touch::attrs(
+                touch_state,
+                touch_hooks,
+                touch_enabled,
+                Some("button"),
+            ))
             .child(step_button(
                 "−",
                 -1.0,
@@ -818,7 +880,8 @@ pub fn input_(accrete: Input, ctx: &Ctx) -> AnyView {
                 ctx.clone(),
             ))
             .child(el)
-            .child(step_button("+", 1.0, slot, field, tag.clone(), ctx.clone()));
+            .child(step_button("+", 1.0, slot, field, tag.clone(), ctx.clone()))
+            .child(touch::surface(touch_state, touch_body));
         let stepper = stepper.into_any();
         let template_ref = template
             .as_ref()
