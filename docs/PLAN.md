@@ -543,3 +543,7 @@ One channel shape for every node: `slot` and `dest` maps; `Source`/`Sink` target
 ## Component.css layer tail — 2027-01-01
 
 - [x] The appended `chips`/`tag`/shaped-loom rules after the final `@layer utilities` block were unlayered and beat product stylesheets by cascade order (reSKILL composer `.loom.rx-composer-field` radius/padding/border were overridden by `.loom.boxed`). Wrapped the tail in `@layer components { ... }`; reSKILL's round-token radius and frosted box overrides now win.
+
+## Tail-follow opens at the tail on mount — 2027-01-01
+
+- [x] `tiles.rs` tail-follow initializes `dataset.atTail = "1"` for a freshly mounted viewport (instead of measuring `scrollTop = 0` and marking the list as left); switching conversations in the chat sidebar now lands at the bottom while scrolling up inside a mounted conversation still stops following. No wire change; ADR 0099 amended (en/zh).

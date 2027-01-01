@@ -1492,8 +1492,9 @@ pub fn tiles_(accrete: Tiles, ctx: &Ctx, id: String) -> AnyView {
                                               characterData: true, attributes: true }});
                             observeChildren();
                             e.addEventListener("scroll", atTail, {{ passive: true }});
-                            e.dataset.atTail =
-                                (e.scrollHeight - e.scrollTop - e.clientHeight <= 2) ? "1" : "0";
+                            // A freshly mounted viewport opens at the tail: switching to a list
+                            // whose rows are already present must not start at scrollTop 0.
+                            e.dataset.atTail = "1";
                         }}
                         chase();
                     }}

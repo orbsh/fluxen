@@ -537,3 +537,7 @@ ADR 0116 记录设计；待定项确定前不要开始改代码。
 ## component.css 层尾 — 2027-01-01
 
 - [x] 末尾 `@layer utilities` 之后追加的 `chips`/`tag`/shaped-loom 规则没入层，按层叠顺序盖过产品样式表（reSKILL composer 的 `.loom.rx-composer-field` 圆角/内边距/边框被 `.loom.boxed` 覆盖）。把这段拖尾包回 `@layer components { ... }`；reSKILL 的 round token 圆角和毛玻璃盒覆盖恢复生效。
+
+## 跟随尾部在新挂载时从尾部开始 — 2027-01-01
+
+- [x] `tiles.rs` 的尾部跟随对新挂载视口初始化为 `dataset.atTail = "1"`（不再用 `scrollTop = 0` 测量后标记为离开尾部）；聊天侧栏切换会话后落到底部，已挂载会话里向上滚动仍会停止跟随。无 wire 变更；ADR 0099 中英已修订。

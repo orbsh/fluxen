@@ -60,6 +60,12 @@ what they mean.
    `step.timer` remains the automatic carousel advance (window + advance), and `rot` remains the
    presentation token for `window = 1` in a 1D list, not a separate overflow value.
 
+   **Amendment (2027-01-01):** a freshly mounted follow viewport opens at the tail
+   (`atTail = true`), so a page redraw that swaps the list (for example switching conversation in
+   the chat sidebar) lands at the bottom instead of initializing from `scrollTop = 0` and treating
+   the new list as "the reader left the tail". Updates within a mounted viewport (append, growth,
+   single-row replacement) still preserve the reader's scroll position.
+
 6. **State display stays outside the wire in this round.** `tiles` adds no scrollbar or
    indicator/arrow field: scrollbars belong to CSS and page/host UI, and no current tiles feature
    paints a pager indicator. Amended by ADR 0110: `tiles` owns its scroll viewport automatically
